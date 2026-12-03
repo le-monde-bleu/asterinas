@@ -16,6 +16,7 @@ enum PortKind {
     /// Allocates an ephemeral port to bind.
     Ephemeral(bool),
     /// Reuses the port of the listening socket.
+    #[cfg(feature = "tcp")]
     Backlog(u16),
 }
 
@@ -35,6 +36,7 @@ impl BindPortConfig {
     }
 
     /// Creates a new configuration for reusing the port of a listening socket.
+    #[cfg(feature = "tcp")]
     pub fn new_backlog(endpoint: IpEndpoint) -> Self {
         Self {
             addr: endpoint.addr,
@@ -43,7 +45,14 @@ impl BindPortConfig {
     }
 
     pub(super) fn is_backlog(&self) -> bool {
-        matches!(self.kind, PortKind::Backlog(..))
+        #[cfg(feature = "tcp")]
+        {
+            matches!(self.kind, PortKind::Backlog(..))
+        }
+        #[cfg(not(feature = "tcp"))]
+        {
+            false
+        }
     }
 
     pub(super) fn can_reuse(&self) -> bool {
@@ -55,9 +64,9 @@ impl BindPortConfig {
 
     pub(super) fn port(&self) -> Option<u16> {
         match &self.kind {
-            PortKind::CanReuse(port) | PortKind::Specified(port) | PortKind::Backlog(port) => {
-                Some(*port)
-            }
+            PortKind::CanReuse(port) | PortKind::Specified(port) => Some(*port),
+            #[cfg(feature = "tcp")]
+            PortKind::Backlog(port) => Some(*port),
             PortKind::Ephemeral(_) => None,
         }
     }

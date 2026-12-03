@@ -2,9 +2,11 @@
 
 use alloc::{boxed::Box, vec};
 
+#[cfg(feature = "tcp")]
 pub(super) type RawTcpSocket = smoltcp::socket::tcp::Socket<'static>;
 pub type RawUdpSocket = smoltcp::socket::udp::Socket<'static>;
 
+#[cfg(feature = "tcp")]
 pub(super) fn new_tcp_socket() -> Box<RawTcpSocket> {
     let raw_tcp_socket = {
         let rx_buffer = smoltcp::socket::tcp::SocketBuffer::new(vec![0u8; TCP_RECV_BUF_LEN]);
@@ -43,7 +45,9 @@ pub(super) fn new_udp_socket() -> Box<RawUdpSocket> {
 // is increased from 64K to 128K.
 //
 // TODO: Consider allowing user programs to set the socket buffer length via `setsockopt` system calls.
+#[cfg(feature = "tcp")]
 pub const TCP_RECV_BUF_LEN: usize = 65536 * 2;
+#[cfg(feature = "tcp")]
 pub const TCP_SEND_BUF_LEN: usize = 65536 * 2;
 
 // UDP socket buffer sizes:

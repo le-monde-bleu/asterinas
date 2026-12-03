@@ -7,9 +7,9 @@ use smoltcp::{
     wire::{EthernetAddress, Ipv4Address, Ipv4Cidr, Ipv6Cidr},
 };
 
-use super::{
-    BindPortConfig, BoundTcpPort, BoundUdpPort, InterfaceFlags, InterfaceName, InterfaceType,
-};
+#[cfg(feature = "tcp")]
+use super::BoundTcpPort;
+use super::{BindPortConfig, BoundUdpPort, InterfaceFlags, InterfaceName, InterfaceType};
 use crate::{errors::BindError, ext::Ext};
 
 /// A network interface.
@@ -34,6 +34,7 @@ impl<E: Ext> dyn Iface<E> {
     // limitations inside smoltcp. See discussion at
     // <https://github.com/smoltcp-rs/smoltcp/issues/779>.
 
+    #[cfg(feature = "tcp")]
     /// Binds a TCP port to the iface.
     ///
     /// If no specific port is given in [`BindPortConfig`], the iface will pick up an ephemeral

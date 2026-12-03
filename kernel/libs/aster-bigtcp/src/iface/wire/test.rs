@@ -8,11 +8,14 @@ use ostd::{
 };
 use smoltcp::wire::{
     ArpOperation, ArpRepr, EthernetAddress, EthernetProtocol, EthernetRepr, IpProtocol, IpRepr,
-    Ipv4Address, Ipv4Repr, Ipv6Address, Ipv6Repr, TcpControl, TcpRepr, TcpSeqNumber,
-    TcpTimestampRepr, UdpRepr,
+    Ipv4Address, Ipv4Repr, Ipv6Address, Ipv6Repr, UdpRepr,
 };
+#[cfg(feature = "tcp")]
+use smoltcp::wire::{TcpControl, TcpRepr, TcpSeqNumber, TcpTimestampRepr};
 
-use super::{arp, ether, ip, tcp, udp};
+#[cfg(feature = "tcp")]
+use super::tcp;
+use super::{arp, ether, ip, udp};
 use crate::packet::{
     ApplicationLayer, FreshTxPacket, Layer, NetworkLayer, RxPacket, TransportLayer, TxPacket,
 };
@@ -128,6 +131,7 @@ fn udp_ipv6_round_trip() {
     assert_eq!(packet_bytes(&packet), payload);
 }
 
+#[cfg(feature = "tcp")]
 #[ktest]
 fn tcp_ipv4_round_trip() {
     let payload = [0x01, 0x02, 0x03, 0x04];
@@ -167,6 +171,7 @@ fn tcp_ipv4_round_trip() {
     assert_eq!(packet_bytes(&packet), payload);
 }
 
+#[cfg(feature = "tcp")]
 #[ktest]
 fn tcp_ipv6_round_trip() {
     let payload = [0xde, 0xad, 0xbe, 0xef, 0x01];

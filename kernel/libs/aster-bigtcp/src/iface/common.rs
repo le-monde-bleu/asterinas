@@ -19,20 +19,21 @@ use smoltcp::{
     wire::{IpAddress, IpEndpoint, Ipv4Cidr, Ipv6Address, Ipv6Cidr},
 };
 
+#[cfg(feature = "tcp")]
+use super::poll::SocketTableAction;
 use super::{
-    Iface, InterfaceName,
-    poll::{PollContext, SocketTableAction},
-    poll_iface::PollableIface,
-    port::BindPortConfig,
+    Iface, InterfaceName, poll::PollContext, poll_iface::PollableIface, port::BindPortConfig,
     time::get_network_timestamp,
 };
+#[cfg(feature = "tcp")]
+use crate::socket::TcpListenerBg;
 use crate::{
     device::{AnyNetworkDevice, WithDevice},
     errors::BindError,
     ext::Ext,
     iface::ScheduleNextPoll,
     packet::{FreshTxPacket, LinkLayer, NetworkLayer, RxPacket, TxPacket},
-    socket::{TcpListenerBg, UdpSocketBg},
+    socket::UdpSocketBg,
     socket_table::SocketTable,
 };
 
@@ -170,6 +171,7 @@ impl<E: Ext> IfaceCommon<E> {
     }
 
     /// Acquires the lock to the socket table.
+    #[cfg(feature = "tcp")]
     pub(crate) fn sockets(&self) -> SpinLockGuard<'_, SocketTable<E>, BottomHalfDisabled> {
         self.sockets.lock()
     }
@@ -179,6 +181,7 @@ const IP_LOCAL_PORT_START: u16 = 32768;
 const IP_LOCAL_PORT_END: u16 = 60999;
 
 impl<E: Ext> IfaceCommon<E> {
+    #[cfg(feature = "tcp")]
     pub(super) fn bind_tcp(
         &self,
         iface: Arc<dyn Iface<E>>,
@@ -228,9 +231,10 @@ impl<E: Ext> IfaceCommon<E> {
         sockets.insert_udp_socket(socket);
     }
 
+    #[cfg(feature = "tcp")]
     pub(crate) fn remove_tcp_listener(&self, socket: &Arc<TcpListenerBg<E>>) {
         let mut sockets = self.sockets.lock();
-        let removed = sockets.remove_listener(socket.listener_key());
+        let removed = sockets.tcp.remove_listener(socket.listener_key());
         debug_assert!(removed.is_some());
     }
 
@@ -256,29 +260,41 @@ impl<E: Ext> IfaceCommon<E> {
         let mut interface = self.interface();
         interface.context_mut().now = get_network_timestamp();
 
-        let mut sockets = self.sockets.lock();
+        let sockets = self.sockets.lock();
+        #[cfg(feature = "tcp")]
         let mut socket_actions = Vec::new();
 
-        let mut context = PollContext::new(interface.as_mut(), &sockets, &mut socket_actions);
+        let mut context = PollContext::new(
+            interface.as_mut(),
+            &sockets,
+            #[cfg(feature = "tcp")]
+            &mut socket_actions,
+        );
         context.poll_ingress(device, phy);
         context.poll_egress(device, phy);
 
-        // Insert new connections and remove dead connections.
-        for action in socket_actions.into_iter() {
-            match action {
-                SocketTableAction::AddTcpConn(new_tcp_conn) => {
-                    let res = sockets.insert_connection(new_tcp_conn);
-                    debug_assert!(res.is_ok());
-                }
-                SocketTableAction::DelTcpConn(dead_conn_key) => {
-                    sockets.remove_dead_tcp_connection(&dead_conn_key);
+        #[cfg(feature = "tcp")]
+        {
+            let mut sockets = sockets;
+            // Apply changes in order once both directions have been polled.
+            for action in socket_actions {
+                match action {
+                    SocketTableAction::AddTcpConn(new_tcp_conn) => {
+                        let res = sockets.tcp.insert_connection(new_tcp_conn);
+                        debug_assert!(res.is_ok());
+                    }
+                    SocketTableAction::DelTcpConn(dead_conn_key) => {
+                        sockets.tcp.remove_dead_tcp_connection(&dead_conn_key);
+                    }
                 }
             }
+            interface.next_poll_at_ms()
         }
-
-        // Note that only TCP connections can have timers set, so as far as the time to poll is
-        // concerned, we only need to consider TCP connections.
-        interface.next_poll_at_ms()
+        #[cfg(not(feature = "tcp"))]
+        {
+            // UDP sockets do not schedule timer-driven polls.
+            None
+        }
     }
 }
 
@@ -335,6 +351,7 @@ impl<E: Ext> BoundPort<E> {
     }
 }
 
+#[cfg(feature = "tcp")]
 impl<E: Ext> BoundTcpPort<E> {
     /// Ensures that the bound address is a unicast address.
     ///
@@ -369,11 +386,13 @@ impl<E: Ext> Drop for BoundPort<E> {
     }
 }
 
+#[cfg(feature = "tcp")]
 /// A TCP port bound to an iface.
 pub struct BoundTcpPort<E: Ext>(BoundPort<E>);
 /// A UDP port bound to an iface.
 pub struct BoundUdpPort<E: Ext>(BoundPort<E>);
 
+#[cfg(feature = "tcp")]
 impl<E: Ext> Deref for BoundTcpPort<E> {
     type Target = BoundPort<E>;
     fn deref(&self) -> &Self::Target {
@@ -396,6 +415,7 @@ struct PortKey {
 
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 enum PortProtocol {
+    #[cfg(feature = "tcp")]
     Tcp,
     Udp,
 }
@@ -528,6 +548,7 @@ impl PortTable {
         None
     }
 
+    #[cfg(feature = "tcp")]
     fn acquire(&mut self, addr: IpAddress, port: u16, can_reuse: bool, protocol: PortProtocol) {
         let key = PortKey {
             addr: NormalizedAddress::from(addr),

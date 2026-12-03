@@ -81,7 +81,7 @@ impl<E: Ext> TcpListener<E> {
 
         let listener_key = ListenerKey::new(local_endpoint.addr, local_endpoint.port);
 
-        if sockets.lookup_listener(&listener_key).is_some() {
+        if sockets.tcp.lookup_listener(&listener_key).is_some() {
             return Err((bound, ListenError::AddressInUse));
         }
 
@@ -110,7 +110,7 @@ impl<E: Ext> TcpListener<E> {
 
         let listener = Self::new(bound, inner);
         listener.init_observer(observer);
-        let res = sockets.insert_listener(listener.inner().clone());
+        let res = sockets.tcp.insert_listener(listener.inner().clone());
         debug_assert!(res.is_ok());
 
         Ok(listener)

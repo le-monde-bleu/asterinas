@@ -314,7 +314,7 @@ impl<E: Ext> TcpConnection<E> {
         // Lock order: `interface` -> `sockets`
         let mut sockets = iface.common().sockets();
 
-        if sockets.lookup_connection(&connection_key).is_some() {
+        if sockets.tcp.lookup_connection(&connection_key).is_some() {
             return Err((bound, ConnectError::AddressInUse));
         }
 
@@ -336,7 +336,7 @@ impl<E: Ext> TcpConnection<E> {
         interface.update_next_poll_at_ms(&connection.0, PollAt::Now);
         connection.init_observer(observer);
 
-        let res = sockets.insert_connection(connection.inner().clone());
+        let res = sockets.tcp.insert_connection(connection.inner().clone());
         debug_assert!(res.is_ok());
 
         Ok(connection)

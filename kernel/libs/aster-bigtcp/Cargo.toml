@@ -11,13 +11,17 @@ aster-util.workspace = true
 bitflags.workspace = true
 dma-pool.workspace = true
 int-to-c-enum.workspace = true
-jhash.workspace = true
+jhash = { workspace = true, optional = true }
 ostd.workspace = true
 ostd-pod.workspace = true
 smoltcp.workspace = true
 spin.workspace = true
 takeable.workspace = true
 zerocopy.workspace = true
+
+[features]
+default = ["tcp"]
+tcp = ["dep:jhash", "smoltcp/socket-tcp"]
 
 [lints]
 workspace = true

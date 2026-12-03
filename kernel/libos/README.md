@@ -55,6 +55,10 @@ PY
 The guest exits after two seconds without a new datagram following its first
 reply attempt.
 
+By default, the UDP echo image compiles without TCP. To link the same
+application with TCP enabled, run `cargo osdk run --features tcp` from the
+UDP example directory.
+
 ## Run the smoke checks
 
 From the repository root in the development container, run:
@@ -64,14 +68,16 @@ python3 kernel/libos/smoke_test.py
 ```
 
 The script checks the serial output, UDP reply, exit status, and linked
-components of both LibOS examples. It also runs the repository's Linux ABI
-boot test with its initramfs. Use `--libos-only` to run just the LibOS checks.
+components, including TCP symbols in the two UDP builds. It also runs the
+repository's Linux ABI boot test with its initramfs. Use `--libos-only` to run
+just the LibOS checks.
 
 ## Inspect the selected components
 
 ```sh
 cargo tree --locked --target x86_64-unknown-none -p aster-libos-hello
 cargo tree --locked --target x86_64-unknown-none -p aster-libos-udp-echo
+cargo tree --locked --target x86_64-unknown-none -e features -p aster-libos-udp-echo --features tcp
 ```
 
 The console example selects UART and the console registry. The network

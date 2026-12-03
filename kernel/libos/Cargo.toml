@@ -17,6 +17,7 @@ spin = { workspace = true, optional = true }
 [features]
 console = ["dep:aster-console", "dep:aster-uart"]
 net = ["dep:aster-bigtcp", "dep:aster-network", "dep:aster-softirq", "dep:aster-virtio", "dep:spin"]
+tcp = ["net", "aster-bigtcp/tcp"]
 
 [lints]
 workspace = true

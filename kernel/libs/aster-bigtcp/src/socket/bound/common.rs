@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
-use alloc::sync::{Arc, Weak};
+use alloc::sync::Arc;
+#[cfg(feature = "tcp")]
+use alloc::sync::Weak;
 use core::ops::Deref;
 
 use smoltcp::wire::IpEndpoint;
@@ -8,7 +10,6 @@ use spin::once::Once;
 use takeable::Takeable;
 
 use crate::{
-    define_boolean_value,
     ext::Ext,
     iface::{BoundPort, Iface},
     socket::event::{SocketEventObserver, SocketEvents},
@@ -16,11 +17,7 @@ use crate::{
 
 pub struct Socket<T: Inner<E>, E: Ext>(pub(super) Takeable<Arc<SocketBg<T, E>>>);
 
-/// [`TcpConnectionInner`], [`TcpListenerInner`], or [`UdpSocketInner`].
-///
-/// [`TcpConnectionInner`]: super::tcp_conn::TcpConnectionInner
-/// [`TcpListenerInner`]: super::tcp_listen::TcpListenerInner
-/// [`UdpSocketInner`]: super::udp::UdpSocketInner
+/// Protocol-specific socket state.
 pub trait Inner<E: Ext> {
     type BoundPort: Deref<Target = BoundPort<E>>;
     type Observer: SocketEventObserver;
@@ -32,16 +29,11 @@ pub trait Inner<E: Ext> {
         Self: Sized;
 }
 
-/// Common states shared by [`TcpConnectionBg`], [`TcpListenerBg`], and [`UdpSocketBg`].
+/// Common state shared by background sockets.
 ///
 /// In the type name, `Bg` means "background". Its meaning is described below:
-/// - A foreground socket (e.g., [`TcpConnection`]) handles system calls from the user program.
-/// - A background socket (e.g., [`TcpConnectionBg`]) handles packets from the network.
-///
-/// [`TcpConnectionBg`]: super::tcp_conn::TcpConnectionBg
-/// [`TcpListenerBg`]: super::tcp_listen::TcpListenerBg
-/// [`UdpSocketBg`]: super::udp::UdpSocketBg
-/// [`TcpConnection`]: super::tcp_conn::TcpConnection
+/// - A foreground socket handles system calls from the user program.
+/// - A background socket handles packets from the network.
 pub struct SocketBg<T: Inner<E>, E: Ext> {
     pub(super) bound: T::BoundPort,
     pub(super) inner: T,
@@ -65,6 +57,7 @@ impl<T: Inner<E>, E: Ext> Socket<T, E> {
         })))
     }
 
+    #[cfg(feature = "tcp")]
     pub(super) fn new_cyclic<F>(bound: T::BoundPort, inner_fn: F) -> Self
     where
         F: FnOnce(&Weak<SocketBg<T, E>>) -> T,
@@ -106,12 +99,14 @@ impl<T: Inner<E>, E: Ext> Socket<T, E> {
     }
 }
 
-define_boolean_value!(
+#[cfg(feature = "tcp")]
+crate::define_boolean_value!(
     /// Whether the iface needs to be polled
     pub NeedIfacePoll
 );
 
 impl<T: Inner<E>, E: Ext> SocketBg<T, E> {
+    #[cfg(feature = "tcp")]
     pub(crate) fn notify_dead_events(self: Arc<Self>)
     where
         T::Observer: Clone,

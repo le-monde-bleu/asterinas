@@ -7,5 +7,8 @@ edition.workspace = true
 aster-libos = { workspace = true, features = ["console", "net"] }
 ostd.workspace = true
 
+[features]
+tcp = ["aster-libos/tcp"]
+
 [lints]
 workspace = true

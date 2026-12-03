@@ -17,6 +17,12 @@ LIBOS = Path(__file__).resolve().parent
 REPO = LIBOS.parents[1]
 UDP_ADDRESS = ("127.0.0.1", 18080)
 UDP_PAYLOAD = b"asterinas-libos-udp-echo\x00\xff"
+TCP_SYMBOLS = (
+    "aster_bigtcp::iface::wire::tcp::",
+    "aster_bigtcp::iface::poll_iface::pending::PendingTcpConn",
+    "aster_bigtcp::socket::bound::tcp_conn::",
+    "smoltcp::socket::tcp::",
+)
 
 
 def wait_for_udp(process, log_path, deadline):
@@ -86,6 +92,7 @@ def inspect_elf(target_dir, app, required, excluded):
     present = [prefix for prefix in excluded if prefix in symbols]
     if missing or present:
         raise RuntimeError(f"{name}: missing symbols {missing}, unexpected symbols {present}")
+    return elf.stat().st_size
 
 
 def main():
@@ -114,20 +121,25 @@ def main():
     )
     print("Console boot and link checks passed", flush=True)
 
-    run_guest(
-        ["cargo", "osdk", "run"],
-        LIBOS / "apps" / "udp-echo",
-        b"LibOS UDP echo finished",
-        args.timeout,
-        udp=True,
-    )
-    inspect_elf(
-        target_dir,
-        "udp-echo",
-        ["aster_virtio::device::network::", "aster_bigtcp::"],
-        ["aster_core::", "aster_virtio::device::block::", "aster_virtio::device::filesystem::"],
-    )
-    print("UDP echo and link checks passed", flush=True)
+    required = ("aster_virtio::device::network::", "aster_bigtcp::")
+    excluded = ("aster_core::", "aster_virtio::device::block::", "aster_virtio::device::filesystem::")
+    for tcp in (False, True):
+        features = ["--features", "tcp"] if tcp else []
+        run_guest(
+            ["cargo", "osdk", "run", *features],
+            LIBOS / "apps" / "udp-echo",
+            b"LibOS UDP echo finished",
+            args.timeout,
+            udp=True,
+        )
+        size = inspect_elf(
+            target_dir,
+            "udp-echo",
+            required + (TCP_SYMBOLS if tcp else ()),
+            excluded + (() if tcp else TCP_SYMBOLS),
+        )
+        profile = "TCP enabled" if tcp else "UDP-only"
+        print(f"UDP echo and link checks passed ({profile}, {size} ELF bytes)", flush=True)
 
     if not args.libos_only:
         run_guest(

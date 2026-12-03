@@ -9,6 +9,7 @@ pub enum BindError {
     InUse,
 }
 
+#[cfg(feature = "tcp")]
 pub mod tcp {
     /// An error returned by a TCP stream I/O operation before any byte is transferred.
     ///
