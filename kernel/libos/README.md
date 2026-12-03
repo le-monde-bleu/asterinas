@@ -55,6 +55,18 @@ PY
 The guest exits after two seconds without a new datagram following its first
 reply attempt.
 
+## Run the smoke checks
+
+From the repository root in the development container, run:
+
+```sh
+python3 kernel/libos/smoke_test.py
+```
+
+The script checks the serial output, UDP reply, exit status, and linked
+components of both LibOS examples. It also runs the repository's Linux ABI
+boot test with its initramfs. Use `--libos-only` to run just the LibOS checks.
+
 ## Inspect the selected components
 
 ```sh
