@@ -59,6 +59,12 @@ By default, the UDP echo image compiles without TCP. To link the same
 application with TCP enabled, run `cargo osdk run --features tcp` from the
 UDP example directory.
 
+The UDP example's OSDK configuration declares `earlycon` in
+`run.boot.required_kcmd_args`. OSDK checks for that kernel argument before
+building the image. The x86 VirtIO network configuration links the early
+command-line parser, which uses `earlycon` to initialize the UART used by
+the console service.
+
 ## Run the smoke checks
 
 From the repository root in the development container, run:

@@ -137,6 +137,11 @@ pub fn do_cached_build(
         ActionChoice::Test => (&config.test.build, &config.test.boot, &config.test.grub),
     };
 
+    if let Some(argument) = boot.missing_kernel_argument() {
+        error_msg!("Missing required kernel argument `{argument}`");
+        process::exit(Errno::ParseMetadata as _);
+    }
+
     let mut rustflags = rustflags.to_vec();
     rustflags.push(&build.rustflags);
     let aster_elf = build_kernel_elf(
