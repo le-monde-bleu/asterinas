@@ -103,6 +103,29 @@ to serve. The memory-backed example also provides `/assets/about.txt` and
 short idle period once a response has been served. Add the `persistent`
 feature for a server that keeps listening until the guest stops.
 
+## Run the picoserve port
+
+The independent Cargo workspace at `kernel/libos/ports/picoserve` runs the
+upstream picoserve HTTP engine using LibOS TCP and the OSTD clock. From that
+directory, run `cargo osdk run --features background-net` in the development
+container, then request `http://127.0.0.1:18082/index.html`.
+
+To relocate the port, copy its workspace and the repository's
+`rust-toolchain.toml` to a directory outside Asterinas. Change the
+`aster-libos` and `ostd` path dependencies in that copy of `Cargo.toml`
+to the checkout's `kernel/libos` and `ostd` directories.
+
+The port serves embedded files and uses one actively serviced TCP connection
+at a time. Its application task rechecks pending I/O and timers after polling
+the interface and waiting for an interrupt. In background mode the network
+task continues to drive the shared TCP stack.
+
+From the Asterinas checkout, run the port's regression checks:
+
+```sh
+python3 kernel/libos/smoke_test.py --picoserve-only --compare-network-polling
+```
+
 ## Run the smoke checks
 
 From the repository root in the development container, run with the OSDK
@@ -112,9 +135,9 @@ binary built above:
 MAKEFLAGS="CARGO_OSDK=$PWD/osdk/target/debug/cargo-osdk" python3 kernel/libos/smoke_test.py
 ```
 
-The script checks boot and exit status, UDP replies, and the HTTP status and
-body from both response profiles. It checks that the two UDP builds differ in
-their TCP symbols and that archive symbols appear in the file-backed HTTP
+The default run checks boot and exit status, UDP replies, and the HTTP status
+and body from the native memory and archive profiles. It checks that the two
+UDP builds differ in their TCP symbols and that archive symbols appear in the file-backed HTTP
 build. It also runs the Linux ABI boot test with its initramfs. Use
 `--libos-only` to run just the LibOS checks.
 

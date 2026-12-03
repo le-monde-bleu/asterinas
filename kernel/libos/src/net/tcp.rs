@@ -116,6 +116,43 @@ pub struct TcpStream {
 }
 
 impl TcpStream {
+    /// Checks whether all queued bytes have been acknowledged by the peer.
+    pub fn is_send_drained(&self) -> Result<bool, TcpError> {
+        self.socket.raw_with(|socket| {
+            if socket.is_rst_closed() {
+                Err(TcpError::ConnectionReset)
+            } else if !socket.may_send() {
+                Err(TcpError::SendClosed)
+            } else {
+                Ok(socket.send_queue() == 0)
+            }
+        })
+    }
+
+    /// Returns whether connection teardown has finished or reached TCP TIME-WAIT.
+    pub fn is_closed(&self) -> bool {
+        self.socket.raw_with(|socket| !socket.is_open())
+    }
+
+    /// Closes the sending half after its queued bytes, keeping reads available.
+    ///
+    /// In manual mode, poll the interface to complete the close.
+    pub fn shutdown_send(&self) -> Result<(), TcpError> {
+        if !self.socket.shut_send() {
+            return Err(TcpError::SendClosed);
+        }
+        notify_background(self.socket.iface());
+        Ok(())
+    }
+
+    /// Resets the connection and discards queued data.
+    ///
+    /// In manual mode, poll the interface to transmit the reset.
+    pub fn abort(&self) {
+        self.socket.reset();
+        notify_background(self.socket.iface());
+    }
+
     /// Processes packets on the shared interface, including after the listener is dropped.
     ///
     /// With background polling enabled, this requests a poll and yields the caller.

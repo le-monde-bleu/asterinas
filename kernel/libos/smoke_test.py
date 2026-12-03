@@ -23,6 +23,7 @@ REPO = LIBOS.parents[1]
 UDP_ADDRESS = ("127.0.0.1", 18080)
 UDP_PAYLOAD = b"asterinas-libos-udp-echo\x00\xff"
 HTTP_ADDRESS = ("127.0.0.1", 18081)
+PICOSERVE_ADDRESS = ("127.0.0.1", 18082)
 HTTP_MEMORY_BODY = b"Asterinas LibOS memory response\n"
 HTTP_FILE_BODY = b"Asterinas LibOS archive response\n" * 4096
 HTTP_ABOUT_BODY = b"Asterinas LibOS static files\n"
@@ -87,18 +88,19 @@ def check_http_timeout(process, log_path, deadline):
                         raise RuntimeError("HTTP request queued behind a timeout did not finish")
 
 
-def request_http(path, status, body, deadline, *, fragmented=False):
+def request_http(path, status, body, deadline, *, fragmented=False, address=HTTP_ADDRESS):
     remaining = deadline - time.monotonic()
     if remaining <= 0:
         raise TimeoutError("HTTP requests exceeded the smoke deadline")
-    with socket.create_connection(HTTP_ADDRESS, timeout=min(8, remaining)) as client:
+    with socket.create_connection(address, timeout=min(8, remaining)) as client:
         client.sendall(f"GET {path} HTTP/1.1\r\nHost: localhost\r\n".encode())
         if fragmented:
             time.sleep(0.05)
         client.sendall(b"\r\n")
         with http.client.HTTPResponse(client) as response:
             response.begin()
-            if response.status != status or response.read() != body:
+            contents = response.read()
+            if response.status != status or (body is not None and contents != body):
                 raise RuntimeError(f"unexpected HTTP response for {path} (status {response.status})")
     if time.monotonic() >= deadline:
         raise TimeoutError("HTTP requests exceeded the smoke deadline")
@@ -131,6 +133,47 @@ def check_http(process, log_path, deadline, *, index_body, sustained=False):
             "p95_ms": measurements[(95 * len(measurements) + 99) // 100 - 1],
         }
     return None
+
+
+def check_picoserve(process, log_path, deadline):
+    wait_for_ready(process, log_path, deadline, b"LibOS picoserve ready")
+    request = partial(request_http, address=PICOSERVE_ADDRESS)
+    request("/index.html", 200, HTTP_MEMORY_BODY, deadline)
+
+    # Leave another request in the receive queue while the first response is sent.
+    with socket.create_connection(PICOSERVE_ADDRESS, timeout=8) as client:
+        first = b"GET /index.html HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n"
+        follow_up = b"GET /missing HTTP/1.1\r\nHost: localhost\r\n\r\n"
+        client.sendall(first + follow_up * 80)
+        client.shutdown(socket.SHUT_WR)
+        with http.client.HTTPResponse(client) as response:
+            response.begin()
+            if response.status != 200 or response.read() != HTTP_MEMORY_BODY:
+                raise RuntimeError("picoserve did not finish its response before closing")
+        if client.recv(1):
+            raise RuntimeError("picoserve did not close after the first response")
+
+    with socket.create_connection(PICOSERVE_ADDRESS, timeout=12) as client:
+        client.sendall(b"GET /index.html HTTP/1.1\r\n")
+        started = time.monotonic()
+        try:
+            reply = client.recv(256)
+        except ConnectionResetError:
+            reply = b""
+        if time.monotonic() - started < 2 or (reply and b" 408 " not in reply):
+            raise RuntimeError("picoserve did not time out the incomplete request")
+    request("/index.html", 200, HTTP_MEMORY_BODY, deadline)
+
+    time.sleep(4)
+    cases = (
+        ("/", 200, HTTP_MEMORY_BODY),
+        ("/assets/about.txt", 200, HTTP_ABOUT_BODY),
+        ("/empty.txt", 200, b""),
+        ("/missing", 404, None),
+    )
+    for _ in range(10):
+        for case in cases:
+            request(*case, deadline)
 
 
 def run_guest(command, directory, marker, timeout, *, probe=None):
@@ -312,6 +355,7 @@ def record_image(target_dir, package, guest_log=b""):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--libos-only", action="store_true", help="skip the Linux ABI boot")
+    parser.add_argument("--picoserve-only", action="store_true", help="run the picoserve port checks")
     parser.add_argument(
         "--compare-network-polling", action="store_true",
         help="run the same network probes with manual and background polling",
@@ -328,6 +372,23 @@ def main():
         parser.error("--timeout must be positive")
     if args.source_commit and args.report is None:
         parser.error("--source-commit requires --report")
+
+    if args.picoserve_only:
+        if args.report is not None:
+            parser.error("--picoserve-only does not write a native image report")
+        modes = (False, True) if args.compare_network_polling else (False,)
+        for background in modes:
+            mode = "background" if background else "manual"
+            features = cargo_features("background-net" if background else None)
+            run_guest(
+                ["cargo", "osdk", "run", *features],
+                LIBOS / "ports" / "picoserve",
+                None,
+                args.timeout,
+                probe=check_picoserve,
+            )
+            print(f"picoserve completed shutdown, deadline, and 40 request checks ({mode})", flush=True)
+        return
 
     metadata = subprocess.check_output(
         ["cargo", "metadata", "--no-deps", "--format-version", "1", "--locked"],
