@@ -3,6 +3,8 @@
 """Run the LibOS boot and link checks in the Asterinas development container."""
 
 import argparse
+from functools import partial
+import http.client
 import json
 import os
 from pathlib import Path
@@ -17,6 +19,9 @@ LIBOS = Path(__file__).resolve().parent
 REPO = LIBOS.parents[1]
 UDP_ADDRESS = ("127.0.0.1", 18080)
 UDP_PAYLOAD = b"asterinas-libos-udp-echo\x00\xff"
+HTTP_ADDRESS = ("127.0.0.1", 18081)
+HTTP_MEMORY_BODY = b"Asterinas LibOS memory response\n"
+HTTP_FILE_BODY = b"Asterinas LibOS archive response\n" * 4096
 TCP_SYMBOLS = (
     "aster_bigtcp::iface::wire::tcp::",
     "aster_bigtcp::iface::poll_iface::pending::PendingTcpConn",
@@ -25,14 +30,17 @@ TCP_SYMBOLS = (
 )
 
 
-def wait_for_udp(process, log_path, deadline):
-    while b"LibOS UDP echo ready" not in log_path.read_bytes():
+def wait_for_ready(process, log_path, deadline, marker):
+    while marker not in log_path.read_bytes():
         if process.poll() is not None:
-            raise RuntimeError("guest exited before opening its UDP socket")
+            raise RuntimeError(f"guest exited before reporting {marker!r}")
         if time.monotonic() >= deadline:
-            raise TimeoutError("guest did not report UDP readiness")
+            raise TimeoutError(f"guest did not report {marker!r}")
         time.sleep(0.1)
 
+
+def wait_for_udp(process, log_path, deadline):
+    wait_for_ready(process, log_path, deadline, b"LibOS UDP echo ready")
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as client:
         client.connect(UDP_ADDRESS)
         client.settimeout(0.25)
@@ -50,7 +58,20 @@ def wait_for_udp(process, log_path, deadline):
     raise TimeoutError("guest did not echo the UDP payload")
 
 
-def run_guest(command, directory, marker, timeout, *, udp=False):
+def check_http(process, log_path, deadline, *, index_body):
+    wait_for_ready(process, log_path, deadline, b"LibOS HTTP ready")
+    for path, status, body in [("/index.html", 200, index_body), ("/missing", 404, b"Not Found\n")]:
+        with socket.create_connection(HTTP_ADDRESS, timeout=5) as client:
+            client.sendall(f"GET {path} HTTP/1.1\r\nHost: localhost\r\n".encode())
+            time.sleep(0.05)
+            client.sendall(b"\r\n")
+            with http.client.HTTPResponse(client) as response:
+                response.begin()
+                if response.status != status or response.read() != body:
+                    raise RuntimeError(f"unexpected HTTP response for {path} (status {response.status})")
+
+
+def run_guest(command, directory, marker, timeout, *, probe=None):
     with tempfile.TemporaryDirectory(prefix="asterinas-libos-") as temporary:
         log_path = Path(temporary) / "guest.log"
         with log_path.open("wb") as log:
@@ -64,12 +85,12 @@ def run_guest(command, directory, marker, timeout, *, udp=False):
             )
         deadline = time.monotonic() + timeout
         try:
-            if udp:
-                wait_for_udp(process, log_path, deadline)
+            if probe is not None:
+                probe(process, log_path, deadline)
             status = process.wait(timeout=max(0, deadline - time.monotonic()))
             if status != 0 or marker not in log_path.read_bytes():
                 raise RuntimeError(f"missing {marker!r} or unsuccessful exit ({status})")
-        except (RuntimeError, TimeoutError, subprocess.TimeoutExpired) as error:
+        except (RuntimeError, OSError, http.client.HTTPException, subprocess.TimeoutExpired) as error:
             output = log_path.read_text(errors="replace").splitlines()
             tail = "\n".join(output[-40:])
             raise RuntimeError(f"{' '.join(command)}: {error}\n{tail}") from error
@@ -130,7 +151,7 @@ def main():
             LIBOS / "apps" / "udp-echo",
             b"LibOS UDP echo finished",
             args.timeout,
-            udp=True,
+            probe=wait_for_udp,
         )
         size = inspect_elf(
             target_dir,
@@ -140,6 +161,34 @@ def main():
         )
         profile = "TCP enabled" if tcp else "UDP-only"
         print(f"UDP echo and link checks passed ({profile}, {size} ELF bytes)", flush=True)
+
+    file_symbols = ("aster_libos::files::BootFiles", "cpio_decoder::")
+    with tempfile.TemporaryDirectory(prefix="asterinas-libos-http-") as temporary:
+        fixture = Path(temporary)
+        (fixture / "index.html").write_bytes(HTTP_FILE_BODY)
+        archive = fixture / "files.cpio"
+        with archive.open("wb") as output:
+            subprocess.run(
+                ["cpio", "-o", "-H", "newc"], cwd=fixture,
+                input=b"index.html\n", stdout=output, check=True,
+            )
+
+        for files in (False, True):
+            features = ["--features", "files", "--initramfs", str(archive)] if files else []
+            run_guest(
+                ["cargo", "osdk", "run", *features],
+                LIBOS / "apps" / "http",
+                b"LibOS HTTP finished",
+                args.timeout,
+                probe=partial(check_http, index_body=HTTP_FILE_BODY if files else HTTP_MEMORY_BODY),
+            )
+            size = inspect_elf(
+                target_dir, "http",
+                required + TCP_SYMBOLS + (file_symbols if files else ()),
+                excluded + (() if files else file_symbols),
+            )
+            profile = "archive" if files else "memory"
+            print(f"HTTP response and link checks passed ({profile}, {size} ELF bytes)", flush=True)
 
     if not args.libos_only:
         run_guest(

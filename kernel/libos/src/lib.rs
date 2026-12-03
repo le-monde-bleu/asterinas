@@ -4,6 +4,7 @@
 
 #![no_std]
 #![deny(unsafe_code)]
+#![cfg_attr(feature = "files", feature(alloc_io))]
 
 #[cfg(feature = "console")]
 extern crate aster_uart as _;
@@ -13,6 +14,8 @@ use ostd::{power, task::TaskOptions};
 
 #[cfg(feature = "console")]
 pub mod console;
+#[cfg(feature = "files")]
+pub mod files;
 #[cfg(feature = "net")]
 pub mod net;
 

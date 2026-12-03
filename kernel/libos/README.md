@@ -65,6 +65,27 @@ building the image. The x86 VirtIO network configuration links the early
 command-line parser, which uses `earlycon` to initialize the UART used by
 the console service.
 
+## Serve HTTP from memory or a boot archive
+
+Run these commands from `kernel/libos/apps/http` in the development container.
+Start the memory-backed image with `cargo osdk run` and request it from another
+terminal with `curl http://127.0.0.1:18081/index.html`.
+
+To serve a file, pass an uncompressed `newc` archive with a regular file named
+`index.html` at its root:
+
+```sh
+fixture=$(mktemp -d)
+printf 'Asterinas LibOS archive response\n' > "$fixture/index.html"
+(cd "$fixture" && printf 'index.html\n' | cpio -o -H newc > files.cpio)
+cargo osdk run --features files --initramfs "$fixture/files.cpio"
+```
+
+The two images share the TCP listener and request handler. The optional `files`
+service reads from the boot archive through OSTD, without a mount or process
+context. Both profiles return 404 for unknown paths and exit after a short idle
+period once a response has been served.
+
 ## Run the smoke checks
 
 From the repository root in the development container, run:
@@ -73,10 +94,11 @@ From the repository root in the development container, run:
 python3 kernel/libos/smoke_test.py
 ```
 
-The script checks the serial output, UDP reply, exit status, and linked
-components, including TCP symbols in the two UDP builds. It also runs the
-repository's Linux ABI boot test with its initramfs. Use `--libos-only` to run
-just the LibOS checks.
+The script checks boot and exit status, UDP replies, and the HTTP status and
+body from both response profiles. It checks that the two UDP builds differ in
+their TCP symbols and that archive symbols appear in the file-backed HTTP
+build. It also runs the Linux ABI boot test with its initramfs. Use
+`--libos-only` to run just the LibOS checks.
 
 ## Inspect the selected components
 
@@ -84,6 +106,8 @@ just the LibOS checks.
 cargo tree --locked --target x86_64-unknown-none -p aster-libos-hello
 cargo tree --locked --target x86_64-unknown-none -p aster-libos-udp-echo
 cargo tree --locked --target x86_64-unknown-none -e features -p aster-libos-udp-echo --features tcp
+cargo tree --locked --target x86_64-unknown-none -p aster-libos-http
+cargo tree --locked --target x86_64-unknown-none -p aster-libos-http --features files
 ```
 
 The console example selects UART and the console registry. The network

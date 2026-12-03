@@ -11,11 +11,14 @@ aster-softirq = { workspace = true, optional = true }
 aster-uart = { workspace = true, optional = true }
 aster-virtio = { workspace = true, optional = true }
 component.workspace = true
+cpio-decoder = { workspace = true, optional = true }
+lending-iterator = { workspace = true, optional = true }
 ostd.workspace = true
 spin = { workspace = true, optional = true }
 
 [features]
 console = ["dep:aster-console", "dep:aster-uart"]
+files = ["dep:cpio-decoder", "dep:lending-iterator"]
 net = ["dep:aster-bigtcp", "dep:aster-network", "dep:aster-softirq", "dep:aster-virtio", "dep:spin"]
 tcp = ["net", "aster-bigtcp/tcp"]
 

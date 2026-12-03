@@ -293,12 +293,22 @@ dependencies = [
  "aster-uart",
  "aster-virtio",
  "component",
+ "cpio-decoder",
+ "lending-iterator",
  "ostd",
  "spin",
 ]
 
 [[package]]
 name = "aster-libos-hello"
+version = "0.1.0"
+dependencies = [
+ "aster-libos",
+ "ostd",
+]
+
+[[package]]
+name = "aster-libos-http"
 version = "0.1.0"
 dependencies = [
  "aster-libos",

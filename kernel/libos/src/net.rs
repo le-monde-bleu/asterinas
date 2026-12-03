@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! Polled IPv4 UDP over the guest's VirtIO network device.
+//! Polled IPv4 sockets over the guest's VirtIO network device.
 
 extern crate alloc;
 
@@ -17,6 +17,9 @@ use aster_softirq::BottomHalfDisabled;
 use aster_virtio::device::network::{DEVICE_NAME, device::NetworkDevice};
 use ostd::sync::SpinLock;
 use spin::Once;
+
+#[cfg(feature = "tcp")]
+pub mod tcp;
 
 /// An error configuring a UDP socket or transferring a datagram.
 #[derive(Debug)]
@@ -36,18 +39,9 @@ struct NetworkInterface {
 
 static NETWORK: Once<NetworkInterface> = Once::new();
 
-/// A UDP socket with an application-owned polling loop.
-pub struct UdpIpv4 {
-    socket: UdpSocket<PolledNetwork>,
-    iface: Arc<dyn Iface<PolledNetwork>>,
-}
-
-impl UdpIpv4 {
-    /// Configures the VirtIO Ethernet interface and binds a UDP port on it.
-    ///
-    /// Subsequent sockets share the interface and must use the same IPv4 configuration.
-    pub fn bind(address: Ipv4Cidr, gateway: Ipv4Address, port: u16) -> Result<Self, UdpError> {
-        let device = aster_network::get_device(DEVICE_NAME).ok_or(UdpError::NoDevice)?;
+impl NetworkInterface {
+    fn get(address: Ipv4Cidr, gateway: Ipv4Address) -> Result<&'static Self, InterfaceError> {
+        let device = aster_network::get_device(DEVICE_NAME).ok_or(InterfaceError::NoDevice)?;
         let network = NETWORK.call_once(|| {
             let mac = device.lock().mac_addr();
             let iface = EtherIface::new(
@@ -66,8 +60,32 @@ impl UdpIpv4 {
             }
         });
         if address != network.address || gateway != network.gateway {
-            return Err(UdpError::InterfaceConfigured);
+            return Err(InterfaceError::AlreadyConfigured);
         }
+        Ok(network)
+    }
+}
+
+enum InterfaceError {
+    NoDevice,
+    AlreadyConfigured,
+}
+
+/// A UDP socket with an application-owned polling loop.
+pub struct UdpIpv4 {
+    socket: UdpSocket<PolledNetwork>,
+    iface: Arc<dyn Iface<PolledNetwork>>,
+}
+
+impl UdpIpv4 {
+    /// Configures the VirtIO Ethernet interface and binds a UDP port on it.
+    ///
+    /// Subsequent sockets share the interface and must use the same IPv4 configuration.
+    pub fn bind(address: Ipv4Cidr, gateway: Ipv4Address, port: u16) -> Result<Self, UdpError> {
+        let network = NetworkInterface::get(address, gateway).map_err(|error| match error {
+            InterfaceError::NoDevice => UdpError::NoDevice,
+            InterfaceError::AlreadyConfigured => UdpError::InterfaceConfigured,
+        })?;
         let iface = network.iface.clone();
         let endpoint = IpEndpoint::new(address.address().into(), port);
         let bound = iface
