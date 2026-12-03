@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: MPL-2.0
 
-use alloc::{boxed::Box, collections::btree_map::BTreeMap, sync::Arc, vec::Vec};
+use alloc::{
+    boxed::Box,
+    collections::{VecDeque, btree_map::BTreeMap},
+    sync::Arc,
+};
 
 use aster_softirq::BottomHalfDisabled;
 use ostd::sync::SpinLock;
@@ -31,7 +35,7 @@ pub(super) struct TcpBacklog<E: Ext> {
     socket: Box<RawTcpSocket>,
     max_conn: usize,
     pub(super) connecting: BTreeMap<ConnectionKey, TcpConnection<E>>,
-    pub(super) connected: Vec<TcpConnection<E>>,
+    pub(super) connected: VecDeque<TcpConnection<E>>,
 }
 
 /// States needed by [`TcpListenerBg`].
@@ -102,7 +106,7 @@ impl<E: Ext> TcpListener<E> {
                 socket,
                 max_conn,
                 connecting: BTreeMap::new(),
-                connected: Vec::new(),
+                connected: VecDeque::new(),
             };
 
             TcpListenerInner::new(backlog, listener_key)
@@ -116,13 +120,13 @@ impl<E: Ext> TcpListener<E> {
         Ok(listener)
     }
 
-    /// Accepts a TCP connection.
+    /// Accepts the oldest completed connection in the backlog.
     ///
     /// Polling the iface is _not_ required after this method succeeds.
     pub fn accept(&self) -> Option<(TcpConnection<E>, IpEndpoint)> {
         let accepted = {
             let mut backlog = self.0.inner.backlog.lock();
-            backlog.connected.pop()?
+            backlog.connected.pop_front()?
         };
 
         let remote_endpoint = {

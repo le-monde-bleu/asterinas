@@ -16,7 +16,6 @@ use ostd::{power, task::TaskOptions};
 
 #[cfg(feature = "console")]
 pub mod console;
-#[cfg(feature = "files")]
 pub mod files;
 #[cfg(feature = "net")]
 pub mod net;

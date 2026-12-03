@@ -25,6 +25,7 @@ UDP_PAYLOAD = b"asterinas-libos-udp-echo\x00\xff"
 HTTP_ADDRESS = ("127.0.0.1", 18081)
 HTTP_MEMORY_BODY = b"Asterinas LibOS memory response\n"
 HTTP_FILE_BODY = b"Asterinas LibOS archive response\n" * 4096
+HTTP_ABOUT_BODY = b"Asterinas LibOS static files\n"
 TCP_SYMBOLS = (
     "aster_bigtcp::iface::wire::tcp::",
     "aster_bigtcp::iface::poll_iface::pending::PendingTcpConn",
@@ -64,32 +65,72 @@ def wait_for_udp(process, log_path, deadline):
 
 def check_http_timeout(process, log_path, deadline):
     wait_for_ready(process, log_path, deadline, b"LibOS HTTP ready")
+    # Resolve the guest's next hop before opening connections whose order matters.
+    request_http("/index.html", 200, HTTP_MEMORY_BODY, deadline)
     # A complete request queued behind an incomplete one must still be served.
     with socket.create_connection(HTTP_ADDRESS, timeout=12) as slow:
         slow.sendall(b"GET /index.html HTTP/1.1\r\n")
         started = time.monotonic()
-        time.sleep(0.1)
+        time.sleep(0.25)
         with socket.create_connection(HTTP_ADDRESS, timeout=12) as queued:
             queued.sendall(b"GET /index.html HTTP/1.1\r\nHost: localhost\r\n\r\n")
-            if slow.recv(1) or time.monotonic() - started < 4:
-                raise RuntimeError("incomplete HTTP request was not closed by its deadline")
-            with http.client.HTTPResponse(queued) as response:
-                response.begin()
-                if response.status != 200 or response.read() != HTTP_MEMORY_BODY:
-                    raise RuntimeError("HTTP request queued behind a timeout did not finish")
+            time.sleep(0.25)
+            with socket.create_connection(HTTP_ADDRESS, timeout=12) as newer:
+                newer.sendall(b"GET /index.html HTTP/1.1\r\n")
+                if slow.recv(1) or time.monotonic() - started < 4:
+                    raise RuntimeError("incomplete HTTP request was not closed by its deadline")
+                # This must finish before the newer incomplete request gets its own timeout.
+                queued.settimeout(4)
+                with http.client.HTTPResponse(queued) as response:
+                    response.begin()
+                    if response.status != 200 or response.read() != HTTP_MEMORY_BODY:
+                        raise RuntimeError("HTTP request queued behind a timeout did not finish")
 
 
-def check_http(process, log_path, deadline, *, index_body):
-    wait_for_ready(process, log_path, deadline, b"LibOS HTTP ready")
-    for path, status, body in [("/index.html", 200, index_body), ("/missing", 404, b"Not Found\n")]:
-        with socket.create_connection(HTTP_ADDRESS, timeout=5) as client:
-            client.sendall(f"GET {path} HTTP/1.1\r\nHost: localhost\r\n".encode())
+def request_http(path, status, body, deadline, *, fragmented=False):
+    remaining = deadline - time.monotonic()
+    if remaining <= 0:
+        raise TimeoutError("HTTP requests exceeded the smoke deadline")
+    with socket.create_connection(HTTP_ADDRESS, timeout=min(8, remaining)) as client:
+        client.sendall(f"GET {path} HTTP/1.1\r\nHost: localhost\r\n".encode())
+        if fragmented:
             time.sleep(0.05)
-            client.sendall(b"\r\n")
-            with http.client.HTTPResponse(client) as response:
-                response.begin()
-                if response.status != status or response.read() != body:
-                    raise RuntimeError(f"unexpected HTTP response for {path} (status {response.status})")
+        client.sendall(b"\r\n")
+        with http.client.HTTPResponse(client) as response:
+            response.begin()
+            if response.status != status or response.read() != body:
+                raise RuntimeError(f"unexpected HTTP response for {path} (status {response.status})")
+    if time.monotonic() >= deadline:
+        raise TimeoutError("HTTP requests exceeded the smoke deadline")
+
+
+def check_http(process, log_path, deadline, *, index_body, sustained=False):
+    wait_for_ready(process, log_path, deadline, b"LibOS HTTP ready")
+    cases = (
+        ("/index.html", 200, index_body),
+        ("/assets/about.txt", 200, HTTP_ABOUT_BODY),
+        ("/empty.txt", 200, b""),
+        ("/missing", 404, b"Not Found\n"),
+        ("/../index.html", 404, b"Not Found\n"),
+    )
+    for case in cases:
+        request_http(*case, deadline, fragmented=True)
+    if sustained:
+        # Exercise the listener after its three-second accept deadline passes.
+        time.sleep(4)
+        measurements = []
+        for _ in range(8):
+            for case in cases:
+                started = time.monotonic()
+                request_http(*case, deadline)
+                measurements.append((time.monotonic() - started) * 1000)
+        measurements.sort()
+        return {
+            "verified_requests": len(measurements),
+            "mean_ms": sum(measurements) / len(measurements),
+            "p95_ms": measurements[(95 * len(measurements) + 99) // 100 - 1],
+        }
+    return None
 
 
 def run_guest(command, directory, marker, timeout, *, probe=None):
@@ -106,13 +147,18 @@ def run_guest(command, directory, marker, timeout, *, probe=None):
             )
         deadline = time.monotonic() + timeout
         try:
+            probe_result = None
             if probe is not None:
-                probe(process, log_path, deadline)
+                probe_result = probe(process, log_path, deadline)
+            if marker is None:
+                if process.poll() is not None:
+                    raise RuntimeError("persistent guest exited during probe")
+                return log_path.read_bytes(), probe_result
             status = process.wait(timeout=max(0, deadline - time.monotonic()))
             output = log_path.read_bytes()
             if status != 0 or marker not in output:
                 raise RuntimeError(f"missing {marker!r} or unsuccessful exit ({status})")
-            return output
+            return output, probe_result
         except (RuntimeError, OSError, http.client.HTTPException, subprocess.TimeoutExpired) as error:
             output = log_path.read_text(errors="replace").splitlines()
             tail = "\n".join(output[-40:])
@@ -175,6 +221,13 @@ def component_initializations(guest_log):
         if completed:
             stages.setdefault(completed[1], {})
     return stages
+
+
+def http_file_setup_ticks(guest_log):
+    match = re.search(rb"LibOS HTTP file setup ticks (\d+)(?=[\r\n]|$)", guest_log)
+    if match is None:
+        raise RuntimeError("HTTP guest did not report file setup duration")
+    return int(match[1])
 
 
 def record_image(target_dir, package, guest_log=b""):
@@ -263,6 +316,10 @@ def main():
         "--compare-network-polling", action="store_true",
         help="run the same network probes with manual and background polling",
     )
+    parser.add_argument(
+        "--http-workload", action="store_true",
+        help="measure repeated requests against persistent HTTP guests",
+    )
     parser.add_argument("--timeout", type=int, default=1200, help="seconds per build and boot")
     parser.add_argument("--report", type=Path, help="write measurements as JSON after the checks")
     parser.add_argument("--source-commit", help="commit of an exported source tree without Git metadata")
@@ -281,7 +338,7 @@ def main():
     images = {}
     trace = ["--kcmd-args=libos.component_trace"] if args.report is not None else []
 
-    guest_log = run_guest(
+    guest_log, _ = run_guest(
         ["cargo", "osdk", "run", *trace],
         LIBOS / "apps" / "hello",
         b"Hello from Asterinas LibOS!",
@@ -299,7 +356,7 @@ def main():
     modes = (False, True) if args.compare_network_polling else (False,)
     for background, tcp in product(modes, (False, True)):
         features = cargo_features("tcp" if tcp else None, "background-net" if background else None)
-        guest_log = run_guest(
+        guest_log, _ = run_guest(
             ["cargo", "osdk", "run", *features, *trace],
             LIBOS / "apps" / "udp-echo",
             b"LibOS UDP echo finished",
@@ -321,8 +378,8 @@ def main():
                 target_dir, "aster-libos-udp-echo", guest_log
             )
 
-    file_symbols = ("aster_libos::files::BootFiles", "cpio_decoder::")
-    file_body = HTTP_MEMORY_BODY if args.report is not None else HTTP_FILE_BODY
+    file_symbols = ("aster_libos::files::boot::BootFiles", "cpio_decoder::")
+    file_body = HTTP_MEMORY_BODY if args.report is not None or args.http_workload else HTTP_FILE_BODY
     with tempfile.TemporaryDirectory(prefix="asterinas-libos-http-") as temporary:
         fixture = Path(temporary)
         index = fixture / "index.html"
@@ -331,23 +388,38 @@ def main():
         os.utime(index, (0, 0))
         # GNU cpio stores the inode's data under the last of its linked names.
         (fixture / "linked-index.html").hardlink_to(index)
+        (fixture / "assets").mkdir()
+        (fixture / "assets/about.txt").write_bytes(HTTP_ABOUT_BODY)
+        (fixture / "empty.txt").touch()
+        for path in ("assets/about.txt", "empty.txt"):
+            (fixture / path).chmod(0o644)
+            os.utime(fixture / path, (0, 0))
         archive = fixture / "files.cpio"
         with archive.open("wb") as output:
             subprocess.run(
                 ["cpio", "-o", "-H", "newc", "--reproducible", "--owner=0:0"], cwd=fixture,
-                input=b"index.html\nlinked-index.html\n", stdout=output, check=True,
+                input=b"index.html\nlinked-index.html\nassets/about.txt\nempty.txt\n",
+                stdout=output, check=True,
             )
 
         for background, files in product(modes, (False, True)):
-            features = cargo_features("files" if files else None, "background-net" if background else None)
+            features = cargo_features(
+                "files" if files else None,
+                "background-net" if background else None,
+                "persistent" if args.http_workload else None,
+            )
             if files:
                 features.extend(["--initramfs", str(archive)])
-            guest_log = run_guest(
+            guest_log, workload = run_guest(
                 ["cargo", "osdk", "run", *features, *trace],
                 LIBOS / "apps" / "http",
-                b"LibOS HTTP finished",
+                None if args.http_workload else b"LibOS HTTP finished",
                 args.timeout,
-                probe=partial(check_http, index_body=file_body if files else HTTP_MEMORY_BODY),
+                probe=partial(
+                    check_http,
+                    index_body=file_body if files else HTTP_MEMORY_BODY,
+                    sustained=args.http_workload,
+                ),
             )
             size = inspect_elf(
                 target_dir, "http",
@@ -358,17 +430,23 @@ def main():
             profile = "archive" if files else "memory"
             mode = "background" if background else "manual"
             print(f"HTTP response and link checks passed ({profile}, {mode}, {size} ELF bytes)", flush=True)
+            if workload is not None:
+                print(f"Persistent HTTP ({profile}, {mode}): {workload}", flush=True)
             if args.report is not None:
                 suffix = "-background" if background else ""
-                images[f"http-{profile}{suffix}"] = record_image(target_dir, "aster-libos-http", guest_log)
+                image = record_image(target_dir, "aster-libos-http", guest_log)
+                image["http_file_setup_ticks"] = http_file_setup_ticks(guest_log)
+                if workload is not None:
+                    image["http_workload"] = workload
+                images[f"http-{profile}{suffix}"] = image
 
     if args.compare_network_polling:
         for background in modes:
-            features = cargo_features("background-net" if background else None)
+            features = cargo_features("persistent", "background-net" if background else None)
             run_guest(
                 ["cargo", "osdk", "run", *features, *trace],
                 LIBOS / "apps" / "http",
-                b"LibOS HTTP finished",
+                None,
                 args.timeout,
                 probe=check_http_timeout,
             )
@@ -376,7 +454,7 @@ def main():
             print(f"HTTP timeout and queued request checks passed ({mode})", flush=True)
 
     if not args.libos_only:
-        guest_log = run_guest(
+        guest_log, _ = run_guest(
             ["make", "run_kernel", "AUTO_TEST=boot", "CONSOLE=ttyS0", "QEMU_DISPLAY=none"],
             REPO,
             b"Successfully booted.",

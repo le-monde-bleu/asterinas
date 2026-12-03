@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! A LibOS HTTP example with a built-in or archive-backed response body.
+//! A LibOS HTTP example serving embedded or archive-backed static files.
 
 #![no_std]
 #![no_main]
@@ -8,11 +8,12 @@
 
 extern crate alloc;
 
-use alloc::{borrow::Cow, format};
-use core::time::Duration;
+use alloc::format;
+use core::{str, time::Duration};
 
 use aster_libos::{
     AppExitCode, console,
+    files::ReadOnlyFiles,
     net::{
         Ipv4Address, Ipv4Cidr,
         tcp::{TcpIpv4Listener, TcpStream},
@@ -35,10 +36,34 @@ fn main() {
 }
 
 fn app_main() -> AppExitCode {
-    let Some(index) = index_body() else {
+    let setup_started = ostd::arch::read_tsc();
+    #[cfg(feature = "files")]
+    let files = {
+        use aster_libos::files::BootFiles;
+
+        let Ok(files) = BootFiles::open().and_then(|archive| archive.index()) else {
+            let _ = console::write(b"LibOS HTTP could not index boot files\r\n");
+            return AppExitCode::Failure;
+        };
+        files
+    };
+    #[cfg(not(feature = "files"))]
+    let files = aster_libos::files::StaticFiles::new(&[
+        ("index.html", b"Asterinas LibOS memory response\n"),
+        ("assets/about.txt", b"Asterinas LibOS static files\n"),
+        ("empty.txt", b""),
+    ]);
+    let setup_ticks = ostd::arch::read_tsc().wrapping_sub(setup_started);
+    let _ = console::write(format!("LibOS HTTP file setup ticks {setup_ticks}\r\n").as_bytes());
+
+    serve(&files)
+}
+
+fn serve(files: &impl ReadOnlyFiles) -> AppExitCode {
+    if !matches!(files.lookup("index.html"), Ok(Some(_))) {
         let _ = console::write(b"LibOS HTTP could not load index.html\r\n");
         return AppExitCode::Failure;
-    };
+    }
     let Ok(listener) = TcpIpv4Listener::bind(
         Ipv4Cidr::new(ADDRESS, 24),
         GATEWAY,
@@ -52,10 +77,18 @@ fn app_main() -> AppExitCode {
         return AppExitCode::Failure;
     }
 
+    if cfg!(feature = "persistent") {
+        loop {
+            if let Some(stream) = listener.accept_until(now() + IDLE_TIMEOUT) {
+                let _ = respond(&stream, files, now() + CONNECTION_TIMEOUT);
+            }
+        }
+    }
+
     let mut deadline = now() + FIRST_REQUEST_TIMEOUT;
     let mut served = false;
     while let Some(stream) = listener.accept_until(deadline) {
-        if respond(&stream, &index, (now() + CONNECTION_TIMEOUT).min(deadline)).is_some() {
+        if respond(&stream, files, (now() + CONNECTION_TIMEOUT).min(deadline)).is_some() {
             served = true;
             deadline = now() + IDLE_TIMEOUT;
         }
@@ -70,22 +103,7 @@ fn app_main() -> AppExitCode {
     }
 }
 
-fn index_body() -> Option<Cow<'static, [u8]>> {
-    #[cfg(feature = "files")]
-    {
-        use aster_libos::files::BootFiles;
-
-        BootFiles::open()
-            .ok()?
-            .read("index.html")
-            .ok()?
-            .map(Cow::Owned)
-    }
-    #[cfg(not(feature = "files"))]
-    Some(Cow::Borrowed(b"Asterinas LibOS memory response\n"))
-}
-
-fn respond(stream: &TcpStream, index: &[u8], deadline: Duration) -> Option<()> {
+fn respond(stream: &TcpStream, files: &impl ReadOnlyFiles, deadline: Duration) -> Option<()> {
     let mut request = [0; MAX_REQUEST_BYTES];
     let mut received = 0;
     let request_line = loop {
@@ -112,13 +130,21 @@ fn respond(stream: &TcpStream, index: &[u8], deadline: Duration) -> Option<()> {
     let mut words = request_line.split(|byte| *byte == b' ');
     let (status, body): (_, &[u8]) = match (words.next(), words.next(), words.next(), words.next())
     {
-        (Some(b"GET"), Some(b"/" | b"/index.html"), Some(b"HTTP/1.0" | b"HTTP/1.1"), None) => {
-            ("200 OK", index)
-        }
         (Some(b"GET"), Some(path), Some(b"HTTP/1.0" | b"HTTP/1.1"), None)
             if path.starts_with(b"/") =>
         {
-            ("404 Not Found", b"Not Found\n")
+            let path = if path == b"/" {
+                b"index.html"
+            } else {
+                &path[1..]
+            };
+            match str::from_utf8(path)
+                .ok()
+                .and_then(|path| files.lookup(path).ok().flatten())
+            {
+                Some(body) => ("200 OK", body),
+                None => ("404 Not Found", b"Not Found\n"),
+            }
         }
         _ => ("400 Bad Request", b"Bad Request\n"),
     };

@@ -94,10 +94,14 @@ printf 'Asterinas LibOS archive response\n' > "$fixture/index.html"
 cargo osdk run --features files --initramfs "$fixture/files.cpio"
 ```
 
-The two images share the TCP listener and request handler. The optional `files`
-service reads from the boot archive through OSTD, without a mount or process
-context. Both profiles return 404 for unknown paths and exit after a short idle
-period once a response has been served.
+The two images share the TCP listener, request handler, and read-only lookup
+interface. The optional `files` service indexes an archive supplied through
+OSTD at boot, copying each file into memory and sharing one stored body per
+hard-linked inode. Use a dedicated archive containing the regular files you want
+to serve. The memory-backed example also provides `/assets/about.txt` and
+`/empty.txt`. Both profiles return 404 for unknown paths and exit after a
+short idle period once a response has been served. Add the `persistent`
+feature for a server that keeps listening until the guest stops.
 
 ## Run the smoke checks
 
@@ -124,6 +128,13 @@ Pass `--compare-network-polling` to the smoke script to run the same UDP and
 HTTP cases in both modes. This also checks an incomplete HTTP request's
 deadline, a complete request queued behind it, and the linked background
 poller symbols.
+
+Use `--http-workload` to boot the persistent HTTP variants and run the same
+file requests against both backends. The script verifies responses after an
+idle period and measures end-to-end latency for 40 additional requests per
+variant. Combine it with `--compare-network-polling` and `--report` to capture
+the workload and image measurements for both polling modes. HTTP reports
+include guest time-stamp counter ticks for file setup before the listener starts.
 
 To record measurements for the images that pass these checks, use Python 3.11
 or later in the development container:

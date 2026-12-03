@@ -1,15 +1,14 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! Read-only access to regular files in the bootloader-supplied `newc` archive.
+//! Read-only file sources for statically linked applications.
 
-extern crate alloc;
+#[cfg(feature = "files")]
+mod boot;
 
-use alloc::{io::Cursor, vec::Vec};
+#[cfg(feature = "files")]
+pub use boot::{BootFiles, IndexedBootFiles};
 
-use cpio_decoder::{CpioDecoder, CpioEntry, FileMetadata, FileType};
-use lending_iterator::LendingIterator;
-
-/// An error accessing the boot archive or one of its entries.
+/// An error accessing a read-only file source or one of its entries.
 #[derive(Debug)]
 pub enum FileError {
     MissingArchive,
@@ -18,72 +17,42 @@ pub enum FileError {
     InvalidArchive,
 }
 
-/// A read-only view of the trusted boot archive.
-pub struct BootFiles(&'static [u8]);
-
-impl BootFiles {
-    /// Opens the raw, uncompressed `newc` initramfs supplied at boot.
-    pub fn open() -> Result<Self, FileError> {
-        let archive = ostd::boot::boot_info()
-            .initramfs
-            .ok_or(FileError::MissingArchive)?;
-        Ok(Self(archive))
-    }
-
-    /// Reads the first regular file at a canonical relative path.
+/// A source of regular files addressed by canonical relative paths.
+pub trait ReadOnlyFiles {
+    /// Borrows the contents of a file. An absent entry returns `None`.
     ///
-    /// Each lookup scans the archive from the beginning. A missing entry returns `None`.
-    /// Hard-linked entries share the contents of their archive inode.
-    pub fn read(&self, path: &str) -> Result<Option<Vec<u8>>, FileError> {
-        if path.split('/').any(|part| matches!(part, "" | "." | "..")) || path.contains('\0') {
-            return Err(FileError::InvalidPath);
-        }
+    /// Paths must have nonempty components other than `.` and `..` and may
+    /// not contain null bytes. A noncanonical path returns
+    /// [`FileError::InvalidPath`]. An existing nonregular record returns
+    /// [`FileError::NotRegularFile`].
+    fn lookup(&self, path: &str) -> Result<Option<&[u8]>, FileError>;
+}
 
-        let mut archive = CpioDecoder::new(Cursor::new(self.0));
-        while let Some(entry) = archive.next() {
-            let mut entry = entry.map_err(|_| FileError::InvalidArchive)?;
-            if entry.name().strip_prefix("./").unwrap_or(entry.name()) != path {
-                continue;
-            }
-            if entry.metadata().file_type() != FileType::File {
-                return Err(FileError::NotRegularFile);
-            }
-            if entry.metadata().nlink() > 1 {
-                let key = inode_key(entry.metadata());
-                return self.read_hard_link(key).map(Some);
-            }
-            return read_entry(&mut entry).map(Some);
-        }
-        Ok(None)
-    }
+/// A file source backed by a table of embedded path and content pairs.
+pub struct StaticFiles<'a> {
+    entries: &'a [(&'a str, &'a [u8])],
+}
 
-    fn read_hard_link(&self, key: (u32, u32, u32)) -> Result<Vec<u8>, FileError> {
-        let mut bytes = Vec::new();
-        let mut archive = CpioDecoder::new(Cursor::new(self.0));
-        while let Some(entry) = archive.next() {
-            let mut entry = entry.map_err(|_| FileError::InvalidArchive)?;
-            let metadata = entry.metadata();
-            if metadata.file_type() == FileType::File
-                && metadata.nlink() > 1
-                && metadata.size() != 0
-                && inode_key(metadata) == key
-            {
-                // A later data-bearing entry replaces data of the same archive inode.
-                bytes = read_entry(&mut entry)?;
-            }
-        }
-        Ok(bytes)
+impl<'a> StaticFiles<'a> {
+    /// Creates a source from canonical paths, using the first occurrence of a path.
+    pub const fn new(entries: &'a [(&'a str, &'a [u8])]) -> Self {
+        Self { entries }
     }
 }
 
-fn inode_key(metadata: &FileMetadata) -> (u32, u32, u32) {
-    (metadata.dev_maj(), metadata.dev_min(), metadata.ino())
+impl ReadOnlyFiles for StaticFiles<'_> {
+    fn lookup(&self, path: &str) -> Result<Option<&[u8]>, FileError> {
+        validate_path(path)?;
+        Ok(self
+            .entries
+            .iter()
+            .find_map(|(name, bytes)| (*name == path).then_some(*bytes)))
+    }
 }
 
-fn read_entry(entry: &mut CpioEntry<'_, Cursor<&[u8]>>) -> Result<Vec<u8>, FileError> {
-    let mut bytes = Vec::new();
-    entry
-        .read_all(&mut bytes)
-        .map_err(|_| FileError::InvalidArchive)?;
-    Ok(bytes)
+fn validate_path(path: &str) -> Result<(), FileError> {
+    if path.split('/').any(|part| matches!(part, "" | "." | "..")) || path.contains('\0') {
+        return Err(FileError::InvalidPath);
+    }
+    Ok(())
 }
