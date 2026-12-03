@@ -9,6 +9,7 @@ import http.client
 import json
 import os
 from pathlib import Path
+import re
 import signal
 import socket
 import subprocess
@@ -89,8 +90,10 @@ def run_guest(command, directory, marker, timeout, *, probe=None):
             if probe is not None:
                 probe(process, log_path, deadline)
             status = process.wait(timeout=max(0, deadline - time.monotonic()))
-            if status != 0 or marker not in log_path.read_bytes():
+            output = log_path.read_bytes()
+            if status != 0 or marker not in output:
                 raise RuntimeError(f"missing {marker!r} or unsuccessful exit ({status})")
+            return output
         except (RuntimeError, OSError, http.client.HTTPException, subprocess.TimeoutExpired) as error:
             output = log_path.read_text(errors="replace").splitlines()
             tail = "\n".join(output[-40:])
@@ -117,11 +120,40 @@ def inspect_elf(target_dir, app, required, excluded):
     return elf.stat().st_size
 
 
-def command_output(*command, directory=REPO):
-    return subprocess.check_output(command, cwd=directory, text=True).strip()
+def command_output(*command, directory=REPO, env=None):
+    return subprocess.check_output(command, cwd=directory, env=env, text=True).strip()
 
 
-def record_image(target_dir, package):
+def dependency_inventory(tree, registered_components):
+    packages = set()
+    component_paths = {}
+    parents = []
+    for line in tree.splitlines():
+        depth, description = line.split("|", 1)
+        depth = int(depth)
+        description = description.removesuffix(" (*)").replace(f"{REPO}/", "")
+        packages.add(description)
+        name = description.split(maxsplit=1)[0]
+        parents[depth:] = [name]
+        if name in registered_components:
+            component_paths.setdefault(name, parents.copy())
+    return sorted(packages), component_paths
+
+
+def component_initializations(guest_log):
+    stages = {}
+    for line in guest_log.decode(errors="replace").splitlines():
+        event = re.search(r"LibOS component (\w+) ([\w-]+) (ok|error)$", line)
+        if event:
+            stage, component, outcome = event.groups()
+            stages.setdefault(stage, {})[component] = outcome
+        completed = re.search(r"LibOS component stage (\w+) complete$", line)
+        if completed:
+            stages.setdefault(completed[1], {})
+    return stages
+
+
+def record_image(target_dir, package, guest_log=b""):
     # Only report mode needs Python 3.11's TOML reader.
     import tomllib
 
@@ -135,8 +167,8 @@ def record_image(target_dir, package):
     # OSDK builds in a generated workspace with its own resolved dependencies.
     build_dir = bundle_dir.with_name(f"{package}-run-base")
     tree_command = [
-        "cargo", "tree", "--locked", "--target", target, "--prefix", "none",
-        "-e", "normal",
+        "cargo", "tree", "--locked", "--target", target, "--prefix", "depth", "--format", "|{p}",
+        "-e", "normal,no-proc-macro",
     ]
     if build["features"]:
         tree_command.extend(["--features", ",".join(build["features"])])
@@ -144,10 +176,23 @@ def record_image(target_dir, package):
         tree_command.append("--no-default-features")
     for override in build["override_configs"]:
         tree_command.extend(["--config", override])
-    packages = {
-        line.removesuffix(" (*)").replace(f"{REPO}/", "")
-        for line in command_output(*tree_command, directory=build_dir).splitlines()
-    }
+    tree_env = dict(os.environ, RUSTFLAGS=bundle["kernel_rustflags"])
+    tree_env.pop("RUSTUP_TOOLCHAIN", None)
+    with (REPO / "Components.toml").open("rb") as source:
+        registered_components = {item["name"] for item in tomllib.load(source)["components"].values()}
+    packages, component_paths = dependency_inventory(
+        command_output(*tree_command, directory=build_dir, env=tree_env), registered_components
+    )
+    initializations = component_initializations(guest_log)
+    if guest_log and package.startswith("aster-libos-"):
+        if set(initializations) != {"Bootstrap", "Kthread"}:
+            raise RuntimeError(f"{package}: missing component initialization trace")
+        if not any(callbacks.get("aster-uart") == "ok" for callbacks in initializations.values()):
+            raise RuntimeError(f"{package}: UART initialization was not observed")
+        if "aster-virtio" in component_paths and not any(
+            callbacks.get("aster-virtio") == "ok" for callbacks in initializations.values()
+        ):
+            raise RuntimeError(f"{package}: VirtIO initialization was not observed")
     with (build_dir / "Cargo.lock").open("rb") as lockfile:
         lock_digest = hashlib.file_digest(lockfile, "sha256").hexdigest()
 
@@ -171,6 +216,7 @@ def record_image(target_dir, package):
         "package": package,
         "target": target,
         "build": build,
+        "kernel_rustflags": bundle["kernel_rustflags"],
         "boot_method": boot["method"],
         "kernel_arguments": boot["kcmdline"],
         "grub": config["run"]["grub"],
@@ -179,7 +225,9 @@ def record_image(target_dir, package):
         "elf_section_bytes": sections,
         "iso_bytes": iso.stat().st_size,
         "initramfs": initramfs,
-        "target_packages": sorted(packages),
+        "target_packages": packages,
+        "selected_component_paths": component_paths,
+        "observed_component_initializations": initializations,
         "build_lockfile_sha256": lock_digest,
     }
 
@@ -203,9 +251,10 @@ def main():
     )
     target_dir = Path(json.loads(metadata)["target_directory"])
     images = {}
+    trace = ["--kcmd-args=libos.component_trace"] if args.report is not None else []
 
-    run_guest(
-        ["cargo", "osdk", "run"],
+    guest_log = run_guest(
+        ["cargo", "osdk", "run", *trace],
         LIBOS / "apps" / "hello",
         b"Hello from Asterinas LibOS!",
         args.timeout,
@@ -215,14 +264,14 @@ def main():
     )
     print("Console boot and link checks passed", flush=True)
     if args.report is not None:
-        images["console"] = record_image(target_dir, "aster-libos-hello")
+        images["console"] = record_image(target_dir, "aster-libos-hello", guest_log)
 
     required = ("aster_virtio::device::network::", "aster_bigtcp::")
     excluded = ("aster_core::", "aster_virtio::device::block::", "aster_virtio::device::filesystem::")
     for tcp in (False, True):
         features = ["--features", "tcp"] if tcp else []
-        run_guest(
-            ["cargo", "osdk", "run", *features],
+        guest_log = run_guest(
+            ["cargo", "osdk", "run", *features, *trace],
             LIBOS / "apps" / "udp-echo",
             b"LibOS UDP echo finished",
             args.timeout,
@@ -238,7 +287,7 @@ def main():
         print(f"UDP echo and link checks passed ({profile}, {size} ELF bytes)", flush=True)
         if args.report is not None:
             images["udp-tcp-enabled" if tcp else "udp-only"] = record_image(
-                target_dir, "aster-libos-udp-echo"
+                target_dir, "aster-libos-udp-echo", guest_log
             )
 
     file_symbols = ("aster_libos::files::BootFiles", "cpio_decoder::")
@@ -260,8 +309,8 @@ def main():
 
         for files in (False, True):
             features = ["--features", "files", "--initramfs", str(archive)] if files else []
-            run_guest(
-                ["cargo", "osdk", "run", *features],
+            guest_log = run_guest(
+                ["cargo", "osdk", "run", *features, *trace],
                 LIBOS / "apps" / "http",
                 b"LibOS HTTP finished",
                 args.timeout,
@@ -275,10 +324,10 @@ def main():
             profile = "archive" if files else "memory"
             print(f"HTTP response and link checks passed ({profile}, {size} ELF bytes)", flush=True)
             if args.report is not None:
-                images[f"http-{profile}"] = record_image(target_dir, "aster-libos-http")
+                images[f"http-{profile}"] = record_image(target_dir, "aster-libos-http", guest_log)
 
     if not args.libos_only:
-        run_guest(
+        guest_log = run_guest(
             ["make", "run_kernel", "AUTO_TEST=boot", "CONSOLE=ttyS0", "QEMU_DISPLAY=none"],
             REPO,
             b"Successfully booted.",
@@ -286,7 +335,7 @@ def main():
         )
         print("Linux ABI boot check passed", flush=True)
         if args.report is not None:
-            images["linux-abi"] = record_image(target_dir, "asterinas")
+            images["linux-abi"] = record_image(target_dir, "asterinas", guest_log)
 
     if args.report is not None:
         commit = args.source_commit or command_output("git", "rev-parse", "HEAD")

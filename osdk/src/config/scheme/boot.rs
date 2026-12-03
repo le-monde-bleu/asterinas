@@ -12,6 +12,8 @@ pub struct BootScheme {
     /// Kernel argument tokens that must be present before the init argument separator.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub required_kcmd_args: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub component_kcmd_args: Vec<ComponentKernelArgument>,
     /// Command line arguments for the guest init process
     #[serde(default)]
     pub init_args: Vec<String>,
@@ -19,6 +21,12 @@ pub struct BootScheme {
     pub initramfs: Option<PathBuf>,
     /// The infrastructures used to boot the guest
     pub method: Option<BootMethod>,
+}
+
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+pub struct ComponentKernelArgument {
+    pub argument: String,
+    pub components: Vec<String>,
 }
 
 #[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize, ValueEnum)]
@@ -39,6 +47,8 @@ pub struct Boot {
     pub kcmdline: Vec<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     required_kcmd_args: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(crate) component_kcmd_args: Vec<ComponentKernelArgument>,
     pub initramfs: Option<PathBuf>,
     pub method: BootMethod,
 }
@@ -53,6 +63,9 @@ impl BootScheme {
         let mut required = from.required_kcmd_args.clone();
         required.append(&mut self.required_kcmd_args);
         self.required_kcmd_args = required;
+        let mut component_kcmd_args = from.component_kcmd_args.clone();
+        component_kcmd_args.append(&mut self.component_kcmd_args);
+        self.component_kcmd_args = component_kcmd_args;
         self.init_args = {
             let mut init_args = from.init_args.clone();
             init_args.extend(self.init_args.clone());
@@ -73,6 +86,7 @@ impl BootScheme {
         Boot {
             kcmdline,
             required_kcmd_args: self.required_kcmd_args,
+            component_kcmd_args: self.component_kcmd_args,
             initramfs: self.initramfs,
             method: self.method.unwrap_or(BootMethod::VmmDirect),
         }
@@ -86,7 +100,14 @@ impl Boot {
 
     /// Checks required tokens and the syntax allowed by the selected boot method.
     pub(crate) fn validate_kernel_command_line(&self) -> Result<(), String> {
-        if self.required_kcmd_args.is_empty() {
+        self.validate_kernel_command_line_with(&[])
+    }
+
+    pub(crate) fn validate_kernel_command_line_with(
+        &self,
+        inferred: &[(&str, String)],
+    ) -> Result<(), String> {
+        if self.required_kcmd_args.is_empty() && inferred.is_empty() {
             return Ok(());
         }
 
@@ -113,6 +134,14 @@ impl Boot {
             .find(|required| !kernel_arguments.contains(&required.as_str()))
         {
             return Err(format!("Missing required kernel argument `{required}`"));
+        }
+        if let Some((required, origin)) = inferred
+            .iter()
+            .find(|(required, _)| !kernel_arguments.contains(required))
+        {
+            return Err(format!(
+                "Missing required kernel argument `{required}` ({origin})"
+            ));
         }
         Ok(())
     }

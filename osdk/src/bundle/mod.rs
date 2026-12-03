@@ -62,6 +62,8 @@ pub struct BundleManifest {
     pub config: Config,
     pub action: ActionChoice,
     pub last_modified: SystemTime,
+    #[serde(default)]
+    pub kernel_rustflags: String,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -98,8 +100,17 @@ pub(crate) fn classify_qemu_exit_status(exit_status: ExitStatus) -> QemuExit {
 }
 
 impl Bundle {
+    pub(crate) fn kernel_rustflags(&self) -> &str {
+        &self.manifest.kernel_rustflags
+    }
+
     /// This function creates a new `Bundle` without adding any files.
-    pub fn new(path: impl AsRef<Path>, config: &Config, action: ActionChoice) -> Self {
+    pub fn new(
+        path: impl AsRef<Path>,
+        config: &Config,
+        action: ActionChoice,
+        kernel_rustflags: String,
+    ) -> Self {
         std::fs::create_dir_all(path.as_ref()).unwrap();
         let config_initramfs = match action {
             ActionChoice::Run => config.run.boot.initramfs.as_ref(),
@@ -122,6 +133,7 @@ impl Bundle {
                 config: config.clone(),
                 action,
                 last_modified: SystemTime::now(),
+                kernel_rustflags,
             },
             path: path.as_ref().to_path_buf(),
         };

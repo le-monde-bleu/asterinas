@@ -142,7 +142,20 @@ Here are some additional notes for the fields:
     The list defaults to empty. The requirements from a parent boot scheme
     and its action-specific boot scheme accumulate.
 
-    With GRUB, a nonempty requirement list limits the complete command line
+    Use `[[run.boot.component_kcmd_args]]` to require an argument only when
+    all listed components are normal dependencies of the generated workspace
+    for the selected target and Cargo features:
+
+    ```toml
+    [[run.boot.component_kcmd_args]]
+    argument = "earlycon"
+    components = ["aster-uart", "aster-cmdline"]
+    ```
+
+    The equivalent lists under `boot` and `test.boot` are supported too.
+    The parent and action-specific lists accumulate.
+
+    With GRUB, any active requirement limits the complete command line
     to literal words separated by spaces or tabs. OSDK rejects quoting,
     escapes, and other GRUB script syntax in that configuration.
 

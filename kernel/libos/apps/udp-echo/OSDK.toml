@@ -16,4 +16,7 @@ args = """
 
 [run.boot]
 kcmd_args = ["earlycon"]
-required_kcmd_args = ["earlycon"]
+
+[[run.boot.component_kcmd_args]]
+argument = "earlycon"
+components = ["aster-uart", "aster-cmdline"]

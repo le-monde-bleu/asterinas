@@ -69,9 +69,11 @@ By default, the UDP echo image compiles without TCP. To link the same
 application with TCP enabled, run `cargo osdk run --features tcp` from the
 UDP example directory.
 
-The UDP example's OSDK configuration declares `earlycon` in
-`run.boot.required_kcmd_args`. OSDK checks for that kernel argument before
-building the image. The x86 VirtIO network configuration links the early
+The x86 examples use `run.boot.component_kcmd_args` to require `earlycon`
+when both the UART and command-line components are selected. OSDK checks
+the requirement before building the image and includes their dependency
+paths in the missing-argument diagnostic.
+The x86 VirtIO network configuration links the early
 command-line parser, which uses `earlycon` to initialize the UART used by
 the console service.
 
@@ -121,8 +123,10 @@ NETDEV=none MEM=1G MAKEFLAGS="CARGO_OSDK=$PWD/osdk/target/debug/cargo-osdk" \
 
 The report records the source revision, toolchain, kernel and QEMU options,
 target dependency closure and lockfile digest from the OSDK-generated build
-workspace, ELF section sizes, and bootable ISO size. In report
-mode both HTTP profiles serve the same bytes. The archive is generated with
+workspace, ELF section sizes, and bootable ISO size. The report records
+selected component paths and observed guest initialization outcomes in
+separate fields. Both HTTP profiles serve the same bytes in this mode.
+The archive is generated with
 fixed metadata and its size and digest are recorded separately from the ISO.
 For an exported tree without `.git`, pass `--source-commit` with the verified
 source revision. The build images include debug information by default, so use

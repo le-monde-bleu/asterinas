@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: MPL-2.0
 
 mod bin;
+mod component_args;
 mod grub;
 mod qcow2;
 
 use std::{
-    ffi::OsString,
     path::{Path, PathBuf},
-    process,
+    process::{self, Command},
     time::SystemTime,
 };
 
@@ -25,7 +25,7 @@ use crate::{
     cli::BuildArgs,
     config::{
         Config,
-        scheme::{ActionChoice, BootMethod, BootProtocol},
+        scheme::{ActionChoice, BootMethod, BootProtocol, Build},
     },
     error::Errno,
     error_msg,
@@ -141,21 +141,24 @@ pub fn do_cached_build(
         error_msg!("{error}");
         process::exit(Errno::ParseMetadata as _);
     }
+    let rustflags = kernel_rustflags(config.target_arch, build, rustflags);
+    if !boot.component_kcmd_args.is_empty()
+        && let Err(error) = component_args::validate(boot, build, config.target_arch, &rustflags)
+    {
+        error_msg!("{error}");
+        process::exit(Errno::ParseMetadata as _);
+    }
 
-    let mut rustflags = rustflags.to_vec();
-    rustflags.push(&build.rustflags);
     let aster_elf = build_kernel_elf(
         config.target_arch,
-        &build.profile,
-        &build.features[..],
-        build.no_default_features,
-        &build.override_configs[..],
+        build,
         &cargo_target_directory,
         &rustflags,
     );
 
     // Check the existing bundle's reusability
     if let Some(existing_bundle) = get_reusable_existing_bundle(&bundle_path, config, action)
+        && existing_bundle.kernel_rustflags() == rustflags
         && aster_elf.modified_time() < &existing_bundle.last_modified_time()
     {
         info!("Reusing existing bundle: aster_elf is unchanged");
@@ -167,7 +170,7 @@ pub fn do_cached_build(
     if bundle_path.as_ref().exists() {
         std::fs::remove_dir_all(&bundle_path).unwrap();
     }
-    let mut bundle = Bundle::new(&bundle_path, config, action);
+    let mut bundle = Bundle::new(&bundle_path, config, action, rustflags);
 
     let boot_elf = make_stripped_boot_elf(&osdk_output_directory, &aster_elf, build.strip_elf);
 
@@ -210,19 +213,11 @@ pub fn do_cached_build(
     bundle
 }
 
-fn build_kernel_elf(
-    arch: Arch,
-    profile: &str,
-    features: &[String],
-    no_default_features: bool,
-    override_configs: &[String],
-    cargo_target_directory: impl AsRef<Path>,
-    rustflags: &[&str],
-) -> AsterBin {
-    let target_os_string = OsString::from(&arch.triple());
+fn kernel_rustflags(arch: Arch, build: &Build, rustflags: &[&str]) -> String {
     let rustc_linker_script_arg = format!("-C link-arg=-T{}.ld", arch);
 
     let mut rustflags = Vec::from(rustflags);
+    rustflags.push(&build.rustflags);
     // Asterinas does not support PIC yet.
     rustflags.extend([
         &rustc_linker_script_arg,
@@ -249,7 +244,26 @@ fn build_kernel_elf(
         // Enable the Zicbom extension for RISC-V to support cache block operations.
         rustflags.push("-C target-feature=+zicbom");
     }
+    rustflags.join(" ")
+}
 
+fn apply_cargo_selection(command: &mut Command, build: &Build, arch: Arch) {
+    command.arg("--target").arg(arch.triple());
+    command.arg("--features").arg(build.features.join(" "));
+    if build.no_default_features {
+        command.arg("--no-default-features");
+    }
+    for override_config in &build.override_configs {
+        command.arg("--config").arg(override_config);
+    }
+}
+
+fn build_kernel_elf(
+    arch: Arch,
+    build: &Build,
+    cargo_target_directory: impl AsRef<Path>,
+    rustflags: &str,
+) -> AsterBin {
     let mut command = cargo();
     command.env_remove("RUSTUP_TOOLCHAIN");
     command.env(
@@ -270,27 +284,20 @@ fn build_kernel_elf(
         ),
     );
 
-    command.env("RUSTFLAGS", rustflags.join(" "));
+    command.env("RUSTFLAGS", rustflags);
     command.arg("build");
-    command.arg("--features").arg(features.join(" "));
-    if no_default_features {
-        command.arg("--no-default-features");
-    }
-    command.arg("--target").arg(&target_os_string);
+    apply_cargo_selection(&mut command, build, arch);
     command
         .arg("--target-dir")
         .arg(cargo_target_directory.as_ref());
     command.args(COMMON_CARGO_ARGS);
-    command.arg("--profile=".to_string() + profile);
-    for override_config in override_configs {
-        command.arg("--config").arg(override_config);
-    }
+    command.arg("--profile=".to_string() + &build.profile);
 
     const CFLAGS: &str = "CFLAGS_x86_64-unknown-none";
     let mut env_cflags = std::env::var(CFLAGS).unwrap_or_default();
     env_cflags += " -fPIC";
 
-    if features.iter().any(|f| f == "coverage") {
+    if build.features.iter().any(|f| f == "coverage") {
         // This is a workaround for minicov <https://github.com/Amanieu/minicov/issues/29>,
         // makes coverage work on x86_64-unknown-none.
         env_cflags += " -D__linux__";
@@ -309,8 +316,8 @@ fn build_kernel_elf(
 
     let aster_bin_path = cargo_target_directory
         .as_ref()
-        .join(&target_os_string)
-        .join(profile_name_adapter(profile))
+        .join(arch.triple())
+        .join(profile_name_adapter(&build.profile))
         .join(get_current_crates().remove(0).name);
 
     AsterBin::new(

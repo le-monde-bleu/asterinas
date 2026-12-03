@@ -150,9 +150,16 @@ pub fn init_all(
     stage: InitStage,
     components: Vec<ComponentInfo>,
 ) -> Result<(), ComponentSystemInitError> {
-    let components_info = parse_input(components);
-    match_and_call(stage, components_info)?;
-    Ok(())
+    init_all_observed(stage, components, |_, _| {})
+}
+
+/// Initializes a stage and reports each completed callback by component name.
+pub fn init_all_observed(
+    stage: InitStage,
+    components: Vec<ComponentInfo>,
+    observer: impl FnMut(&str, &Result<(), ComponentInitError>),
+) -> Result<(), ComponentSystemInitError> {
+    match_and_call(stage, parse_input(components), observer)
 }
 
 fn parse_input(components: Vec<ComponentInfo>) -> BTreeMap<String, ComponentInfo> {
@@ -168,6 +175,7 @@ fn parse_input(components: Vec<ComponentInfo>) -> BTreeMap<String, ComponentInfo
 fn match_and_call(
     stage: InitStage,
     mut components: BTreeMap<String, ComponentInfo>,
+    mut observer: impl FnMut(&str, &Result<(), ComponentInitError>),
 ) -> Result<(), ComponentSystemInitError> {
     let mut infos = Vec::new();
     for registry in inventory::iter::<ComponentRegistry> {
@@ -214,7 +222,9 @@ fn match_and_call(
 
     for info in infos {
         info!("Component initializing: {:?}", info);
-        if let Err(res) = (info.function.unwrap())() {
+        let result = (info.function.unwrap())();
+        observer(&info.name, &result);
+        if let Err(res) = result {
             error!("Component initialize error: {:?}", res);
         } else {
             info!("Component initialize complete");
