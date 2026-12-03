@@ -32,6 +32,9 @@ members = [
     "kernel/comps/simpledrm",
     "kernel/comps/uart",
     "kernel/core",
+    "kernel/libos",
+    "kernel/libos/apps/hello",
+    "kernel/libos/apps/udp-echo",
     "kernel/core/comps/block",
     "kernel/core/comps/cmdline",
     "kernel/core/comps/console",
@@ -87,6 +90,7 @@ default-members = [
     "kernel/comps/simpledrm",
     "kernel/comps/uart",
     "kernel/core",
+    "kernel/libos",
     "kernel/core/comps/block",
     "kernel/core/comps/cmdline",
     "kernel/core/comps/console",
@@ -187,7 +191,8 @@ aster-pci = { path = "kernel/core/comps/pci" }
 aster-softirq = { path = "kernel/core/comps/softirq" }
 aster-systree = { path = "kernel/core/comps/systree" }
 aster-time = { path = "kernel/core/comps/time" }
-aster-virtio = { path = "kernel/core/comps/virtio" }
+aster-virtio = { path = "kernel/core/comps/virtio", default-features = false }
+aster-libos = { path = "kernel/libos" }
 
 # Crates under kernel/libs
 aster-bigtcp = { path = "kernel/libs/aster-bigtcp" }

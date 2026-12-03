@@ -283,6 +283,37 @@ dependencies = [
 ]
 
 [[package]]
+name = "aster-libos"
+version = "0.1.0"
+dependencies = [
+ "aster-bigtcp",
+ "aster-console",
+ "aster-network",
+ "aster-softirq",
+ "aster-uart",
+ "aster-virtio",
+ "component",
+ "ostd",
+ "spin",
+]
+
+[[package]]
+name = "aster-libos-hello"
+version = "0.1.0"
+dependencies = [
+ "aster-libos",
+ "ostd",
+]
+
+[[package]]
+name = "aster-libos-udp-echo"
+version = "0.1.0"
+dependencies = [
+ "aster-libos",
+ "ostd",
+]
+
+[[package]]
 name = "aster-logger"
 version = "0.1.0"
 dependencies = [

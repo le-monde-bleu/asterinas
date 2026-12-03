@@ -4,12 +4,18 @@ use int_to_c_enum::TryFromInt;
 
 use crate::{queue, transport::VirtioTransportError};
 
+#[cfg(feature = "full")]
 pub mod block;
+#[cfg(feature = "full")]
 pub mod console;
+#[cfg(feature = "full")]
 pub mod entropy;
+#[cfg(feature = "full")]
 pub mod filesystem;
+#[cfg(feature = "full")]
 pub mod input;
 pub mod network;
+#[cfg(feature = "full")]
 pub mod socket;
 
 #[repr(u8)]

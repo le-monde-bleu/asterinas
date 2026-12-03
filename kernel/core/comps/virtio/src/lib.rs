@@ -12,15 +12,18 @@ extern crate ostd_pod;
 use alloc::boxed::Box;
 use core::hint::spin_loop;
 
+#[cfg(feature = "full")]
 use aster_block::MajorIdOwner;
 use bitflags::bitflags;
 use component::{ComponentInitError, init_component};
+use device::{VirtioDeviceType, network::device::NetworkDevice};
+#[cfg(feature = "full")]
 use device::{
-    VirtioDeviceType, block::device::BlockDevice, console::device::ConsoleDevice,
-    entropy::device::EntropyDevice, filesystem::device::FileSystemDevice,
-    input::device::InputDevice, network::device::NetworkDevice, socket::device::SocketDevice,
+    block::device::BlockDevice, console::device::ConsoleDevice, entropy::device::EntropyDevice,
+    filesystem::device::FileSystemDevice, input::device::InputDevice, socket::device::SocketDevice,
 };
 use ostd::{error, warn};
+#[cfg(feature = "full")]
 use spin::Once;
 use transport::{DeviceStatus, mmio::VIRTIO_MMIO_DRIVER};
 
@@ -35,25 +38,33 @@ macro_rules! __log_prefix {
 
 pub mod device;
 mod dma_buf;
+#[cfg(feature = "full")]
 mod id_alloc;
 mod queue;
 mod transport;
 
+#[cfg(feature = "full")]
 static VIRTIO_BLOCK_MAJOR_ID: Once<MajorIdOwner> = Once::new();
 
 #[init_component]
 fn virtio_component_init() -> Result<(), ComponentInitError> {
+    #[cfg(feature = "full")]
     VIRTIO_BLOCK_MAJOR_ID.call_once(|| aster_block::allocate_major().unwrap());
 
     // Find all devices and register them to the corresponding crate
     transport::init();
 
+    #[cfg(feature = "full")]
     device::entropy::init();
     device::network::init();
+    #[cfg(feature = "full")]
     device::socket::init();
 
     while let Some(mut transport) = pop_device_transport() {
         let device_type = transport.device_type();
+        if !cfg!(feature = "full") && device_type != VirtioDeviceType::Network {
+            continue;
+        }
 
         // Follow VirtIO 1.3, 3.1.1 "Driver Requirements: Device Initialization".
         // Reference: <https://docs.oasis-open.org/virtio/virtio/v1.3/virtio-v1.3.html#x1-1230001>
@@ -101,12 +112,18 @@ fn virtio_component_init() -> Result<(), ComponentInitError> {
         let device_transport = DeviceTransport::new(transport);
 
         let res = match device_type {
+            #[cfg(feature = "full")]
             VirtioDeviceType::Block => BlockDevice::init(device_transport),
+            #[cfg(feature = "full")]
             VirtioDeviceType::Console => ConsoleDevice::init(device_transport),
+            #[cfg(feature = "full")]
             VirtioDeviceType::Entropy => EntropyDevice::init(device_transport),
+            #[cfg(feature = "full")]
             VirtioDeviceType::Input => InputDevice::init(device_transport),
             VirtioDeviceType::Network => NetworkDevice::init(device_transport),
+            #[cfg(feature = "full")]
             VirtioDeviceType::Socket => SocketDevice::init(device_transport),
+            #[cfg(feature = "full")]
             VirtioDeviceType::FileSystem => FileSystemDevice::init(device_transport),
             _ => {
                 warn!("Found unimplemented device: {:?}", device_type);
@@ -139,10 +156,15 @@ fn negotiate_features(transport: &mut Box<dyn VirtioTransport>) {
     let device_specified_features = features & mask;
     let device_support_features = match transport.device_type() {
         VirtioDeviceType::Network => NetworkDevice::negotiate_features(device_specified_features),
+        #[cfg(feature = "full")]
         VirtioDeviceType::Block => BlockDevice::negotiate_features(device_specified_features),
+        #[cfg(feature = "full")]
         VirtioDeviceType::Input => InputDevice::negotiate_features(device_specified_features),
+        #[cfg(feature = "full")]
         VirtioDeviceType::Console => ConsoleDevice::negotiate_features(device_specified_features),
+        #[cfg(feature = "full")]
         VirtioDeviceType::Socket => SocketDevice::negotiate_features(device_specified_features),
+        #[cfg(feature = "full")]
         VirtioDeviceType::FileSystem => {
             FileSystemDevice::negotiate_features(device_specified_features)
         }

@@ -7,11 +7,11 @@ edition.workspace = true
 
 [dependencies]
 aster-bigtcp.workspace = true
-aster-block.workspace = true
-aster-console.workspace = true
+aster-block = { workspace = true, optional = true }
+aster-console = { workspace = true, optional = true }
 aster-device.workspace = true
-aster-fuse.workspace = true
-aster-input.workspace = true
+aster-fuse = { workspace = true, optional = true }
+aster-input = { workspace = true, optional = true }
 aster-network.workspace = true
 aster-pci.workspace = true
 aster-rights.workspace = true
@@ -19,15 +19,15 @@ aster-softirq.workspace = true
 aster-util.workspace = true
 bitflags.workspace = true
 component.workspace = true
-device-id.workspace = true
+device-id = { workspace = true, optional = true }
 dma-pool.workspace = true
-id-alloc.workspace = true
+id-alloc = { workspace = true, optional = true }
 int-to-c-enum.workspace = true
-io-util.workspace = true
+io-util = { workspace = true, optional = true }
 ostd.workspace = true
 ostd-pod.workspace = true
 short-vis-path.workspace = true
-smallvec.workspace = true
+smallvec = { workspace = true, optional = true }
 spin.workspace = true
 typeflags-util.workspace = true
 zerocopy.workspace = true
@@ -43,7 +43,18 @@ fdt-util.workspace = true
 fdt-util.workspace = true
 
 [features]
-all = ["cvm_guest"]
+default = ["full"]
+all = ["full", "cvm_guest"]
+full = [
+    "dep:aster-block",
+    "dep:aster-console",
+    "dep:aster-fuse",
+    "dep:aster-input",
+    "dep:device-id",
+    "dep:id-alloc",
+    "dep:io-util",
+    "dep:smallvec",
+]
 cvm_guest = ["dep:tdx-guest", "ostd/cvm_guest"]
 
 [lints]
