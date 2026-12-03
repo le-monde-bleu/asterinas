@@ -6,6 +6,7 @@ import argparse
 from functools import partial
 import hashlib
 import http.client
+from itertools import product
 import json
 import os
 from pathlib import Path
@@ -30,6 +31,7 @@ TCP_SYMBOLS = (
     "aster_bigtcp::socket::bound::tcp_conn::",
     "smoltcp::socket::tcp::",
 )
+BACKGROUND_SYMBOLS = ("aster_libos::net::background::",)
 
 
 def wait_for_ready(process, log_path, deadline, marker):
@@ -58,6 +60,23 @@ def wait_for_udp(process, log_path, deadline):
                 raise RuntimeError(f"unexpected UDP echo {reply!r}")
             return
     raise TimeoutError("guest did not echo the UDP payload")
+
+
+def check_http_timeout(process, log_path, deadline):
+    wait_for_ready(process, log_path, deadline, b"LibOS HTTP ready")
+    # A complete request queued behind an incomplete one must still be served.
+    with socket.create_connection(HTTP_ADDRESS, timeout=12) as slow:
+        slow.sendall(b"GET /index.html HTTP/1.1\r\n")
+        started = time.monotonic()
+        time.sleep(0.1)
+        with socket.create_connection(HTTP_ADDRESS, timeout=12) as queued:
+            queued.sendall(b"GET /index.html HTTP/1.1\r\nHost: localhost\r\n\r\n")
+            if slow.recv(1) or time.monotonic() - started < 4:
+                raise RuntimeError("incomplete HTTP request was not closed by its deadline")
+            with http.client.HTTPResponse(queued) as response:
+                response.begin()
+                if response.status != 200 or response.read() != HTTP_MEMORY_BODY:
+                    raise RuntimeError("HTTP request queued behind a timeout did not finish")
 
 
 def check_http(process, log_path, deadline, *, index_body):
@@ -118,6 +137,11 @@ def inspect_elf(target_dir, app, required, excluded):
     if missing or present:
         raise RuntimeError(f"{name}: missing symbols {missing}, unexpected symbols {present}")
     return elf.stat().st_size
+
+
+def cargo_features(*names):
+    selected = [name for name in names if name]
+    return ["--features", ",".join(selected)] if selected else []
 
 
 def command_output(*command, directory=REPO, env=None):
@@ -235,6 +259,10 @@ def record_image(target_dir, package, guest_log=b""):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--libos-only", action="store_true", help="skip the Linux ABI boot")
+    parser.add_argument(
+        "--compare-network-polling", action="store_true",
+        help="run the same network probes with manual and background polling",
+    )
     parser.add_argument("--timeout", type=int, default=1200, help="seconds per build and boot")
     parser.add_argument("--report", type=Path, help="write measurements as JSON after the checks")
     parser.add_argument("--source-commit", help="commit of an exported source tree without Git metadata")
@@ -268,8 +296,9 @@ def main():
 
     required = ("aster_virtio::device::network::", "aster_bigtcp::")
     excluded = ("aster_core::", "aster_virtio::device::block::", "aster_virtio::device::filesystem::")
-    for tcp in (False, True):
-        features = ["--features", "tcp"] if tcp else []
+    modes = (False, True) if args.compare_network_polling else (False,)
+    for background, tcp in product(modes, (False, True)):
+        features = cargo_features("tcp" if tcp else None, "background-net" if background else None)
         guest_log = run_guest(
             ["cargo", "osdk", "run", *features, *trace],
             LIBOS / "apps" / "udp-echo",
@@ -280,13 +309,15 @@ def main():
         size = inspect_elf(
             target_dir,
             "udp-echo",
-            required + (TCP_SYMBOLS if tcp else ()),
-            excluded + (() if tcp else TCP_SYMBOLS),
+            required + (TCP_SYMBOLS if tcp else ()) + (BACKGROUND_SYMBOLS if background else ()),
+            excluded + (() if tcp else TCP_SYMBOLS) + (() if background else BACKGROUND_SYMBOLS),
         )
         profile = "TCP enabled" if tcp else "UDP-only"
+        suffix = "-background" if background else ""
+        profile += ", background polling" if background else ", manual polling"
         print(f"UDP echo and link checks passed ({profile}, {size} ELF bytes)", flush=True)
         if args.report is not None:
-            images["udp-tcp-enabled" if tcp else "udp-only"] = record_image(
+            images[("udp-tcp-enabled" if tcp else "udp-only") + suffix] = record_image(
                 target_dir, "aster-libos-udp-echo", guest_log
             )
 
@@ -307,8 +338,10 @@ def main():
                 input=b"index.html\nlinked-index.html\n", stdout=output, check=True,
             )
 
-        for files in (False, True):
-            features = ["--features", "files", "--initramfs", str(archive)] if files else []
+        for background, files in product(modes, (False, True)):
+            features = cargo_features("files" if files else None, "background-net" if background else None)
+            if files:
+                features.extend(["--initramfs", str(archive)])
             guest_log = run_guest(
                 ["cargo", "osdk", "run", *features, *trace],
                 LIBOS / "apps" / "http",
@@ -318,13 +351,29 @@ def main():
             )
             size = inspect_elf(
                 target_dir, "http",
-                required + TCP_SYMBOLS + (file_symbols if files else ()),
-                excluded + (() if files else file_symbols),
+                required + TCP_SYMBOLS + (file_symbols if files else ())
+                + (BACKGROUND_SYMBOLS if background else ()),
+                excluded + (() if files else file_symbols) + (() if background else BACKGROUND_SYMBOLS),
             )
             profile = "archive" if files else "memory"
-            print(f"HTTP response and link checks passed ({profile}, {size} ELF bytes)", flush=True)
+            mode = "background" if background else "manual"
+            print(f"HTTP response and link checks passed ({profile}, {mode}, {size} ELF bytes)", flush=True)
             if args.report is not None:
-                images[f"http-{profile}"] = record_image(target_dir, "aster-libos-http", guest_log)
+                suffix = "-background" if background else ""
+                images[f"http-{profile}{suffix}"] = record_image(target_dir, "aster-libos-http", guest_log)
+
+    if args.compare_network_polling:
+        for background in modes:
+            features = cargo_features("background-net" if background else None)
+            run_guest(
+                ["cargo", "osdk", "run", *features, *trace],
+                LIBOS / "apps" / "http",
+                b"LibOS HTTP finished",
+                args.timeout,
+                probe=check_http_timeout,
+            )
+            mode = "background" if background else "manual"
+            print(f"HTTP timeout and queued request checks passed ({mode})", flush=True)
 
     if not args.libos_only:
         guest_log = run_guest(

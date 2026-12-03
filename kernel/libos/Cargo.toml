@@ -17,6 +17,7 @@ ostd.workspace = true
 spin = { workspace = true, optional = true }
 
 [features]
+background-net = ["net"]
 console = ["dep:aster-console", "dep:aster-uart"]
 files = ["dep:cpio-decoder", "dep:lending-iterator"]
 net = ["dep:aster-bigtcp", "dep:aster-network", "dep:aster-softirq", "dep:aster-virtio", "dep:spin"]

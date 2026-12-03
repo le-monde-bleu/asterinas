@@ -18,7 +18,7 @@ use aster_libos::{
         tcp::{TcpIpv4Listener, TcpStream},
     },
 };
-use ostd::{task, timer::Jiffies};
+use ostd::timer::Jiffies;
 
 const ADDRESS: Ipv4Address = Ipv4Address::new(10, 0, 2, 15);
 const GATEWAY: Ipv4Address = Ipv4Address::new(10, 0, 2, 2);
@@ -54,15 +54,11 @@ fn app_main() -> AppExitCode {
 
     let mut deadline = now() + FIRST_REQUEST_TIMEOUT;
     let mut served = false;
-    while now() < deadline {
-        listener.poll();
-        if let Some(stream) = listener.accept()
-            && respond(&stream, &index, (now() + CONNECTION_TIMEOUT).min(deadline)).is_some()
-        {
+    while let Some(stream) = listener.accept_until(deadline) {
+        if respond(&stream, &index, (now() + CONNECTION_TIMEOUT).min(deadline)).is_some() {
             served = true;
             deadline = now() + IDLE_TIMEOUT;
         }
-        task::halt_cpu();
     }
 
     if served {
@@ -93,26 +89,23 @@ fn respond(stream: &TcpStream, index: &[u8], deadline: Duration) -> Option<()> {
     let mut request = [0; MAX_REQUEST_BYTES];
     let mut received = 0;
     let request_line = loop {
-        if now() >= deadline || received == request.len() {
+        if received == request.len() {
             return None;
         }
-        match stream.recv(&mut request[received..]).ok()? {
-            Some(0) => return None,
-            Some(count) => {
-                received += count;
-                if let Some(end) = request[..received]
-                    .windows(4)
-                    .position(|w| w == b"\r\n\r\n")
-                {
-                    let header = &request[..end];
-                    let line_end = header.windows(2).position(|w| w == b"\r\n");
-                    break &header[..line_end.unwrap_or(end)];
-                }
-            }
-            None => {
-                stream.poll();
-                task::halt_cpu();
-            }
+        let count = stream
+            .recv_until(&mut request[received..], deadline)
+            .ok()??;
+        if count == 0 {
+            return None;
+        }
+        received += count;
+        if let Some(end) = request[..received]
+            .windows(4)
+            .position(|w| w == b"\r\n\r\n")
+        {
+            let header = &request[..end];
+            let line_end = header.windows(2).position(|w| w == b"\r\n");
+            break &header[..line_end.unwrap_or(end)];
         }
     };
 
@@ -135,15 +128,8 @@ fn respond(stream: &TcpStream, index: &[u8], deadline: Duration) -> Option<()> {
     );
     for mut bytes in [header.as_bytes(), body] {
         while !bytes.is_empty() {
-            if now() >= deadline {
-                return None;
-            }
-            if let Some(written) = stream.send(bytes).ok()? {
-                bytes = &bytes[written..];
-            } else {
-                stream.poll();
-                task::halt_cpu();
-            }
+            let written = stream.send_until(bytes, deadline).ok()??;
+            bytes = &bytes[written..];
         }
     }
     Some(())

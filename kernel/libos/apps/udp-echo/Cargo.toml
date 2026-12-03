@@ -8,6 +8,7 @@ aster-libos = { workspace = true, features = ["console", "net"] }
 ostd.workspace = true
 
 [features]
+background-net = ["aster-libos/background-net"]
 tcp = ["aster-libos/tcp"]
 
 [lints]

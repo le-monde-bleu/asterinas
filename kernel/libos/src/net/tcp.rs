@@ -2,7 +2,7 @@
 
 //! TCP listeners and streams driven by the LibOS network polling loop.
 
-use core::convert::Infallible;
+use core::{convert::Infallible, time::Duration};
 
 use aster_bigtcp::{
     errors::tcp::{IoError, RecvError, SendError},
@@ -10,7 +10,10 @@ use aster_bigtcp::{
     socket::{RawTcpOption, ReceiveBehavior, TcpConnection, TcpListener},
 };
 
-use super::{InterfaceError, IpEndpoint, Ipv4Address, Ipv4Cidr, NetworkInterface, PolledNetwork};
+use super::{
+    InterfaceError, IpEndpoint, Ipv4Address, Ipv4Cidr, NetworkInterface, PolledNetwork,
+    SocketActivity, notify_background, poll_interface, wait_for_io,
+};
 
 /// An error configuring a TCP listener or operating on a connected stream.
 #[derive(Debug)]
@@ -28,6 +31,7 @@ pub enum TcpError {
 pub struct TcpIpv4Listener {
     socket: TcpListener<PolledNetwork>,
     network: &'static NetworkInterface,
+    activity: SocketActivity,
 }
 
 impl TcpIpv4Listener {
@@ -58,14 +62,21 @@ impl TcpIpv4Listener {
             keep_alive: None,
             is_nagle_enabled: false,
         };
-        let socket = TcpListener::new_listen(bound, backlog, &options, ())
+        let activity: SocketActivity = Default::default();
+        let socket = TcpListener::new_listen(bound, backlog, &options, activity.clone())
             .map_err(|_| TcpError::BindFailed)?;
-        Ok(Self { socket, network })
+        Ok(Self {
+            socket,
+            network,
+            activity,
+        })
     }
 
     /// Processes packets for this listener and for streams accepted from it.
+    ///
+    /// With background polling enabled, this requests a poll and yields the caller.
     pub fn poll(&self) {
-        self.network.iface.poll();
+        poll_interface(&self.network.iface);
     }
 
     /// Returns an established connection if one is waiting.
@@ -73,28 +84,43 @@ impl TcpIpv4Listener {
     /// The connection remains usable after the listener is dropped.
     pub fn accept(&self) -> Option<TcpStream> {
         let (socket, _) = self.socket.accept()?;
-        Some(TcpStream { socket })
+        let activity: SocketActivity = Default::default();
+        socket.init_observer(activity.clone());
+        Some(TcpStream { socket, activity })
+    }
+
+    /// Waits for an established connection until an absolute time from guest boot.
+    /// Call from a task context that may block. A timeout returns `None`.
+    pub fn accept_until(&self, deadline: Duration) -> Option<TcpStream> {
+        wait_for_io(&self.network.iface, &self.activity, deadline, || {
+            self.accept()
+        })
     }
 }
 
 impl Drop for TcpIpv4Listener {
     fn drop(&mut self) {
         self.socket.close();
+        notify_background(&self.network.iface);
     }
 }
 
 /// A nonblocking connection serviced by the shared IPv4 polling loop.
 ///
-/// Poll the shared interface to progress I/O. Dropping the stream queues a close.
-/// Keep polling through another handle to let that close finish.
+/// Dropping the stream queues a close. In manual mode, keep polling through
+/// another handle to let that close finish. In background mode, the polling
+/// task handles the close.
 pub struct TcpStream {
     socket: TcpConnection<PolledNetwork>,
+    activity: SocketActivity,
 }
 
 impl TcpStream {
     /// Processes packets on the shared interface, including after the listener is dropped.
+    ///
+    /// With background polling enabled, this requests a poll and yields the caller.
     pub fn poll(&self) {
-        self.socket.iface().poll();
+        poll_interface(self.socket.iface());
     }
 
     /// Receives bytes, returning `None` when the stream would block.
@@ -131,17 +157,43 @@ impl TcpStream {
             bytes = remaining;
             Ok::<_, (Infallible, usize)>(len)
         }) {
-            Ok((len, _)) => Ok(Some(len.get())),
+            Ok((len, _)) => {
+                notify_background(self.socket.iface());
+                Ok(Some(len.get()))
+            }
             Err(IoError::NoProgress) => Ok(None),
             Err(IoError::Socket(SendError::ConnReset)) => Err(TcpError::ConnectionReset),
             Err(IoError::Socket(SendError::InvalidState)) => Err(TcpError::SendClosed),
             Err(IoError::Copy(error)) => match error {},
         }
     }
+
+    /// Receives until an absolute time from guest boot, returning `None` on timeout.
+    /// Call from a task context that may block.
+    pub fn recv_until(
+        &self,
+        buffer: &mut [u8],
+        deadline: Duration,
+    ) -> Result<Option<usize>, TcpError> {
+        wait_for_io(self.socket.iface(), &self.activity, deadline, || {
+            self.recv(buffer).transpose()
+        })
+        .transpose()
+    }
+
+    /// Queues bytes until an absolute time from guest boot, returning `None` on timeout.
+    /// Call from a task context that may block.
+    pub fn send_until(&self, bytes: &[u8], deadline: Duration) -> Result<Option<usize>, TcpError> {
+        wait_for_io(self.socket.iface(), &self.activity, deadline, || {
+            self.send(bytes).transpose()
+        })
+        .transpose()
+    }
 }
 
 impl Drop for TcpStream {
     fn drop(&mut self) {
         self.socket.close();
+        notify_background(self.socket.iface());
     }
 }

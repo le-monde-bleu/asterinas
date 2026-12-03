@@ -12,7 +12,8 @@ image.
 | Feature | Application API | Requirements |
 | --- | --- | --- |
 | `console` | `console::write` | UART, with `earlycon` in the VirtIO examples |
-| `net` | `net::UdpIpv4` | VirtIO network device and an application polling loop |
+| `net` | `net::UdpIpv4` | VirtIO network with caller-driven polling by default |
+| `background-net` | The same UDP and TCP APIs | Enables `net` and starts a polling task |
 | `tcp` | `net::tcp::TcpIpv4Listener` | Enables `net` and uses the same polling loop |
 | `files` | `files::BootFiles` | Trusted, uncompressed `newc` initramfs |
 
@@ -112,6 +113,17 @@ body from both response profiles. It checks that the two UDP builds differ in
 their TCP symbols and that archive symbols appear in the file-backed HTTP
 build. It also runs the Linux ABI boot test with its initramfs. Use
 `--libos-only` to run just the LibOS checks.
+
+The UDP and HTTP examples use the same socket operations with absolute
+deadlines in both polling modes. Their default mode polls from the caller.
+Build either example with `--features background-net` to poll from a LibOS
+task. Device interrupts and timer deadlines wake that task. A blocked caller
+sleeps until network progress or its deadline.
+
+Pass `--compare-network-polling` to the smoke script to run the same UDP and
+HTTP cases in both modes. This also checks an incomplete HTTP request's
+deadline, a complete request queued behind it, and the linked background
+poller symbols.
 
 To record measurements for the images that pass these checks, use Python 3.11
 or later in the development container:

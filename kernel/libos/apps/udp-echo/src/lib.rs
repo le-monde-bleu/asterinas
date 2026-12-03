@@ -12,7 +12,7 @@ use aster_libos::{
     AppExitCode, console,
     net::{Ipv4Address, Ipv4Cidr, UdpIpv4},
 };
-use ostd::{task, timer::Jiffies};
+use ostd::timer::Jiffies;
 
 const ADDRESS: Ipv4Address = Ipv4Address::new(10, 0, 2, 15);
 const GATEWAY: Ipv4Address = Ipv4Address::new(10, 0, 2, 2);
@@ -36,17 +36,19 @@ fn app_main() -> AppExitCode {
     let mut echoed = false;
     let mut buffer = [0; 1472];
     while Jiffies::elapsed().as_duration() < deadline {
-        socket.poll();
-        if let Ok(Some((len, peer))) = socket.recv_from(&mut buffer) {
-            if socket.send_to(&buffer[..len], peer).is_err() {
-                return AppExitCode::Failure;
-            }
-            socket.poll();
-            echoed = true;
-            // Leave the socket open briefly so the peer can retry after ARP resolution.
-            deadline = Jiffies::elapsed().as_duration() + Duration::from_secs(2);
+        let (len, peer) = match socket.recv_from_until(&mut buffer, deadline) {
+            Ok(Some(packet)) => packet,
+            Ok(None) => break,
+            Err(_) => continue,
+        };
+        if socket.send_to(&buffer[..len], peer).is_err() {
+            return AppExitCode::Failure;
         }
-        task::halt_cpu();
+        #[cfg(not(feature = "background-net"))]
+        socket.poll();
+        echoed = true;
+        // Leave the socket open briefly so the peer can retry after ARP resolution.
+        deadline = Jiffies::elapsed().as_duration() + Duration::from_secs(2);
     }
 
     if echoed {

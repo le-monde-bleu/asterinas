@@ -23,7 +23,15 @@ pub trait Iface<E>: internal::IfaceInternal<E> + Send + Sync {
     fn ethernet_addr(&self) -> Option<EthernetAddress>;
 
     /// Transmits or receives packets queued in the iface, and updates socket status accordingly.
-    fn poll(&self);
+    fn poll(&self) {
+        self.poll_with_rx_budget(usize::MAX);
+    }
+
+    /// Polls the interface with an upper bound on received packets.
+    ///
+    /// Returns whether the receive budget was exhausted. The caller should
+    /// schedule another poll when it returns `true`.
+    fn poll_with_rx_budget(&self, budget: usize) -> bool;
 
     /// Returns the maximum transmission unit.
     fn mtu(&self) -> usize;

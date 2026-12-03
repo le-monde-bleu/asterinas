@@ -80,8 +80,8 @@ impl<D: WithDevice + 'static, E: Ext> Iface<E> for EtherIface<D, E> {
         Some(self.ether_addr)
     }
 
-    fn poll(&self) {
-        self.common.poll(&self.driver, self);
+    fn poll_with_rx_budget(&self, budget: usize) -> bool {
+        self.common.poll(&self.driver, self, budget)
     }
 
     fn mtu(&self) -> usize {

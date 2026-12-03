@@ -65,14 +65,19 @@ impl<'a, E: Ext> PollContext<'a, E> {
 }
 
 impl<E: Ext> PollContext<'_, E> {
-    pub(super) fn poll_ingress(&mut self, device: &mut dyn AnyNetworkDevice, phy: &dyn PollPhy) {
-        loop {
+    pub(super) fn poll_ingress(
+        &mut self,
+        device: &mut dyn AnyNetworkDevice,
+        phy: &dyn PollPhy,
+        budget: usize,
+    ) -> bool {
+        for _ in 0..budget {
             let rx_packet = match device.receive() {
                 Ok(packet) => packet,
-                Err(NetError::NotReady) => break,
+                Err(NetError::NotReady) => return false,
                 Err(err) => {
                     ostd::error!("failed to receive a network packet: {:?}", err);
-                    break;
+                    return false;
                 }
             };
 
@@ -98,6 +103,7 @@ impl<E: Ext> PollContext<'_, E> {
                 ostd::error!("failed to send a network packet: {:?}", err);
             }
         }
+        true
     }
 
     fn parse_and_process_ip(
