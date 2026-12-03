@@ -5,16 +5,26 @@ services it selects through Cargo features. It boots through `#[ostd::main]`.
 The runtime initializes the selected components, runs the application in an
 OSTD task, and powers off when the application returns its exit code.
 
-The examples target single-vCPU x86_64 QEMU guests. Both boot without a
-filesystem image.
+The examples target single-vCPU x86_64 QEMU guests. The file-backed HTTP
+profile takes a boot archive. The other profiles need only the application
+image.
+
+| Feature | Application API | Requirements |
+| --- | --- | --- |
+| `console` | `console::write` | UART, with `earlycon` in the VirtIO examples |
+| `net` | `net::UdpIpv4` | VirtIO network device and an application polling loop |
+| `tcp` | `net::tcp::TcpIpv4Listener` | Enables `net` and uses the same polling loop |
+| `files` | `files::BootFiles` | Trusted, uncompressed `newc` initramfs |
 
 ## Run the examples
 
-Use the Asterinas development container. Install the repository's OSDK from
-the repository root if needed.
+Use the Asterinas development container. Build OSDK from the repository root
+in local development mode so the application and generated entry point share
+the same OSTD.
 
 ```sh
-cargo install --path osdk --locked
+OSDK_LOCAL_DEV=1 cargo build --locked --manifest-path osdk/Cargo.toml --bin cargo-osdk
+export PATH="$PWD/osdk/target/debug:$PATH"
 (cd kernel/libos/apps/hello && cargo osdk run)
 ```
 
@@ -88,10 +98,11 @@ period once a response has been served.
 
 ## Run the smoke checks
 
-From the repository root in the development container, run:
+From the repository root in the development container, run with the OSDK
+binary built above:
 
 ```sh
-python3 kernel/libos/smoke_test.py
+MAKEFLAGS="CARGO_OSDK=$PWD/osdk/target/debug/cargo-osdk" python3 kernel/libos/smoke_test.py
 ```
 
 The script checks boot and exit status, UDP replies, and the HTTP status and
@@ -99,6 +110,22 @@ body from both response profiles. It checks that the two UDP builds differ in
 their TCP symbols and that archive symbols appear in the file-backed HTTP
 build. It also runs the Linux ABI boot test with its initramfs. Use
 `--libos-only` to run just the LibOS checks.
+
+To record measurements for the images that pass these checks, use Python 3.11
+or later in the development container:
+
+```sh
+NETDEV=none MEM=1G MAKEFLAGS="CARGO_OSDK=$PWD/osdk/target/debug/cargo-osdk" \
+    python3 kernel/libos/smoke_test.py --report /tmp/libos-report.json
+```
+
+The report records the source revision, toolchain, kernel and QEMU options,
+target dependency closure, ELF section sizes, and bootable ISO size. In report
+mode both HTTP profiles serve the same bytes. The archive is generated with
+fixed metadata and its size and digest are recorded separately from the ISO.
+For an exported tree without `.git`, pass `--source-commit` with the verified
+source revision. The build images include debug information by default, so use
+the section sizes for code and data comparisons.
 
 ## Inspect the selected components
 

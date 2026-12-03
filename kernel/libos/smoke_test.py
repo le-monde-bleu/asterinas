@@ -4,6 +4,7 @@
 
 import argparse
 from functools import partial
+import hashlib
 import http.client
 import json
 import os
@@ -116,13 +117,77 @@ def inspect_elf(target_dir, app, required, excluded):
     return elf.stat().st_size
 
 
+def command_output(*command):
+    return subprocess.check_output(command, cwd=REPO, text=True).strip()
+
+
+def record_image(target_dir, package):
+    # Only report mode needs Python 3.11's TOML reader.
+    import tomllib
+
+    bundle_dir = target_dir / "osdk" / package
+    with (bundle_dir / "bundle.toml").open("rb") as source:
+        bundle = tomllib.load(source)
+    config = bundle["config"]
+    build = config["build"]
+    boot = config["run"]["boot"]
+    target = f"{config['target_arch']}-unknown-none"
+    tree_command = [
+        "cargo", "tree", "--locked", "--target", target, "--prefix", "none",
+        "-e", "normal", "-p", package,
+    ]
+    if build["features"]:
+        tree_command.extend(["--features", ",".join(build["features"])])
+    if build["no_default_features"]:
+        tree_command.append("--no-default-features")
+    packages = {
+        line.removesuffix(" (*)").replace(f"{REPO}/", "")
+        for line in command_output(*tree_command).splitlines()
+    }
+
+    elf = bundle_dir / bundle["aster_bin"]["path"]
+    iso = bundle_dir / bundle["vm_image"]["path"]
+    sections = {}
+    for line in command_output("size", "-A", "-d", str(elf)).splitlines():
+        fields = line.split()
+        if len(fields) == 3 and fields[1].isdecimal() and fields[2].isdecimal():
+            sections[fields[0]] = int(fields[1])
+
+    initramfs = None
+    if archive := bundle.get("initramfs"):
+        with (bundle_dir / archive["path"]).open("rb") as image:
+            initramfs = {
+                "bytes": archive["size"],
+                "sha256": hashlib.file_digest(image, "sha256").hexdigest(),
+            }
+
+    return {
+        "package": package,
+        "target": target,
+        "build": build,
+        "boot_method": boot["method"],
+        "kernel_arguments": boot["kcmdline"],
+        "grub": config["run"]["grub"],
+        "qemu": config["run"]["qemu"],
+        "elf_bytes": elf.stat().st_size,
+        "elf_section_bytes": sections,
+        "iso_bytes": iso.stat().st_size,
+        "initramfs": initramfs,
+        "target_packages": sorted(packages),
+    }
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--libos-only", action="store_true", help="skip the Linux ABI boot")
     parser.add_argument("--timeout", type=int, default=1200, help="seconds per build and boot")
+    parser.add_argument("--report", type=Path, help="write measurements as JSON after the checks")
+    parser.add_argument("--source-commit", help="commit of an exported source tree without Git metadata")
     args = parser.parse_args()
     if args.timeout <= 0:
         parser.error("--timeout must be positive")
+    if args.source_commit and args.report is None:
+        parser.error("--source-commit requires --report")
 
     metadata = subprocess.check_output(
         ["cargo", "metadata", "--no-deps", "--format-version", "1", "--locked"],
@@ -130,6 +195,7 @@ def main():
         text=True,
     )
     target_dir = Path(json.loads(metadata)["target_directory"])
+    images = {}
 
     run_guest(
         ["cargo", "osdk", "run"],
@@ -141,6 +207,8 @@ def main():
         target_dir, "hello", ["aster_uart::"], ["aster_core::", "aster_network::", "aster_virtio::"]
     )
     print("Console boot and link checks passed", flush=True)
+    if args.report is not None:
+        images["console"] = record_image(target_dir, "aster-libos-hello")
 
     required = ("aster_virtio::device::network::", "aster_bigtcp::")
     excluded = ("aster_core::", "aster_virtio::device::block::", "aster_virtio::device::filesystem::")
@@ -161,15 +229,23 @@ def main():
         )
         profile = "TCP enabled" if tcp else "UDP-only"
         print(f"UDP echo and link checks passed ({profile}, {size} ELF bytes)", flush=True)
+        if args.report is not None:
+            images["udp-tcp-enabled" if tcp else "udp-only"] = record_image(
+                target_dir, "aster-libos-udp-echo"
+            )
 
     file_symbols = ("aster_libos::files::BootFiles", "cpio_decoder::")
+    file_body = HTTP_MEMORY_BODY if args.report is not None else HTTP_FILE_BODY
     with tempfile.TemporaryDirectory(prefix="asterinas-libos-http-") as temporary:
         fixture = Path(temporary)
-        (fixture / "index.html").write_bytes(HTTP_FILE_BODY)
+        index = fixture / "index.html"
+        index.write_bytes(file_body)
+        index.chmod(0o644)
+        os.utime(index, (0, 0))
         archive = fixture / "files.cpio"
         with archive.open("wb") as output:
             subprocess.run(
-                ["cpio", "-o", "-H", "newc"], cwd=fixture,
+                ["cpio", "-o", "-H", "newc", "--reproducible", "--owner=0:0"], cwd=fixture,
                 input=b"index.html\n", stdout=output, check=True,
             )
 
@@ -180,7 +256,7 @@ def main():
                 LIBOS / "apps" / "http",
                 b"LibOS HTTP finished",
                 args.timeout,
-                probe=partial(check_http, index_body=HTTP_FILE_BODY if files else HTTP_MEMORY_BODY),
+                probe=partial(check_http, index_body=file_body if files else HTTP_MEMORY_BODY),
             )
             size = inspect_elf(
                 target_dir, "http",
@@ -189,6 +265,8 @@ def main():
             )
             profile = "archive" if files else "memory"
             print(f"HTTP response and link checks passed ({profile}, {size} ELF bytes)", flush=True)
+            if args.report is not None:
+                images[f"http-{profile}"] = record_image(target_dir, "aster-libos-http")
 
     if not args.libos_only:
         run_guest(
@@ -198,6 +276,23 @@ def main():
             args.timeout,
         )
         print("Linux ABI boot check passed", flush=True)
+        if args.report is not None:
+            images["linux-abi"] = record_image(target_dir, "asterinas")
+
+    if args.report is not None:
+        commit = args.source_commit or command_output("git", "rev-parse", "HEAD")
+        dirty = None if args.source_commit else bool(command_output("git", "status", "--porcelain"))
+        report = {
+            "source_commit": commit,
+            "source_dirty": dirty,
+            "rustc": command_output("rustc", "--version", "--verbose"),
+            "osdk": command_output("cargo", "osdk", "--version"),
+            "qemu": command_output("qemu-system-x86_64", "--version"),
+            "http_body_bytes": len(HTTP_MEMORY_BODY),
+            "http_body_sha256": hashlib.sha256(HTTP_MEMORY_BODY).hexdigest(),
+            "images": images,
+        }
+        args.report.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
 
 
 if __name__ == "__main__":
