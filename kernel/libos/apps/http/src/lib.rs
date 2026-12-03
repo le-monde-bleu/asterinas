@@ -57,13 +57,7 @@ fn app_main() -> AppExitCode {
     while now() < deadline {
         listener.poll();
         if let Some(stream) = listener.accept()
-            && respond(
-                &listener,
-                &stream,
-                &index,
-                (now() + CONNECTION_TIMEOUT).min(deadline),
-            )
-            .is_some()
+            && respond(&stream, &index, (now() + CONNECTION_TIMEOUT).min(deadline)).is_some()
         {
             served = true;
             deadline = now() + IDLE_TIMEOUT;
@@ -95,12 +89,7 @@ fn index_body() -> Option<Cow<'static, [u8]>> {
     Some(Cow::Borrowed(b"Asterinas LibOS memory response\n"))
 }
 
-fn respond(
-    listener: &TcpIpv4Listener,
-    stream: &TcpStream,
-    index: &[u8],
-    deadline: Duration,
-) -> Option<()> {
+fn respond(stream: &TcpStream, index: &[u8], deadline: Duration) -> Option<()> {
     let mut request = [0; MAX_REQUEST_BYTES];
     let mut received = 0;
     let request_line = loop {
@@ -121,7 +110,7 @@ fn respond(
                 }
             }
             None => {
-                listener.poll();
+                stream.poll();
                 task::halt_cpu();
             }
         }
@@ -152,7 +141,7 @@ fn respond(
             if let Some(written) = stream.send(bytes).ok()? {
                 bytes = &bytes[written..];
             } else {
-                listener.poll();
+                stream.poll();
                 task::halt_cpu();
             }
         }

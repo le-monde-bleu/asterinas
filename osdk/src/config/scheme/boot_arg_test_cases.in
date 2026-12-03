@@ -1,0 +1,12 @@
+// SPDX-License-Identifier: MPL-2.0
+
+[
+    ("loglevel=info earlycon", true),
+    ("\"earlycon\"", true),
+    ("'earlycon'", false),
+    ("earlycon=ttyS0", false),
+    ("message=\"enable earlycon\"", false),
+    ("-- earlycon", false),
+    ("\"--\" earlycon", false),
+    ("", false),
+]

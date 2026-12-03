@@ -17,6 +17,7 @@ use super::{InterfaceError, IpEndpoint, Ipv4Address, Ipv4Cidr, NetworkInterface,
 pub enum TcpError {
     NoDevice,
     InterfaceConfigured,
+    InvalidBacklog,
     BindFailed,
     ConnectionReset,
     ReceiveClosed,
@@ -33,16 +34,21 @@ impl TcpIpv4Listener {
     /// Configures the VirtIO interface and listens on the given port.
     ///
     /// TCP and UDP sockets on this interface must use the same IPv4 configuration.
+    /// The backlog must be nonzero. The interface stays configured if binding the port fails.
     pub fn bind(
         address: Ipv4Cidr,
         gateway: Ipv4Address,
         port: u16,
         backlog: usize,
     ) -> Result<Self, TcpError> {
-        let network = NetworkInterface::get(address, gateway).map_err(|error| match error {
-            InterfaceError::NoDevice => TcpError::NoDevice,
-            InterfaceError::AlreadyConfigured => TcpError::InterfaceConfigured,
-        })?;
+        if backlog == 0 {
+            return Err(TcpError::InvalidBacklog);
+        }
+        let network =
+            NetworkInterface::configure(address, gateway).map_err(|error| match error {
+                InterfaceError::NoDevice => TcpError::NoDevice,
+                InterfaceError::AlreadyConfigured => TcpError::InterfaceConfigured,
+            })?;
         let endpoint = IpEndpoint::new(address.address().into(), port);
         let bound = network
             .iface
@@ -63,6 +69,8 @@ impl TcpIpv4Listener {
     }
 
     /// Returns an established connection if one is waiting.
+    ///
+    /// The connection remains usable after the listener is dropped.
     pub fn accept(&self) -> Option<TcpStream> {
         let (socket, _) = self.socket.accept()?;
         Some(TcpStream { socket })
@@ -76,11 +84,19 @@ impl Drop for TcpIpv4Listener {
 }
 
 /// A nonblocking connection serviced by the shared IPv4 polling loop.
+///
+/// Poll the shared interface to progress I/O. Dropping the stream queues a close.
+/// Keep polling through another handle to let that close finish.
 pub struct TcpStream {
     socket: TcpConnection<PolledNetwork>,
 }
 
 impl TcpStream {
+    /// Processes packets on the shared interface, including after the listener is dropped.
+    pub fn poll(&self) {
+        self.socket.iface().poll();
+    }
+
     /// Receives bytes, returning `None` when the stream would block.
     /// For a nonempty buffer, `Some(0)` indicates end of stream.
     pub fn recv(&self, mut buffer: &mut [u8]) -> Result<Option<usize>, TcpError> {

@@ -120,7 +120,8 @@ NETDEV=none MEM=1G MAKEFLAGS="CARGO_OSDK=$PWD/osdk/target/debug/cargo-osdk" \
 ```
 
 The report records the source revision, toolchain, kernel and QEMU options,
-target dependency closure, ELF section sizes, and bootable ISO size. In report
+target dependency closure and lockfile digest from the OSDK-generated build
+workspace, ELF section sizes, and bootable ISO size. In report
 mode both HTTP profiles serve the same bytes. The archive is generated with
 fixed metadata and its size and digest are recorded separately from the ISO.
 For an exported tree without `.git`, pass `--source-commit` with the verified

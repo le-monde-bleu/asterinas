@@ -292,7 +292,9 @@ impl Bundle {
                 } else {
                     info!("No initramfs specified");
                 };
-                qemu_cmd.arg("-append").arg(action.boot.kcmdline.join(" "));
+                qemu_cmd
+                    .arg("-append")
+                    .arg(action.boot.kernel_command_line());
             }
             BootMethod::GrubRescueIso => {
                 let vm_image = self.manifest.vm_image.as_ref().unwrap();

@@ -137,8 +137,8 @@ pub fn do_cached_build(
         ActionChoice::Test => (&config.test.build, &config.test.boot, &config.test.grub),
     };
 
-    if let Some(argument) = boot.missing_kernel_argument() {
-        error_msg!("Missing required kernel argument `{argument}`");
+    if let Err(error) = boot.validate_kernel_command_line() {
+        error_msg!("{error}");
         process::exit(Errno::ParseMetadata as _);
     }
 

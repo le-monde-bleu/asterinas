@@ -117,8 +117,8 @@ def inspect_elf(target_dir, app, required, excluded):
     return elf.stat().st_size
 
 
-def command_output(*command):
-    return subprocess.check_output(command, cwd=REPO, text=True).strip()
+def command_output(*command, directory=REPO):
+    return subprocess.check_output(command, cwd=directory, text=True).strip()
 
 
 def record_image(target_dir, package):
@@ -132,18 +132,24 @@ def record_image(target_dir, package):
     build = config["build"]
     boot = config["run"]["boot"]
     target = f"{config['target_arch']}-unknown-none"
+    # OSDK builds in a generated workspace with its own resolved dependencies.
+    build_dir = bundle_dir.with_name(f"{package}-run-base")
     tree_command = [
         "cargo", "tree", "--locked", "--target", target, "--prefix", "none",
-        "-e", "normal", "-p", package,
+        "-e", "normal",
     ]
     if build["features"]:
         tree_command.extend(["--features", ",".join(build["features"])])
     if build["no_default_features"]:
         tree_command.append("--no-default-features")
+    for override in build["override_configs"]:
+        tree_command.extend(["--config", override])
     packages = {
         line.removesuffix(" (*)").replace(f"{REPO}/", "")
-        for line in command_output(*tree_command).splitlines()
+        for line in command_output(*tree_command, directory=build_dir).splitlines()
     }
+    with (build_dir / "Cargo.lock").open("rb") as lockfile:
+        lock_digest = hashlib.file_digest(lockfile, "sha256").hexdigest()
 
     elf = bundle_dir / bundle["aster_bin"]["path"]
     iso = bundle_dir / bundle["vm_image"]["path"]
@@ -174,6 +180,7 @@ def record_image(target_dir, package):
         "iso_bytes": iso.stat().st_size,
         "initramfs": initramfs,
         "target_packages": sorted(packages),
+        "build_lockfile_sha256": lock_digest,
     }
 
 
@@ -242,11 +249,13 @@ def main():
         index.write_bytes(file_body)
         index.chmod(0o644)
         os.utime(index, (0, 0))
+        # GNU cpio stores the inode's data under the last of its linked names.
+        (fixture / "linked-index.html").hardlink_to(index)
         archive = fixture / "files.cpio"
         with archive.open("wb") as output:
             subprocess.run(
                 ["cpio", "-o", "-H", "newc", "--reproducible", "--owner=0:0"], cwd=fixture,
-                input=b"index.html\n", stdout=output, check=True,
+                input=b"index.html\nlinked-index.html\n", stdout=output, check=True,
             )
 
         for files in (False, True):

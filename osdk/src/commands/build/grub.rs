@@ -74,7 +74,7 @@ pub fn create_bootdev_image(
         None
     };
     let grub_cfg = generate_grub_cfg(
-        &action.boot.kcmdline.join(" "),
+        &action.boot.kernel_command_line(),
         !action.grub.display_grub_menu,
         initramfs_in_image,
         protocol,

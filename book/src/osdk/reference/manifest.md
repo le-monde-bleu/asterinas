@@ -137,6 +137,15 @@ Here are some additional notes for the fields:
     `KEY=VALUE` or `KEY` if no value is required.
     Each `KEY` can appear at most once.
 
+    Set `required_kcmd_args = ["earlycon"]` in `[boot]`, `[run.boot]`, or
+    `[test.boot]` to require an exact kernel argument token before `--`.
+    The list defaults to empty. The requirements from a parent boot scheme
+    and its action-specific boot scheme accumulate.
+
+    With GRUB, a nonempty requirement list limits the complete command line
+    to literal words separated by spaces or tabs. OSDK rejects quoting,
+    escapes, and other GRUB script syntax in that configuration.
+
 11. The arguments provided will be passed to the init process,
 usually, the init shell.
 

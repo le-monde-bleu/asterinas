@@ -80,52 +80,70 @@ impl BootScheme {
 }
 
 impl Boot {
-    /// Returns the first required token missing from the rendered kernel command line.
-    pub fn missing_kernel_argument(&self) -> Option<&str> {
+    pub(crate) fn kernel_command_line(&self) -> String {
+        self.kcmdline.join(" ")
+    }
+
+    /// Checks required tokens and the syntax allowed by the selected boot method.
+    pub(crate) fn validate_kernel_command_line(&self) -> Result<(), String> {
         if self.required_kcmd_args.is_empty() {
-            return None;
+            return Ok(());
         }
 
-        // Asterinas treats ASCII whitespace as a separator outside double quotes.
-        // Single quotes and backslashes are literal characters in the guest parser.
-        let command_line = self.kcmdline.join(" ");
-        let mut in_quotes = false;
-        let kernel_arguments: Vec<_> = command_line
-            .split(|c: char| {
-                if c == '"' {
-                    in_quotes = !in_quotes;
-                }
-                c.is_ascii_whitespace() && !in_quotes
+        let command_line = self.kernel_command_line();
+        // GRUB parses the rendered line as a script before handing it to the guest.
+        // Accept only literal words and separators when validating a GRUB command line.
+        if self.method != BootMethod::VmmDirect
+            && command_line.chars().any(|c| {
+                matches!(
+                    c,
+                    '\'' | '"' | '\\' | '#' | '$' | ';' | '{' | '}' | '|' | '&' | '<' | '>'
+                ) || (c.is_control() && c != '\t')
             })
-            .map(|token| match token.strip_prefix('"') {
-                Some(quoted) => quoted.strip_suffix('"').unwrap_or(quoted),
-                None => token,
-            })
-            .take_while(|token| *token != "--")
-            .filter(|token| !token.is_empty())
-            .collect();
+        {
+            return Err(
+                "GRUB kernel command lines with required_kcmd_args must use literal words".into(),
+            );
+        }
 
-        self.required_kcmd_args
+        let kernel_arguments: Vec<_> = kernel_arguments(&command_line).collect();
+        if let Some(required) = self
+            .required_kcmd_args
             .iter()
-            .map(String::as_str)
-            .find(|required| !kernel_arguments.contains(required))
+            .find(|required| !kernel_arguments.contains(&required.as_str()))
+        {
+            return Err(format!("Missing required kernel argument `{required}`"));
+        }
+        Ok(())
     }
+}
+
+fn kernel_arguments(command_line: &str) -> impl Iterator<Item = &str> {
+    // Match the early parser in aster-cmdline. Its kernel tests and the OSDK
+    // tests cover quoting, exact tokens, and the init argument separator.
+    let mut in_quotes = false;
+    command_line
+        .split(move |c: char| {
+            if c == '"' {
+                in_quotes = !in_quotes;
+            }
+            c.is_ascii_whitespace() && !in_quotes
+        })
+        .map(|token| match token.strip_prefix('"') {
+            Some(quoted) => quoted.strip_suffix('"').unwrap_or(quoted),
+            None => token,
+        })
+        .take_while(|token| *token != "--")
+        .filter(|token| !token.is_empty())
 }
 
 #[cfg(test)]
 mod tests {
-    use super::BootScheme;
+    use super::{BootMethod, BootScheme};
 
     #[test]
     fn required_argument_must_be_a_kernel_token() {
-        for (argument, missing) in [
-            ("loglevel=info earlycon", None),
-            ("\"earlycon\"", None),
-            ("'earlycon'", Some("earlycon")),
-            ("earlycon=ttyS0", Some("earlycon")),
-            ("message=\"enable earlycon\"", Some("earlycon")),
-            ("-- earlycon", Some("earlycon")),
-        ] {
+        for (argument, present) in include!("boot_arg_test_cases.in") {
             let boot = BootScheme {
                 kcmd_args: vec![argument.into()],
                 required_kcmd_args: vec!["earlycon".into()],
@@ -133,7 +151,47 @@ mod tests {
                 ..Default::default()
             }
             .finalize();
-            assert_eq!(boot.missing_kernel_argument(), missing, "{argument:?}");
+            let expected = if present {
+                Ok(())
+            } else {
+                Err("Missing required kernel argument `earlycon`".into())
+            };
+            assert_eq!(
+                boot.validate_kernel_command_line(),
+                expected,
+                "{argument:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn grub_required_arguments_cannot_be_changed_by_script_syntax() {
+        for method in [BootMethod::GrubRescueIso, BootMethod::GrubQcow2] {
+            for argument in ["# about earlycon", "'earlycon'", "earlycon; echo example"] {
+                let mut scheme = BootScheme {
+                    method: Some(method),
+                    kcmd_args: vec![argument.into()],
+                    required_kcmd_args: vec!["earlycon".into()],
+                    ..Default::default()
+                };
+                assert!(
+                    scheme
+                        .clone()
+                        .finalize()
+                        .validate_kernel_command_line()
+                        .is_err(),
+                    "{argument:?}"
+                );
+                scheme.required_kcmd_args.clear();
+                assert!(scheme.finalize().validate_kernel_command_line().is_ok());
+            }
+            let scheme = BootScheme {
+                method: Some(method),
+                kcmd_args: vec!["loglevel=info earlycon".into()],
+                required_kcmd_args: vec!["earlycon".into()],
+                ..Default::default()
+            };
+            assert_eq!(scheme.finalize().validate_kernel_command_line(), Ok(()));
         }
     }
 
@@ -149,15 +207,15 @@ mod tests {
         };
         action.inherit(&defaults);
         assert_eq!(
-            action.clone().finalize().missing_kernel_argument(),
-            Some("earlycon")
+            action.clone().finalize().validate_kernel_command_line(),
+            Err("Missing required kernel argument `earlycon`".into())
         );
         action.kcmd_args.push("earlycon".into());
         assert_eq!(
-            action.clone().finalize().missing_kernel_argument(),
-            Some("console=ttyS0")
+            action.clone().finalize().validate_kernel_command_line(),
+            Err("Missing required kernel argument `console=ttyS0`".into())
         );
         action.kcmd_args.push("console=ttyS0".into());
-        assert_eq!(action.finalize().missing_kernel_argument(), None);
+        assert_eq!(action.finalize().validate_kernel_command_line(), Ok(()));
     }
 }

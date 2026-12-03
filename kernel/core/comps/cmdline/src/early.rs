@@ -178,6 +178,17 @@ mod tests {
     }
 
     #[ktest]
+    fn early_cmdline_parser_matches_osdk_required_arguments() {
+        let cases = include!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../../../osdk/src/config/scheme/boot_arg_test_cases.in"
+        ));
+        for (arguments, present) in cases {
+            assert_eq!(early_cmdline_parser(arguments).has_early_console, present);
+        }
+    }
+
+    #[ktest]
     fn early_cmdline_parser_loglevel() {
         assert_eq!(
             early_cmdline_parser("loglevel=0").log_level,
