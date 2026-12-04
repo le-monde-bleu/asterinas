@@ -142,6 +142,7 @@ dependencies = [
  "aster-block",
  "aster-cmdline",
  "aster-console",
+ "aster-deadline-queue",
  "aster-device",
  "aster-event-wait",
  "aster-framebuffer",
@@ -203,6 +204,10 @@ dependencies = [
  "xmas-elf",
  "zerocopy",
 ]
+
+[[package]]
+name = "aster-deadline-queue"
+version = "0.1.0"
 
 [[package]]
 name = "aster-device"
@@ -295,6 +300,7 @@ version = "0.1.0"
 dependencies = [
  "aster-bigtcp",
  "aster-console",
+ "aster-deadline-queue",
  "aster-event-wait",
  "aster-readonly-files",
  "aster-uart",

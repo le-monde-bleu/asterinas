@@ -6,6 +6,7 @@ edition.workspace = true
 [dependencies]
 aster-bigtcp = { workspace = true, optional = true }
 aster-console = { workspace = true, optional = true }
+aster-deadline-queue = { workspace = true, optional = true }
 aster-event-wait = { workspace = true, optional = true }
 aster-readonly-files.workspace = true
 aster-uart = { workspace = true, optional = true }
@@ -15,7 +16,7 @@ ostd.workspace = true
 spin = { workspace = true, optional = true }
 
 [features]
-background-net = ["net", "dep:aster-event-wait"]
+background-net = ["net", "dep:aster-event-wait", "dep:aster-deadline-queue"]
 direct-net-poll = ["background-net"]
 net-poll-metrics = ["background-net"]
 console = ["dep:aster-console", "dep:aster-uart"]

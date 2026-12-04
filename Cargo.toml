@@ -53,6 +53,7 @@ members = [
     "kernel/core/comps/virtio",
     "kernel/core/comps/virtio-net-iface",
     "kernel/libs/aster-bigtcp",
+    "kernel/libs/deadline-queue",
     "kernel/libs/event-wait",
     "kernel/libs/readonly-files",
     "kernel/libs/aster-fuse",
@@ -112,6 +113,7 @@ default-members = [
     "kernel/core/comps/virtio",
     "kernel/core/comps/virtio-net-iface",
     "kernel/libs/aster-bigtcp",
+    "kernel/libs/deadline-queue",
     "kernel/libs/event-wait",
     "kernel/libs/readonly-files",
     "kernel/libs/aster-fuse",
@@ -203,6 +205,7 @@ aster-virtio-net-iface = { path = "kernel/core/comps/virtio-net-iface" }
 aster-libos = { path = "kernel/libos" }
 
 # Crates under kernel/libs
+aster-deadline-queue = { path = "kernel/libs/deadline-queue" }
 aster-event-wait = { path = "kernel/libs/event-wait" }
 aster-readonly-files = { path = "kernel/libs/readonly-files" }
 aster-bigtcp = { path = "kernel/libs/aster-bigtcp", default-features = false }

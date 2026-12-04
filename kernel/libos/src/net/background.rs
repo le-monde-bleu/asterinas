@@ -4,7 +4,7 @@
 
 extern crate alloc;
 
-use alloc::{collections::BTreeMap, sync::Arc, vec::Vec};
+use alloc::{sync::Arc, vec::Vec};
 use core::{
     convert::Infallible,
     sync::atomic::{AtomicBool, AtomicU64, Ordering},
@@ -15,6 +15,7 @@ use aster_bigtcp::{
     iface::{Iface, ScheduleNextPoll},
     socket::{SocketEventObserver, SocketEvents},
 };
+use aster_deadline_queue::DeadlineQueue;
 use aster_event_wait::{Registration, retry};
 use aster_virtio_net_iface::register_poll_callback;
 use ostd::{
@@ -33,7 +34,7 @@ pub(super) struct BackgroundPoll(Arc<PollState>);
 struct PollState {
     pending: AtomicBool,
     deadline_ms: AtomicU64,
-    wait_deadlines: SpinLock<BTreeMap<Duration, Vec<Arc<Waker>>>, LocalIrqDisabled>,
+    wait_deadlines: SpinLock<DeadlineQueue<Arc<Waker>>, LocalIrqDisabled>,
     #[cfg(feature = "net-poll-metrics")]
     metrics: PollMetrics,
 }
@@ -65,22 +66,14 @@ impl PollState {
         deadline: Duration,
         waker: &'a Arc<Waker>,
     ) -> Registration<impl FnOnce() + 'a> {
-        self.wait_deadlines
-            .lock()
-            .entry(deadline)
-            .or_default()
-            .push(waker.clone());
+        self.wait_deadlines.lock().insert(deadline, waker.clone());
         Registration::new(move || self.disarm(deadline, waker))
     }
 
     fn disarm(&self, deadline: Duration, waker: &Arc<Waker>) {
-        let mut deadlines = self.wait_deadlines.lock();
-        if let Some(waiters) = deadlines.get_mut(&deadline) {
-            waiters.retain(|item| !Arc::ptr_eq(item, waker));
-            if waiters.is_empty() {
-                deadlines.remove(&deadline);
-            }
-        }
+        self.wait_deadlines
+            .lock()
+            .remove_matching(deadline, |item| Arc::ptr_eq(item, waker));
     }
 
     fn tick(&self) {
@@ -90,15 +83,9 @@ impl PollState {
             self.notify();
         }
         loop {
-            let expired = {
-                let mut deadlines = self.wait_deadlines.lock();
-                let Some((deadline, _)) = deadlines.first_key_value() else {
-                    break;
-                };
-                if *deadline > now {
-                    break;
-                }
-                deadlines.pop_first().unwrap().1
+            let expired = self.wait_deadlines.lock().pop_due(now);
+            let Some((_, expired)) = expired else {
+                break;
             };
             for waker in expired {
                 waker.wake_up();
@@ -143,7 +130,7 @@ impl BackgroundPoll {
         Self(Arc::new(PollState {
             pending: AtomicBool::new(true),
             deadline_ms: AtomicU64::new(NO_DEADLINE),
-            wait_deadlines: SpinLock::new(BTreeMap::new()),
+            wait_deadlines: SpinLock::new(DeadlineQueue::new()),
             #[cfg(feature = "net-poll-metrics")]
             metrics: PollMetrics::default(),
         }))
