@@ -51,6 +51,7 @@ members = [
     "kernel/core/comps/systree",
     "kernel/core/comps/time",
     "kernel/core/comps/virtio",
+    "kernel/core/comps/virtio-net-iface",
     "kernel/libs/aster-bigtcp",
     "kernel/libs/event-wait",
     "kernel/libs/readonly-files",
@@ -109,6 +110,7 @@ default-members = [
     "kernel/core/comps/systree",
     "kernel/core/comps/time",
     "kernel/core/comps/virtio",
+    "kernel/core/comps/virtio-net-iface",
     "kernel/libs/aster-bigtcp",
     "kernel/libs/event-wait",
     "kernel/libs/readonly-files",
@@ -197,6 +199,7 @@ aster-softirq = { path = "kernel/core/comps/softirq" }
 aster-systree = { path = "kernel/core/comps/systree" }
 aster-time = { path = "kernel/core/comps/time" }
 aster-virtio = { path = "kernel/core/comps/virtio", default-features = false }
+aster-virtio-net-iface = { path = "kernel/core/comps/virtio-net-iface" }
 aster-libos = { path = "kernel/libos" }
 
 # Crates under kernel/libs

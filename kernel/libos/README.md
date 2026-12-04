@@ -137,6 +137,25 @@ Both variants use background network polling. The report contains per-batch
 future poll counts, host vCPU CPU time in clock ticks, response time after the
 last request fragment in nanoseconds, and the unstripped ELF size in bytes.
 
+## Compare VirtIO polling policies
+
+The Linux VirtIO interface and the LibOS network runtime use
+`aster-virtio-net-iface` for device lookup, Ethernet interface construction, and
+registration of receive and send notifications.
+
+The UDP echo benchmark compares background polling with polling from the
+device callback. Each pass has the same receive budget. In the direct variant,
+the background task still handles pending work and polling deadlines.
+
+```sh
+python3 kernel/libos/udp_poll_bench.py udp-poll-report.json
+```
+
+The optional `--baseline` runs manual and background polling. The report
+records echo counts, p95 round-trip time, and host vCPU clock ticks for sparse
+and burst workloads. The two instrumented policies also report device
+notifications, callback and worker polls, and receive-budget exhaustion.
+
 ## Compare read-only archive backends
 
 The HTTP application uses the shared `aster-readonly-files` backend with the

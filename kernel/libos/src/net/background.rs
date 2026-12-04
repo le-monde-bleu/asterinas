@@ -16,7 +16,7 @@ use aster_bigtcp::{
     socket::{SocketEventObserver, SocketEvents},
 };
 use aster_event_wait::{Registration, retry};
-use aster_virtio::device::network::DEVICE_NAME;
+use aster_virtio_net_iface::register_poll_callback;
 use ostd::{
     sync::{LocalIrqDisabled, SpinLock, Waiter, Waker},
     task::{Task, TaskOptions},
@@ -34,11 +34,30 @@ struct PollState {
     pending: AtomicBool,
     deadline_ms: AtomicU64,
     wait_deadlines: SpinLock<BTreeMap<Duration, Vec<Arc<Waker>>>, LocalIrqDisabled>,
+    #[cfg(feature = "net-poll-metrics")]
+    metrics: PollMetrics,
+}
+
+#[cfg(feature = "net-poll-metrics")]
+#[derive(Default)]
+struct PollMetrics {
+    device_notifications: AtomicU64,
+    callback_polls: AtomicU64,
+    background_polls: AtomicU64,
+    budget_hits: AtomicU64,
 }
 
 impl PollState {
     fn notify(&self) {
         self.pending.store(true, Ordering::Release);
+    }
+
+    fn poll(&self, iface: &dyn Iface<PolledNetwork>) {
+        if iface.poll_with_rx_budget(RECEIVE_BUDGET) {
+            #[cfg(feature = "net-poll-metrics")]
+            self.metrics.budget_hits.fetch_add(1, Ordering::Relaxed);
+            self.notify();
+        }
     }
 
     fn arm<'a>(
@@ -125,14 +144,30 @@ impl BackgroundPoll {
             pending: AtomicBool::new(true),
             deadline_ms: AtomicU64::new(NO_DEADLINE),
             wait_deadlines: SpinLock::new(BTreeMap::new()),
+            #[cfg(feature = "net-poll-metrics")]
+            metrics: PollMetrics::default(),
         }))
     }
 
     pub(super) fn start(&self, iface: Arc<dyn Iface<PolledNetwork>>) {
         let state = self.0.clone();
-        aster_network::register_recv_callback(DEVICE_NAME, move || state.notify());
-        let state = self.0.clone();
-        aster_network::register_send_callback(DEVICE_NAME, move || state.notify());
+        #[cfg(feature = "direct-net-poll")]
+        let callback_iface = iface.clone();
+        register_poll_callback(move || {
+            #[cfg(feature = "net-poll-metrics")]
+            state
+                .metrics
+                .device_notifications
+                .fetch_add(1, Ordering::Relaxed);
+            #[cfg(feature = "direct-net-poll")]
+            {
+                #[cfg(feature = "net-poll-metrics")]
+                state.metrics.callback_polls.fetch_add(1, Ordering::Relaxed);
+                state.poll(callback_iface.as_ref());
+            }
+            #[cfg(not(feature = "direct-net-poll"))]
+            state.notify();
+        });
         let state = self.0.clone();
         timer::register_callback_on_cpu(move || state.tick());
 
@@ -140,9 +175,12 @@ impl BackgroundPoll {
         TaskOptions::new(move || {
             loop {
                 if state.pending.swap(false, Ordering::Acquire) {
-                    if iface.poll_with_rx_budget(RECEIVE_BUDGET) {
-                        state.notify();
-                    }
+                    #[cfg(feature = "net-poll-metrics")]
+                    state
+                        .metrics
+                        .background_polls
+                        .fetch_add(1, Ordering::Relaxed);
+                    state.poll(iface.as_ref());
                 } else {
                     // Keep an idle task runnable when every application is asleep.
                     ostd::task::halt_cpu();
@@ -157,6 +195,17 @@ impl BackgroundPoll {
 
     pub(super) fn notify(&self) {
         self.0.notify();
+    }
+
+    #[cfg(feature = "net-poll-metrics")]
+    pub(super) fn metrics(&self) -> [u64; 4] {
+        let metrics = &self.0.metrics;
+        [
+            metrics.device_notifications.load(Ordering::Relaxed),
+            metrics.callback_polls.load(Ordering::Relaxed),
+            metrics.background_polls.load(Ordering::Relaxed),
+            metrics.budget_hits.load(Ordering::Relaxed),
+        ]
     }
 
     /// Drives a connection on socket notifications and the active future's deadline.

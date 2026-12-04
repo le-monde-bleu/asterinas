@@ -9,14 +9,11 @@ use core::time::Duration;
 
 pub use aster_bigtcp::wire::{IpEndpoint, Ipv4Address, Ipv4Cidr};
 use aster_bigtcp::{
-    device::{AnyNetworkDevice, WithDevice},
     ext::Ext,
-    iface::{BindPortConfig, EtherIface, Iface, InterfaceFlags, InterfaceName},
+    iface::{BindPortConfig, Iface, InterfaceFlags, InterfaceName},
     socket::{ReceiveBehavior, UdpSocket},
 };
-use aster_softirq::BottomHalfDisabled;
-use aster_virtio::device::network::{DEVICE_NAME, device::NetworkDevice};
-use ostd::sync::SpinLock;
+use aster_virtio_net_iface::VirtioNet;
 use spin::Once;
 
 #[cfg(feature = "background-net")]
@@ -56,12 +53,9 @@ static NETWORK: Once<NetworkInterface> = Once::new();
 
 impl NetworkInterface {
     fn configure(address: Ipv4Cidr, gateway: Ipv4Address) -> Result<&'static Self, InterfaceError> {
-        let device = aster_network::get_device(DEVICE_NAME).ok_or(InterfaceError::NoDevice)?;
+        let device = VirtioNet::find().ok_or(InterfaceError::NoDevice)?;
         let network = NETWORK.call_once(|| {
-            let mac = device.lock().mac_addr();
-            let iface: Arc<dyn Iface<PolledNetwork>> = EtherIface::new(
-                VirtioNet(device),
-                mac,
+            let iface = device.into_iface::<PolledNetwork>(
                 address,
                 gateway,
                 InterfaceName::from_str_truncated("eth0"),
@@ -138,6 +132,13 @@ impl UdpIpv4 {
         Ok(())
     }
 
+    /// Returns cumulative device notifications, callback polls, background
+    /// polls, and receive-budget exhaustion counts, in that order.
+    #[cfg(feature = "net-poll-metrics")]
+    pub fn poll_metrics(&self) -> [u64; 4] {
+        self.iface.sched_poll().metrics()
+    }
+
     /// Receives a datagram if one is ready.
     ///
     /// An oversized datagram is discarded and reported as an error.
@@ -166,19 +167,6 @@ impl UdpIpv4 {
             self.recv_from(buffer).transpose()
         })
         .transpose()
-    }
-}
-
-struct VirtioNet(Arc<SpinLock<dyn AnyNetworkDevice, BottomHalfDisabled>>);
-
-impl WithDevice for VirtioNet {
-    type Device = NetworkDevice;
-
-    fn with<F, R>(&self, f: F) -> R
-    where
-        F: FnOnce(&mut dyn AnyNetworkDevice) -> R,
-    {
-        f(&mut *self.0.lock())
     }
 }
 

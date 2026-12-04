@@ -41,6 +41,20 @@ fn app_main() -> AppExitCode {
             Ok(None) => break,
             Err(_) => continue,
         };
+        #[cfg(feature = "net-poll-metrics")]
+        if let Some(token) = buffer[..len].strip_prefix(b"libos-network-poll-stats")
+            && token.len() == 8
+        {
+            let mut reply = [0; 40];
+            reply[..8].copy_from_slice(token);
+            for (field, value) in reply[8..].chunks_exact_mut(8).zip(socket.poll_metrics()) {
+                field.copy_from_slice(&value.to_be_bytes());
+            }
+            if socket.send_to(&reply, peer).is_err() {
+                return AppExitCode::Failure;
+            }
+            continue;
+        }
         if socket.send_to(&buffer[..len], peer).is_err() {
             return AppExitCode::Failure;
         }

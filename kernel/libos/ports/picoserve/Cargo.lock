@@ -77,11 +77,9 @@ dependencies = [
  "aster-bigtcp",
  "aster-console",
  "aster-event-wait",
- "aster-network",
  "aster-readonly-files",
- "aster-softirq",
  "aster-uart",
- "aster-virtio",
+ "aster-virtio-net-iface",
  "component",
  "ostd",
  "spin",
@@ -220,6 +218,17 @@ dependencies = [
  "spin",
  "typeflags-util",
  "zerocopy",
+]
+
+[[package]]
+name = "aster-virtio-net-iface"
+version = "0.1.0"
+dependencies = [
+ "aster-bigtcp",
+ "aster-network",
+ "aster-softirq",
+ "aster-virtio",
+ "ostd",
 ]
 
 [[package]]

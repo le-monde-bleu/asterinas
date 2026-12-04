@@ -545,13 +545,14 @@ def main():
         args.timeout,
     )
     inspect_elf(
-        target_dir, "hello", ["aster_uart::"], ["aster_core::", "aster_network::", "aster_virtio::"]
+        target_dir, "hello", ["aster_uart::"],
+        ["aster_core::", "aster_network::", "aster_virtio::", "aster_virtio_net_iface::"]
     )
     print("Console boot and link checks passed", flush=True)
     if args.report is not None:
         images["console"] = record_image(target_dir, "aster-libos-hello", guest_log)
 
-    required = ("aster_virtio::device::network::", "aster_bigtcp::")
+    required = ("aster_virtio::device::network::", "aster_bigtcp::", "aster_virtio_net_iface::")
     excluded = ("aster_core::", "aster_virtio::device::block::", "aster_virtio::device::filesystem::")
     modes = (False, True) if args.compare_network_polling else (False,)
     for background, tcp in product(modes, (False, True)):

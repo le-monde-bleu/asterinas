@@ -6,7 +6,7 @@ use aster_bigtcp::{
     device::{AnyNetworkDevice, WithDevice},
     iface::{InterfaceFlags, InterfaceName, InterfaceType},
 };
-use aster_softirq::BottomHalfDisabled;
+use aster_virtio_net_iface::{VirtioNet, register_poll_callback};
 use spin::Once;
 
 use super::{Iface, poll::poll_ifaces};
@@ -21,9 +21,6 @@ fn virtio_iface() -> Option<&'static Arc<Iface>> {
 pub(in crate::net) fn iter_all_ifaces() -> Iter<'static, Arc<Iface>> {
     IFACES.get().unwrap().iter()
 }
-
-// TODO: Support multiple network devices and avoid the hardcoded device name.
-const VIRTIO_DEVICE_NAME: &str = aster_virtio::device::network::DEVICE_NAME;
 
 pub(in crate::net) fn init() {
     IFACES.call_once(|| {
@@ -41,9 +38,7 @@ pub(in crate::net) fn init() {
     });
 
     if let Some(iface_virtio) = virtio_iface() {
-        let callback = || iface_virtio.poll();
-        aster_network::register_recv_callback(VIRTIO_DEVICE_NAME, callback);
-        aster_network::register_send_callback(VIRTIO_DEVICE_NAME, callback);
+        register_poll_callback(|| iface_virtio.poll());
     }
 
     poll_ifaces();
@@ -97,32 +92,11 @@ fn new_loopback() -> Arc<Iface> {
 }
 
 fn new_virtio() -> Option<Arc<Iface>> {
-    use aster_bigtcp::{
-        iface::EtherIface,
-        wire::{Ipv4Address, Ipv4Cidr},
-    };
+    use aster_bigtcp::wire::{Ipv4Address, Ipv4Cidr};
 
     const VIRTIO_ADDRESS: Ipv4Address = Ipv4Address::new(10, 0, 2, 15);
-    const VIRTIO_ADDRESS_PREFIX_LEN: u8 = 24; // mask: 255.255.255.0
+    const VIRTIO_ADDRESS_PREFIX_LEN: u8 = 24;
     const VIRTIO_GATEWAY: Ipv4Address = Ipv4Address::new(10, 0, 2, 2);
-
-    let virtio_net = aster_network::get_device(VIRTIO_DEVICE_NAME)?;
-
-    let ether_addr = virtio_net.lock().mac_addr();
-
-    struct Wrapper(Arc<SpinLock<dyn AnyNetworkDevice, BottomHalfDisabled>>);
-
-    impl WithDevice for Wrapper {
-        type Device = aster_virtio::device::network::device::NetworkDevice;
-
-        fn with<F, R>(&self, f: F) -> R
-        where
-            F: FnOnce(&mut dyn AnyNetworkDevice) -> R,
-        {
-            let mut device = self.0.lock();
-            f(&mut *device)
-        }
-    }
 
     // FIXME: These flags are currently hardcoded.
     // In the future, we should set appropriate values.
@@ -132,9 +106,7 @@ fn new_virtio() -> Option<Arc<Iface>> {
         | InterfaceFlags::MULTICAST
         | InterfaceFlags::LOWER_UP;
 
-    Some(EtherIface::new(
-        Wrapper(virtio_net),
-        ether_addr,
+    Some(VirtioNet::find()?.into_iface(
         Ipv4Cidr::new(VIRTIO_ADDRESS, VIRTIO_ADDRESS_PREFIX_LEN),
         VIRTIO_GATEWAY,
         InterfaceName::from_str_truncated("eth0"),

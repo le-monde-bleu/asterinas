@@ -9,6 +9,8 @@ ostd.workspace = true
 
 [features]
 background-net = ["aster-libos/background-net"]
+direct-net-poll = ["background-net", "aster-libos/direct-net-poll"]
+net-poll-metrics = ["background-net", "aster-libos/net-poll-metrics"]
 tcp = ["aster-libos/tcp"]
 
 [lints]
