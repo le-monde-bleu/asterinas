@@ -9,6 +9,7 @@ pub(crate) fn init() {
     iface::init();
     route::init();
     socket::netlink::init();
+    #[cfg(feature = "vsock")]
     socket::vsock::init();
 }
 

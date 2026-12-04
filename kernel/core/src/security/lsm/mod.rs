@@ -13,6 +13,7 @@
 pub mod hooks;
 mod modules;
 
+#[cfg(feature = "lsm-yama")]
 pub(crate) mod yama {
     pub(crate) use super::modules::yama::{YamaScope, get_scope, set_scope};
 }
@@ -41,6 +42,7 @@ trait LsmModule: LsmAlienAccessHook + LsmCapabilityHook + Sync {
 }
 
 /// Returns whether the Yama LSM is enabled.
+#[cfg(feature = "lsm-yama")]
 pub(crate) fn is_yama_enabled() -> bool {
     modules::active_modules()
         .iter()

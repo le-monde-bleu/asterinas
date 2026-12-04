@@ -391,6 +391,16 @@ Here is the list of supported socket types:
 * UDP sockets over IPv4
 * Unix sockets
 
+The kernel enables `vsock` by default. With default features disabled, enable
+`vsock` to include the Linux socket implementation and its VirtIO transport.
+
+## Linux Security Modules
+
+The kernel always enables the capability module. The default build includes
+the optional Yama policy, which follows the boot-time LSM selection. Enable
+`lsm-yama` explicitly when building without default features to include that
+policy and its procfs settings.
+
 ## vDSO
 
 Here is the list of supported symbols in vDSO:

@@ -7,21 +7,22 @@
 //! communications channel that is independent of virtual machine network configuration.
 //!
 //! The implementation is organized into three layers:
-//! - The [_device layer_](`aster_virtio::device::socket`) provides the basic packet transmit and
-//!   receive primitives.
-//! - The [_transport layer_](`self::transport`) implements protocol logic such as connection and
-//!   listener management.
-//! - The [_socket layer_](`self::stream`) builds the Linux-compatible socket interface used by
-//!   userspace-facing system calls.
+//! - The device layer provides the basic packet transmit and receive primitives.
+//! - The transport layer implements protocol logic such as connection and listener management.
+//! - The socket layer builds the Linux-compatible socket interface used by system calls.
 //!
 
 mod addr;
+#[cfg(feature = "vsock")]
 mod stream;
+#[cfg(feature = "vsock")]
 mod transport;
 
 pub(crate) use addr::VsockSocketAddr;
+#[cfg(feature = "vsock")]
 pub(crate) use stream::VsockStreamSocket;
 
+#[cfg(feature = "vsock")]
 pub(in crate::net) fn init() {
     transport::init();
 }

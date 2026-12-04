@@ -2,6 +2,8 @@
 
 #![short_vis_path::add(procfs)]
 
+#[cfg(feature = "lsm-yama")]
+use self::yama::YamaDirOps;
 use crate::{
     fs::{
         file::{InodeType, mkmod},
@@ -14,18 +16,18 @@ use crate::{
                 pid_max::PidMaxFileOps,
                 tainted::TaintedFileOps,
                 uts::{DomainnameFileOps, HostnameFileOps, OsReleaseFileOps, VersionFileOps},
-                yama::YamaDirOps,
             },
             template::{
-                ListedEntry, ProcDirOps, ReaddirEntry, listed_entries_from_table,
-                lookup_child_from_table, visit_listed_entries,
+                ProcDirOps, ReaddirEntry, listed_entries_from_table, lookup_child_from_table,
+                visit_listed_entries,
             },
         },
         vfs::inode::Inode,
     },
     prelude::*,
-    security::lsm::is_yama_enabled,
 };
+#[cfg(feature = "lsm-yama")]
+use crate::{fs::procfs::template::ListedEntry, security::lsm::is_yama_enabled};
 
 mod cap_last_cap;
 mod overflow_gid;
@@ -33,6 +35,7 @@ mod overflow_uid;
 mod pid_max;
 mod tainted;
 mod uts;
+#[cfg(feature = "lsm-yama")]
 mod yama;
 
 /// Represents the inode at `/proc/sys/kernel`.
@@ -79,6 +82,7 @@ impl ProcDirOps for KernelDirOps {
             return Ok(child);
         }
 
+        #[cfg(feature = "lsm-yama")]
         if name == "yama" && is_yama_enabled() {
             return Ok(YamaDirOps::new_inode(this_dir.this_weak().clone()));
         }
@@ -90,12 +94,10 @@ impl ProcDirOps for KernelDirOps {
     where
         F: FnMut(ReaddirEntry<'a>) -> Result<()>,
     {
-        let yama_entry = is_yama_enabled().then(|| ListedEntry::new("yama", InodeType::Dir));
-
-        visit_listed_entries(
-            offset,
-            listed_entries_from_table(Self::STATIC_ENTRIES).chain(yama_entry),
-            visit_fn,
-        )
+        let entries = listed_entries_from_table(Self::STATIC_ENTRIES);
+        #[cfg(feature = "lsm-yama")]
+        let entries =
+            entries.chain(is_yama_enabled().then(|| ListedEntry::new("yama", InodeType::Dir)));
+        visit_listed_entries(offset, entries, visit_fn)
     }
 }

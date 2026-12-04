@@ -19,13 +19,18 @@ use component::{ComponentInitError, init_component};
 use device::VirtioDeviceType;
 #[cfg(feature = "block")]
 use device::block::device::BlockDevice;
+#[cfg(feature = "console")]
+use device::console::device::ConsoleDevice;
+#[cfg(feature = "entropy")]
+use device::entropy::device::EntropyDevice;
+#[cfg(feature = "filesystem")]
+use device::filesystem::device::FileSystemDevice;
+#[cfg(feature = "input")]
+use device::input::device::InputDevice;
 #[cfg(feature = "net")]
 use device::network::device::NetworkDevice;
-#[cfg(feature = "full")]
-use device::{
-    console::device::ConsoleDevice, entropy::device::EntropyDevice,
-    filesystem::device::FileSystemDevice, input::device::InputDevice, socket::device::SocketDevice,
-};
+#[cfg(feature = "vsock")]
+use device::socket::device::SocketDevice;
 use ostd::{error, warn};
 #[cfg(feature = "block")]
 use spin::Once;
@@ -58,11 +63,11 @@ fn virtio_component_init() -> Result<(), ComponentInitError> {
     // Find all devices and register them to the corresponding crate
     transport::init();
 
-    #[cfg(feature = "full")]
+    #[cfg(feature = "entropy")]
     device::entropy::init();
     #[cfg(feature = "net")]
     device::network::init();
-    #[cfg(feature = "full")]
+    #[cfg(feature = "vsock")]
     device::socket::init();
 
     while let Some(mut transport) = pop_device_transport() {
@@ -70,6 +75,11 @@ fn virtio_component_init() -> Result<(), ComponentInitError> {
         let enabled = match device_type {
             VirtioDeviceType::Block => cfg!(feature = "block"),
             VirtioDeviceType::Network => cfg!(feature = "net"),
+            VirtioDeviceType::Console => cfg!(feature = "console"),
+            VirtioDeviceType::Entropy => cfg!(feature = "entropy"),
+            VirtioDeviceType::Input => cfg!(feature = "input"),
+            VirtioDeviceType::Socket => cfg!(feature = "vsock"),
+            VirtioDeviceType::FileSystem => cfg!(feature = "filesystem"),
             _ => cfg!(feature = "full"),
         };
         if !enabled {
@@ -124,17 +134,17 @@ fn virtio_component_init() -> Result<(), ComponentInitError> {
         let res = match device_type {
             #[cfg(feature = "block")]
             VirtioDeviceType::Block => BlockDevice::init(device_transport),
-            #[cfg(feature = "full")]
+            #[cfg(feature = "console")]
             VirtioDeviceType::Console => ConsoleDevice::init(device_transport),
-            #[cfg(feature = "full")]
+            #[cfg(feature = "entropy")]
             VirtioDeviceType::Entropy => EntropyDevice::init(device_transport),
-            #[cfg(feature = "full")]
+            #[cfg(feature = "input")]
             VirtioDeviceType::Input => InputDevice::init(device_transport),
             #[cfg(feature = "net")]
             VirtioDeviceType::Network => NetworkDevice::init(device_transport),
-            #[cfg(feature = "full")]
+            #[cfg(feature = "vsock")]
             VirtioDeviceType::Socket => SocketDevice::init(device_transport),
-            #[cfg(feature = "full")]
+            #[cfg(feature = "filesystem")]
             VirtioDeviceType::FileSystem => FileSystemDevice::init(device_transport),
             _ => {
                 warn!("Found unimplemented device: {:?}", device_type);
@@ -170,13 +180,13 @@ fn negotiate_features(transport: &mut Box<dyn VirtioTransport>) {
         VirtioDeviceType::Network => NetworkDevice::negotiate_features(device_specified_features),
         #[cfg(feature = "block")]
         VirtioDeviceType::Block => BlockDevice::negotiate_features(device_specified_features),
-        #[cfg(feature = "full")]
+        #[cfg(feature = "input")]
         VirtioDeviceType::Input => InputDevice::negotiate_features(device_specified_features),
-        #[cfg(feature = "full")]
+        #[cfg(feature = "console")]
         VirtioDeviceType::Console => ConsoleDevice::negotiate_features(device_specified_features),
-        #[cfg(feature = "full")]
+        #[cfg(feature = "vsock")]
         VirtioDeviceType::Socket => SocketDevice::negotiate_features(device_specified_features),
-        #[cfg(feature = "full")]
+        #[cfg(feature = "filesystem")]
         VirtioDeviceType::FileSystem => {
             FileSystemDevice::negotiate_features(device_specified_features)
         }

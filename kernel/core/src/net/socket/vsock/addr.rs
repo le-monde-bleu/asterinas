@@ -28,11 +28,15 @@ impl From<VsockSocketAddr> for SocketAddr {
     }
 }
 
+#[cfg(feature = "vsock")]
 pub(super) const VMADDR_CID_ANY: u32 = u32::MAX;
+#[cfg(feature = "vsock")]
 pub(super) const VMADDR_CID_HOST: u32 = 2;
 
+#[cfg(feature = "vsock")]
 pub(super) const VMADDR_PORT_ANY: u32 = u32::MAX;
 
+#[cfg(feature = "vsock")]
 pub(super) const UNSPECIFIED_VSOCK_ADDR: VsockSocketAddr = VsockSocketAddr {
     cid: VMADDR_CID_ANY,
     port: VMADDR_PORT_ANY,

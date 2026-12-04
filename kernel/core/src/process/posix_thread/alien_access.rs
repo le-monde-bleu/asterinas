@@ -65,6 +65,7 @@ impl AlienAccessMode {
         Self { kind, creds }
     }
 
+    #[cfg(feature = "lsm-yama")]
     pub(crate) const fn kind(self) -> AlienAccessKind {
         self.kind
     }

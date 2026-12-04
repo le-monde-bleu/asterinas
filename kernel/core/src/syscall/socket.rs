@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
 use super::SyscallReturn;
+#[cfg(feature = "vsock")]
+use crate::net::socket::vsock::VsockStreamSocket;
 use crate::{
     fs::file::{
         FileLike,
@@ -12,7 +14,6 @@ use crate::{
             NetlinkRouteSocket, NetlinkUeventSocket, StandardNetlinkProtocol, is_valid_protocol,
         },
         unix::{UnixDatagramSocket, UnixStreamSocket},
-        vsock::VsockStreamSocket,
     },
     prelude::*,
     util::net::{CSocketAddrFamily, Protocol, SOCK_TYPE_MASK, SockFlags, SockType},
@@ -95,6 +96,7 @@ pub(super) fn sys_socket(
                 }
             }
         }
+        #[cfg(feature = "vsock")]
         (CSocketAddrFamily::AF_VSOCK, SockType::SOCK_STREAM) => {
             VsockStreamSocket::new(is_nonblocking)? as Arc<dyn FileLike>
         }

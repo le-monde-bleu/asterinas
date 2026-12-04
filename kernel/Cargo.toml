@@ -18,12 +18,14 @@ aster-uart.workspace = true
 aster-i8042.workspace = true
 
 [features]
-default = ["bootarchive", "cvm_guest"]
+default = ["bootarchive", "cvm_guest", "lsm-yama", "vsock"]
 bootarchive = ["aster-core/bootarchive"]
 coverage = ["aster-core/coverage"]
 cvm_guest = ["aster-core/cvm_guest"]
+lsm-yama = ["aster-core/lsm-yama"]
 pvh_boot = ["aster-core/pvh_boot"]
 riscv_sv39_mode = ["aster-core/riscv_sv39_mode"]
+vsock = ["aster-core/vsock"]
 
 [lints]
 workspace = true

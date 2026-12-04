@@ -46,17 +46,13 @@ fdt-util.workspace = true
 default = ["full"]
 all = ["full", "cvm_guest"]
 block = ["dep:aster-block", "dep:device-id", "dep:dma-pool", "dep:id-alloc"]
+console = ["dep:aster-console"]
+entropy = []
+filesystem = ["dep:aster-fuse", "dep:aster-softirq", "dep:dma-pool", "dep:io-util", "dep:smallvec"]
+input = ["dep:aster-input"]
 net = ["dep:aster-bigtcp", "dep:aster-network", "dep:dma-pool"]
-full = [
-    "block",
-    "net",
-    "dep:aster-console",
-    "dep:aster-fuse",
-    "dep:aster-input",
-    "dep:aster-softirq",
-    "dep:io-util",
-    "dep:smallvec",
-]
+vsock = ["dep:aster-bigtcp", "dep:aster-softirq", "dep:dma-pool"]
+full = ["block", "console", "entropy", "filesystem", "input", "net", "vsock"]
 cvm_guest = ["dep:tdx-guest", "ostd/cvm_guest"]
 
 [lints]

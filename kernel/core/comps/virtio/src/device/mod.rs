@@ -6,17 +6,17 @@ use crate::{queue, transport::VirtioTransportError};
 
 #[cfg(feature = "block")]
 pub mod block;
-#[cfg(feature = "full")]
+#[cfg(feature = "console")]
 pub mod console;
-#[cfg(feature = "full")]
+#[cfg(feature = "entropy")]
 pub mod entropy;
-#[cfg(feature = "full")]
+#[cfg(feature = "filesystem")]
 pub mod filesystem;
-#[cfg(feature = "full")]
+#[cfg(feature = "input")]
 pub mod input;
 #[cfg(feature = "net")]
 pub mod network;
-#[cfg(feature = "full")]
+#[cfg(feature = "vsock")]
 pub mod socket;
 
 #[repr(u8)]

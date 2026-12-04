@@ -28,7 +28,7 @@ aster-softirq.workspace = true
 aster-systree.workspace = true
 aster-time.workspace = true
 aster-util.workspace = true
-aster-virtio = { workspace = true, features = ["full"] }
+aster-virtio = { workspace = true, features = ["block", "net", "console", "entropy", "filesystem", "input"] }
 aster-virtio-net-iface.workspace = true
 atomic-integer-wrapper.workspace = true
 bitflags.workspace = true
@@ -81,13 +81,15 @@ riscv.workspace = true
 loongArch64.workspace = true
 
 [features]
-default = ["bootarchive", "cvm_guest"]
+default = ["bootarchive", "cvm_guest", "lsm-yama", "vsock"]
 bootarchive = ["dep:aster-readonly-files"]
 coverage = ["ostd/coverage"]
 cvm_guest = ["dep:tdx-guest", "ostd/cvm_guest", "aster-virtio/cvm_guest"]
+lsm-yama = []
 pvh_boot = ["ostd/pvh_boot"]
 # By default we use the Sv48 address translation mode.
 riscv_sv39_mode = ["ostd/riscv_sv39_mode"]
+vsock = ["aster-virtio/vsock"]
 
 [lints]
 workspace = true
