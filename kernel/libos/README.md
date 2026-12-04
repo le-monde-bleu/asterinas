@@ -6,8 +6,7 @@ The runtime initializes the selected components, runs the application in an
 OSTD task, and powers off when the application returns its exit code.
 
 The examples target single-vCPU x86_64 QEMU guests. The file-backed HTTP
-profile takes a boot archive. The other profiles need only the application
-image.
+profile takes a boot archive. The storage example takes a VirtIO disk image.
 
 | Feature | Application API | Requirements |
 | --- | --- | --- |
@@ -16,6 +15,7 @@ image.
 | `background-net` | The same UDP and TCP APIs | Enables `net` and starts a polling task |
 | `tcp` | `net::tcp::TcpIpv4Listener` | Enables `net` and uses the same polling loop |
 | `files` | `files::BootFiles` | Trusted, uncompressed `newc` initramfs |
+| `block` | `block::lookup_by_name`, block I/O through `VmIo` | VirtIO block device |
 
 ## Run the examples
 
@@ -77,6 +77,29 @@ paths in the missing-argument diagnostic.
 The x86 VirtIO network configuration links the early
 command-line parser, which uses `earlycon` to initialize the UART used by
 the console service.
+
+## Verify storage across two boots
+
+From `kernel/libos/apps/storage`, create a dedicated scratch disk.
+The write mode overwrites its first sector.
+
+```sh
+scratch=$(mktemp -d)
+truncate -s 8M "$scratch/storage.img"
+(
+set -e
+for mode in write verify; do
+    cargo osdk run --kcmd-args="libos.storage=$mode" \
+        --qemu-args="-drive id=storage,file=$scratch/storage.img,format=raw,cache=writeback,if=none" \
+        --qemu-args="-device virtio-blk-pci,drive=storage,disable-legacy=on"
+done
+)
+```
+
+The first boot checks the disk boundary, writes a sector, and flushes the
+device. The second boot compares the sector with the original payload. With
+no `libos.storage` parameter the example only probes the device by reading
+one sector.
 
 ## Serve HTTP from memory or a boot archive
 

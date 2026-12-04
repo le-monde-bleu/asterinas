@@ -5,7 +5,7 @@
 //! Call from the application entry point passed to [crate::boot], after
 //! device registration and request worker creation. Synchronous I/O can sleep.
 
-pub use aster_block::{BlockDevice, SECTOR_SIZE, lookup_by_name};
+pub use aster_block::{BlockDevice, SECTOR_SIZE, bio::BioStatus, lookup_by_name};
 use aster_virtio::device::block::device::BlockDevice as VirtioBlockDevice;
 use ostd::task::TaskOptions;
 
