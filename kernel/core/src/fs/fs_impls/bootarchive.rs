@@ -4,7 +4,7 @@
 
 use core::time::Duration;
 
-use aster_readonly_files::{Archive, EntryKind, FileError, IndexedBootFiles, ReadOnlyFiles};
+use aster_readonly_files::{Archive, ArchiveTree, FileError, TreeError};
 
 use super::pseudofs::AnonDeviceId;
 use crate::{
@@ -65,7 +65,8 @@ impl FsType for BootArchiveType {
         let archive = Archive::new(bytes)
             .and_then(|archive| archive.index())
             .map_err(file_error)?;
-        BootArchiveFs::new(archive).map(|fs| fs as Arc<dyn FileSystem>)
+        let tree = ArchiveTree::new(archive, NAME_MAX).map_err(tree_error)?;
+        BootArchiveFs::new(tree).map(|fs| fs as Arc<dyn FileSystem>)
     }
 
     fn sysnode(&self) -> Option<Arc<dyn aster_systree::SysNode>> {
@@ -82,8 +83,18 @@ fn file_error(error: FileError) -> Error {
     }
 }
 
+fn tree_error(error: TreeError) -> Error {
+    match error {
+        TreeError::Archive(error) => file_error(error),
+        TreeError::NameTooLong => errno!(ENAMETOOLONG),
+        TreeError::InvalidAncestor => errno!(EINVAL, "non-directory bootarchive ancestor"),
+        TreeError::ConflictingPaths => errno!(EINVAL, "conflicting bootarchive paths"),
+        TreeError::MissingPayload => errno!(EIO),
+    }
+}
+
 struct BootArchiveFs {
-    archive: IndexedBootFiles,
+    tree: ArchiveTree,
     inodes: Vec<Arc<BootInode>>,
     sb: SuperBlock,
     _device_id: AnonDeviceId,
@@ -91,53 +102,38 @@ struct BootArchiveFs {
 }
 
 impl BootArchiveFs {
-    fn new(archive: IndexedBootFiles) -> Result<Arc<Self>> {
-        let nodes = build_tree(&archive)?;
+    fn new(tree: ArchiveTree) -> Result<Arc<Self>> {
         let device_id = AnonDeviceId::acquire().ok_or_else(|| errno!(ENOSPC))?;
         let mut sb = SuperBlock::new(MAGIC, BLOCK_SIZE, NAME_MAX, device_id.id());
-        sb.files = nodes.len();
+        sb.files = tree.nodes().len();
 
         Ok(Arc::new_cyclic(move |fs| {
-            let inodes = nodes
-                .into_iter()
+            let inodes = tree
+                .nodes()
+                .iter()
                 .enumerate()
                 .map(|(index, node)| {
                     let ino = index as u64 + 1;
-                    // A privileged mount of a boot archive exposes a root-readable view
-                    // with no execute bits on regular files.
-                    let mut metadata = match &node.data {
-                        NodeData::Directory(_) => {
-                            Metadata::new_dir(ino, mkmod!(u+rx), BLOCK_SIZE, sb.container_dev_id)
-                        }
-                        NodeData::File { size, .. } => {
-                            let mut metadata = Metadata::new_file(
-                                ino,
-                                mkmod!(u+r),
-                                BLOCK_SIZE,
-                                sb.container_dev_id,
-                            );
-                            metadata.size = *size;
-                            metadata
-                        }
+                    // A privileged mount exposes a root-readable view without executable files.
+                    let mut metadata = if let Some(size) = node.file_size() {
+                        let mut metadata =
+                            Metadata::new_file(ino, mkmod!(u+r), BLOCK_SIZE, sb.container_dev_id);
+                        metadata.size = size;
+                        metadata
+                    } else {
+                        Metadata::new_dir(ino, mkmod!(u+rx), BLOCK_SIZE, sb.container_dev_id)
                     };
-                    metadata.nr_hard_links = node.links;
-                    let data = match node.data {
-                        NodeData::Directory(children) => {
-                            InodeData::Directory(children.into_iter().collect())
-                        }
-                        NodeData::File { path, .. } => InodeData::File(path),
-                    };
+                    metadata.nr_hard_links = node.links();
                     Arc::new(BootInode {
                         fs: fs.clone(),
-                        parent: node.parent,
-                        data,
+                        index,
                         metadata,
                         extension: Extension::new(),
                     })
                 })
                 .collect();
             Self {
-                archive,
+                tree,
                 inodes,
                 sb,
                 _device_id: device_id,
@@ -179,150 +175,28 @@ impl FileSystem for BootArchiveFs {
     }
 }
 
-enum NodeData {
-    Directory(BTreeMap<String, usize>),
-    File { path: String, size: usize },
-}
-
-struct Node {
-    parent: usize,
-    links: usize,
-    data: NodeData,
-}
-
-impl Node {
-    fn directory(parent: usize) -> Self {
-        Self {
-            parent,
-            links: 2,
-            data: NodeData::Directory(BTreeMap::new()),
-        }
-    }
-
-    fn children(&self) -> Result<&BTreeMap<String, usize>> {
-        match &self.data {
-            NodeData::Directory(children) => Ok(children),
-            NodeData::File { .. } => Err(errno!(ENOTDIR)),
-        }
-    }
-
-    fn children_mut(&mut self) -> Result<&mut BTreeMap<String, usize>> {
-        match &mut self.data {
-            NodeData::Directory(children) => Ok(children),
-            NodeData::File { .. } => Err(errno!(ENOTDIR)),
-        }
-    }
-}
-
-fn build_tree(archive: &IndexedBootFiles) -> Result<Vec<Node>> {
-    let mut nodes = vec![Node::directory(0)];
-    let mut links = BTreeMap::new();
-    let blocked: BTreeSet<_> = archive
-        .entries()
-        .filter_map(|(path, kind)| matches!(kind, EntryKind::Other).then_some(path))
-        .collect();
-    for (path, kind) in archive.entries() {
-        if matches!(kind, EntryKind::Other) {
-            continue;
-        }
-
-        let mut prefix_end = 0;
-        let mut components = path.split('/').peekable();
-        let mut parent = 0;
-        while let Some(name) = components.next() {
-            if name.len() > NAME_MAX {
-                return Err(errno!(ENAMETOOLONG));
-            }
-
-            prefix_end += name.len();
-            let directory = components.peek().is_some() || matches!(kind, EntryKind::Directory);
-            if directory && blocked.contains(&path[..prefix_end]) {
-                return Err(errno!(EINVAL, "non-directory bootarchive ancestor"));
-            }
-            prefix_end += 1;
-            let child = if let Some(&id) = nodes[parent].children()?.get(name) {
-                if !directory || nodes[id].children().is_err() {
-                    return Err(errno!(EINVAL, "conflicting bootarchive paths"));
-                }
-                id
-            } else {
-                let id = if directory {
-                    nodes[parent].links += 1;
-                    nodes.push(Node::directory(parent));
-                    nodes.len() - 1
-                } else if let EntryKind::File { hard_link } = kind {
-                    if let Some(id) = hard_link.and_then(|key| links.get(&key).copied()) {
-                        let inode: &mut Node = &mut nodes[id];
-                        inode.links += 1;
-                        id
-                    } else {
-                        let size = archive
-                            .lookup(path)
-                            .map_err(file_error)?
-                            .ok_or_else(|| errno!(EIO))?
-                            .len();
-                        nodes.push(Node {
-                            parent,
-                            links: 1,
-                            data: NodeData::File {
-                                path: String::from(path),
-                                size,
-                            },
-                        });
-                        let id = nodes.len() - 1;
-                        if let Some(key) = hard_link {
-                            links.insert(key, id);
-                        }
-                        id
-                    }
-                } else {
-                    unreachable!()
-                };
-                nodes[parent].children_mut()?.insert(String::from(name), id);
-                id
-            };
-            parent = child;
-        }
-    }
-    Ok(nodes)
-}
-
-enum InodeData {
-    Directory(Vec<(String, usize)>),
-    File(String),
-}
-
 struct BootInode {
     fs: Weak<BootArchiveFs>,
-    parent: usize,
-    data: InodeData,
+    index: usize,
     metadata: Metadata,
     extension: Extension,
 }
 
-impl BootInode {
-    fn children(&self) -> Result<&[(String, usize)]> {
-        match &self.data {
-            InodeData::Directory(children) => Ok(children),
-            InodeData::File(_) => Err(errno!(ENOTDIR)),
-        }
-    }
-}
-
 impl FileOps for BootInode {
     fn read_at(&self, offset: usize, writer: &mut VmWriter, _flags: StatusFlags) -> Result<usize> {
-        let InodeData::File(path) = &self.data else {
-            return Err(errno!(EISDIR));
-        };
         let fs = self.fs.upgrade().unwrap();
-        let bytes = fs
-            .archive
-            .lookup(path)
-            .map_err(file_error)?
+        let file = fs
+            .tree
+            .open_node(self.index)
+            .map_err(|error| match error {
+                FileError::NotRegularFile => errno!(EISDIR),
+                error => file_error(error),
+            })?
             .ok_or_else(|| errno!(EIO))?;
-        let Some(bytes) = bytes.get(offset..) else {
+        let bytes = file.read_at(offset);
+        if bytes.is_empty() {
             return Ok(0);
-        };
+        }
         Ok(writer.write_fallible(&mut VmReader::from(bytes))?)
     }
 
@@ -336,9 +210,11 @@ impl FileOps for BootInode {
     }
 
     fn readdir_at(&self, offset: usize, visitor: &mut dyn DirentVisitor) -> Result<usize> {
-        let children = self.children()?;
         let fs = self.fs.upgrade().unwrap();
-        let parent = &fs.inodes[self.parent];
+        let node = &fs.tree.nodes()[self.index];
+        let parent = node.parent_directory().ok_or_else(|| errno!(ENOTDIR))?;
+        let children = node.children().ok_or_else(|| errno!(ENOTDIR))?;
+        let parent = &fs.inodes[parent];
         let start = offset.saturating_sub(2);
         let special = [(".", self), ("..", parent.as_ref())]
             .into_iter()
@@ -418,17 +294,14 @@ impl Inode for BootInode {
     }
 
     fn lookup(&self, name: &str) -> Result<Arc<dyn Inode>> {
-        let children = self.children()?;
+        let fs = self.fs.upgrade().unwrap();
+        let node = &fs.tree.nodes()[self.index];
+        let parent = node.parent_directory().ok_or_else(|| errno!(ENOTDIR))?;
         let id = match name {
-            "." => self.ino() as usize - 1,
-            ".." => self.parent,
-            name => {
-                let index = children
-                    .binary_search_by(|(child, _)| child.as_str().cmp(name))
-                    .map_err(|_| errno!(ENOENT))?;
-                children[index].1
-            }
+            "." => self.index,
+            ".." => parent,
+            name => node.child(name).ok_or_else(|| errno!(ENOENT))?,
         };
-        Ok(self.fs.upgrade().unwrap().inodes[id].clone())
+        Ok(fs.inodes[id].clone())
     }
 }

@@ -117,14 +117,21 @@ printf 'Asterinas LibOS archive response\n' > "$fixture/index.html"
 cargo osdk run --features files --initramfs "$fixture/files.cpio"
 ```
 
-The two images share the TCP listener, request handler, and read-only lookup
-interface. The optional `files` service indexes an archive supplied through
-OSTD at boot, copying each file into memory and sharing one stored body per
-hard-linked inode. Use a dedicated archive containing the regular files you want
-to serve. The memory-backed example also provides `/assets/about.txt` and
-`/empty.txt`. Both profiles return 404 for unknown paths and exit after a
-short idle period once a response has been served. Add the `persistent`
-feature for a server that keeps listening until the guest stops.
+The images share the TCP listener and request handler. The optional `files`
+service indexes an archive supplied through OSTD at boot, copying each file
+into memory and sharing one stored body per hard-linked inode. Use a dedicated
+archive containing the regular files you want to serve.
+
+Use `--features tree-files` to resolve paths through the same directory
+tree used by the Linux ABI's read-only `bootarchive` mount. It rejects archive
+paths with conflicting file and directory names, non-directory ancestors, or
+a component longer than 255 bytes. Use `--features scan-files` to scan the
+archive for each lookup. If both features are enabled, the example scans.
+
+The memory-backed example also provides `/assets/about.txt` and `/empty.txt`.
+All profiles return 404 for unknown paths and exit after a short idle period
+once a response has been served. Add the `persistent` feature for a server
+that keeps listening until the guest stops.
 
 ## Run the picoserve port
 

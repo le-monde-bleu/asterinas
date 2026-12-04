@@ -11,7 +11,7 @@ extern crate alloc;
 use alloc::{borrow::Cow, format};
 use core::{str, time::Duration};
 
-#[cfg(not(feature = "scan-files"))]
+#[cfg(not(any(feature = "scan-files", feature = "tree-files")))]
 use aster_libos::files::ReadOnlyFiles;
 use aster_libos::{
     AppExitCode, console,
@@ -24,7 +24,12 @@ use ostd::timer::Jiffies;
 
 #[cfg(feature = "scan-files")]
 type Files = aster_libos::files::BootFiles;
-#[cfg(all(feature = "files", not(feature = "scan-files")))]
+#[cfg(all(feature = "tree-files", not(feature = "scan-files")))]
+type Files = aster_libos::files::ArchiveTree;
+#[cfg(all(
+    feature = "files",
+    not(any(feature = "scan-files", feature = "tree-files"))
+))]
 type Files = aster_libos::files::IndexedBootFiles;
 #[cfg(not(feature = "files"))]
 type Files = aster_libos::files::StaticFiles<'static>;
@@ -34,6 +39,8 @@ const GATEWAY: Ipv4Address = Ipv4Address::new(10, 0, 2, 2);
 const GUEST_PORT: u16 = 8000;
 const LISTEN_BACKLOG: usize = 8;
 const MAX_REQUEST_BYTES: usize = 2048;
+#[cfg(all(feature = "tree-files", not(feature = "scan-files")))]
+const ARCHIVE_NAME_MAX_BYTES: usize = 255;
 const FIRST_REQUEST_TIMEOUT: Duration = Duration::from_secs(60);
 const IDLE_TIMEOUT: Duration = Duration::from_secs(3);
 const CONNECTION_TIMEOUT: Duration = Duration::from_secs(5);
@@ -61,6 +68,11 @@ fn app_main() -> AppExitCode {
             let _ = console::write(b"LibOS HTTP could not index boot files\r\n");
             return AppExitCode::Failure;
         };
+        #[cfg(feature = "tree-files")]
+        let Ok(files) = Files::new(files, ARCHIVE_NAME_MAX_BYTES) else {
+            let _ = console::write(b"LibOS HTTP could not build the archive tree\r\n");
+            return AppExitCode::Failure;
+        };
         files
     };
     #[cfg(not(feature = "files"))]
@@ -78,7 +90,13 @@ fn app_main() -> AppExitCode {
 fn lookup<'a>(files: &'a Files, path: &str) -> Option<Cow<'a, [u8]>> {
     #[cfg(feature = "scan-files")]
     return files.read(path).ok().flatten().map(Cow::Owned);
-    #[cfg(not(feature = "scan-files"))]
+    #[cfg(all(feature = "tree-files", not(feature = "scan-files")))]
+    return files
+        .open(path)
+        .ok()
+        .flatten()
+        .map(|file| Cow::Borrowed(file.read_at(0)));
+    #[cfg(not(any(feature = "scan-files", feature = "tree-files")))]
     files.lookup(path).ok().flatten().map(Cow::Borrowed)
 }
 

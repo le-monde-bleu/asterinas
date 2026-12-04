@@ -298,4 +298,63 @@ mod tests {
             Err(FileError::InvalidArchive)
         ));
     }
+
+    #[cfg(feature = "archive-tree")]
+    #[test]
+    fn tree_resolves_directories_hard_links_and_read_offsets() {
+        use crate::ArchiveTree;
+
+        let mut bytes = vec![];
+        add_entry(&mut bytes, "assets/link", 2, 0o100644, 2, b"");
+        add_entry(&mut bytes, "file", 2, 0o100644, 2, b"payload");
+        add_entry(&mut bytes, "empty", 3, 0o100644, 1, b"");
+        add_entry(&mut bytes, "symlink", 4, 0o120777, 1, b"file");
+        add_entry(&mut bytes, "TRAILER!!!", 0, 0, 1, b"");
+        let index = Archive::new(&bytes).unwrap().index().unwrap();
+        let tree = ArchiveTree::new(index, 255).unwrap();
+
+        let nodes = tree.nodes();
+        let assets = nodes[0].child("assets").unwrap();
+        let file = nodes[0].child("file").unwrap();
+        assert_eq!(nodes[assets].parent_directory(), Some(0));
+        assert_eq!(nodes[assets].child("link"), Some(file));
+        assert_eq!(nodes[file].links(), 2);
+        assert_eq!(nodes[file].parent_directory(), None);
+        assert_eq!(nodes[file].file_size(), Some(7));
+
+        let alias = tree.open("assets/link").unwrap().unwrap();
+        let file = tree.open_node(file).unwrap().unwrap();
+        assert_eq!(alias.read_at(3), b"load");
+        assert_eq!(alias.read_at(0).as_ptr(), file.read_at(0).as_ptr());
+        assert!(file.read_at(7).is_empty());
+        assert!(file.read_at(usize::MAX).is_empty());
+        assert!(tree.open("empty").unwrap().unwrap().read_at(0).is_empty());
+        assert!(tree.open("missing").unwrap().is_none());
+        assert!(tree.open("symlink").unwrap().is_none());
+        assert!(matches!(
+            tree.open("assets"),
+            Err(FileError::NotRegularFile)
+        ));
+        assert!(matches!(tree.open("../file"), Err(FileError::InvalidPath)));
+    }
+
+    #[cfg(feature = "archive-tree")]
+    #[test]
+    fn tree_rejects_non_directory_ancestors_and_overlong_names() {
+        use crate::{ArchiveTree, TreeError};
+
+        let mut bytes = vec![];
+        add_entry(&mut bytes, "link", 1, 0o120777, 1, b"target");
+        add_entry(&mut bytes, "link/child", 2, 0o100644, 1, b"payload");
+        add_entry(&mut bytes, "TRAILER!!!", 0, 0, 1, b"");
+        let archive = Archive::new(&bytes).unwrap();
+        assert!(matches!(
+            ArchiveTree::new(archive.index().unwrap(), 255),
+            Err(TreeError::InvalidAncestor)
+        ));
+        assert!(matches!(
+            ArchiveTree::new(archive.index().unwrap(), 3),
+            Err(TreeError::NameTooLong)
+        ));
+    }
 }

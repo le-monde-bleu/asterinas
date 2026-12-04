@@ -9,6 +9,7 @@ lending-iterator = { workspace = true, optional = true }
 
 [features]
 archive = ["dep:cpio-decoder", "dep:lending-iterator"]
+archive-tree = ["archive"]
 
 [[example]]
 name = "lookup_cost"

@@ -21,7 +21,7 @@ aster-input.workspace = true
 aster-logger.workspace = true
 aster-network.workspace = true
 aster-nvme.workspace = true
-aster-readonly-files = { workspace = true, features = ["archive"] }
+aster-readonly-files = { workspace = true, features = ["archive-tree"], optional = true }
 aster-rights.workspace = true
 aster-rights-proc.workspace = true
 aster-softirq.workspace = true
@@ -81,7 +81,8 @@ riscv.workspace = true
 loongArch64.workspace = true
 
 [features]
-default = ["cvm_guest"]
+default = ["bootarchive", "cvm_guest"]
+bootarchive = ["dep:aster-readonly-files"]
 coverage = ["ostd/coverage"]
 cvm_guest = ["dep:tdx-guest", "ostd/cvm_guest", "aster-virtio/cvm_guest"]
 pvh_boot = ["ostd/pvh_boot"]

@@ -18,7 +18,8 @@ aster-uart.workspace = true
 aster-i8042.workspace = true
 
 [features]
-default = ["cvm_guest"]
+default = ["bootarchive", "cvm_guest"]
+bootarchive = ["aster-core/bootarchive"]
 coverage = ["aster-core/coverage"]
 cvm_guest = ["aster-core/cvm_guest"]
 pvh_boot = ["aster-core/pvh_boot"]

@@ -25,6 +25,7 @@ direct-net-poll = ["background-net"]
 net-poll-metrics = ["background-net"]
 console = ["dep:aster-console", "dep:aster-uart"]
 files = ["aster-readonly-files/archive"]
+files-tree = ["files", "aster-readonly-files/archive-tree"]
 net = ["dep:aster-bigtcp", "dep:aster-virtio-net-iface", "dep:spin"]
 tcp = ["net", "aster-bigtcp/tcp"]
 

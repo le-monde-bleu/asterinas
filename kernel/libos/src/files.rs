@@ -9,5 +9,7 @@ mod boot;
 
 #[cfg(feature = "files")]
 pub use aster_readonly_files::IndexedBootFiles;
+#[cfg(feature = "files-tree")]
+pub use aster_readonly_files::{ArchiveTree, Node, OpenFile, TreeError};
 #[cfg(feature = "files")]
 pub use boot::BootFiles;

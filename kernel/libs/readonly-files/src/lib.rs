@@ -8,9 +8,13 @@
 
 #[cfg(feature = "archive")]
 mod archive;
+#[cfg(feature = "archive-tree")]
+mod tree;
 
 #[cfg(feature = "archive")]
 pub use archive::{Archive, EntryKind, HardLinkId, IndexedBootFiles};
+#[cfg(feature = "archive-tree")]
+pub use tree::{ArchiveTree, Node, OpenFile, TreeError};
 
 /// An error accessing a read-only file source or one of its entries.
 #[derive(Debug)]

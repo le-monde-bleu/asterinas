@@ -420,7 +420,7 @@ def check_shared_bootarchive(timeout):
                 stdout=output, check=True,
             )
 
-        for policy in ("files", "scan-files"):
+        for policy in ("files", "scan-files", "tree-files"):
             run_guest(
                 ["cargo", "osdk", "run", *cargo_features(policy), "--initramfs", str(archive)],
                 LIBOS / "apps" / "http",
