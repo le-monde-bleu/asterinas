@@ -31,16 +31,8 @@ pub(super) fn init_in_first_kthread() {
         }
 
         // Spawn threads for virtio block devices
-        if device.downcast_ref::<VirtIoBlockDevice>().is_some() {
-            let device_clone = device.clone();
-            let task_fn = move || {
-                info!("spawn the virtio-block thread");
-                let virtio_block_device = device_clone.downcast_ref::<VirtIoBlockDevice>().unwrap();
-                loop {
-                    virtio_block_device.handle_requests();
-                }
-            };
-            ThreadOptions::new(task_fn).spawn();
+        if let Some(worker) = VirtIoBlockDevice::request_worker(&device) {
+            ThreadOptions::new(worker).spawn();
         }
         // Spawn threads for NVMe block devices
         else if device.downcast_ref::<NvmeBlockDevice>().is_some() {

@@ -7,7 +7,7 @@ edition.workspace = true
 aster-bigtcp.workspace = true
 aster-network.workspace = true
 aster-softirq.workspace = true
-aster-virtio.workspace = true
+aster-virtio = { workspace = true, features = ["net"] }
 ostd.workspace = true
 
 [lints]

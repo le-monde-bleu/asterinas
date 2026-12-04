@@ -300,11 +300,13 @@ name = "aster-libos"
 version = "0.1.0"
 dependencies = [
  "aster-bigtcp",
+ "aster-block",
  "aster-console",
  "aster-deadline-queue",
  "aster-event-wait",
  "aster-readonly-files",
  "aster-uart",
+ "aster-virtio",
  "aster-virtio-net-iface",
  "aster-work-state",
  "component",
@@ -322,6 +324,14 @@ dependencies = [
 
 [[package]]
 name = "aster-libos-http"
+version = "0.1.0"
+dependencies = [
+ "aster-libos",
+ "ostd",
+]
+
+[[package]]
+name = "aster-libos-storage"
 version = "0.1.0"
 dependencies = [
  "aster-libos",

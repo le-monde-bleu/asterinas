@@ -1,0 +1,17 @@
+supported_archs = ["x86_64"]
+
+[boot]
+method = "grub-rescue-iso"
+
+[grub]
+boot_protocol = "multiboot2"
+
+[qemu]
+args = "-machine q35 -bios /root/ovmf/release/OVMF.fd -cpu max -m 512M -smp 1 -display none -monitor none -serial stdio -nic none -no-reboot -device isa-debug-exit,iobase=0xf4,iosize=0x04"
+
+[run.boot]
+kcmd_args = ["earlycon"]
+
+[[run.boot.component_kcmd_args]]
+argument = "earlycon"
+components = ["aster-uart", "aster-cmdline"]

@@ -12,6 +12,8 @@ extern crate aster_uart as _;
 
 use component::{ComponentSystemInitError, InitStage};
 use ostd::{power, task::TaskOptions};
+#[cfg(feature = "block")]
+pub mod block;
 
 #[cfg(feature = "console")]
 pub mod console;
@@ -45,6 +47,8 @@ pub fn boot(app: fn() -> AppExitCode) {
             &mut trace,
         )
         .expect("failed to initialize LibOS task components");
+        #[cfg(feature = "block")]
+        block::start_workers().expect("failed to start LibOS block request workers");
         #[cfg(feature = "console")]
         if let Some(trace) = trace {
             for line in trace {

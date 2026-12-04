@@ -56,6 +56,7 @@ pub(crate) struct VirtQueue {
     /// The last-served used ring index.
     last_used_idx: u16,
     /// Whether the callback of this queue is enabled.
+    #[cfg(feature = "net")]
     is_callback_enabled: bool,
 }
 
@@ -232,6 +233,7 @@ impl VirtQueue {
             free_head: Some(0),
             avail_idx: 0,
             last_used_idx: 0,
+            #[cfg(feature = "net")]
             is_callback_enabled: true,
         })
     }
@@ -239,6 +241,7 @@ impl VirtQueue {
     /// Adds only input DMA buffers to the virtqueue and returns a token.
     ///
     /// See [`Self::add_dma_bufs`] for more information about the result.
+    #[cfg(feature = "net")]
     pub(crate) fn add_input_bufs<I: DmaBuf>(&mut self, inputs: &[&I]) -> Result<u16, AddBufsError> {
         self.add_dma_bufs(inputs, &[] as &[&I])
     }
@@ -246,6 +249,7 @@ impl VirtQueue {
     /// Adds only output DMA buffers to the virtqueue and returns a token.
     ///
     /// See [`Self::add_dma_bufs`] for more information about the result.
+    #[cfg(feature = "net")]
     pub(crate) fn add_output_bufs<O: DmaBuf>(
         &mut self,
         outputs: &[&O],
@@ -399,6 +403,7 @@ impl VirtQueue {
     /// even if [`Self::can_pop`] returns true because [`Self::can_pop`] does not check validity.
     ///
     /// Ref: linux virtio_ring.c virtqueue_get_buf_ctx
+    #[cfg(feature = "net")]
     pub(crate) fn pop_used(&mut self) -> Result<(u16, u32), PopUsedError> {
         self.pop_used_with_min_bytes(0)
     }
@@ -510,6 +515,7 @@ impl VirtQueue {
     /// Disables registered callbacks.
     ///
     /// That is to say, the queue won't generate interrupts after calling this method.
+    #[cfg(feature = "net")]
     pub(crate) fn disable_callback(&mut self) {
         if !self.is_callback_enabled {
             return;
@@ -527,6 +533,7 @@ impl VirtQueue {
     /// Enables registered callbacks.
     ///
     /// The queue will generate interrupts if any event comes after calling this method.
+    #[cfg(feature = "net")]
     pub(crate) fn enable_callback(&mut self) {
         if self.is_callback_enabled {
             return;

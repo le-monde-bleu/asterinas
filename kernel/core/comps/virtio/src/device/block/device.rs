@@ -98,9 +98,24 @@ impl BlockDevice {
         Ok(())
     }
 
-    /// Dequeues a `BioRequest` from the software staging queue and
-    /// processes the request.
-    pub fn handle_requests(&self) {
+    /// Returns the request worker for a registered VirtIO block device.
+    ///
+    /// Start one worker per device in a task context before issuing synchronous
+    /// block requests. The worker sleeps while its queue is empty.
+    pub fn request_worker(
+        device: &Arc<dyn aster_block::BlockDevice>,
+    ) -> Option<impl FnOnce() + Send + 'static> {
+        device.downcast_ref::<Self>()?;
+        let device = device.clone();
+        Some(move || {
+            let device = device.downcast_ref::<Self>().unwrap();
+            loop {
+                device.handle_request();
+            }
+        })
+    }
+
+    fn handle_request(&self) {
         let request = self.queue.dequeue();
         info!("Handle Request: {:?}", request);
         match request.type_() {

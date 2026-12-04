@@ -2,9 +2,13 @@
 
 use alloc::sync::Arc;
 
+#[cfg(feature = "net")]
 use aster_bigtcp::packet::{RxBuffer, TxBuffer};
 use aster_util::mem_obj_slice::Slice;
-use dma_pool::{DmaBuffer, DmaSegment};
+#[cfg(any(feature = "block", feature = "net"))]
+use dma_pool::DmaBuffer;
+#[cfg(feature = "net")]
+use dma_pool::DmaSegment;
 use ostd::mm::{
     HasDaddr, HasSize,
     dma::{DmaCoherent, DmaDirection, DmaStream},
@@ -57,24 +61,28 @@ impl_dma_buf_for!(&DmaCoherent);
 impl_dma_buf_for!(Arc<DmaCoherent>);
 impl_dma_buf_for!(&Arc<DmaCoherent>);
 
+#[cfg(feature = "net")]
 impl<D: DmaDirection> DmaBuf for DmaSegment<D> {
     fn len(&self) -> usize {
         self.size()
     }
 }
 
+#[cfg(any(feature = "block", feature = "net"))]
 impl<D: DmaDirection> DmaBuf for Slice<DmaBuffer<D>> {
     fn len(&self) -> usize {
         self.size()
     }
 }
 
+#[cfg(feature = "net")]
 impl DmaBuf for TxBuffer {
     fn len(&self) -> usize {
         self.size()
     }
 }
 
+#[cfg(feature = "net")]
 impl DmaBuf for RxBuffer {
     fn len(&self) -> usize {
         self.size()

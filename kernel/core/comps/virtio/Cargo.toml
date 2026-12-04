@@ -6,21 +6,21 @@ edition.workspace = true
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 
 [dependencies]
-aster-bigtcp.workspace = true
+aster-bigtcp = { workspace = true, optional = true }
 aster-block = { workspace = true, optional = true }
 aster-console = { workspace = true, optional = true }
 aster-device.workspace = true
 aster-fuse = { workspace = true, optional = true }
 aster-input = { workspace = true, optional = true }
-aster-network.workspace = true
+aster-network = { workspace = true, optional = true }
 aster-pci.workspace = true
 aster-rights.workspace = true
-aster-softirq.workspace = true
+aster-softirq = { workspace = true, optional = true }
 aster-util.workspace = true
 bitflags.workspace = true
 component.workspace = true
 device-id = { workspace = true, optional = true }
-dma-pool.workspace = true
+dma-pool = { workspace = true, optional = true }
 id-alloc = { workspace = true, optional = true }
 int-to-c-enum.workspace = true
 io-util = { workspace = true, optional = true }
@@ -45,13 +45,15 @@ fdt-util.workspace = true
 [features]
 default = ["full"]
 all = ["full", "cvm_guest"]
+block = ["dep:aster-block", "dep:device-id", "dep:dma-pool", "dep:id-alloc"]
+net = ["dep:aster-bigtcp", "dep:aster-network", "dep:dma-pool"]
 full = [
-    "dep:aster-block",
+    "block",
+    "net",
     "dep:aster-console",
     "dep:aster-fuse",
     "dep:aster-input",
-    "dep:device-id",
-    "dep:id-alloc",
+    "dep:aster-softirq",
     "dep:io-util",
     "dep:smallvec",
 ]
