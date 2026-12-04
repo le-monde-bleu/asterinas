@@ -383,20 +383,15 @@ pub trait Pollable {
 
         // Create the poller and register to wait for the events.
         let mut poller = Poller::new(timeout);
-        if self.poll(mask, Some(poller.as_handle_mut())).is_empty() {
-            poller.wait()?;
-        }
-
-        loop {
-            // Try again after the event happens.
-            match try_op() {
-                Err(err) if err.error() == Errno::EAGAIN => (),
-                result => return result,
-            };
-
-            // Wait until the next event happens.
-            poller.wait()?;
-        }
+        let ready = !self.poll(mask, Some(poller.as_handle_mut())).is_empty();
+        aster_event_wait::retry(
+            ready,
+            || match try_op() {
+                Err(err) if err.error() == Errno::EAGAIN => None,
+                result => Some(result),
+            },
+            || poller.wait(),
+        )?
     }
 }
 

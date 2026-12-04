@@ -2,10 +2,10 @@
 
 //! Socket and clock futures driven by the port's connection loop.
 //!
-//! Pending futures rely on that loop to poll the interface and check time again
-//! after an interrupt. They do not register executor wakers.
+//! The driver polls these futures after socket progress or the current timeout.
 
 use core::{
+    cell::Cell,
     fmt,
     future::{Future, poll_fn},
     pin::pin,
@@ -21,7 +21,7 @@ use picoserve::{
     time,
 };
 
-pub(super) struct Socket(pub TcpStream);
+pub(super) struct Socket<'a>(pub &'a TcpStream);
 
 #[derive(Debug)]
 pub(super) struct IoError(TcpError);
@@ -80,13 +80,19 @@ impl Write for StreamHalf<'_> {
     }
 }
 
-impl picoserve::io::Socket<()> for Socket {
+impl picoserve::io::Socket<()> for Socket<'_> {
     type Error = IoError;
-    type ReadHalf<'a> = StreamHalf<'a>;
-    type WriteHalf<'a> = StreamHalf<'a>;
+    type ReadHalf<'a>
+        = StreamHalf<'a>
+    where
+        Self: 'a;
+    type WriteHalf<'a>
+        = StreamHalf<'a>
+    where
+        Self: 'a;
 
     fn split(&mut self) -> (Self::ReadHalf<'_>, Self::WriteHalf<'_>) {
-        (StreamHalf(&self.0), StreamHalf(&self.0))
+        (StreamHalf(self.0), StreamHalf(self.0))
     }
 
     async fn abort<T: time::Timer<()>>(
@@ -110,10 +116,11 @@ impl picoserve::io::Socket<()> for Socket {
         let mut remaining = [0; 128];
         let mut peer_closed = false;
         let drain = poll_fn(|_| {
-            if !peer_closed {
+            while !peer_closed {
                 match self.0.recv(&mut remaining) {
                     Ok(Some(0)) => peer_closed = true,
-                    Ok(_) => return Poll::Pending,
+                    Ok(Some(_)) => continue,
+                    Ok(None) => return Poll::Pending,
                     Err(error) => return Poll::Ready(Err(IoError(error))),
                 }
             }
@@ -133,9 +140,10 @@ impl picoserve::io::Socket<()> for Socket {
     }
 }
 
-pub(super) struct JiffiesTimer;
+#[derive(Clone, Copy)]
+pub(super) struct JiffiesTimer<'a>(pub &'a Cell<Option<Duration>>);
 
-impl time::Timer<()> for JiffiesTimer {
+impl time::Timer<()> for JiffiesTimer<'_> {
     async fn delay(&self, duration: time::Duration) {
         let _ = self
             .run_with_timeout(duration, core::future::pending::<()>())
@@ -153,7 +161,13 @@ impl time::Timer<()> for JiffiesTimer {
             if now() >= deadline {
                 Poll::Ready(Err(time::TimeoutError))
             } else {
-                future.as_mut().poll(context).map(Ok)
+                let result = future.as_mut().poll(context).map(Ok);
+                if result.is_pending() {
+                    self.0.set(Some(
+                        self.0.get().map_or(deadline, |other| other.min(deadline)),
+                    ));
+                }
+                result
             }
         })
         .await

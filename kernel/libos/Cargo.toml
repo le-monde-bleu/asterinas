@@ -6,6 +6,7 @@ edition.workspace = true
 [dependencies]
 aster-bigtcp = { workspace = true, optional = true }
 aster-console = { workspace = true, optional = true }
+aster-event-wait = { workspace = true, optional = true }
 aster-network = { workspace = true, optional = true }
 aster-softirq = { workspace = true, optional = true }
 aster-uart = { workspace = true, optional = true }
@@ -17,7 +18,7 @@ ostd.workspace = true
 spin = { workspace = true, optional = true }
 
 [features]
-background-net = ["net"]
+background-net = ["net", "dep:aster-event-wait"]
 console = ["dep:aster-console", "dep:aster-uart"]
 files = ["dep:cpio-decoder", "dep:lending-iterator"]
 net = ["dep:aster-bigtcp", "dep:aster-network", "dep:aster-softirq", "dep:aster-virtio", "dep:spin"]

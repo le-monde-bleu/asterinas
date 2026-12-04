@@ -176,6 +176,12 @@ impl Pause for Waiter {
             })
         });
 
+        let registration = aster_event_wait::Registration::new(|| {
+            if let Some(timer) = &timer {
+                timer.lock().cancel();
+            }
+        });
+
         let posix_thread_opt = self
             .task()
             .as_thread()
@@ -199,14 +205,14 @@ impl Pause for Waiter {
             self.wait();
         }
 
-        if let Some(timer) = timer {
+        if let Some(timer) = &timer {
             let mut timer_guard = timer.lock();
             if timer_guard.remain().is_zero() {
                 return Err(errno!(ETIME, "the time limit is reached"));
             }
-            // If the timeout is not expired, cancel the timer manually.
             timer_guard.cancel();
         }
+        registration.dismiss();
 
         if posix_thread_opt
             .as_ref()

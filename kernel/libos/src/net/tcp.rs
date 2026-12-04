@@ -160,6 +160,15 @@ impl TcpStream {
         poll_interface(self.socket.iface());
     }
 
+    /// Drives a connection operation on socket events and its active deadline.
+    ///
+    /// The callback reports completion or the absolute guest deadline to arm
+    /// before sleeping. Call from a task that may block.
+    #[cfg(feature = "background-net")]
+    pub fn drive_on_events<T>(&self, poll: impl FnMut() -> (Option<T>, Option<Duration>)) -> T {
+        self.socket.iface().sched_poll().drive(&self.activity, poll)
+    }
+
     /// Receives bytes, returning `None` when the stream would block.
     /// For a nonempty buffer, `Some(0)` indicates end of stream.
     pub fn recv(&self, mut buffer: &mut [u8]) -> Result<Option<usize>, TcpError> {
@@ -173,7 +182,12 @@ impl TcpStream {
             buffer = remaining;
             Ok::<_, (Infallible, usize)>(len)
         }) {
-            Ok((len, _)) => Ok(Some(len.get())),
+            Ok((len, need_poll)) => {
+                if *need_poll {
+                    notify_background(self.socket.iface());
+                }
+                Ok(Some(len.get()))
+            }
             Err(IoError::NoProgress) => Ok(None),
             Err(IoError::Socket(RecvError::Finished)) => Ok(Some(0)),
             Err(IoError::Socket(RecvError::ConnReset)) => Err(TcpError::ConnectionReset),

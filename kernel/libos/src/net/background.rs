@@ -6,6 +6,7 @@ extern crate alloc;
 
 use alloc::{collections::BTreeMap, sync::Arc, vec::Vec};
 use core::{
+    convert::Infallible,
     sync::atomic::{AtomicBool, AtomicU64, Ordering},
     time::Duration,
 };
@@ -14,6 +15,7 @@ use aster_bigtcp::{
     iface::{Iface, ScheduleNextPoll},
     socket::{SocketEventObserver, SocketEvents},
 };
+use aster_event_wait::{Registration, retry};
 use aster_virtio::device::network::DEVICE_NAME;
 use ostd::{
     sync::{LocalIrqDisabled, SpinLock, Waiter, Waker},
@@ -37,6 +39,29 @@ struct PollState {
 impl PollState {
     fn notify(&self) {
         self.pending.store(true, Ordering::Release);
+    }
+
+    fn arm<'a>(
+        &'a self,
+        deadline: Duration,
+        waker: &'a Arc<Waker>,
+    ) -> Registration<impl FnOnce() + 'a> {
+        self.wait_deadlines
+            .lock()
+            .entry(deadline)
+            .or_default()
+            .push(waker.clone());
+        Registration::new(move || self.disarm(deadline, waker))
+    }
+
+    fn disarm(&self, deadline: Duration, waker: &Arc<Waker>) {
+        let mut deadlines = self.wait_deadlines.lock();
+        if let Some(waiters) = deadlines.get_mut(&deadline) {
+            waiters.retain(|item| !Arc::ptr_eq(item, waker));
+            if waiters.is_empty() {
+                deadlines.remove(&deadline);
+            }
+        }
     }
 
     fn tick(&self) {
@@ -66,6 +91,19 @@ impl PollState {
 #[derive(Clone)]
 pub(super) struct SocketActivity(Arc<SpinLock<Vec<Arc<Waker>>, LocalIrqDisabled>>);
 
+impl SocketActivity {
+    fn subscribe(&self, waker: &Arc<Waker>) {
+        let mut waiters = self.0.lock();
+        if !waiters.iter().any(|item| Arc::ptr_eq(item, waker)) {
+            waiters.push(waker.clone());
+        }
+    }
+
+    fn unsubscribe(&self, waker: &Arc<Waker>) {
+        self.0.lock().retain(|item| !Arc::ptr_eq(item, waker));
+    }
+}
+
 impl Default for SocketActivity {
     fn default() -> Self {
         Self(Arc::new(SpinLock::new(Vec::new())))
@@ -77,29 +115,6 @@ impl SocketEventObserver for SocketActivity {
         let waiters = core::mem::take(&mut *self.0.lock());
         for waker in waiters {
             waker.wake_up();
-        }
-    }
-}
-
-struct IoRegistration<'a> {
-    state: &'a PollState,
-    activity: &'a SocketActivity,
-    deadline: Duration,
-    waker: Arc<Waker>,
-}
-
-impl Drop for IoRegistration<'_> {
-    fn drop(&mut self) {
-        self.activity
-            .0
-            .lock()
-            .retain(|waker| !Arc::ptr_eq(waker, &self.waker));
-        let mut deadlines = self.state.wait_deadlines.lock();
-        if let Some(waiters) = deadlines.get_mut(&self.deadline) {
-            waiters.retain(|waker| !Arc::ptr_eq(waker, &self.waker));
-            if waiters.is_empty() {
-                deadlines.remove(&self.deadline);
-            }
         }
     }
 }
@@ -144,6 +159,39 @@ impl BackgroundPoll {
         self.0.notify();
     }
 
+    /// Drives a connection on socket notifications and the active future's deadline.
+    pub(super) fn drive<T>(
+        &self,
+        activity: &SocketActivity,
+        mut poll: impl FnMut() -> (Option<T>, Option<Duration>),
+    ) -> T {
+        let (waiter, waker) = Waiter::new_pair();
+        let _socket = Registration::new(|| activity.unsubscribe(&waker));
+        let deadline = core::cell::Cell::new(None);
+
+        retry(
+            true,
+            || {
+                activity.subscribe(&waker);
+                let (result, next_deadline) = poll();
+                deadline.set(next_deadline);
+                result
+            },
+            || {
+                let _timer = deadline.get().map(|when| self.0.arm(when, &waker));
+                // Recheck after arming. The timer callback may have run just before insertion.
+                if !deadline
+                    .get()
+                    .is_some_and(|when| Jiffies::elapsed().as_duration() >= when)
+                {
+                    waiter.wait();
+                }
+                Ok::<_, Infallible>(())
+            },
+        )
+        .unwrap()
+    }
+
     pub(super) fn wait_until<T>(
         &self,
         activity: &SocketActivity,
@@ -158,27 +206,12 @@ impl BackgroundPoll {
         }
         let state = &self.0;
         let (waiter, waker) = Waiter::new_pair();
-        state
-            .wait_deadlines
-            .lock()
-            .entry(deadline)
-            .or_default()
-            .push(waker.clone());
-        let _registered = IoRegistration {
-            state,
-            activity,
-            deadline,
-            waker: waker.clone(),
-        };
+        let _timer = state.arm(deadline, &waker);
+        let _socket = Registration::new(|| activity.unsubscribe(&waker));
         waiter
             .wait_until_or_cancelled(
                 || {
-                    {
-                        let mut waiters = activity.0.lock();
-                        if !waiters.iter().any(|item| Arc::ptr_eq(item, &waker)) {
-                            waiters.push(waker.clone());
-                        }
-                    }
+                    activity.subscribe(&waker);
                     if Jiffies::elapsed().as_duration() >= deadline {
                         Some(None)
                     } else {

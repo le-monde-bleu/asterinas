@@ -9,6 +9,7 @@
 mod transport;
 
 use core::{
+    cell::Cell,
     future::Future,
     pin::pin,
     task::{Context, Poll, Waker},
@@ -17,7 +18,10 @@ use core::{
 
 use aster_libos::{
     AppExitCode, console,
-    net::{Ipv4Address, Ipv4Cidr, tcp::TcpIpv4Listener},
+    net::{
+        Ipv4Address, Ipv4Cidr,
+        tcp::{TcpIpv4Listener, TcpStream},
+    },
 };
 use picoserve::{Config, Router, Server, routing::get};
 
@@ -59,28 +63,96 @@ fn serve() -> AppExitCode {
         return AppExitCode::Failure;
     }
 
+    #[cfg(feature = "wait-metrics")]
+    let mut metrics = WaitMetrics::default();
     loop {
         let Some(stream) = listener.accept_until(now() + ACCEPT_INTERVAL) else {
             continue;
         };
-        let server = Server::custom(&app, JiffiesTimer, &config, &mut request_buffer);
-        let _ = drive_picoserve_connection(&listener, server.serve(Socket(stream)));
+        let deadline = Cell::new(None);
+        let server = Server::custom(&app, JiffiesTimer(&deadline), &config, &mut request_buffer);
+        let _ = drive_picoserve_connection(
+            &stream,
+            &deadline,
+            server.serve(Socket(&stream)),
+            #[cfg(feature = "wait-metrics")]
+            &mut metrics,
+        );
+        #[cfg(feature = "wait-metrics")]
+        metrics.finish_connection();
     }
 }
 
-fn drive_picoserve_connection<F: Future>(listener: &TcpIpv4Listener, future: F) -> F::Output {
+fn drive_picoserve_connection<F: Future>(
+    stream: &TcpStream,
+    deadline: &Cell<Option<Duration>>,
+    future: F,
+    #[cfg(feature = "wait-metrics")] metrics: &mut WaitMetrics,
+) -> F::Output {
     let mut future = pin!(future);
+    // This port's futures are driven by socket events and the deadlines
+    // reported by JiffiesTimer. Its handlers do not await other wake sources.
     let mut context = Context::from_waker(Waker::noop());
-    let mut result = future.as_mut().poll(&mut context);
-    loop {
-        if let Poll::Ready(output) = result {
-            return output;
+    let mut poll = || {
+        deadline.set(None);
+        let result = future.as_mut().poll(&mut context);
+        #[cfg(feature = "wait-metrics")]
+        {
+            metrics.polls += 1;
+            metrics.pending += usize::from(result.is_pending());
         }
-        // The connection's only asynchronous inputs are socket I/O and guest time.
-        listener.poll();
-        result = future.as_mut().poll(&mut context);
-        if result.is_pending() {
-            ostd::task::halt_cpu();
+        result
+    };
+
+    #[cfg(all(feature = "background-net", not(feature = "poll-connection")))]
+    {
+        stream.drive_on_events(|| {
+            let result = match poll() {
+                Poll::Ready(result) => Some(result),
+                Poll::Pending => None,
+            };
+            (result, deadline.get())
+        })
+    }
+
+    #[cfg(any(not(feature = "background-net"), feature = "poll-connection"))]
+    {
+        let mut result = poll();
+        loop {
+            if let Poll::Ready(output) = result {
+                return output;
+            }
+            stream.poll();
+            result = poll();
+            if result.is_pending() {
+                ostd::task::halt_cpu();
+            }
+        }
+    }
+}
+
+#[cfg(feature = "wait-metrics")]
+#[derive(Default)]
+struct WaitMetrics {
+    connections: usize,
+    polls: usize,
+    pending: usize,
+}
+
+#[cfg(feature = "wait-metrics")]
+impl WaitMetrics {
+    fn finish_connection(&mut self) {
+        self.connections += 1;
+        if self.connections.is_multiple_of(16) {
+            extern crate alloc;
+
+            let line = alloc::format!(
+                "LibOS wait metrics {} {} {}\r\n",
+                self.connections,
+                self.polls,
+                self.pending,
+            );
+            let _ = console::write(line.as_bytes());
         }
     }
 }

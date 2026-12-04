@@ -126,6 +126,17 @@ From the Asterinas checkout, run the port's regression checks:
 python3 kernel/libos/smoke_test.py --picoserve-only --compare-network-polling
 ```
 
+Run the single-vCPU QEMU comparison of application wait policies from the
+repository root:
+
+```sh
+python3 kernel/libos/smoke_test.py --picoserve-wait-report wait-report.json
+```
+
+Both variants use background network polling. The report contains per-batch
+future poll counts, host vCPU CPU time in clock ticks, response time after the
+last request fragment in nanoseconds, and the unstripped ELF size in bytes.
+
 ## Run the smoke checks
 
 From the repository root in the development container, run with the OSDK

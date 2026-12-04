@@ -88,14 +88,15 @@ def check_http_timeout(process, log_path, deadline):
                         raise RuntimeError("HTTP request queued behind a timeout did not finish")
 
 
-def request_http(path, status, body, deadline, *, fragmented=False, address=HTTP_ADDRESS):
+def request_http(path, status, body, deadline, *, fragment_delay=0, address=HTTP_ADDRESS):
     remaining = deadline - time.monotonic()
     if remaining <= 0:
         raise TimeoutError("HTTP requests exceeded the smoke deadline")
     with socket.create_connection(address, timeout=min(8, remaining)) as client:
         client.sendall(f"GET {path} HTTP/1.1\r\nHost: localhost\r\n".encode())
-        if fragmented:
-            time.sleep(0.05)
+        if fragment_delay:
+            time.sleep(fragment_delay)
+        started = time.perf_counter_ns()
         client.sendall(b"\r\n")
         with http.client.HTTPResponse(client) as response:
             response.begin()
@@ -104,6 +105,7 @@ def request_http(path, status, body, deadline, *, fragmented=False, address=HTTP
                 raise RuntimeError(f"unexpected HTTP response for {path} (status {response.status})")
     if time.monotonic() >= deadline:
         raise TimeoutError("HTTP requests exceeded the smoke deadline")
+    return time.perf_counter_ns() - started
 
 
 def check_http(process, log_path, deadline, *, index_body, sustained=False):
@@ -116,7 +118,7 @@ def check_http(process, log_path, deadline, *, index_body, sustained=False):
         ("/../index.html", 404, b"Not Found\n"),
     )
     for case in cases:
-        request_http(*case, deadline, fragmented=True)
+        request_http(*case, deadline, fragment_delay=0.05)
     if sustained:
         # Exercise the listener after its three-second accept deadline passes.
         time.sleep(4)
@@ -140,11 +142,12 @@ def check_picoserve(process, log_path, deadline):
     request = partial(request_http, address=PICOSERVE_ADDRESS)
     request("/index.html", 200, HTTP_MEMORY_BODY, deadline)
 
-    # Leave another request in the receive queue while the first response is sent.
+    # Send more unread data than the TCP receive window can hold. The server
+    # must reopen the window as it drains pending data during shutdown.
     with socket.create_connection(PICOSERVE_ADDRESS, timeout=8) as client:
         first = b"GET /index.html HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n"
         follow_up = b"GET /missing HTTP/1.1\r\nHost: localhost\r\n\r\n"
-        client.sendall(first + follow_up * 80)
+        client.sendall(first + follow_up * 4096)
         client.shutdown(socket.SHUT_WR)
         with http.client.HTTPResponse(client) as response:
             response.begin()
@@ -174,6 +177,47 @@ def check_picoserve(process, log_path, deadline):
     for _ in range(10):
         for case in cases:
             request(*case, deadline)
+
+
+def qemu_cpu_thread(process):
+    for stat_path in Path("/proc").glob("[0-9]*/stat"):
+        try:
+            label, fields = stat_path.read_text().rsplit(") ", 1)
+            if int(fields.split()[2]) != process.pid or "(qemu-system" not in label:
+                continue
+            for comm in stat_path.parent.glob("task/*/comm"):
+                if comm.read_text().startswith("CPU 0/"):
+                    return comm.with_name("stat")
+        except (FileNotFoundError, ProcessLookupError):
+            continue
+    raise RuntimeError("could not locate QEMU vCPU 0 in the guest process group")
+
+
+def cpu_ticks(stat_path):
+    fields = stat_path.read_text().rsplit(") ", 1)[1].split()
+    return int(fields[11]) + int(fields[12])
+
+
+def wait_measurement(process, log_path, deadline):
+    wait_for_ready(process, log_path, deadline, b"LibOS picoserve ready")
+    cpu_thread = qemu_cpu_thread(process)
+    request = partial(request_http, address=PICOSERVE_ADDRESS)
+    batch_size = 64
+    results = []
+    for batch, delay in enumerate((0, 0.01, 0.05), 1):
+        before = cpu_ticks(cpu_thread)
+        samples = [
+            request("/", 200, HTTP_MEMORY_BODY, deadline, fragment_delay=delay)
+            for _ in range(batch_size)
+        ]
+        connections = batch * batch_size
+        wait_for_ready(process, log_path, deadline, f"LibOS wait metrics {connections} ".encode())
+        results.append({
+            "fragment_delay_ms": round(delay * 1000),
+            "response_ns_after_last_fragment": samples,
+            "vcpu_ticks": cpu_ticks(cpu_thread) - before,
+        })
+    return results
 
 
 def run_guest(command, directory, marker, timeout, *, probe=None):
@@ -366,12 +410,53 @@ def main():
     )
     parser.add_argument("--timeout", type=int, default=1200, help="seconds per build and boot")
     parser.add_argument("--report", type=Path, help="write measurements as JSON after the checks")
+    parser.add_argument("--picoserve-wait-report", type=Path, help="measure both picoserve wait policies")
+    parser.add_argument("--wait-repeats", type=int, default=3, help="guest boots per wait policy")
     parser.add_argument("--source-commit", help="commit of an exported source tree without Git metadata")
     args = parser.parse_args()
     if args.timeout <= 0:
         parser.error("--timeout must be positive")
     if args.source_commit and args.report is None:
         parser.error("--source-commit requires --report")
+
+    if args.picoserve_wait_report is not None:
+        if args.wait_repeats <= 0:
+            parser.error("--wait-repeats must be positive")
+        directory = LIBOS / "ports" / "picoserve"
+        target_dir = directory / "target"
+        trials = []
+        for repeat in range(args.wait_repeats):
+            policies = ("poll", "event") if repeat % 2 == 0 else ("event", "poll")
+            for policy in policies:
+                features = cargo_features(
+                    "background-net", "wait-metrics", "poll-connection" if policy == "poll" else None,
+                )
+                output, results = run_guest(
+                    [
+                        "cargo", "osdk", "run", "--kcmd-args=loglevel=error",
+                        "--qemu-args=-name guest=picoserve,debug-threads=on", *features,
+                    ],
+                    directory, None, args.timeout, probe=wait_measurement,
+                )
+                cumulative = dict(
+                    (int(count), (int(polls), int(pending)))
+                    for count, polls, pending in re.findall(rb"LibOS wait metrics (\d+) (\d+) (\d+)", output)
+                )
+                previous = (0, 0)
+                for i, result in enumerate(results, 1):
+                    current = cumulative[i * len(result["response_ns_after_last_fragment"])]
+                    result["polls"] = current[0] - previous[0]
+                    result["pending_polls"] = current[1] - previous[1]
+                    previous = current
+                size = inspect_elf(target_dir, "picoserve", [], ["aster_core::"])
+                trials.append({"repeat": repeat, "policy": policy, "elf_bytes": size, "batches": results})
+                print(f"measured picoserve wait policy {policy} (repeat {repeat + 1})", flush=True)
+        args.picoserve_wait_report.write_text(
+            json.dumps({"host_clock_ticks_per_second": os.sysconf("SC_CLK_TCK"), "trials": trials}, indent=2)
+            + "\n",
+            encoding="utf-8",
+        )
+        return
 
     if args.picoserve_only:
         if args.report is not None:

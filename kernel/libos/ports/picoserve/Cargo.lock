@@ -67,11 +67,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "aster-event-wait"
+version = "0.1.0"
+
+[[package]]
 name = "aster-libos"
 version = "0.1.0"
 dependencies = [
  "aster-bigtcp",
  "aster-console",
+ "aster-event-wait",
  "aster-network",
  "aster-softirq",
  "aster-uart",
