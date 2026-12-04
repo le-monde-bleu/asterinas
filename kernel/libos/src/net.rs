@@ -13,6 +13,8 @@ use aster_bigtcp::{
     iface::{BindPortConfig, Iface, InterfaceFlags, InterfaceName},
     socket::{ReceiveBehavior, UdpSocket},
 };
+#[cfg(feature = "background-net")]
+use aster_event_wait::{ProbeMode, scan_ready};
 use aster_virtio_net_iface::VirtioNet;
 use spin::Once;
 
@@ -167,6 +169,36 @@ impl UdpIpv4 {
             self.recv_from(buffer).transpose()
         })
         .transpose()
+    }
+
+    /// Waits until any socket can receive a datagram or the deadline expires.
+    ///
+    /// The deadline is absolute time elapsed since guest boot.
+    /// Each result indicates whether the corresponding socket was readable
+    /// when checked. It does not consume datagrams or reserve them for the
+    /// caller. A timeout returns all false. Call from a task that may block.
+    #[cfg(feature = "background-net")]
+    pub fn wait_readable_until<const N: usize>(
+        sockets: [&Self; N],
+        deadline: Duration,
+    ) -> [bool; N] {
+        let Some(first) = sockets.first() else {
+            return [false; N];
+        };
+        let activities = sockets.iter().map(|socket| &socket.activity);
+        first
+            .iface
+            .sched_poll()
+            .wait_until_many(activities, deadline, || {
+                let mut readable = [false; N];
+                let count = scan_ready(N, ProbeMode::Query, |index, _| {
+                    let ready = sockets[index].socket.raw_with(|socket| socket.can_recv());
+                    readable[index] = ready;
+                    ready
+                });
+                (count != 0).then_some(readable)
+            })
+            .unwrap_or([false; N])
     }
 }
 

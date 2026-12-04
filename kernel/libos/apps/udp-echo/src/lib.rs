@@ -18,11 +18,18 @@ const ADDRESS: Ipv4Address = Ipv4Address::new(10, 0, 2, 15);
 const GATEWAY: Ipv4Address = Ipv4Address::new(10, 0, 2, 2);
 const GUEST_PORT: u16 = 8000;
 
+#[cfg(feature = "multi-socket")]
+mod multi;
+
 #[ostd::main]
 fn main() {
+    #[cfg(feature = "multi-socket")]
+    aster_libos::boot(multi::run);
+    #[cfg(not(feature = "multi-socket"))]
     aster_libos::boot(app_main);
 }
 
+#[cfg(not(feature = "multi-socket"))]
 fn app_main() -> AppExitCode {
     let Ok(mut socket) = UdpIpv4::bind(Ipv4Cidr::new(ADDRESS, 24), GATEWAY, GUEST_PORT) else {
         let _ = console::write(b"LibOS UDP echo could not bind\r\n");

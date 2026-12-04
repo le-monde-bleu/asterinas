@@ -21,6 +21,7 @@ import time
 LIBOS = Path(__file__).resolve().parent
 REPO = LIBOS.parents[1]
 UDP_ADDRESS = ("127.0.0.1", 18080)
+UDP_SECOND_ADDRESS = ("127.0.0.1", 18087)
 UDP_PAYLOAD = b"asterinas-libos-udp-echo\x00\xff"
 HTTP_ADDRESS = ("127.0.0.1", 18081)
 PICOSERVE_ADDRESS = ("127.0.0.1", 18082)
@@ -62,6 +63,42 @@ def wait_for_udp(process, log_path, deadline):
                 raise RuntimeError(f"unexpected UDP echo {reply!r}")
             return
     raise TimeoutError("guest did not echo the UDP payload")
+
+
+def check_udp_multi_socket(process, log_path, deadline):
+    wait_for_ready(process, log_path, deadline, b"LibOS UDP multi-socket ready after timeout")
+    with (
+        socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as first,
+        socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as second,
+    ):
+        for client, addr in ((first, UDP_ADDRESS), (second, UDP_SECOND_ADDRESS)):
+            client.connect(addr)
+            client.settimeout(0.25)
+        for _ in range(12):
+            if time.monotonic() >= deadline:
+                raise TimeoutError("guest did not reply on the second socket")
+            second.send(b"second alone")
+            try:
+                if second.recv(2048) != b"second alone":
+                    raise RuntimeError("unexpected echo on the second socket")
+                break
+            except TimeoutError:
+                continue
+        else:
+            raise TimeoutError("guest did not reply on the second socket")
+
+        first.send(b"first pair")
+        second.send(b"second pair")
+        if first.recv(2048) != b"first pair":
+            raise RuntimeError("unexpected echo on the first socket")
+        # An earlier retry can leave a duplicate of the first request queued.
+        second.settimeout(1)
+        while True:
+            reply = second.recv(2048)
+            if reply == b"second pair":
+                break
+            if reply != b"second alone" or time.monotonic() >= deadline:
+                raise RuntimeError("unexpected echo on the second socket")
 
 
 def check_http_timeout(process, log_path, deadline):
@@ -445,6 +482,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--libos-only", action="store_true", help="skip the Linux ABI boot")
     parser.add_argument("--bootarchive-only", action="store_true", help="test the same archive in HTTP and Linux VFS")
+    parser.add_argument("--udp-multi-socket-only", action="store_true", help="test LibOS UDP readiness on two ports")
     parser.add_argument("--picoserve-only", action="store_true", help="run the picoserve port checks")
     parser.add_argument(
         "--compare-network-polling", action="store_true",
@@ -471,6 +509,17 @@ def main():
 
     if args.bootarchive_only:
         check_shared_bootarchive(args.timeout)
+        return
+
+    if args.udp_multi_socket_only:
+        run_guest(
+            ["cargo", "osdk", "run", "--scheme", "multi-socket"],
+            LIBOS / "apps" / "udp-echo",
+            b"LibOS UDP multi-socket finished",
+            args.timeout,
+            probe=check_udp_multi_socket,
+        )
+        print("LibOS UDP multi-socket readiness and timeout recovery passed", flush=True)
         return
 
     if args.picoserve_wait_report is not None:

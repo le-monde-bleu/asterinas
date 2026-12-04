@@ -2,6 +2,7 @@
 
 use core::{cell::Cell, mem::offset_of, time::Duration};
 
+use aster_event_wait::{ProbeMode, retry, scan_ready};
 use ostd::mm::VmIo;
 
 use super::SyscallReturn;
@@ -12,7 +13,10 @@ use crate::{
         file_table::{FileDesc, FileTable},
     },
     prelude::*,
-    process::{ResourceType, signal::Poller},
+    process::{
+        ResourceType,
+        signal::{PollHandle, Poller},
+    },
 };
 
 pub(super) fn sys_poll(
@@ -104,27 +108,25 @@ pub(super) fn do_poll(
         PollFiles::new_owned(poll_fds, &file_table_locked)
     };
 
-    let poller = match poll_files.register_poller(timeout) {
-        PollerResult::Registered(poller) => poller,
-        PollerResult::FoundEvents(num_events) => return Ok(num_events),
-    };
+    let mut poller = Poller::new(timeout);
+    let num_events = poll_files.count_events(Some(poller.as_handle_mut()));
+    if num_events > 0 {
+        return Ok(num_events);
+    }
 
-    loop {
-        match poller.wait() {
-            Ok(()) => (),
-            // We should return zero if the timeout expires
-            // before any file descriptors are ready.
-            Err(err) if err.error() == Errno::ETIME => return Ok(0),
-            Err(err) if err.error() == Errno::ERESTARTSYS => {
-                return Err(errno!(EINTR, "poll wait was interrupted"));
-            }
-            Err(err) => return Err(err),
-        };
-
-        let num_events = poll_files.count_events();
-        if num_events > 0 {
-            return Ok(num_events);
+    match retry(
+        false,
+        || {
+            let num_events = poll_files.count_events(None);
+            (num_events > 0).then_some(num_events)
+        },
+        || poller.wait(),
+    ) {
+        Err(err) if err.error() == Errno::ETIME => Ok(0),
+        Err(err) if err.error() == Errno::ERESTARTSYS => {
+            Err(errno!(EINTR, "poll wait was interrupted"))
         }
+        result => result,
     }
 }
 
@@ -164,61 +166,32 @@ impl<'a> PollFiles<'a> {
     }
 }
 
-enum PollerResult {
-    Registered(Poller),
-    FoundEvents(usize),
-}
-
 impl PollFiles<'_> {
-    /// Registers the files with a poller, or exits early if some events are detected.
-    fn register_poller(&self, timeout: Option<&Duration>) -> PollerResult {
-        let mut poller = Poller::new(timeout);
-
-        for (index, poll_fd) in self.poll_fds.iter().enumerate() {
-            let events = if let Some(file) = self.file_at(index) {
-                file.poll(poll_fd.events(), Some(poller.as_handle_mut()))
-            } else {
-                poll_fd.revents_for_missing_file()
-            };
-
-            if events.is_empty() {
-                continue;
-            }
-
-            poll_fd.revents().set(events);
-            return PollerResult::FoundEvents(1 + self.count_events_from(1 + index));
-        }
-
-        PollerResult::Registered(poller)
-    }
-
-    /// Counts the number of the ready files.
-    fn count_events(&self) -> usize {
-        self.count_events_from(0)
-    }
-
-    /// Counts the number of the ready files from the given index.
-    fn count_events_from(&self, start: usize) -> usize {
-        let mut counter = 0;
-
-        for index in start..self.poll_fds.len() {
+    /// Counts ready files and optionally registers the poller on the first scan.
+    fn count_events(&self, mut poller: Option<&mut PollHandle>) -> usize {
+        let mode = if poller.is_some() {
+            ProbeMode::Register
+        } else {
+            ProbeMode::Query
+        };
+        scan_ready(self.poll_fds.len(), mode, |index, mode| {
             let poll_fd = &self.poll_fds[index];
-
             let events = if let Some(file) = self.file_at(index) {
-                file.poll(poll_fd.events(), None)
+                let handle = match mode {
+                    ProbeMode::Register => poller.as_deref_mut(),
+                    ProbeMode::Query => None,
+                };
+                file.poll(poll_fd.events(), handle)
             } else {
                 poll_fd.revents_for_missing_file()
             };
 
             if events.is_empty() {
-                continue;
+                return false;
             }
-
             poll_fd.revents().set(events);
-            counter += 1;
-        }
-
-        counter
+            true
+        })
     }
 
     fn file_at(&self, index: usize) -> Option<&dyn FileLike> {

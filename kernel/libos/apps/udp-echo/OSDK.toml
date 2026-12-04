@@ -20,3 +20,12 @@ kcmd_args = ["earlycon"]
 [[run.boot.component_kcmd_args]]
 argument = "earlycon"
 components = ["aster-uart", "aster-cmdline"]
+
+[scheme.multi-socket]
+build.features = ["multi-socket"]
+qemu.args = """
+    -machine q35 -bios /root/ovmf/release/OVMF.fd -cpu max -m 512M -smp 1 -display none -monitor none -serial stdio
+    -no-reboot -device isa-debug-exit,iobase=0xf4,iosize=0x04
+    -netdev user,id=net0,hostfwd=udp:127.0.0.1:18080-:8000,hostfwd=udp:127.0.0.1:18087-:8001
+    -device virtio-net-pci,netdev=net0,disable-legacy=on
+"""

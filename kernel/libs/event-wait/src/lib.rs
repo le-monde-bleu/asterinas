@@ -23,6 +23,36 @@ pub fn retry<T, E>(
     }
 }
 
+/// How a readiness probe should interact with a wake registration.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ProbeMode {
+    /// Subscribe before checking readiness.
+    Register,
+    /// Only check readiness.
+    Query,
+}
+
+/// Counts ready sources while visiting each source once in index order.
+///
+/// A registering scan asks each source to subscribe before checking it.
+/// Once any source is ready, the remaining checks are query-only since
+/// the caller can return without waiting. Callers own the wake target and
+/// the lifetime of the registrations.
+pub fn scan_ready(
+    sources: usize,
+    mut mode: ProbeMode,
+    mut probe: impl FnMut(usize, ProbeMode) -> bool,
+) -> usize {
+    let mut ready = 0;
+    for index in 0..sources {
+        if probe(index, mode) {
+            ready += 1;
+            mode = ProbeMode::Query;
+        }
+    }
+    ready
+}
+
 /// Owns a registration and revokes it on every exit path.
 #[must_use = "dropping the guard revokes the registration"]
 pub struct Registration<F: FnOnce()>(Option<F>);
@@ -83,5 +113,60 @@ mod tests {
         };
         assert_eq!(result, Err("cancelled"));
         assert!(revoked.get());
+    }
+
+    #[test]
+    fn scan_registers_until_ready_and_still_queries_later_sources() {
+        let modes = [ProbeMode::Register, ProbeMode::Register, ProbeMode::Query];
+        let count = scan_ready(modes.len(), ProbeMode::Register, |index, mode| {
+            assert_eq!(mode, modes[index]);
+            index > 0
+        });
+        assert_eq!(count, 2);
+    }
+
+    #[test]
+    fn scan_registers_every_source_before_a_wait() {
+        let mut visited = 0;
+        let count = scan_ready(2, ProbeMode::Register, |index, mode| {
+            assert_eq!(index, visited);
+            assert_eq!(mode, ProbeMode::Register);
+            visited += 1;
+            false
+        });
+        assert_eq!(visited, 2);
+        assert_eq!(count, 0);
+    }
+
+    #[test]
+    fn readiness_during_registration_and_after_notification_is_observed() {
+        let readable = Cell::new([false; 2]);
+        let registered = Cell::new([false; 2]);
+        let initial = scan_ready(2, ProbeMode::Register, |index, mode| {
+            assert_eq!(mode, ProbeMode::Register);
+            let mut sources = registered.get();
+            sources[index] = true;
+            registered.set(sources);
+            if index == 1 {
+                // The first source becomes readable after its probe, while
+                // the next source is still registering.
+                readable.set([true, false]);
+            }
+            readable.get()[index]
+        });
+        assert_eq!(initial, 0);
+        let ready = retry(
+            false,
+            || {
+                let count = scan_ready(2, ProbeMode::Query, |index, _| readable.get()[index]);
+                (count != 0).then_some(count)
+            },
+            || {
+                assert!(registered.get()[0]);
+                assert!(readable.get()[0]);
+                Ok::<_, ()>(())
+            },
+        );
+        assert_eq!(ready, Ok(1));
     }
 }

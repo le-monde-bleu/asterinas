@@ -233,6 +233,15 @@ impl BackgroundPoll {
         &self,
         activity: &SocketActivity,
         deadline: Duration,
+        operation: impl FnMut() -> Option<T>,
+    ) -> Option<T> {
+        self.wait_until_many(core::iter::once(activity), deadline, operation)
+    }
+
+    pub(super) fn wait_until_many<'a, T>(
+        &self,
+        activities: impl Iterator<Item = &'a SocketActivity> + Clone,
+        deadline: Duration,
         mut operation: impl FnMut() -> Option<T>,
     ) -> Option<T> {
         if Jiffies::elapsed().as_duration() >= deadline {
@@ -244,11 +253,17 @@ impl BackgroundPoll {
         let state = &self.0;
         let (waiter, waker) = Waiter::new_pair();
         let _timer = state.arm(deadline, &waker);
-        let _socket = Registration::new(|| activity.unsubscribe(&waker));
+        let _sockets = Registration::new(|| {
+            for activity in activities.clone() {
+                activity.unsubscribe(&waker);
+            }
+        });
         waiter
             .wait_until_or_cancelled(
                 || {
-                    activity.subscribe(&waker);
+                    for activity in activities.clone() {
+                        activity.subscribe(&waker);
+                    }
                     if Jiffies::elapsed().as_duration() >= deadline {
                         Some(None)
                     } else {
