@@ -150,6 +150,7 @@ dependencies = [
  "aster-logger",
  "aster-network",
  "aster-nvme",
+ "aster-readonly-files",
  "aster-rights",
  "aster-rights-proc",
  "aster-softirq",
@@ -295,12 +296,11 @@ dependencies = [
  "aster-console",
  "aster-event-wait",
  "aster-network",
+ "aster-readonly-files",
  "aster-softirq",
  "aster-uart",
  "aster-virtio",
  "component",
- "cpio-decoder",
- "lending-iterator",
  "ostd",
  "spin",
 ]
@@ -401,6 +401,14 @@ dependencies = [
  "int-to-c-enum",
  "ostd",
  "spin",
+]
+
+[[package]]
+name = "aster-readonly-files"
+version = "0.1.0"
+dependencies = [
+ "cpio-decoder",
+ "lending-iterator",
 ]
 
 [[package]]

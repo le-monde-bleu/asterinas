@@ -137,6 +137,36 @@ Both variants use background network polling. The report contains per-batch
 future poll counts, host vCPU CPU time in clock ticks, response time after the
 last request fragment in nanoseconds, and the unstripped ELF size in bytes.
 
+## Compare read-only archive backends
+
+The HTTP application uses the shared `aster-readonly-files` backend with the
+`files` feature. Use `scan-files` to read the same raw `newc` archive by
+scanning it for each request.
+
+The Linux ABI exposes the same raw boot archive as a root-readable snapshot
+of regular files and directories. With `CAP_SYS_ADMIN`, mount it on a separate
+directory using `mount -t bootarchive -o ro none /mnt/bootarchive`. Hard links
+share inode identity within the mount. The mount requires an uncompressed
+boot archive.
+
+Run the two HTTP strategies and the Linux VFS smoke test on one archive:
+
+```sh
+MAKEFLAGS="CARGO_OSDK=$PWD/osdk/target/debug/cargo-osdk" \
+    python3 kernel/libos/smoke_test.py --bootarchive-only
+```
+
+Measure lookup costs in the development container:
+
+```sh
+cargo run --locked --release -p aster-readonly-files --features archive \
+    --example lookup_cost -- files.cpio 1000 index.html missing
+```
+
+The output records one-time index construction, cumulative lookup time, and the
+copied payload bytes retained by the index. Payload bytes exclude allocator
+overhead and the memory used by path and inode metadata.
+
 ## Run the smoke checks
 
 From the repository root in the development container, run with the OSDK

@@ -1,0 +1,18 @@
+[package]
+name = "aster-readonly-files"
+version = "0.1.0"
+edition.workspace = true
+
+[dependencies]
+cpio-decoder = { workspace = true, optional = true }
+lending-iterator = { workspace = true, optional = true }
+
+[features]
+archive = ["dep:cpio-decoder", "dep:lending-iterator"]
+
+[[example]]
+name = "lookup_cost"
+required-features = ["archive"]
+
+[lints]
+workspace = true

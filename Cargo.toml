@@ -53,6 +53,7 @@ members = [
     "kernel/core/comps/virtio",
     "kernel/libs/aster-bigtcp",
     "kernel/libs/event-wait",
+    "kernel/libs/readonly-files",
     "kernel/libs/aster-fuse",
     "kernel/libs/aster-rights",
     "kernel/libs/aster-rights-proc",
@@ -110,6 +111,7 @@ default-members = [
     "kernel/core/comps/virtio",
     "kernel/libs/aster-bigtcp",
     "kernel/libs/event-wait",
+    "kernel/libs/readonly-files",
     "kernel/libs/aster-fuse",
     "kernel/libs/aster-util",
     "kernel/libs/device-id",
@@ -199,6 +201,7 @@ aster-libos = { path = "kernel/libos" }
 
 # Crates under kernel/libs
 aster-event-wait = { path = "kernel/libs/event-wait" }
+aster-readonly-files = { path = "kernel/libs/readonly-files" }
 aster-bigtcp = { path = "kernel/libs/aster-bigtcp", default-features = false }
 aster-fuse = { path = "kernel/libs/aster-fuse" }
 aster-rights = { path = "kernel/libs/aster-rights" }

@@ -8,18 +8,26 @@
 
 extern crate alloc;
 
-use alloc::format;
+use alloc::{borrow::Cow, format};
 use core::{str, time::Duration};
 
+#[cfg(not(feature = "scan-files"))]
+use aster_libos::files::ReadOnlyFiles;
 use aster_libos::{
     AppExitCode, console,
-    files::ReadOnlyFiles,
     net::{
         Ipv4Address, Ipv4Cidr,
         tcp::{TcpIpv4Listener, TcpStream},
     },
 };
 use ostd::timer::Jiffies;
+
+#[cfg(feature = "scan-files")]
+type Files = aster_libos::files::BootFiles;
+#[cfg(all(feature = "files", not(feature = "scan-files")))]
+type Files = aster_libos::files::IndexedBootFiles;
+#[cfg(not(feature = "files"))]
+type Files = aster_libos::files::StaticFiles<'static>;
 
 const ADDRESS: Ipv4Address = Ipv4Address::new(10, 0, 2, 15);
 const GATEWAY: Ipv4Address = Ipv4Address::new(10, 0, 2, 2);
@@ -37,7 +45,15 @@ fn main() {
 
 fn app_main() -> AppExitCode {
     let setup_started = ostd::arch::read_tsc();
-    #[cfg(feature = "files")]
+    #[cfg(feature = "scan-files")]
+    let files = match Files::open() {
+        Ok(files) => files,
+        Err(_) => {
+            let _ = console::write(b"LibOS HTTP could not open boot files\r\n");
+            return AppExitCode::Failure;
+        }
+    };
+    #[cfg(all(feature = "files", not(feature = "scan-files")))]
     let files = {
         use aster_libos::files::BootFiles;
 
@@ -59,8 +75,15 @@ fn app_main() -> AppExitCode {
     serve(&files)
 }
 
-fn serve(files: &impl ReadOnlyFiles) -> AppExitCode {
-    if !matches!(files.lookup("index.html"), Ok(Some(_))) {
+fn lookup<'a>(files: &'a Files, path: &str) -> Option<Cow<'a, [u8]>> {
+    #[cfg(feature = "scan-files")]
+    return files.read(path).ok().flatten().map(Cow::Owned);
+    #[cfg(not(feature = "scan-files"))]
+    files.lookup(path).ok().flatten().map(Cow::Borrowed)
+}
+
+fn serve(files: &Files) -> AppExitCode {
+    if lookup(files, "index.html").is_none() {
         let _ = console::write(b"LibOS HTTP could not load index.html\r\n");
         return AppExitCode::Failure;
     }
@@ -103,7 +126,7 @@ fn serve(files: &impl ReadOnlyFiles) -> AppExitCode {
     }
 }
 
-fn respond(stream: &TcpStream, files: &impl ReadOnlyFiles, deadline: Duration) -> Option<()> {
+fn respond(stream: &TcpStream, files: &Files, deadline: Duration) -> Option<()> {
     let mut request = [0; MAX_REQUEST_BYTES];
     let mut received = 0;
     let request_line = loop {
@@ -128,8 +151,7 @@ fn respond(stream: &TcpStream, files: &impl ReadOnlyFiles, deadline: Duration) -
     };
 
     let mut words = request_line.split(|byte| *byte == b' ');
-    let (status, body): (_, &[u8]) = match (words.next(), words.next(), words.next(), words.next())
-    {
+    let (status, body) = match (words.next(), words.next(), words.next(), words.next()) {
         (Some(b"GET"), Some(path), Some(b"HTTP/1.0" | b"HTTP/1.1"), None)
             if path.starts_with(b"/") =>
         {
@@ -140,19 +162,19 @@ fn respond(stream: &TcpStream, files: &impl ReadOnlyFiles, deadline: Duration) -
             };
             match str::from_utf8(path)
                 .ok()
-                .and_then(|path| files.lookup(path).ok().flatten())
+                .and_then(|path| lookup(files, path))
             {
                 Some(body) => ("200 OK", body),
-                None => ("404 Not Found", b"Not Found\n"),
+                None => ("404 Not Found", Cow::Borrowed(&b"Not Found\n"[..])),
             }
         }
-        _ => ("400 Bad Request", b"Bad Request\n"),
+        _ => ("400 Bad Request", Cow::Borrowed(&b"Bad Request\n"[..])),
     };
     let header = format!(
         "HTTP/1.1 {status}\r\nContent-Length: {}\r\nContent-Type: text/plain\r\nConnection: close\r\n\r\n",
         body.len()
     );
-    for mut bytes in [header.as_bytes(), body] {
+    for mut bytes in [header.as_bytes(), body.as_ref()] {
         while !bytes.is_empty() {
             let written = stream.send_until(bytes, deadline).ok()??;
             bytes = &bytes[written..];

@@ -4,7 +4,6 @@
 
 #![no_std]
 #![deny(unsafe_code)]
-#![cfg_attr(feature = "files", feature(alloc_io))]
 
 #[cfg(feature = "console")]
 extern crate alloc;

@@ -371,6 +371,10 @@ for the ARM, RISC-V, and LoongArch architectures.
 
 ## File systems
 
+The Asterinas-specific `bootarchive` filesystem provides a root-readable view of
+regular files and directories in a raw `newc` boot archive. Mount it read-only
+on a separate path. This mount does not alter the normal initramfs root.
+
 Here is the list of supported file systems:
 * Devfs
 * Devpts

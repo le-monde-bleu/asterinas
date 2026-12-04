@@ -108,7 +108,7 @@ def request_http(path, status, body, deadline, *, fragment_delay=0, address=HTTP
     return time.perf_counter_ns() - started
 
 
-def check_http(process, log_path, deadline, *, index_body, sustained=False):
+def check_http(process, log_path, deadline, *, index_body, sustained=False, archive=False):
     wait_for_ready(process, log_path, deadline, b"LibOS HTTP ready")
     cases = (
         ("/index.html", 200, index_body),
@@ -119,6 +119,8 @@ def check_http(process, log_path, deadline, *, index_body, sustained=False):
     )
     for case in cases:
         request_http(*case, deadline, fragment_delay=0.05)
+    if archive:
+        request_http("/linked-index.html", 200, index_body, deadline)
     if sustained:
         # Exercise the listener after its three-second accept deadline passes.
         time.sleep(4)
@@ -396,9 +398,53 @@ def record_image(target_dir, package, guest_log=b""):
     }
 
 
+def check_shared_bootarchive(timeout):
+    with tempfile.TemporaryDirectory(prefix="asterinas-bootarchive-") as temporary:
+        fixture = Path(temporary)
+        (fixture / "index.html").write_bytes(HTTP_MEMORY_BODY)
+        (fixture / "linked-index.html").hardlink_to(fixture / "index.html")
+        (fixture / "assets").mkdir()
+        (fixture / "assets/about.txt").write_bytes(HTTP_ABOUT_BODY)
+        (fixture / "empty.txt").touch()
+        (fixture / "symlink").symlink_to("index.html")
+        subprocess.run(
+            ["cc", "-static", "-O2", "-Wall", "-Wextra", "-Werror",
+             LIBOS / "tests" / "bootarchive_init.c", "-o", fixture / "init"],
+            check=True,
+        )
+        archive = fixture / "files.cpio"
+        with archive.open("wb") as output:
+            subprocess.run(
+                ["cpio", "-o", "-H", "newc", "--reproducible", "--owner=0:0"],
+                cwd=fixture, input=b"init\nindex.html\nlinked-index.html\nassets\nassets/about.txt\nempty.txt\nsymlink\n",
+                stdout=output, check=True,
+            )
+
+        for policy in ("files", "scan-files"):
+            run_guest(
+                ["cargo", "osdk", "run", *cargo_features(policy), "--initramfs", str(archive)],
+                LIBOS / "apps" / "http",
+                b"LibOS HTTP finished",
+                timeout,
+                probe=partial(check_http, index_body=HTTP_MEMORY_BODY, archive=True),
+            )
+            print(f"Shared archive HTTP checks passed ({policy})", flush=True)
+
+        def probe(process, log_path, deadline):
+            wait_for_ready(process, log_path, deadline, b"bootarchive VFS checks passed")
+
+        run_guest(
+            ["make", "run_kernel", "CONSOLE=ttyS0", "QEMU_DISPLAY=none", "NETDEV=none", "MEM=1G",
+             f"CARGO_OSDK_INITRAMFS_OPTION=--initramfs={archive}"],
+            REPO, None, timeout, probe=probe,
+        )
+        print("Shared archive Linux VFS checks passed", flush=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--libos-only", action="store_true", help="skip the Linux ABI boot")
+    parser.add_argument("--bootarchive-only", action="store_true", help="test the same archive in HTTP and Linux VFS")
     parser.add_argument("--picoserve-only", action="store_true", help="run the picoserve port checks")
     parser.add_argument(
         "--compare-network-polling", action="store_true",
@@ -407,6 +453,10 @@ def main():
     parser.add_argument(
         "--http-workload", action="store_true",
         help="measure repeated requests against persistent HTTP guests",
+    )
+    parser.add_argument(
+        "--compare-file-lookups", action="store_true",
+        help="check indexed and scanned HTTP file backends against the same archive",
     )
     parser.add_argument("--timeout", type=int, default=1200, help="seconds per build and boot")
     parser.add_argument("--report", type=Path, help="write measurements as JSON after the checks")
@@ -418,6 +468,10 @@ def main():
         parser.error("--timeout must be positive")
     if args.source_commit and args.report is None:
         parser.error("--source-commit requires --report")
+
+    if args.bootarchive_only:
+        check_shared_bootarchive(args.timeout)
+        return
 
     if args.picoserve_wait_report is not None:
         if args.wait_repeats <= 0:
@@ -548,9 +602,11 @@ def main():
                 stdout=output, check=True,
             )
 
-        for background, files in product(modes, (False, True)):
+        profiles = ("memory", "archive", "archive-scan") if args.compare_file_lookups else ("memory", "archive")
+        for background, profile in product(modes, profiles):
+            files = profile != "memory"
             features = cargo_features(
-                "files" if files else None,
+                "scan-files" if profile == "archive-scan" else "files" if files else None,
                 "background-net" if background else None,
                 "persistent" if args.http_workload else None,
             )
@@ -565,6 +621,7 @@ def main():
                     check_http,
                     index_body=file_body if files else HTTP_MEMORY_BODY,
                     sustained=args.http_workload,
+                    archive=files,
                 ),
             )
             size = inspect_elf(
@@ -573,7 +630,6 @@ def main():
                 + (BACKGROUND_SYMBOLS if background else ()),
                 excluded + (() if files else file_symbols) + (() if background else BACKGROUND_SYMBOLS),
             )
-            profile = "archive" if files else "memory"
             mode = "background" if background else "manual"
             print(f"HTTP response and link checks passed ({profile}, {mode}, {size} ELF bytes)", flush=True)
             if workload is not None:

@@ -4,6 +4,7 @@
 //!
 //! This module contains all the specific file system implementations supported by the kernel.
 
+mod bootarchive;
 pub(crate) mod cgroupfs;
 pub(crate) mod configfs;
 pub(crate) mod devpts;
@@ -24,6 +25,7 @@ pub(super) fn init() {
     cgroupfs::init();
     configfs::init();
     ramfs::init();
+    bootarchive::init();
     tmpfs::init();
     devtmpfs::init();
     devpts::init();
