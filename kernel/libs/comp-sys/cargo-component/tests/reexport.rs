@@ -7,6 +7,16 @@ mod test_utils;
 
 #[test]
 fn reexport() {
-    let stderr = run_cargo_component_cmd!();
+    let stderr = test_utils::run_audit("reexport_test", false);
     assert!(!stderr.contains("access controlled entry point is disallowed"));
+    assert!(!stderr.contains("component-requirement"));
+
+    let report = test_utils::run_audit("reexport_test", true);
+    assert!(!report.contains("access controlled entry point is disallowed"));
+    assert_eq!(
+        report
+            .matches("component-requirement\tbaz\tfoo::f1")
+            .count(),
+        1
+    );
 }

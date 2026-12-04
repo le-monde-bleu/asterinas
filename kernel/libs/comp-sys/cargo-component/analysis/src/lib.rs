@@ -12,7 +12,10 @@ extern crate rustc_span;
 
 mod conf;
 
-use std::collections::HashSet;
+use std::{
+    collections::{BTreeSet, HashSet},
+    env,
+};
 
 pub use conf::{init as init_conf, lookup_conf_file};
 use rustc_middle::{
@@ -32,12 +35,27 @@ const TOOL_NAME: &'static str = "component_access_control";
 const CONTROLLED_ATTR: &'static str = "controlled";
 
 pub fn enter_analysis<'tcx>(tcx: TyCtxt<'tcx>) {
+    let mut requirements = matches!(
+        env::var("ASTER_COMPONENT_REPORT_REQUIREMENTS").as_deref(),
+        Ok("1")
+    )
+    .then(BTreeSet::new);
     for mir_key in tcx.mir_keys(()) {
-        check_body_mir(mir_key.clone(), tcx)
+        check_body_mir(mir_key.clone(), tcx, requirements.as_mut());
+    }
+    if let Some(requirements) = requirements {
+        let consumer = tcx.crate_name(LOCAL_CRATE);
+        for provider_item in requirements {
+            eprintln!("component-requirement\t{consumer}\t{provider_item}");
+        }
     }
 }
 
-fn check_body_mir(mir_key: LocalDefId, tcx: TyCtxt<'_>) {
+fn check_body_mir(
+    mir_key: LocalDefId,
+    tcx: TyCtxt<'_>,
+    mut requirements: Option<&mut BTreeSet<String>>,
+) {
     // For const function/block, instance_mir returns mir_for_ctfe.
     // For normal function, instance_mir returns optimized_mir.
     let body = tcx.instance_mir(InstanceKind::Item(mir_key.to_def_id()));
@@ -53,6 +71,9 @@ fn check_body_mir(mir_key: LocalDefId, tcx: TyCtxt<'_>) {
 
         if let Some(terminator) = &basic_block_data.terminator {
             check_terminator(terminator, tcx, &mut checked_def_ids);
+            if let Some(requirements) = requirements.as_deref_mut() {
+                record_requirement(terminator, tcx, requirements);
+            }
         }
     }
 
@@ -61,6 +82,26 @@ fn check_body_mir(mir_key: LocalDefId, tcx: TyCtxt<'_>) {
     // avoid missing any entry points.
     for local_decl in body.local_decls.iter() {
         check_local_decl(local_decl, tcx, &checked_def_ids)
+    }
+}
+
+fn record_requirement(
+    terminator: &Terminator,
+    tcx: TyCtxt<'_>,
+    requirements: &mut BTreeSet<String>,
+) {
+    let TerminatorKind::Call {
+        func: Operand::Constant(callee),
+        ..
+    } = &terminator.kind
+    else {
+        return;
+    };
+    if let TyKind::FnDef(def_id, ..) = callee.const_.ty().kind()
+        && !def_id.is_local()
+        && contains_controlled_attr(*def_id, tcx)
+    {
+        requirements.insert(def_path_for_def_id(tcx, *def_id));
     }
 }
 

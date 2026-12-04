@@ -29,6 +29,20 @@ same audit operation.
 
 The audited project uses the repository root `rust-toolchain.toml`.
 
+Set `ASTER_COMPONENT_REPORT_REQUIREMENTS=1` to report direct calls to
+cross-crate controlled items in the analyzed MIR. Use a fresh target directory
+so that Cargo runs the analyzer for each crate:
+
+```shell
+ASTER_COMPONENT_REPORT_REQUIREMENTS=1 CARGO_TARGET_DIR="$(mktemp -d)" cargo component audit
+```
+
+Each tab-separated report row contains `component-requirement`, the consumer
+crate and the qualified provider item. Repeated calls within a consumer
+produce one row. The existing whitelist audit runs with either setting.
+Inlined calls, indirect calls and runtime resource conditions require
+separate evidence.
+
 ## Known limitations
 
 This tool uses rustc private APIs, which is highly unstable. So if the rust

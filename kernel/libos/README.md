@@ -15,7 +15,11 @@ profile takes a boot archive. The storage example takes a VirtIO disk image.
 | `background-net` | The same UDP and TCP APIs | Enables `net` and starts a polling task |
 | `tcp` | `net::tcp::TcpIpv4Listener` | Enables `net` and uses the same polling loop |
 | `files` | `files::BootFiles` | Trusted, uncompressed `newc` initramfs |
+| `files-tree` | `files::ArchiveTree` | Includes `files` and resolves names through directories |
 | `block` | `block::lookup_by_name`, block I/O through `VmIo` | VirtIO block device |
+
+See the [capability and contract catalog](CAPABILITIES.md) for shared providers,
+Linux ABI choices and the out-of-tree assembly check.
 
 ## Run the examples
 
@@ -234,7 +238,8 @@ build. It also runs the Linux ABI boot test with its initramfs. Use
 The UDP and HTTP examples use the same socket operations with absolute
 deadlines in both polling modes. Their default mode polls from the caller.
 Build either example with `--features background-net` to poll from a LibOS
-task. Device interrupts and timer deadlines wake that task. A blocked caller
+task. Device interrupts and timer deadlines mark polling work pending. The
+task stays runnable and observes that work when it resumes. A blocked caller
 sleeps until network progress or its deadline.
 
 Pass `--compare-network-polling` to the smoke script to run the same UDP and

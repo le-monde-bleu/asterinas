@@ -8,8 +8,10 @@ mod test_utils;
 
 #[test]
 fn violate_policy() {
-    let stderr = run_cargo_component_cmd!();
+    let stderr = test_utils::run_audit("violate_policy_test", true);
     assert!(stderr.contains("access controlled entry point is disallowed"));
     assert!(stderr.contains("access foo3::foo_add in bar3"));
     assert!(stderr.contains("access foo3::FOO_ITEM in bar3"));
+    assert!(stderr.contains("component-requirement\tbar3\tfoo3::foo_add"));
+    assert!(!stderr.contains("component-requirement\tbar3\tfoo3::FOO_ITEM"));
 }

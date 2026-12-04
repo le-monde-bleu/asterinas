@@ -259,13 +259,14 @@ def wait_measurement(process, log_path, deadline):
     return results
 
 
-def run_guest(command, directory, marker, timeout, *, probe=None):
+def run_guest(command, directory, marker, timeout, *, probe=None, expected_status=0, env=None):
     with tempfile.TemporaryDirectory(prefix="asterinas-libos-") as temporary:
         log_path = Path(temporary) / "guest.log"
         with log_path.open("wb") as log:
             process = subprocess.Popen(
                 command,
                 cwd=directory,
+                env=env,
                 stdin=subprocess.DEVNULL,
                 stdout=log,
                 stderr=subprocess.STDOUT,
@@ -282,8 +283,10 @@ def run_guest(command, directory, marker, timeout, *, probe=None):
                 return log_path.read_bytes(), probe_result
             status = process.wait(timeout=max(0, deadline - time.monotonic()))
             output = log_path.read_bytes()
-            if status != 0 or marker not in output:
-                raise RuntimeError(f"missing {marker!r} or unsuccessful exit ({status})")
+            if status != expected_status or marker not in output:
+                raise RuntimeError(
+                    f"expected marker {marker!r} and exit {expected_status}, got exit {status}"
+                )
             return output, probe_result
         except (RuntimeError, OSError, http.client.HTTPException, subprocess.TimeoutExpired) as error:
             output = log_path.read_text(errors="replace").splitlines()
