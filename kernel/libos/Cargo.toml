@@ -11,12 +11,13 @@ aster-event-wait = { workspace = true, optional = true }
 aster-readonly-files.workspace = true
 aster-uart = { workspace = true, optional = true }
 aster-virtio-net-iface = { workspace = true, optional = true }
+aster-work-state = { workspace = true, optional = true }
 component.workspace = true
 ostd.workspace = true
 spin = { workspace = true, optional = true }
 
 [features]
-background-net = ["net", "dep:aster-event-wait", "dep:aster-deadline-queue"]
+background-net = ["net", "dep:aster-event-wait", "dep:aster-deadline-queue", "dep:aster-work-state"]
 direct-net-poll = ["background-net"]
 net-poll-metrics = ["background-net"]
 console = ["dep:aster-console", "dep:aster-uart"]

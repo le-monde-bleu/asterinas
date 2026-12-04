@@ -2,8 +2,7 @@
 
 #![expect(dead_code)]
 
-use core::sync::atomic::{AtomicBool, Ordering};
-
+use aster_work_state::PendingWork;
 use intrusive_collections::{LinkedListAtomicLink, intrusive_adapter};
 use ostd::cpu::{CpuId, CpuSet};
 
@@ -13,7 +12,7 @@ use crate::prelude::*;
 pub(crate) struct WorkItem {
     work_func: Box<dyn Fn() + Send + Sync>,
     cpu_affinity: CpuSet,
-    was_pending: AtomicBool,
+    pending: PendingWork,
     link: LinkedListAtomicLink,
 }
 
@@ -25,7 +24,7 @@ impl WorkItem {
         Arc::new(WorkItem {
             work_func,
             cpu_affinity,
-            was_pending: AtomicBool::new(false),
+            pending: PendingWork::idle(),
             link: LinkedListAtomicLink::new(),
         })
     }
@@ -43,21 +42,11 @@ impl WorkItem {
     }
 
     pub(super) fn set_processing(&self) {
-        self.was_pending.store(false, Ordering::Release);
-    }
-
-    pub(super) fn set_pending(&self) {
-        self.was_pending.store(true, Ordering::Release);
-    }
-
-    pub(super) fn is_pending(&self) -> bool {
-        self.was_pending.load(Ordering::Acquire)
+        self.pending.release_reservation();
     }
 
     pub(super) fn try_pending(&self) -> bool {
-        self.was_pending
-            .compare_exchange(false, true, Ordering::Acquire, Ordering::Relaxed)
-            .is_ok()
+        self.pending.try_reserve()
     }
 
     pub(super) fn call_work_func(&self) {

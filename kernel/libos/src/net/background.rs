@@ -7,7 +7,7 @@ extern crate alloc;
 use alloc::{sync::Arc, vec::Vec};
 use core::{
     convert::Infallible,
-    sync::atomic::{AtomicBool, AtomicU64, Ordering},
+    sync::atomic::{AtomicU64, Ordering},
     time::Duration,
 };
 
@@ -18,6 +18,7 @@ use aster_bigtcp::{
 use aster_deadline_queue::DeadlineQueue;
 use aster_event_wait::{Registration, retry};
 use aster_virtio_net_iface::register_poll_callback;
+use aster_work_state::PendingWork;
 use ostd::{
     sync::{LocalIrqDisabled, SpinLock, Waiter, Waker},
     task::{Task, TaskOptions},
@@ -32,7 +33,7 @@ const RECEIVE_BUDGET: usize = 64;
 pub(super) struct BackgroundPoll(Arc<PollState>);
 
 struct PollState {
-    pending: AtomicBool,
+    pending: PendingWork,
     deadline_ms: AtomicU64,
     wait_deadlines: SpinLock<DeadlineQueue<Arc<Waker>>, LocalIrqDisabled>,
     #[cfg(feature = "net-poll-metrics")]
@@ -50,7 +51,7 @@ struct PollMetrics {
 
 impl PollState {
     fn notify(&self) {
-        self.pending.store(true, Ordering::Release);
+        self.pending.publish();
     }
 
     fn poll(&self, iface: &dyn Iface<PolledNetwork>) {
@@ -128,7 +129,7 @@ impl SocketEventObserver for SocketActivity {
 impl BackgroundPoll {
     pub(super) fn new() -> Self {
         Self(Arc::new(PollState {
-            pending: AtomicBool::new(true),
+            pending: PendingWork::initially_pending(),
             deadline_ms: AtomicU64::new(NO_DEADLINE),
             wait_deadlines: SpinLock::new(DeadlineQueue::new()),
             #[cfg(feature = "net-poll-metrics")]
@@ -161,7 +162,7 @@ impl BackgroundPoll {
         let state = self.0.clone();
         TaskOptions::new(move || {
             loop {
-                if state.pending.swap(false, Ordering::Acquire) {
+                if state.pending.take() {
                     #[cfg(feature = "net-poll-metrics")]
                     state
                         .metrics
