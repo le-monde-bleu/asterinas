@@ -7,6 +7,8 @@
 pub enum Error {
     /// The requested file or a parent directory does not exist.
     NotFound,
+    /// Removal requires all handles to the file to be closed.
+    Busy,
     /// The backing device could not complete an I/O operation.
     Io,
     #[cfg(feature = "ramfs")]
@@ -19,16 +21,16 @@ pub type Result<T> = core::result::Result<T, Error>;
 
 /// Regular file operations on absolute paths under existing directories.
 ///
-/// Release a handle before using the filesystem to open, create or remove
-/// another file. Each backend supplies its own persistence guarantees.
+/// Handles may coexist. Removing a file with live handles returns
+/// `Error::Busy`. Each backend supplies its own persistence guarantees.
 pub trait FileSystem {
     type File<'a>: File
     where
         Self: 'a;
 
-    fn open(&mut self, path: &str) -> Result<Self::File<'_>>;
-    fn create(&mut self, path: &str) -> Result<Self::File<'_>>;
-    fn remove(&mut self, path: &str) -> Result<()>;
+    fn open(&self, path: &str) -> Result<Self::File<'_>>;
+    fn create(&self, path: &str) -> Result<Self::File<'_>>;
+    fn remove(&self, path: &str) -> Result<()>;
 }
 
 /// An open regular file.
@@ -45,24 +47,25 @@ impl From<aster_ramfs::Error> for Error {
     fn from(error: aster_ramfs::Error) -> Self {
         match error {
             aster_ramfs::Error::NotFound => Self::NotFound,
+            aster_ramfs::Error::Busy => Self::Busy,
             _ => Self::RamFs(error),
         }
     }
 }
 
 #[cfg(feature = "ramfs")]
-impl FileSystem for aster_ramfs::RamFs {
+impl FileSystem for aster_ramfs::SharedRamFs {
     type File<'a> = aster_ramfs::File<'a>;
 
-    fn open(&mut self, path: &str) -> Result<Self::File<'_>> {
+    fn open(&self, path: &str) -> Result<Self::File<'_>> {
         Ok(self.open(path)?)
     }
 
-    fn create(&mut self, path: &str) -> Result<Self::File<'_>> {
+    fn create(&self, path: &str) -> Result<Self::File<'_>> {
         Ok(self.create(path)?)
     }
 
-    fn remove(&mut self, path: &str) -> Result<()> {
+    fn remove(&self, path: &str) -> Result<()> {
         Ok(self.remove_file(path)?)
     }
 }
@@ -84,6 +87,7 @@ impl From<aster_ext2::Error> for Error {
         match error {
             aster_ext2::Error::NotFound => Self::NotFound,
             aster_ext2::Error::Io => Self::Io,
+            aster_ext2::Error::Busy => Self::Busy,
             _ => Self::Ext2(error),
         }
     }
@@ -92,7 +96,7 @@ impl From<aster_ext2::Error> for Error {
 /// A mounted ext2 filesystem with a source of Unix timestamps for mutations.
 #[cfg(feature = "ext2")]
 pub struct Ext2 {
-    filesystem: aster_ext2::Ext2,
+    filesystem: aster_ext2::SharedExt2,
     unix_time_secs: fn() -> u32,
 }
 
@@ -100,7 +104,7 @@ pub struct Ext2 {
 impl Ext2 {
     pub fn new(filesystem: aster_ext2::Ext2, unix_time_secs: fn() -> u32) -> Self {
         Self {
-            filesystem,
+            filesystem: aster_ext2::SharedExt2::new(filesystem),
             unix_time_secs,
         }
     }
@@ -114,7 +118,7 @@ impl Ext2 {
 #[cfg(feature = "ext2")]
 /// A regular file on the ext2 backend.
 pub struct Ext2File<'a> {
-    file: aster_ext2::File<'a>,
+    file: aster_ext2::SharedFile<'a>,
     unix_time_secs: fn() -> u32,
 }
 
@@ -122,14 +126,14 @@ pub struct Ext2File<'a> {
 impl FileSystem for Ext2 {
     type File<'a> = Ext2File<'a>;
 
-    fn open(&mut self, path: &str) -> Result<Self::File<'_>> {
+    fn open(&self, path: &str) -> Result<Self::File<'_>> {
         Ok(Ext2File {
             file: self.filesystem.open(path)?,
             unix_time_secs: self.unix_time_secs,
         })
     }
 
-    fn create(&mut self, path: &str) -> Result<Self::File<'_>> {
+    fn create(&self, path: &str) -> Result<Self::File<'_>> {
         let unix_time_secs = self.unix_time_secs;
         Ok(Ext2File {
             file: self.filesystem.create(path, unix_time_secs())?,
@@ -137,7 +141,7 @@ impl FileSystem for Ext2 {
         })
     }
 
-    fn remove(&mut self, path: &str) -> Result<()> {
+    fn remove(&self, path: &str) -> Result<()> {
         Ok(self.filesystem.remove_file(path, (self.unix_time_secs)())?)
     }
 }

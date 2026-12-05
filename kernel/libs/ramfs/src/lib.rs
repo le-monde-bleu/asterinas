@@ -7,7 +7,10 @@
 
 extern crate alloc;
 
-use alloc::{collections::BTreeMap, string::String, vec::Vec};
+use alloc::{collections::BTreeMap, string::String, sync::Arc, vec::Vec};
+use core::marker::PhantomData;
+
+use spin::Mutex;
 
 /// An error from path resolution or a file operation.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -17,16 +20,18 @@ pub enum Error {
     NotDirectory,
     NotFile,
     AlreadyExists,
+    Busy,
     TooLarge,
     /// Growing the file's data buffer failed.
     NoMemory,
 }
 
 type Directory = BTreeMap<String, Node>;
+type FileData = Arc<Mutex<Vec<u8>>>;
 
 enum Node {
     Directory(Directory),
-    File(Vec<u8>),
+    File(FileData),
 }
 
 /// A volatile filesystem with an initially empty root directory.
@@ -56,17 +61,26 @@ impl RamFs {
 
     /// Creates a regular file under an existing parent. The path must be unused.
     pub fn create(&mut self, path: &str) -> Result<File<'_>, Error> {
-        let Node::File(bytes) = self.insert(path, Node::File(Vec::new()))? else {
+        Ok(File::new(self.create_data(path)?))
+    }
+
+    fn create_data(&mut self, path: &str) -> Result<FileData, Error> {
+        let data = Arc::new(Mutex::new(Vec::new()));
+        let Node::File(data) = self.insert(path, Node::File(data))? else {
             unreachable!("insert returns the node it inserted");
         };
-        Ok(File { bytes })
+        Ok(data.clone())
     }
 
     /// Opens a regular file, borrowing the filesystem for the handle's lifetime.
     pub fn open(&mut self, path: &str) -> Result<File<'_>, Error> {
+        Ok(File::new(self.open_data(path)?))
+    }
+
+    fn open_data(&mut self, path: &str) -> Result<FileData, Error> {
         let (directory, name) = self.parent(path)?;
-        match directory.get_mut(name).ok_or(Error::NotFound)? {
-            Node::File(bytes) => Ok(File { bytes }),
+        match directory.get(name).ok_or(Error::NotFound)? {
+            Node::File(data) => Ok(data.clone()),
             Node::Directory(_) => Err(Error::NotFile),
         }
     }
@@ -75,6 +89,7 @@ impl RamFs {
     pub fn remove_file(&mut self, path: &str) -> Result<(), Error> {
         let (directory, name) = self.parent(path)?;
         match directory.get(name) {
+            Some(Node::File(data)) if Arc::strong_count(data) != 1 => Err(Error::Busy),
             Some(Node::File(_)) => {
                 directory.remove(name);
                 Ok(())
@@ -117,17 +132,57 @@ impl RamFs {
     }
 }
 
+/// An in-memory filesystem that permits multiple open files at the same time.
+#[derive(Default)]
+pub struct SharedRamFs {
+    filesystem: Mutex<RamFs>,
+}
+
+impl SharedRamFs {
+    pub const fn new() -> Self {
+        Self {
+            filesystem: Mutex::new(RamFs::new()),
+        }
+    }
+
+    pub fn create_dir(&self, path: &str) -> Result<(), Error> {
+        self.filesystem.lock().create_dir(path)
+    }
+
+    pub fn create(&self, path: &str) -> Result<File<'_>, Error> {
+        Ok(File::new(self.filesystem.lock().create_data(path)?))
+    }
+
+    pub fn open(&self, path: &str) -> Result<File<'_>, Error> {
+        Ok(File::new(self.filesystem.lock().open_data(path)?))
+    }
+
+    /// Returns `Busy` while any handle to the file is open.
+    pub fn remove_file(&self, path: &str) -> Result<(), Error> {
+        self.filesystem.lock().remove_file(path)
+    }
+}
+
 /// A regular file in a volatile filesystem.
 pub struct File<'a> {
-    bytes: &'a mut Vec<u8>,
+    data: FileData,
+    mount: PhantomData<&'a ()>,
 }
 
 impl File<'_> {
+    fn new(data: FileData) -> Self {
+        Self {
+            data,
+            mount: PhantomData,
+        }
+    }
+
     /// Reads at most the available bytes and leaves the rest of the buffer intact.
     pub fn read_at(&self, offset: usize, output: &mut [u8]) -> usize {
-        let start = offset.min(self.bytes.len());
-        let count = output.len().min(self.bytes.len() - start);
-        output[..count].copy_from_slice(&self.bytes[start..start + count]);
+        let bytes = self.data.lock();
+        let start = offset.min(bytes.len());
+        let count = output.len().min(bytes.len() - start);
+        output[..count].copy_from_slice(&bytes[start..start + count]);
         count
     }
 
@@ -140,13 +195,13 @@ impl File<'_> {
             .checked_add(input.len())
             .filter(|&end| end <= isize::MAX as usize)
             .ok_or(Error::TooLarge)?;
-        if end > self.bytes.len() {
-            self.bytes
-                .try_reserve(end - self.bytes.len())
-                .map_err(|_| Error::NoMemory)?;
-            self.bytes.resize(end, 0);
+        let mut bytes = self.data.lock();
+        if end > bytes.len() {
+            let additional = end - bytes.len();
+            bytes.try_reserve(additional).map_err(|_| Error::NoMemory)?;
+            bytes.resize(end, 0);
         }
-        self.bytes[offset..end].copy_from_slice(input);
+        bytes[offset..end].copy_from_slice(input);
         Ok(())
     }
 }

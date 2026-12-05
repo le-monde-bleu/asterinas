@@ -35,8 +35,8 @@ fn main() {
 
 #[cfg(feature = "ramfs")]
 fn run() -> Result<&'static [u8]> {
-    let mut fs = aster_libos::files::ramfs::RamFs::new();
-    assert!(!exercise(&mut fs)?);
+    let fs = aster_libos::files::ramfs::SharedRamFs::new();
+    assert!(!exercise(&fs)?);
     Ok(b"storage application: volatile file verified\r\n")
 }
 
@@ -51,8 +51,8 @@ fn run() -> Result<&'static [u8]> {
     let disk = block::lookup_by_name("vda").ok_or(Error::NotFound)?;
     let mounted = Ext2::mount(disk, Access::ReadWrite)?;
     // A fixed time makes this demonstration's disk changes reproducible.
-    let mut fs = writable::Ext2::new(mounted, || 1_700_000_000);
-    let existing = exercise(&mut fs)?;
+    let fs = writable::Ext2::new(mounted, || 1_700_000_000);
+    let existing = exercise(&fs)?;
     fs.sync()?;
     Ok(if existing {
         b"storage application: persistent file read back\r\n"
@@ -61,22 +61,29 @@ fn run() -> Result<&'static [u8]> {
     })
 }
 
-fn exercise(fs: &mut impl FileSystem) -> Result<bool> {
-    let existing = match fs.open(PATH) {
-        Ok(mut file) => {
-            check_contents(&mut file)?;
-            true
-        }
-        Err(Error::NotFound) => false,
+fn exercise(fs: &impl FileSystem) -> Result<bool> {
+    let (mut main, existing) = match fs.open(PATH) {
+        Ok(file) => (file, true),
+        Err(Error::NotFound) => (fs.create(PATH)?, false),
         Err(error) => return Err(error),
     };
+    let mut scratch = fs.create(SCRATCH)?;
+    let reopened = fs.open(SCRATCH)?;
+    write_contents(&mut scratch)?;
     if !existing {
-        write_contents(&mut fs.create(PATH)?)?;
+        write_contents(&mut main)?;
     }
-
-    write_contents(&mut fs.create(SCRATCH)?)?;
+    assert_eq!(fs.remove(SCRATCH), Err(Error::Busy));
+    drop(scratch);
+    assert_eq!(fs.remove(SCRATCH), Err(Error::Busy));
+    drop(reopened);
     fs.remove(SCRATCH)?;
     assert!(matches!(fs.open(SCRATCH), Err(Error::NotFound)));
+    check_contents(&mut main)?;
+    let mut replacement = fs.create(SCRATCH)?;
+    assert_eq!(replacement.read_at(0, &mut [0])?, 0);
+    drop(replacement);
+    fs.remove(SCRATCH)?;
     Ok(existing)
 }
 

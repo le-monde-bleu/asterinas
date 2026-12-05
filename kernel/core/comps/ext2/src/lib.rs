@@ -22,11 +22,13 @@ extern crate alloc;
 
 mod edit;
 mod layout;
+mod shared;
 
 use alloc::{sync::Arc, vec, vec::Vec};
 
 use aster_block::{BlockDevice, bio::BioStatus};
 use ostd::{mm::VmIo, sync::Mutex};
+pub use shared::{SharedExt2, SharedFile};
 
 use self::{
     edit::{Edit, WriteOrder},
@@ -136,6 +138,11 @@ impl Ext2 {
     }
 
     pub fn open(&mut self, path: &str) -> Result<File<'_>> {
+        let ino = self.lookup_regular_file(path)?;
+        Ok(File { volume: self, ino })
+    }
+
+    fn lookup_regular_file(&mut self, path: &str) -> Result<usize> {
         let (parent, name) = split_path(path)?;
         let edit = Edit::new(self)?;
         let dir = edit.directory(parent)?;
@@ -143,11 +150,16 @@ impl Ext2 {
         if edit.inode(ino)?.kind() != REGULAR {
             return Err(Error::NotFile);
         }
-        Ok(File { volume: self, ino })
+        Ok(ino)
     }
 
     /// Exclusively creates a regular file. Time is supplied in Unix seconds.
     pub fn create(&mut self, path: &str, unix_time_secs: u32) -> Result<File<'_>> {
+        let ino = self.create_regular_file(path, unix_time_secs)?;
+        Ok(File { volume: self, ino })
+    }
+
+    fn create_regular_file(&mut self, path: &str, unix_time_secs: u32) -> Result<usize> {
         let (parent, name) = split_path(path)?;
         self.writable()?;
         let mut edit = Edit::new(self)?;
@@ -162,7 +174,7 @@ impl Ext2 {
         dir.touch(unix_time_secs);
         edit.save_inode(dir_ino, &dir)?;
         edit.commit(unix_time_secs)?;
-        Ok(File { volume: self, ino })
+        Ok(ino)
     }
 
     /// Removes a regular file with one link and flushes the change to disk.
@@ -170,11 +182,23 @@ impl Ext2 {
     /// Open files exclusively borrow this volume. Files with multiple hard
     /// links are currently unsupported for removal.
     pub fn remove_file(&mut self, path: &str, unix_time_secs: u32) -> Result<()> {
+        self.remove_regular_file(path, unix_time_secs, |_| false)
+    }
+
+    fn remove_regular_file(
+        &mut self,
+        path: &str,
+        unix_time_secs: u32,
+        is_open: impl FnOnce(usize) -> bool,
+    ) -> Result<()> {
         let (parent, name) = split_path(path)?;
         self.writable()?;
         let mut edit = Edit::new(self)?;
         let (dir_ino, mut dir) = edit.directory_with_id(parent)?;
         let ino = edit.remove_entry(&dir, name)?;
+        if is_open(ino) {
+            return Err(Error::Busy);
+        }
         edit.free_file(ino)?;
         dir.touch(unix_time_secs);
         edit.save_inode(dir_ino, &dir)?;
