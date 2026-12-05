@@ -1,0 +1,19 @@
+[package]
+name = "aster-libos-sqlite"
+version = "0.1.0"
+edition = "2024"
+
+[workspace]
+resolver = "2"
+
+[dependencies]
+aster-libos = { path = "../..", features = ["console"] }
+ostd = { path = "../../../../ostd" }
+wasmi = { version = "=0.40.0", default-features = false }
+
+[features]
+ramfs = ["aster-libos/ramfs"]
+ext2 = ["aster-libos/ext2"]
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(ktest)"] }

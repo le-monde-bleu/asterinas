@@ -230,6 +230,11 @@ pub struct File<'a> {
 }
 
 impl File<'_> {
+    /// Returns the current length in bytes.
+    pub fn size(&mut self) -> Result<usize> {
+        Ok(Edit::new(self.volume)?.inode(self.ino)?.size())
+    }
+
     pub fn read_at(&mut self, offset: usize, buf: &mut [u8]) -> Result<usize> {
         let edit = Edit::new(self.volume)?;
         let (inode, map) = edit.inode_with_map(self.ino)?;

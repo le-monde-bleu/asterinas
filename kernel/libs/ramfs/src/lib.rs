@@ -177,6 +177,11 @@ impl File<'_> {
         }
     }
 
+    /// Returns the current length in bytes.
+    pub fn size(&self) -> usize {
+        self.data.lock().len()
+    }
+
     /// Reads at most the available bytes and leaves the rest of the buffer intact.
     pub fn read_at(&self, offset: usize, output: &mut [u8]) -> usize {
         let bytes = self.data.lock();

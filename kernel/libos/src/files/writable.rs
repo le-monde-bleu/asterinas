@@ -35,6 +35,12 @@ pub trait FileSystem {
 
 /// An open regular file.
 pub trait File {
+    /// Returns the current size in bytes.
+    fn size(&mut self) -> Result<usize>;
+
+    /// Synchronizes the file according to the backend's persistence contract.
+    fn sync(&self) -> Result<()>;
+
     /// Reads up to the buffer length. At EOF, returns zero.
     fn read_at(&mut self, offset: usize, output: &mut [u8]) -> Result<usize>;
 
@@ -72,6 +78,14 @@ impl FileSystem for aster_ramfs::SharedRamFs {
 
 #[cfg(feature = "ramfs")]
 impl File for aster_ramfs::File<'_> {
+    fn size(&mut self) -> Result<usize> {
+        Ok(aster_ramfs::File::size(self))
+    }
+
+    fn sync(&self) -> Result<()> {
+        Ok(())
+    }
+
     fn read_at(&mut self, offset: usize, output: &mut [u8]) -> Result<usize> {
         Ok(aster_ramfs::File::read_at(self, offset, output))
     }
@@ -148,6 +162,14 @@ impl FileSystem for Ext2 {
 
 #[cfg(feature = "ext2")]
 impl File for Ext2File<'_> {
+    fn size(&mut self) -> Result<usize> {
+        Ok(self.file.size()?)
+    }
+
+    fn sync(&self) -> Result<()> {
+        Ok(self.file.sync()?)
+    }
+
     fn read_at(&mut self, offset: usize, output: &mut [u8]) -> Result<usize> {
         Ok(self.file.read_at(offset, output)?)
     }

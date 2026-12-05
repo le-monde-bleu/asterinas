@@ -64,6 +64,19 @@ pub struct SharedFile<'a> {
 }
 
 impl SharedFile<'_> {
+    pub fn size(&mut self) -> Result<usize> {
+        let mut state = self.mount.state.lock();
+        File {
+            volume: &mut state.volume,
+            ino: self.ino,
+        }
+        .size()
+    }
+
+    pub fn sync(&self) -> Result<()> {
+        self.mount.sync()
+    }
+
     pub fn read_at(&mut self, offset: usize, output: &mut [u8]) -> Result<usize> {
         let mut state = self.mount.state.lock();
         File {
