@@ -6,6 +6,9 @@
 #![no_main]
 #![deny(unsafe_code)]
 
+#[cfg(all(feature = "concurrent-http", not(feature = "wait-metrics")))]
+extern crate alloc;
+
 mod transport;
 
 use core::{
@@ -32,7 +35,12 @@ const GATEWAY: Ipv4Address = Ipv4Address::new(10, 0, 2, 2);
 const PREFIX_LEN: u8 = 24;
 // Match the guest port in the QEMU forwarding entry in OSDK.toml.
 const GUEST_PORT: u16 = 8000;
-const LISTEN_BACKLOG: usize = 8;
+// Leave room in the pending connection queue for the 20-client HTTP workload.
+const LISTEN_BACKLOG: usize = 32;
+#[cfg(all(feature = "concurrent-http", not(feature = "wait-metrics")))]
+const HTTP_WORKERS: usize = 20;
+#[cfg(all(feature = "concurrent-http", not(feature = "wait-metrics")))]
+static FIRST_CONNECTION: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(true);
 const ACCEPT_INTERVAL: Duration = Duration::from_secs(3);
 const INDEX: &str = "Asterinas LibOS memory response\n";
 const ABOUT: &str = "Asterinas LibOS static files\n";
@@ -52,6 +60,29 @@ fn serve() -> AppExitCode {
         let _ = console::write(b"LibOS picoserve could not bind\r\n");
         return AppExitCode::Failure;
     };
+
+    #[cfg(all(feature = "concurrent-http", not(feature = "wait-metrics")))]
+    let listener = {
+        let listener = alloc::sync::Arc::new(listener);
+        for _ in 1..HTTP_WORKERS {
+            let listener = listener.clone();
+            if ostd::task::TaskOptions::new(move || serve_connections(&listener))
+                .spawn()
+                .is_err()
+            {
+                let _ = console::write(b"LibOS picoserve could not start workers\r\n");
+                return AppExitCode::Failure;
+            }
+        }
+        listener
+    };
+    if console::write(b"LibOS picoserve ready\r\n").is_err() {
+        return AppExitCode::Failure;
+    }
+    serve_connections(&listener)
+}
+
+fn serve_connections(listener: &TcpIpv4Listener) -> ! {
     let app = Router::new()
         .route("/", get(|| async { INDEX }))
         .route("/index.html", get(|| async { INDEX }))
@@ -59,16 +90,16 @@ fn serve() -> AppExitCode {
         .route("/empty.txt", get(|| async { "" }));
     let config = Config::const_default().close_connection_after_response();
     let mut request_buffer = [0; 2048];
-    if console::write(b"LibOS picoserve ready\r\n").is_err() {
-        return AppExitCode::Failure;
-    }
-
     #[cfg(feature = "wait-metrics")]
     let mut metrics = WaitMetrics::default();
     loop {
         let Some(stream) = listener.accept_until(now() + ACCEPT_INTERVAL) else {
             continue;
         };
+        #[cfg(all(feature = "concurrent-http", not(feature = "wait-metrics")))]
+        if FIRST_CONNECTION.swap(false, core::sync::atomic::Ordering::Relaxed) {
+            let _ = console::write(b"LibOS picoserve accepted its first connection\r\n");
+        }
         let deadline = Cell::new(None);
         let server = Server::custom(&app, JiffiesTimer(&deadline), &config, &mut request_buffer);
         let _ = drive_picoserve_connection(

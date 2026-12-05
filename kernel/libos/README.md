@@ -151,10 +151,10 @@ To relocate the port, copy its workspace and the repository's
 `aster-libos` and `ostd` path dependencies in that copy of `Cargo.toml`
 to the checkout's `kernel/libos` and `ostd` directories.
 
-The port serves embedded files and uses one actively serviced TCP connection
-at a time. Its application task rechecks pending I/O and timers after polling
-the interface and waiting for an interrupt. In background mode the network
-task continues to drive the shared TCP stack.
+The port serves embedded files. The base configuration services one TCP
+connection at a time. `concurrent-http` uses background network polling and
+shares the listener among 20 workers, each with its own request buffer and
+deadline. Enable `wait-metrics` for the single-connection policy comparison.
 
 From the Asterinas checkout, run the port's regression checks:
 
@@ -172,6 +172,41 @@ python3 kernel/libos/smoke_test.py --picoserve-wait-report wait-report.json
 Both variants use background network polling. The report contains per-batch
 future poll counts, host vCPU CPU time in clock ticks, response time after the
 last request fragment in nanoseconds, and the unstripped ELF size in bytes.
+
+## Run the application acceptance checks
+
+Use the development container, a matching OSDK on `PATH`, and access to KVM.
+The HTTP check defaults to 10,000 requests with 20 concurrent clients, using
+the port's concurrent configuration. It verifies the status and response body
+of every request. Run the KVM acceptance workload on TAP in an isolated
+network namespace. Inside the development container, run:
+
+```sh
+unshare --net sh -ec '
+    ip link set lo up
+    ip tuntap add dev libos-test mode tap
+    ip addr add 10.0.2.2/24 dev libos-test
+    ip link set libos-test up
+    CARGO_NET_OFFLINE=true python3 kernel/libos/http_release_test.py \
+        --network tap --report /tmp/libos-http.json
+'
+```
+
+Build the port once with access to its Cargo dependencies before the isolated
+run. The load uses a distinct source port for each connection. Reserve ports
+20000–29999 or choose a free range outside the namespace's ephemeral ports
+with `--source-port-start`. Use
+`--network user` to exercise QEMU's loopback port forwarding.
+
+The UDP check exercises manual and background polling and boots the network
+image without its VirtIO device to check the diagnostic.
+
+```sh
+python3 kernel/libos/network_contract_test.py --report /tmp/libos-udp.json
+```
+
+Follow the [external deployment guide](DEPLOYMENT.md) for the RAMFS and ext2
+storage applications, including the persistent readback after reboot.
 
 ## Compare VirtIO polling policies
 

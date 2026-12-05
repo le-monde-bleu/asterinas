@@ -114,20 +114,16 @@ impl picoserve::io::Socket<()> for Socket<'_> {
             .map_err(|error| picoserve::Error::Write(IoError(error)))?;
 
         let mut remaining = [0; 128];
-        let mut peer_closed = false;
         let drain = poll_fn(|_| {
-            while !peer_closed {
+            loop {
                 match self.0.recv(&mut remaining) {
-                    Ok(Some(0)) => peer_closed = true,
+                    // The stream's drop leaves the pending send close to the
+                    // TCP stack. The HTTP worker can return after draining EOF.
+                    Ok(Some(0)) => return Poll::Ready(Ok(())),
                     Ok(Some(_)) => continue,
                     Ok(None) => return Poll::Pending,
                     Err(error) => return Poll::Ready(Err(IoError(error))),
                 }
-            }
-            if self.0.is_closed() {
-                Poll::Ready(Ok(()))
-            } else {
-                Poll::Pending
             }
         });
         match timer.run_with_timeout(timeouts.read_request, drain).await {

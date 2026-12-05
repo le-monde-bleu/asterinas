@@ -125,11 +125,13 @@ def check_http_timeout(process, log_path, deadline):
                         raise RuntimeError("HTTP request queued behind a timeout did not finish")
 
 
-def request_http(path, status, body, deadline, *, fragment_delay=0, address=HTTP_ADDRESS):
+def request_http(path, status, body, deadline, *, fragment_delay=0, address=HTTP_ADDRESS,
+                 source_address=None):
     remaining = deadline - time.monotonic()
     if remaining <= 0:
         raise TimeoutError("HTTP requests exceeded the smoke deadline")
-    with socket.create_connection(address, timeout=min(8, remaining)) as client:
+    with socket.create_connection(address, timeout=min(8, remaining),
+                                  source_address=source_address) as client:
         client.sendall(f"GET {path} HTTP/1.1\r\nHost: localhost\r\n".encode())
         if fragment_delay:
             time.sleep(fragment_delay)
@@ -176,14 +178,14 @@ def check_http(process, log_path, deadline, *, index_body, sustained=False, arch
     return None
 
 
-def check_picoserve(process, log_path, deadline):
+def check_picoserve(process, log_path, deadline, *, address=PICOSERVE_ADDRESS):
     wait_for_ready(process, log_path, deadline, b"LibOS picoserve ready")
-    request = partial(request_http, address=PICOSERVE_ADDRESS)
+    request = partial(request_http, address=address)
     request("/index.html", 200, HTTP_MEMORY_BODY, deadline)
 
     # Send more unread data than the TCP receive window can hold. The server
     # must reopen the window as it drains pending data during shutdown.
-    with socket.create_connection(PICOSERVE_ADDRESS, timeout=8) as client:
+    with socket.create_connection(address, timeout=8) as client:
         first = b"GET /index.html HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n"
         follow_up = b"GET /missing HTTP/1.1\r\nHost: localhost\r\n\r\n"
         client.sendall(first + follow_up * 4096)
@@ -195,7 +197,7 @@ def check_picoserve(process, log_path, deadline):
         if client.recv(1):
             raise RuntimeError("picoserve did not close after the first response")
 
-    with socket.create_connection(PICOSERVE_ADDRESS, timeout=12) as client:
+    with socket.create_connection(address, timeout=12) as client:
         client.sendall(b"GET /index.html HTTP/1.1\r\n")
         started = time.monotonic()
         try:
