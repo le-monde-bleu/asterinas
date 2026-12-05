@@ -40,6 +40,9 @@ ASTER_COMPONENT_REPORT_REQUIREMENTS=1 CARGO_TARGET_DIR="$(mktemp -d)" cargo comp
 Each tab-separated report row contains `component-requirement`, the consumer
 crate and the qualified provider item. Repeated calls within a consumer
 produce one row. The existing whitelist audit runs with either setting.
+To report additional public entry points, add qualified Rust paths to the
+top-level `requirement_entry_points` array in `Components.toml`. These entries
+affect the requirement report and preserve the existing access policy.
 Inlined calls, indirect calls and runtime resource conditions require
 separate evidence.
 

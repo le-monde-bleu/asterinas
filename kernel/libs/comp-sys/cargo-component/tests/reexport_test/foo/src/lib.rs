@@ -7,6 +7,18 @@ extern crate controlled;
 #[controlled]
 pub fn f1() {}
 
+pub fn public_entry() {}
+
+pub struct Provider<T>(T);
+
+impl Provider<u32> {
+    pub fn get() {}
+}
+
+impl Provider<u64> {
+    pub fn get() {}
+}
+
 pub struct Foo;
 
 impl Foo {

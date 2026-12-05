@@ -13,6 +13,14 @@ fn reexport() {
 
     let report = test_utils::run_audit("reexport_test", true);
     assert!(!report.contains("access controlled entry point is disallowed"));
+    assert!(report.contains("component-requirement\tbaz\tfoo::Provider::<u32>::get"));
+    assert!(!report.contains("component-requirement\tbaz\tfoo::Provider::<u64>::get"));
+    assert_eq!(
+        report
+            .matches("component-requirement\tbaz\tfoo::public_entry")
+            .count(),
+        1
+    );
     assert_eq!(
         report
             .matches("component-requirement\tbaz\tfoo::f1")

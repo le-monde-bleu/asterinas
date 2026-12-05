@@ -2,7 +2,7 @@
 // Copyright (C) 2023-2024 Ant Group.
 
 use std::{
-    collections::{BTreeMap, HashSet},
+    collections::{BTreeMap, BTreeSet, HashSet},
     env, fs, io,
     path::PathBuf,
 };
@@ -16,6 +16,7 @@ pub static CONFIG: OnceCell<Config> = OnceCell::new();
 pub struct Config {
     components: BTreeMap<String, ComponentName>,
     whitelists: BTreeMap<Ident, WhiteList>,
+    requirement_entries: BTreeMap<String, BTreeSet<String>>,
 }
 
 impl Config {
@@ -28,10 +29,35 @@ impl Config {
             .get("whitelist")
             .expect("The `whitelist` key does not exist");
         let whitelists = parse_whitelists(whitelist_value);
+        let mut requirement_entries: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+        if let Some(entries) = config_toml.get("requirement_entry_points") {
+            for path in entries
+                .as_array()
+                .expect("requirement_entry_points must be an array")
+            {
+                let path = path.as_str().expect("a requirement entry must be a string");
+                let (krate, item) = path
+                    .split_once("::")
+                    .expect("a requirement entry must be a qualified Rust path");
+                assert!(
+                    !krate.is_empty() && !item.is_empty(),
+                    "empty crate or item in requirement entry"
+                );
+                requirement_entries
+                    .entry(krate.into())
+                    .or_default()
+                    .insert(path.into());
+            }
+        }
         Config {
             components,
             whitelists,
+            requirement_entries,
         }
+    }
+
+    pub fn requirement_entries(&self, krate: &str) -> Option<&BTreeSet<String>> {
+        self.requirement_entries.get(krate)
     }
 
     pub fn ident_full_path(&self, ident: &Ident) -> Path {

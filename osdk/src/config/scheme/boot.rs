@@ -14,6 +14,9 @@ pub struct BootScheme {
     pub required_kcmd_args: Vec<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub component_kcmd_args: Vec<ComponentKernelArgument>,
+    /// Capabilities required by the application, matched against the target dependency tree.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub required_capabilities: Vec<CapabilityRequirement>,
     /// Command line arguments for the guest init process
     #[serde(default)]
     pub init_args: Vec<String>,
@@ -27,6 +30,13 @@ pub struct BootScheme {
 pub struct ComponentKernelArgument {
     pub argument: String,
     pub components: Vec<String>,
+}
+
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+pub struct CapabilityRequirement {
+    pub capability: String,
+    /// Alternative providers, each a Cargo package or `package/feature`.
+    pub providers: Vec<String>,
 }
 
 #[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize, ValueEnum)]
@@ -49,6 +59,8 @@ pub struct Boot {
     required_kcmd_args: Vec<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub(crate) component_kcmd_args: Vec<ComponentKernelArgument>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(crate) required_capabilities: Vec<CapabilityRequirement>,
     pub initramfs: Option<PathBuf>,
     pub method: BootMethod,
 }
@@ -66,6 +78,9 @@ impl BootScheme {
         let mut component_kcmd_args = from.component_kcmd_args.clone();
         component_kcmd_args.append(&mut self.component_kcmd_args);
         self.component_kcmd_args = component_kcmd_args;
+        let mut required_capabilities = from.required_capabilities.clone();
+        required_capabilities.append(&mut self.required_capabilities);
+        self.required_capabilities = required_capabilities;
         self.init_args = {
             let mut init_args = from.init_args.clone();
             init_args.extend(self.init_args.clone());
@@ -87,6 +102,7 @@ impl BootScheme {
             kcmdline,
             required_kcmd_args: self.required_kcmd_args,
             component_kcmd_args: self.component_kcmd_args,
+            required_capabilities: self.required_capabilities,
             initramfs: self.initramfs,
             method: self.method.unwrap_or(BootMethod::VmmDirect),
         }

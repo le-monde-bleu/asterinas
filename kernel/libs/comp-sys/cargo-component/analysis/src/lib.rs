@@ -23,7 +23,10 @@ use rustc_middle::{
         ConstOperand, InlineAsmOperand, LocalDecl, Operand, Rvalue, Statement, StatementKind,
         Terminator, TerminatorKind,
     },
-    ty::{InstanceKind, TyCtxt, TyKind},
+    ty::{
+        InstanceKind, TyCtxt, TyKind,
+        print::{with_no_trimmed_paths, with_no_visible_paths},
+    },
 };
 use rustc_span::{
     Span,
@@ -97,11 +100,26 @@ fn record_requirement(
     else {
         return;
     };
-    if let TyKind::FnDef(def_id, ..) = callee.const_.ty().kind()
-        && !def_id.is_local()
-        && contains_controlled_attr(*def_id, tcx)
-    {
+    let TyKind::FnDef(def_id, ..) = callee.const_.ty().kind() else {
+        return;
+    };
+    if def_id.is_local() {
+        return;
+    }
+    let krate = tcx.crate_name(def_id.krate);
+    let watched = conf::CONFIG
+        .get()
+        .unwrap()
+        .requirement_entries(krate.as_str());
+    if contains_controlled_attr(*def_id, tcx) {
         requirements.insert(def_path_for_def_id(tcx, *def_id));
+    } else if let Some(entries) = watched {
+        // The legacy whitelist formatter flattens method names across traits.
+        // Public reporting uses rustc's qualified path to distinguish them.
+        let path = with_no_trimmed_paths!(with_no_visible_paths!(tcx.def_path_str(*def_id)));
+        if entries.contains(&path) {
+            requirements.insert(path);
+        }
     }
 }
 

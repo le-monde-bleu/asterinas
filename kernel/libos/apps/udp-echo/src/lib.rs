@@ -10,7 +10,7 @@ use core::time::Duration;
 
 use aster_libos::{
     AppExitCode, console,
-    net::{Ipv4Address, Ipv4Cidr, UdpIpv4},
+    net::{Ipv4Address, Ipv4Cidr, UdpError, UdpIpv4},
 };
 use ostd::timer::Jiffies;
 
@@ -31,9 +31,16 @@ fn main() {
 
 #[cfg(not(feature = "multi-socket"))]
 fn app_main() -> AppExitCode {
-    let Ok(mut socket) = UdpIpv4::bind(Ipv4Cidr::new(ADDRESS, 24), GATEWAY, GUEST_PORT) else {
-        let _ = console::write(b"LibOS UDP echo could not bind\r\n");
-        return AppExitCode::Failure;
+    let mut socket = match UdpIpv4::bind(Ipv4Cidr::new(ADDRESS, 24), GATEWAY, GUEST_PORT) {
+        Ok(socket) => socket,
+        Err(UdpError::NoDevice) => {
+            let _ = console::write(b"LibOS UDP echo missing VirtIO network device\r\n");
+            return AppExitCode::Failure;
+        }
+        Err(_) => {
+            let _ = console::write(b"LibOS UDP echo could not bind\r\n");
+            return AppExitCode::Failure;
+        }
     };
     if console::write(b"LibOS UDP echo ready\r\n").is_err() {
         return AppExitCode::Failure;

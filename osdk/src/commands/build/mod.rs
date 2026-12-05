@@ -142,7 +142,7 @@ pub fn do_cached_build(
         process::exit(Errno::ParseMetadata as _);
     }
     let rustflags = kernel_rustflags(config.target_arch, build, rustflags);
-    if !boot.component_kcmd_args.is_empty()
+    if (!boot.component_kcmd_args.is_empty() || !boot.required_capabilities.is_empty())
         && let Err(error) = component_args::validate(boot, build, config.target_arch, &rustflags)
     {
         error_msg!("{error}");

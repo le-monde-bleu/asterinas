@@ -98,3 +98,22 @@ Asterinas OSDK is developed as a sub-project of [Asterinas](https://github.com/a
 #### Note for Visual Studio Code users
 
 To enable advanced features of the editor on OSDK, please open the Asterinas repository as a workspace using the `File > Open Workspace from File...` menu entry, and select the file `.code-workspace` in the Asterinas repository root as the configuration.
+### Check application capabilities during assembly
+
+List each required capability and its possible Cargo providers in `OSDK.toml`.
+For example, a native application with interchangeable writable file backends
+can declare:
+
+```toml
+[[run.boot.required_capabilities]]
+capability = "writable-files"
+providers = ["aster-ramfs", "aster-ext2"]
+```
+
+Each provider is a Cargo package name or `package/feature`, such as
+`aster-libos/net`. OSDK checks the generated image's target dependency tree
+before compiling it and requires at least one listed provider. At info log
+level it reports the dependency path for the selected provider. For a missing
+feature on a package that is present, the error includes that package's path.
+Application code checks that runtime resources, such as a VirtIO device, are
+ready before it uses them.

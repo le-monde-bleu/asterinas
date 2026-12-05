@@ -18,6 +18,25 @@ from smoke_test import LIBOS, REPO, inspect_elf, record_image
 APP = "aster-libos-ramfs-fixture"
 
 
+def require_writable_files(work):
+    manifest = work / "OSDK.toml"
+    with manifest.open("a", encoding="utf-8") as output:
+        output.write("""
+[[run.boot.required_capabilities]]
+capability = "writable-files"
+providers = ["aster-ramfs", "aster-ext2"]
+""")
+    bad = subprocess.run(
+        ["cargo", "osdk", "build", "--kcmd-args=earlycon"], cwd=work,
+        env=dict(os.environ, CARGO_TARGET_DIR=str(work / "target")),
+        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+    )
+    diagnostic = f"Missing capability `writable-files` for `{APP}"
+    if bad.returncode == 0 or diagnostic not in bad.stdout:
+        raise RuntimeError(f"expected the build to reject missing writable-files\n{bad.stdout}")
+    return next(line for line in bad.stdout.splitlines() if diagnostic in line)
+
+
 def check_profile(work, profile, volume=None, corrupt_volume=None):
     target = work / "target"
     subprocess.run(
@@ -88,6 +107,8 @@ def seed_hard_links(volume, work):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--report", type=Path)
+    parser.add_argument("--contracts", action="store_true",
+                        help="verify the OSDK capability check before building guest profiles")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="asterinas-native-ramfs-") as scratch:
         work = Path(scratch).resolve()
@@ -111,6 +132,7 @@ ostd = {{ path = {json.dumps(str(REPO / "ostd"))} }}
 ramfs = ["aster-libos/ramfs"]
 ext2 = ["aster-libos/ext2"]
 """, encoding="utf-8")
+        missing_capability = require_writable_files(work) if args.contracts else None
         volume = work / "volume.ext2"
         format_volume(volume)
         seed_hard_links(volume, work)
@@ -133,6 +155,8 @@ ext2 = ["aster-libos/ext2"]
         if after != expected:
             raise RuntimeError(f"unexpected free counts after deletion: {after}, expected {expected}")
         reports["ext2_free_blocks_inodes"] = {"before": before, "after": after}
+        if missing_capability is not None:
+            reports["missing_writable_files"] = missing_capability
         if args.report:
             args.report.write_text(json.dumps(reports, indent=2) + "\n", encoding="utf-8")
 

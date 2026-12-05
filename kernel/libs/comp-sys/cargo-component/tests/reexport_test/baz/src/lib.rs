@@ -1,5 +1,8 @@
 pub fn reexport_fn() {
     foo::f1();
+    bar::public_entry();
+    foo::Provider::<u32>::get();
+    foo::Provider::<u64>::get();
     bar::f1();
 }
 

@@ -21,6 +21,10 @@ kcmd_args = ["earlycon"]
 argument = "earlycon"
 components = ["aster-uart", "aster-cmdline"]
 
+[[run.boot.required_capabilities]]
+capability = "virtio-ip-network"
+providers = ["aster-libos/net"]
+
 [scheme.multi-socket]
 build.features = ["multi-socket"]
 qemu.args = """
@@ -28,4 +32,10 @@ qemu.args = """
     -no-reboot -device isa-debug-exit,iobase=0xf4,iosize=0x04
     -netdev user,id=net0,hostfwd=udp:127.0.0.1:18080-:8000,hostfwd=udp:127.0.0.1:18087-:8001
     -device virtio-net-pci,netdev=net0,disable-legacy=on
+"""
+
+[scheme.no-device]
+qemu.args = """
+    -machine q35 -bios /root/ovmf/release/OVMF.fd -cpu max -m 512M -smp 1 -display none -monitor none -serial stdio
+    -no-reboot -device isa-debug-exit,iobase=0xf4,iosize=0x04 -nic none
 """

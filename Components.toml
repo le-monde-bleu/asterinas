@@ -1,4 +1,9 @@
 # template
+requirement_entry_points = [
+    "aster_block::lookup_by_name",
+    "aster_virtio_net_iface::VirtioNet::find",
+]
+
 [components]
 block = { name = "aster-block" }
 cmdline = { name = "aster-cmdline" }
