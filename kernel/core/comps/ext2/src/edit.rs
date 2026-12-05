@@ -211,9 +211,8 @@ impl<'a> Edit<'a> {
         if ino < self.fs.layout.first_ino || inode.links() != 1 {
             return Err(Error::Unsupported);
         }
-        let block_bitmap = self.fs.layout.block_bitmap;
         for block in map.allocated_blocks(&inode) {
-            self.update_allocation(block_bitmap, block, 12, layout::SUPER + 12, false)?;
+            self.free_block(block)?;
         }
         let volume = &self.fs.layout;
         let (block, pos) = volume.inode_slot(ino)?;
@@ -221,6 +220,47 @@ impl<'a> Edit<'a> {
         let inode_bitmap = volume.inode_bitmap;
         self.block_mut(block, WriteOrder::InodeTable)?[pos..pos + size].fill(0);
         self.update_allocation(inode_bitmap, ino - 1, 14, layout::SUPER + 16, false)
+    }
+
+    pub(super) fn discard_file_blocks(
+        &mut self,
+        inode: &mut Inode,
+        map: &mut BlockMap,
+        keep: usize,
+    ) -> Result<()> {
+        let indirect = inode.indirect_pointer();
+        let keep_indirect = indirect != 0
+            && (layout::DIRECT..keep).any(|index| map.data_pointer(inode, index) != 0);
+        for index in keep..inode.size().div_ceil(layout::BLOCK) {
+            let ptr = map.data_pointer(inode, index);
+            if ptr == 0 {
+                continue;
+            }
+            if index < layout::DIRECT {
+                inode.clear_pointer(index);
+            } else if keep_indirect {
+                let staged = self.block_mut(indirect, WriteOrder::Indirect)?;
+                map.set_indirect_entry(staged, index, 0);
+            }
+            inode.unaccount_block()?;
+            self.free_block(ptr)?;
+        }
+        if indirect != 0 && !keep_indirect {
+            inode.clear_pointer(layout::DIRECT);
+            inode.unaccount_block()?;
+            self.free_block(indirect)?;
+        }
+        Ok(())
+    }
+
+    fn free_block(&mut self, block: usize) -> Result<()> {
+        self.update_allocation(
+            self.fs.layout.block_bitmap,
+            block,
+            12,
+            layout::SUPER + 12,
+            false,
+        )
     }
 
     pub(super) fn allocate_file_block(

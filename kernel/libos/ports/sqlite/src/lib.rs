@@ -10,7 +10,7 @@ mod host;
 
 use aster_libos::{
     AppExitCode, console,
-    files::writable::{Error, FileSystem},
+    files::writable::{Error, File, FileSystem},
 };
 use wasmi::{Config, Engine, Linker, Module, Store};
 
@@ -26,6 +26,13 @@ const ENGINE: &[u8] = include_bytes!(env!("SQLITE_PROBE_WASM"));
 const DATABASE: &str = "/probe.db";
 const JOURNAL: &str = "/probe.db-journal";
 
+enum ProbeOutcome {
+    Initialized,
+    Reopened,
+    Interrupted,
+    Recovered,
+}
+
 #[ostd::main]
 fn main() {
     aster_libos::boot(run);
@@ -40,11 +47,14 @@ fn run() -> AppExitCode {
         Err(error) => Err(wasmi::Error::new(alloc::format!("mount ext2: {error:?}"))),
     };
     match result {
-        Ok(existing) => {
-            let marker: &[u8] = if existing {
-                b"LibOS SQLite cold reboot readback passed\r\n"
-            } else {
-                b"LibOS SQLite transaction and reopen passed\r\n"
+        Ok(outcome) => {
+            let marker: &[u8] = match outcome {
+                ProbeOutcome::Initialized => b"LibOS SQLite transaction and reopen passed\r\n",
+                ProbeOutcome::Reopened => b"LibOS SQLite cold reboot readback passed\r\n",
+                ProbeOutcome::Interrupted => {
+                    b"LibOS SQLite interrupted after durable database write\r\n"
+                }
+                ProbeOutcome::Recovered => b"LibOS SQLite rollback and integrity check passed\r\n",
             };
             if console::write(marker).is_ok() {
                 AppExitCode::Success
@@ -67,7 +77,7 @@ fn mount_ext2() -> aster_libos::files::writable::Result<aster_libos::files::writ
     Ok(writable::Ext2::new(mounted, || 1_700_000_000))
 }
 
-fn run_probe<F: FileSystem + 'static>(filesystem: &F) -> Result<bool, wasmi::Error> {
+fn run_probe<F: FileSystem + 'static>(filesystem: &F) -> Result<ProbeOutcome, wasmi::Error> {
     let existing = match filesystem.open(DATABASE) {
         Ok(_) => true,
         Err(Error::NotFound) => false,
@@ -76,6 +86,20 @@ fn run_probe<F: FileSystem + 'static>(filesystem: &F) -> Result<bool, wasmi::Err
                 "open database: {error:?}"
             )));
         }
+    };
+    let has_journal = match filesystem.open(JOURNAL) {
+        Ok(mut journal) => {
+            let size = journal
+                .size()
+                .map_err(|_| wasmi::Error::new("journal size"))?;
+            ostd::early_println!(
+                "LibOS SQLite journal present before recovery: {} bytes",
+                size
+            );
+            size != 0
+        }
+        Err(Error::NotFound) => false,
+        Err(_) => return Err(wasmi::Error::new("open rollback journal")),
     };
     let mut config = Config::default();
     config.consume_fuel(true);
@@ -94,6 +118,7 @@ fn run_probe<F: FileSystem + 'static>(filesystem: &F) -> Result<bool, wasmi::Err
         .into_iter()
         .filter(|value| !*value || !existing)
     {
+        store.data_mut().reset_database_write();
         let rc = probe.call(&mut store, i32::from(initialize))?;
         if rc != 0 {
             return Err(wasmi::Error::new(alloc::format!("sqlite status {rc}")));
@@ -101,6 +126,11 @@ fn run_probe<F: FileSystem + 'static>(filesystem: &F) -> Result<bool, wasmi::Err
         if !store.data().is_closed() {
             return Err(wasmi::Error::new("SQLite left handles open"));
         }
+    }
+    if has_journal && (!existing || !store.data().database_written()) {
+        return Err(wasmi::Error::new(
+            "the existing journal did not cause a database write during recovery",
+        ));
     }
     if !existing && !store.data().journal_written_with_database_open() {
         return Err(wasmi::Error::new(
@@ -110,5 +140,23 @@ fn run_probe<F: FileSystem + 'static>(filesystem: &F) -> Result<bool, wasmi::Err
     if !matches!(filesystem.open(JOURNAL), Err(Error::NotFound)) {
         return Err(wasmi::Error::new("rollback journal was not removed"));
     }
-    Ok(existing)
+    if cfg!(feature = "recovery-probe") && !existing {
+        store.data_mut().arm_interruption();
+        match probe.call(&mut store, 2) {
+            Err(_) if store.data().interrupted() => return Ok(ProbeOutcome::Interrupted),
+            Err(error) => return Err(error),
+            Ok(status) => {
+                return Err(wasmi::Error::new(alloc::format!(
+                    "SQLite returned {status} before the interruption boundary"
+                )));
+            }
+        }
+    }
+    Ok(if has_journal {
+        ProbeOutcome::Recovered
+    } else if existing {
+        ProbeOutcome::Reopened
+    } else {
+        ProbeOutcome::Initialized
+    })
 }

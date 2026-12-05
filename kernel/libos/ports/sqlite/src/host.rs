@@ -9,11 +9,18 @@ const FAILED: i32 = -1;
 const NOT_FOUND: i32 = -2;
 const MAX_HANDLES: usize = 8;
 const MAX_TRANSFER: usize = 64 * 1024;
+const MAX_FILE_SIZE: usize = 16 * 1024 * 1024;
+const DATABASE_ID: i32 = 1;
+const JOURNAL_ID: i32 = 2;
 
 pub(super) struct Host<'a, F: FileSystem + 'a> {
     filesystem: &'a F,
     files: Vec<Option<Handle<F::File<'a>>>>,
     journal_written_with_database_open: bool,
+    database_written: bool,
+    interrupt_database_write: bool,
+    journal_synced: bool,
+    interrupted: bool,
 }
 
 struct Handle<F> {
@@ -27,6 +34,10 @@ impl<'a, F: FileSystem> Host<'a, F> {
             filesystem,
             files: Vec::new(),
             journal_written_with_database_open: false,
+            database_written: false,
+            interrupt_database_write: false,
+            journal_synced: false,
+            interrupted: false,
         }
     }
 
@@ -36,6 +47,23 @@ impl<'a, F: FileSystem> Host<'a, F> {
 
     pub(super) fn journal_written_with_database_open(&self) -> bool {
         self.journal_written_with_database_open
+    }
+
+    pub(super) fn reset_database_write(&mut self) {
+        self.database_written = false;
+    }
+
+    pub(super) fn database_written(&self) -> bool {
+        self.database_written
+    }
+
+    pub(super) fn arm_interruption(&mut self) {
+        self.journal_synced = false;
+        self.interrupt_database_write = true;
+    }
+
+    pub(super) fn interrupted(&self) -> bool {
+        self.interrupted
     }
 
     fn open(&mut self, id: i32, create: i32) -> Result<i32, i32> {
@@ -85,8 +113,8 @@ impl<'a, F: FileSystem> Host<'a, F> {
 
 fn path(id: i32) -> Option<&'static str> {
     match id {
-        1 => Some(super::DATABASE),
-        2 => Some(super::JOURNAL),
+        DATABASE_ID => Some(super::DATABASE),
+        JOURNAL_ID => Some(super::JOURNAL),
         _ => None,
     }
 }
@@ -160,18 +188,37 @@ pub(super) fn add_imports<'a, F: FileSystem + 'static>(
         "file_sync",
         |mut caller: Caller<'_, Host<'a, F>>, id: i32| {
             code((|| {
-                caller
-                    .data_mut()
-                    .handle(id)?
-                    .file
-                    .sync()
-                    .map_err(encode_error)?;
+                let host = caller.data_mut();
+                let handle = host.handle(id)?;
+                handle.file.sync().map_err(encode_error)?;
+                if handle.path == JOURNAL_ID {
+                    host.journal_synced = true;
+                }
                 Ok(0)
             })())
         },
     )?;
     linker.func_wrap("env", "file_read", read::<F>)?;
     linker.func_wrap("env", "file_write", write::<F>)?;
+    linker.func_wrap(
+        "env",
+        "file_set_len",
+        |mut caller: Caller<'_, Host<'a, F>>, id: i32, size: i32| {
+            code((|| {
+                let size = usize::try_from(size)
+                    .ok()
+                    .filter(|&size| size <= MAX_FILE_SIZE)
+                    .ok_or(FAILED)?;
+                caller
+                    .data_mut()
+                    .handle(id)?
+                    .file
+                    .set_len(size)
+                    .map_err(encode_error)?;
+                Ok(0)
+            })())
+        },
+    )?;
     Ok(())
 }
 
@@ -205,9 +252,15 @@ fn write<F: FileSystem>(
     offset: i32,
     ptr: i32,
     size: i32,
-) -> i32 {
-    code((|| {
+) -> Result<i32, wasmi::Error> {
+    let status = code((|| {
         let (offset, ptr, size) = transfer(offset, ptr, size)?;
+        if offset
+            .checked_add(size)
+            .is_none_or(|end| end > MAX_FILE_SIZE)
+        {
+            return Err(FAILED);
+        }
         let mut buffer = vec![0; size];
         memory(&caller)?
             .read(&caller, ptr, &mut buffer)
@@ -215,9 +268,36 @@ fn write<F: FileSystem>(
         let host = caller.data_mut();
         let file = host.handle(handle)?;
         file.file.write_at(offset, &buffer).map_err(encode_error)?;
-        if file.path == 2 && host.files.iter().flatten().any(|handle| handle.path == 1) {
+        let path = file.path;
+        if path == JOURNAL_ID
+            && host
+                .files
+                .iter()
+                .flatten()
+                .any(|handle| handle.path == DATABASE_ID)
+        {
             host.journal_written_with_database_open = true;
         }
+        if path == DATABASE_ID && size != 0 {
+            host.database_written = true;
+        }
+        // Wait for a data page so the disk contains the uncommitted row,
+        // even if SQLite writes the page-one change counter first.
+        if path == DATABASE_ID
+            && offset != 0
+            && size != 0
+            && host.interrupt_database_write
+            && host.journal_synced
+        {
+            host.handle(handle)?.file.sync().map_err(encode_error)?;
+            host.interrupted = true;
+        }
         Ok(0)
-    })())
+    })());
+    if caller.data().interrupted() {
+        return Err(wasmi::Error::new(
+            "interrupted after durable database write",
+        ));
+    }
+    Ok(status)
 }

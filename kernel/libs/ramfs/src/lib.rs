@@ -182,6 +182,18 @@ impl File<'_> {
         self.data.lock().len()
     }
 
+    /// Changes the length, filling any newly visible bytes with zeros.
+    pub fn set_len(&mut self, size: usize) -> Result<(), Error> {
+        if size > isize::MAX as usize {
+            return Err(Error::TooLarge);
+        }
+        let mut bytes = self.data.lock();
+        let additional = size.saturating_sub(bytes.len());
+        bytes.try_reserve(additional).map_err(|_| Error::NoMemory)?;
+        bytes.resize(size, 0);
+        Ok(())
+    }
+
     /// Reads at most the available bytes and leaves the rest of the buffer intact.
     pub fn read_at(&self, offset: usize, output: &mut [u8]) -> usize {
         let bytes = self.data.lock();

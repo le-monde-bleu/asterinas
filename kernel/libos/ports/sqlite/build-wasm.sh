@@ -12,7 +12,7 @@ output=$3
 source_dir=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
 imports=$(mktemp)
 trap 'rm -f "$imports"' EXIT
-printf '%s\n' file_open file_close file_read file_write file_size file_sync file_delete > "$imports"
+printf '%s\n' file_open file_close file_read file_write file_size file_sync file_delete file_set_len > "$imports"
 "$sdk/bin/clang" -O2 -mexec-model=reactor -DSQLITE_OS_OTHER=1 -DSQLITE_THREADSAFE=0 \
     -DSQLITE_OMIT_WAL -DSQLITE_OMIT_LOAD_EXTENSION -DSQLITE_TEMP_STORE=3 \
     -I "$amalgamation" "$source_dir/transaction.c" "$amalgamation/sqlite3.c" \

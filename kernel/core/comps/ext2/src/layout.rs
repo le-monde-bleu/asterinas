@@ -380,6 +380,18 @@ impl Inode {
         Ok(())
     }
 
+    pub(super) fn unaccount_block(&mut self) -> Result<()> {
+        let sectors = (self.sectors() as u32)
+            .checked_sub(SECTORS_PER_BLOCK as u32)
+            .ok_or(Error::InvalidVolume)?;
+        put32(&mut self.0, 28, sectors);
+        Ok(())
+    }
+
+    pub(super) fn clear_pointer(&mut self, index: usize) {
+        put32(&mut self.0, 40 + 4 * index, 0);
+    }
+
     pub(super) fn validate(&self) -> Result<()> {
         if !matches!(self.kind(), REGULAR | DIRECTORY)
             || self.size() > MAX_FILE_SIZE

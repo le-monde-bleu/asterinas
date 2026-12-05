@@ -235,6 +235,35 @@ impl File<'_> {
         Ok(Edit::new(self.volume)?.inode(self.ino)?.size())
     }
 
+    /// Changes the file length. Newly visible bytes read as zero.
+    pub fn set_len(&mut self, size: usize, unix_time_secs: u32) -> Result<()> {
+        self.volume.writable()?;
+        if size > MAX_FILE_SIZE {
+            return Err(Error::TooLarge);
+        }
+        let mut edit = Edit::new(self.volume)?;
+        let (mut inode, mut map) = edit.inode_with_map(self.ino)?;
+        let old_size = inode.size();
+        if size == old_size {
+            return Ok(());
+        }
+        let boundary = size.min(old_size);
+        let tail = boundary % BLOCK;
+        if tail != 0 {
+            let ptr = map.data_pointer(&inode, boundary / BLOCK);
+            if ptr != 0 {
+                edit.block_mut(ptr, WriteOrder::Data)?[tail..].fill(0);
+            }
+        }
+        if size < old_size {
+            edit.discard_file_blocks(&mut inode, &mut map, size.div_ceil(BLOCK))?;
+        }
+        inode.set_size(size);
+        inode.touch(unix_time_secs);
+        edit.save_inode(self.ino, &inode)?;
+        edit.commit(unix_time_secs)
+    }
+
     pub fn read_at(&mut self, offset: usize, buf: &mut [u8]) -> Result<usize> {
         let edit = Edit::new(self.volume)?;
         let (inode, map) = edit.inode_with_map(self.ino)?;

@@ -38,6 +38,9 @@ pub trait File {
     /// Returns the current size in bytes.
     fn size(&mut self) -> Result<usize>;
 
+    /// Changes the size in bytes. Newly visible bytes read as zero.
+    fn set_len(&mut self, size: usize) -> Result<()>;
+
     /// Synchronizes the file according to the backend's persistence contract.
     fn sync(&self) -> Result<()>;
 
@@ -80,6 +83,10 @@ impl FileSystem for aster_ramfs::SharedRamFs {
 impl File for aster_ramfs::File<'_> {
     fn size(&mut self) -> Result<usize> {
         Ok(aster_ramfs::File::size(self))
+    }
+
+    fn set_len(&mut self, size: usize) -> Result<()> {
+        Ok(aster_ramfs::File::set_len(self, size)?)
     }
 
     fn sync(&self) -> Result<()> {
@@ -164,6 +171,10 @@ impl FileSystem for Ext2 {
 impl File for Ext2File<'_> {
     fn size(&mut self) -> Result<usize> {
         Ok(self.file.size()?)
+    }
+
+    fn set_len(&mut self, size: usize) -> Result<()> {
+        Ok(self.file.set_len(size, (self.unix_time_secs)())?)
     }
 
     fn sync(&self) -> Result<()> {

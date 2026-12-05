@@ -18,6 +18,7 @@ extern int file_read(int handle, int offset, void *buffer, int size);
 extern int file_write(int handle, int offset, const void *buffer, int size);
 extern int file_size(int handle);
 extern int file_sync(int handle);
+extern int file_set_len(int handle, int size);
 extern int file_delete(int path);
 
 typedef struct {
@@ -58,9 +59,10 @@ static int write_file(sqlite3_file *file, const void *buf, int size, sqlite3_int
 }
 
 static int truncate_file(sqlite3_file *file, sqlite3_int64 size) {
-    int current = file_size(((NativeFile *)file)->handle);
-    // The measured transaction uses DELETE journal mode and does not truncate.
-    return current >= 0 && current == size ? SQLITE_OK : SQLITE_IOERR_TRUNCATE;
+    if (size < 0 || size > INT32_MAX)
+        return SQLITE_IOERR_TRUNCATE;
+    return file_set_len(((NativeFile *)file)->handle, (int)size) ?
+        SQLITE_IOERR_TRUNCATE : SQLITE_OK;
 }
 
 static int sync_file(sqlite3_file *file, int flags) {
@@ -193,11 +195,15 @@ static sqlite3_vfs file_vfs = {
 int sqlite3_os_init(void) { return sqlite3_vfs_register(&file_vfs, 1); }
 int sqlite3_os_end(void) { return SQLITE_OK; }
 
-static int exercise(sqlite3 *db, int initialize) {
-    if (initialize) {
-        int rc = sqlite3_exec(db, "PRAGMA journal_mode=DELETE; PRAGMA synchronous=FULL;"
+static int exercise(sqlite3 *db, int mode) {
+    if (mode == 2)
+        return sqlite3_exec(db, "PRAGMA journal_mode=DELETE; PRAGMA synchronous=FULL;"
+            "BEGIN; UPDATE t SET v=99 WHERE k=1; COMMIT;", NULL, NULL, NULL);
+    if (mode == 1) {
+        int rc = sqlite3_exec(db, "PRAGMA journal_mode=TRUNCATE; PRAGMA synchronous=FULL;"
             "CREATE TABLE t(k PRIMARY KEY, v);"
-            "BEGIN; INSERT INTO t VALUES(1,42); COMMIT;", NULL, NULL, NULL);
+            "BEGIN; INSERT INTO t VALUES(1,42); COMMIT;"
+            "PRAGMA journal_mode=DELETE;", NULL, NULL, NULL);
         return rc;
     }
     sqlite3_stmt *query = NULL;
@@ -207,17 +213,30 @@ static int exercise(sqlite3 *db, int initialize) {
                            sqlite3_step(query) != SQLITE_DONE))
         rc = SQLITE_ERROR;
     sqlite3_finalize(query);
+    if (rc != SQLITE_OK)
+        return rc;
+    query = NULL;
+    rc = sqlite3_prepare_v2(db, "PRAGMA integrity_check", -1, &query, NULL);
+    if (rc == SQLITE_OK) {
+        const unsigned char *result = sqlite3_step(query) == SQLITE_ROW ?
+            sqlite3_column_text(query, 0) : NULL;
+        if (!result || strcmp((const char *)result, "ok") || sqlite3_step(query) != SQLITE_DONE)
+            rc = SQLITE_ERROR;
+    }
+    sqlite3_finalize(query);
     return rc;
 }
 
-int probe(int initialize) {
+int probe(int mode) {
     int flags = SQLITE_OPEN_READWRITE;
-    if (initialize)
+    if (mode == 1)
         flags |= SQLITE_OPEN_CREATE;
     sqlite3 *db = NULL;
     int rc = sqlite3_open_v2("/probe.db", &db, flags, "libos");
-    if (rc == SQLITE_OK)
-        rc = exercise(db, initialize);
+    if (rc == SQLITE_OK) {
+        sqlite3_extended_result_codes(db, 1);
+        rc = exercise(db, mode);
+    }
     int close_rc = sqlite3_close(db);
     return rc == SQLITE_OK ? close_rc : rc;
 }

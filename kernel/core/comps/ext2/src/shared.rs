@@ -77,6 +77,15 @@ impl SharedFile<'_> {
         self.mount.sync()
     }
 
+    pub fn set_len(&mut self, size: usize, unix_time_secs: u32) -> Result<()> {
+        let mut state = self.mount.state.lock();
+        File {
+            volume: &mut state.volume,
+            ino: self.ino,
+        }
+        .set_len(size, unix_time_secs)
+    }
+
     pub fn read_at(&mut self, offset: usize, output: &mut [u8]) -> Result<usize> {
         let mut state = self.mount.state.lock();
         File {

@@ -68,8 +68,9 @@ fn exercise(fs: &impl FileSystem) -> Result<bool> {
         Err(error) => return Err(error),
     };
     let mut scratch = fs.create(SCRATCH)?;
-    let reopened = fs.open(SCRATCH)?;
+    let mut reopened = fs.open(SCRATCH)?;
     write_contents(&mut scratch)?;
+    exercise_resize(&mut scratch, &mut reopened)?;
     if !existing {
         write_contents(&mut main)?;
     }
@@ -85,6 +86,31 @@ fn exercise(fs: &impl FileSystem) -> Result<bool> {
     drop(replacement);
     fs.remove(SCRATCH)?;
     Ok(existing)
+}
+
+fn exercise_resize(file: &mut impl File, other: &mut impl File) -> Result<()> {
+    const BLOCK: usize = 4096;
+    const INDIRECT: usize = 12 * BLOCK;
+    file.write_at(INDIRECT + 3, b"abc")?;
+    file.write_at(INDIRECT + BLOCK + 3, b"def")?;
+    file.set_len(INDIRECT + 4)?;
+    assert_eq!(other.size()?, INDIRECT + 4);
+    let mut read = [0xff; 3];
+    assert_eq!(other.read_at(INDIRECT + 3, &mut read)?, 1);
+    assert_eq!(read, [b'a', 0xff, 0xff]);
+    assert_eq!(other.read_at(INDIRECT + 4, &mut read)?, 0);
+    file.set_len(INDIRECT + BLOCK + 6)?;
+    assert_eq!(other.read_at(INDIRECT + 3, &mut read)?, 3);
+    assert_eq!(read, [b'a', 0, 0]);
+    assert_eq!(other.read_at(INDIRECT + BLOCK + 3, &mut read)?, 3);
+    assert_eq!(read, [0; 3]);
+    file.set_len(5)?;
+    file.set_len(INDIRECT + BLOCK + 6)?;
+    assert_eq!(other.read_at(INDIRECT + 3, &mut read)?, 3);
+    assert_eq!(read, [0; 3]);
+    assert_eq!(other.read_at(5, &mut read)?, 3);
+    assert_eq!(read, [0; 3]);
+    Ok(())
 }
 
 fn write_contents(file: &mut impl File) -> Result<()> {
