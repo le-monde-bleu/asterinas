@@ -5,7 +5,9 @@
 //! Supports clean, single-group dynamic-revision volumes with 4 KiB blocks,
 //! FILETYPE entries, no compatible feature bits and optional sparse-super and
 //! large-file bits. Writable mounts verify that allocated ordinary inodes use
-//! direct blocks, have zero flags and own disjoint data blocks.
+//! supported block maps, have zero flags and own disjoint blocks.
+//! Regular files support direct and singly indirect blocks. Directories use
+//! direct blocks only.
 //! Paths are absolute and contain ordinary names, with no symlink traversal.
 //! Access is intended for a trusted native application on a dedicated disk.
 //! The caller must exclude other writers, including partition aliases.
@@ -28,7 +30,7 @@ use ostd::{mm::VmIo, sync::Mutex};
 
 use self::{
     edit::{Edit, WriteOrder},
-    layout::{BLOCK, DIRECT, DIRECTORY, Layout, REGULAR, ROOT},
+    layout::{BLOCK, DIRECTORY, Layout, MAX_FILE_SIZE, REGULAR, ROOT},
 };
 
 /// Errors returned by native filesystem operations.
@@ -206,14 +208,14 @@ pub struct File<'a> {
 impl File<'_> {
     pub fn read_at(&mut self, offset: usize, buf: &mut [u8]) -> Result<usize> {
         let edit = Edit::new(self.volume)?;
-        let inode = edit.inode(self.ino)?;
+        let (inode, map) = edit.inode_with_map(self.ino)?;
         let count = buf.len().min(inode.size().saturating_sub(offset));
         let mut copied = 0;
         while copied < count {
             let pos = offset + copied;
             let start = pos % BLOCK;
             let n = (count - copied).min(BLOCK - start);
-            let ptr = inode.pointer(pos / BLOCK);
+            let ptr = map.data_pointer(&inode, pos / BLOCK);
             let out = &mut buf[copied..copied + n];
             if ptr == 0 {
                 out.fill(0);
@@ -233,13 +235,13 @@ impl File<'_> {
         }
         let end = offset
             .checked_add(buf.len())
-            .filter(|&n| n <= DIRECT * BLOCK)
+            .filter(|&n| n <= MAX_FILE_SIZE)
             .ok_or(Error::TooLarge)?;
         let mut edit = Edit::new(self.volume)?;
-        let mut inode = edit.inode(self.ino)?;
+        let (mut inode, mut map) = edit.inode_with_map(self.ino)?;
         let old_size = inode.size();
         if offset > old_size && old_size % BLOCK != 0 {
-            let ptr = inode.pointer(old_size / BLOCK);
+            let ptr = map.data_pointer(&inode, old_size / BLOCK);
             if ptr != 0 {
                 let start = old_size % BLOCK;
                 let n = (offset - old_size).min(BLOCK - start);
@@ -249,10 +251,9 @@ impl File<'_> {
         let mut pos = offset;
         while pos < end {
             let index = pos / BLOCK;
-            let mut ptr = inode.pointer(index);
+            let mut ptr = map.data_pointer(&inode, index);
             if ptr == 0 {
-                ptr = edit.allocate_block(WriteOrder::Data)?;
-                inode.add_pointer(index, ptr)?;
+                ptr = edit.allocate_file_block(&mut inode, &mut map, index)?;
             }
             let start = pos % BLOCK;
             let n = (end - pos).min(BLOCK - start);

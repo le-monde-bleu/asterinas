@@ -115,6 +115,7 @@ fn check() -> AppExitCode {
                     let mut file = fs.create(TEMP, TIME).unwrap();
                     assert_empty(|buf| file.read_at(0, buf).unwrap());
                     file.write_at(4096, b"x", TIME).unwrap();
+                    file.write_at(13 * 4096, b"y", TIME).unwrap();
                 },
                 |fs| fs.remove_file(TEMP, TIME).unwrap(),
                 |fs| {

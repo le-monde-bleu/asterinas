@@ -305,8 +305,10 @@ The initial profile accepts a clean, single-group ext2 volume with 4 KiB blocks,
 Linux creator OS, dynamic revision, FILETYPE directory entries and no compatible feature bits.
 The optional sparse-super and large-file volume bits are accepted.
 A writable mount checks the allocation bitmaps and block ownership of all allocated inodes.
-It supports ordinary files and directories with zero inode flags, no xattr blocks
-and up to twelve direct blocks each (48 KiB).
+It supports ordinary files and directories with zero inode flags and no xattr blocks.
+An ordinary file can use twelve direct data blocks and up to 1,024 data blocks
+through a singly indirect block, for a maximum size of 4 MiB + 48 KiB.
+A directory can use up to twelve direct blocks (48 KiB).
 Reserved inodes with data and other inode types are outside the writable profile.
 A failed device write fences the mount, and an interrupted update may require offline e2fsck.
 The native backend uses the Asterinas ext2 disk layout with direct block I/O.
@@ -315,8 +317,8 @@ The [assembly test](ext2_assembly_test.py) includes the compatible image formatt
 In the development container with KVM and the local OSDK on PATH,
 run `python3 kernel/libos/ext2_assembly_test.py`.
 It builds an external application, boots it with and without the provider,
-tests write failures, verifies persistence and runs e2fsck,
-then boots the Linux ext2 reader against the same disk.
+tests write failures, verifies persistence across the direct-to-indirect boundary
+and runs e2fsck, then boots the Linux ext2 reader against the same disk.
 
 ## Use volatile writable files
 

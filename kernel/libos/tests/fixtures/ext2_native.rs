@@ -4,6 +4,9 @@
 #![no_main]
 #![forbid(unsafe_code)]
 
+#[cfg(feature = "ext2")]
+extern crate alloc;
+
 use aster_libos::{AppExitCode, console};
 
 #[ostd::main]
@@ -48,6 +51,12 @@ fn exercise() -> aster_libos::ext2::Result<&'static [u8]> {
     // Includes the NUL that is part of sizeof(payload) in the Linux fixture.
     const PAYLOAD: &[u8] = b"Asterinas ext2 writeback regression\n\0";
     const TIME: u32 = 1_700_000_000;
+    const DIRECT_END: usize = 12 * 4096;
+    const FILE_LIMIT: usize = DIRECT_END + 4096 * 1024;
+    const LARGE: &str = "/large";
+    let expected: alloc::vec::Vec<_> = (0usize..1024 * 1024)
+        .map(|offset| (offset ^ (offset >> 12)) as u8)
+        .collect();
     let dev = block::lookup_by_name("vda").ok_or(Error::NotFound)?;
     let mut fs = Ext2::mount(dev.clone(), Access::ReadWrite)?;
     assert!(matches!(
@@ -87,7 +96,13 @@ fn exercise() -> aster_libos::ext2::Result<&'static [u8]> {
         sparse.write_at(4094, b"abXY", TIME)?;
         sparse.write_at(4096, b"cd", TIME)?;
         sparse.write_at(3 * 4096, b"Z", TIME)?;
-        assert_eq!(sparse.write_at(12 * 4096, &[1], TIME), Err(Error::TooLarge));
+        sparse.write_at(DIRECT_END - 2, b"abcd", TIME)?;
+        sparse.write_at(FILE_LIMIT - 1, b"Z", TIME)?;
+        assert_eq!(
+            sparse.write_at(FILE_LIMIT, b"!", TIME),
+            Err(Error::TooLarge)
+        );
+        fs.create(LARGE, TIME)?.write_at(0, &expected, TIME)?;
     }
     let mut actual = [0xff; 96];
     let mut file = fs.open("/payload")?;
@@ -98,8 +113,21 @@ fn exercise() -> aster_libos::ext2::Result<&'static [u8]> {
     assert_eq!(sparse.read_at(4090, &mut actual[..8])?, 8);
     assert_eq!(&actual[..8], b"\0\0\0\0abcd");
     actual.fill(0xff);
-    assert_eq!(sparse.read_at(3 * 4096 - 4, &mut actual)?, 5);
+    assert_eq!(sparse.read_at(3 * 4096 - 4, &mut actual)?, actual.len());
     assert_eq!(&actual[..5], &[0, 0, 0, 0, b'Z']);
+    assert!(actual[5..].iter().all(|&byte| byte == 0));
+    assert_eq!(sparse.read_at(DIRECT_END - 2, &mut actual[..8])?, 8);
+    assert_eq!(&actual[..8], b"abcd\0\0\0\0");
+    assert_eq!(sparse.read_at(FILE_LIMIT - 4, &mut actual)?, 4);
+    assert_eq!(&actual[..4], b"\0\0\0Z");
+    assert_eq!(sparse.read_at(FILE_LIMIT, &mut actual)?, 0);
+    if !created {
+        let mut large = fs.open(LARGE)?;
+        let mut readback = alloc::vec![0; expected.len()];
+        assert_eq!(large.read_at(0, &mut readback)?, expected.len());
+        assert_eq!(readback, expected);
+        assert_eq!(large.read_at(expected.len(), &mut actual)?, 0);
+    }
     fs.sync()?;
     drop(fs);
     let mut ro = Ext2::mount(dev, Access::ReadOnly)?;

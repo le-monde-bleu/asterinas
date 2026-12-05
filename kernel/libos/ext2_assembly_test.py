@@ -138,18 +138,20 @@ ext2 = ["aster-libos/ext2"]
             disk.seek(1024 + 58)
             if int.from_bytes(disk.read(2), "little") != 0:
                 raise RuntimeError("interrupted commit lost its unclean marker")
-        enabled = inspect_profile(target, True, check_boot(image, "ext2 fixture: created and synced", volume))
+        enabled = inspect_profile(target, True, check_boot(
+            image, "ext2 fixture: created and synced", volume, timeout=300,
+        ))
         with volume.open("rb") as disk:
             disk.seek(1024 + 48)
             if int.from_bytes(disk.read(4), "little") != 1_700_000_000:
                 raise RuntimeError("superblock write time was not persisted")
-        check_boot(image, "ext2 fixture: reboot readback", volume)
+        check_boot(image, "ext2 fixture: reboot readback", volume, timeout=300)
         fsck = subprocess.run(["e2fsck", "-fn", str(volume)], text=True,
                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT, check=True)
         print(fsck.stdout, end="", flush=True)
         linux_target = linux_image(work)
         check_boot(linux_target / "osdk" / "asterinas-osdk-bin.iso",
-                   "ext2: reboot readback passed", volume)
+                   "ext2: reboot readback passed", volume, timeout=300)
         linux = record_image(linux_target, "asterinas")
         packages = {line.split()[0] for line in linux["target_packages"]}
         if "aster-core" not in packages or "aster-ext2" in packages:

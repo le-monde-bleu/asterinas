@@ -4,12 +4,13 @@ use alloc::{collections::BTreeMap, vec, vec::Vec};
 
 use super::{
     Error, Ext2, Result,
-    layout::{self, Entry, Inode},
+    layout::{self, BlockMap, Entry, Inode},
 };
 
 #[derive(Clone, Copy, Eq, Ord, PartialEq, PartialOrd)]
 pub(super) enum WriteOrder {
     Data,
+    Indirect,
     Allocation,
     InodeTable,
     Directory,
@@ -69,14 +70,18 @@ impl<'a> Edit<'a> {
     }
 
     pub(super) fn inode(&self, ino: usize) -> Result<Inode> {
+        self.inode_with_map(ino).map(|(inode, _)| inode)
+    }
+
+    pub(super) fn inode_with_map(&self, ino: usize) -> Result<(Inode, BlockMap)> {
         let layout = &self.fs.layout;
         let (block, pos) = layout.inode_slot(ino)?;
         if !layout::marked(&self.read(layout.inode_bitmap)?, ino - 1) {
             return Err(Error::InvalidVolume);
         }
         let inode = Inode::decode(&self.read(block)?[pos..pos + layout.inode_size]);
-        inode.validate_blocks(layout, &self.read(layout.block_bitmap)?)?;
-        Ok(inode)
+        let map = inode.block_map(layout, &self.read(layout.block_bitmap)?, &self.fs.device)?;
+        Ok((inode, map))
     }
 
     pub(super) fn save_inode(&mut self, ino: usize, inode: &Inode) -> Result<()> {
@@ -199,7 +204,7 @@ impl<'a> Edit<'a> {
     }
 
     pub(super) fn free_file(&mut self, ino: usize) -> Result<()> {
-        let inode = self.inode(ino)?;
+        let (inode, map) = self.inode_with_map(ino)?;
         if inode.kind() != layout::REGULAR {
             return Err(Error::NotFile);
         }
@@ -207,11 +212,8 @@ impl<'a> Edit<'a> {
             return Err(Error::Unsupported);
         }
         let block_bitmap = self.fs.layout.block_bitmap;
-        for index in 0..layout::DIRECT {
-            let block = inode.pointer(index);
-            if block != 0 {
-                self.update_allocation(block_bitmap, block, 12, layout::SUPER + 12, false)?;
-            }
+        for block in map.allocated_blocks(&inode) {
+            self.update_allocation(block_bitmap, block, 12, layout::SUPER + 12, false)?;
         }
         let volume = &self.fs.layout;
         let (block, pos) = volume.inode_slot(ino)?;
@@ -219,6 +221,27 @@ impl<'a> Edit<'a> {
         let inode_bitmap = volume.inode_bitmap;
         self.block_mut(block, WriteOrder::InodeTable)?[pos..pos + size].fill(0);
         self.update_allocation(inode_bitmap, ino - 1, 14, layout::SUPER + 16, false)
+    }
+
+    pub(super) fn allocate_file_block(
+        &mut self,
+        inode: &mut Inode,
+        map: &mut BlockMap,
+        index: usize,
+    ) -> Result<usize> {
+        let data = self.allocate_block(WriteOrder::Data)?;
+        if index < layout::DIRECT {
+            inode.add_pointer(index, data)?;
+        } else {
+            if inode.indirect_pointer() == 0 {
+                let indirect = self.allocate_block(WriteOrder::Indirect)?;
+                inode.add_pointer(layout::DIRECT, indirect)?;
+            }
+            inode.account_block()?;
+            let staged = self.block_mut(inode.indirect_pointer(), WriteOrder::Indirect)?;
+            map.set_indirect_entry(staged, index, data);
+        }
+        Ok(data)
     }
 
     pub(super) fn allocate_inode(&mut self) -> Result<usize> {
