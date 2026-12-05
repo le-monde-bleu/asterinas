@@ -138,6 +138,8 @@ impl Layout {
         let inodes = device.read(self.inode_bitmap)?;
         let mut claimed = vec![0u8; self.blocks.div_ceil(8)];
         let mut free_inodes = 0;
+        let mut regular_links = vec![None; self.inodes];
+        let mut references = vec![0u32; self.inodes];
         let mut cached = None;
         let mut table = Vec::new();
         for ino in 1..=self.inodes {
@@ -166,6 +168,9 @@ impl Layout {
                 continue;
             }
             inode.validate_blocks(self, &blocks)?;
+            if inode.kind() == REGULAR {
+                regular_links[ino - 1] = Some(inode.links());
+            }
             for index in 0..DIRECT {
                 let ptr = inode.pointer(index);
                 if ptr != 0 {
@@ -173,8 +178,32 @@ impl Layout {
                         return Err(Error::InvalidVolume);
                     }
                     claimed[ptr / 8] |= 1 << (ptr % 8);
+                    if inode.kind() == DIRECTORY {
+                        let block = device.read(ptr)?;
+                        let mut pos = 0;
+                        while pos < BLOCK {
+                            let entry = Entry::parse(&block, pos)?;
+                            if entry.ino != 0 {
+                                if entry.ino > self.inodes || !marked(&inodes, entry.ino - 1) {
+                                    return Err(Error::InvalidVolume);
+                                }
+                                references[entry.ino - 1] += 1;
+                            }
+                            pos += entry.len;
+                        }
+                    }
                 }
             }
+        }
+        // Removal may free an inode only when no other name can reference it.
+        if regular_links
+            .into_iter()
+            .zip(references)
+            .any(|(links, references)| {
+                links.is_some_and(|links| links == 0 || u32::from(links) != references)
+            })
+        {
+            return Err(Error::InvalidVolume);
         }
         let mut free_blocks = 0;
         for block in 0..self.blocks {
@@ -262,6 +291,10 @@ impl Inode {
             return Err(Error::InvalidVolume);
         }
         Ok(())
+    }
+
+    pub(super) fn links(&self) -> u16 {
+        word(self.bytes(), 26)
     }
 
     pub(super) fn kind(&self) -> u16 {

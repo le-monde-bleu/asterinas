@@ -71,6 +71,19 @@ impl RamFs {
         }
     }
 
+    /// Removes a regular file and releases its in-memory contents.
+    pub fn remove_file(&mut self, path: &str) -> Result<(), Error> {
+        let (directory, name) = self.parent(path)?;
+        match directory.get(name) {
+            Some(Node::File(_)) => {
+                directory.remove(name);
+                Ok(())
+            }
+            Some(Node::Directory(_)) => Err(Error::NotFile),
+            None => Err(Error::NotFound),
+        }
+    }
+
     fn insert(&mut self, path: &str, node: Node) -> Result<&mut Node, Error> {
         let (directory, name) = self.parent(path)?;
         if directory.contains_key(name) {

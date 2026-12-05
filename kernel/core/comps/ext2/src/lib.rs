@@ -163,6 +163,22 @@ impl Ext2 {
         Ok(File { volume: self, ino })
     }
 
+    /// Removes a regular file with one link and flushes the change to disk.
+    ///
+    /// Open files exclusively borrow this volume. Files with multiple hard
+    /// links are currently unsupported for removal.
+    pub fn remove_file(&mut self, path: &str, unix_time_secs: u32) -> Result<()> {
+        let (parent, name) = split_path(path)?;
+        self.writable()?;
+        let mut edit = Edit::new(self)?;
+        let (dir_ino, mut dir) = edit.directory_with_id(parent)?;
+        let ino = edit.remove_entry(&dir, name)?;
+        edit.free_file(ino)?;
+        dir.touch(unix_time_secs);
+        edit.save_inode(dir_ino, &dir)?;
+        edit.commit(unix_time_secs)
+    }
+
     fn writable(&self) -> Result<()> {
         if self.poisoned {
             return Err(Error::Io);

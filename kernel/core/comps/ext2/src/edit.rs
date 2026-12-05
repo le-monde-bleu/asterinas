@@ -15,6 +15,13 @@ pub(super) enum WriteOrder {
     Directory,
 }
 
+struct LocatedEntry {
+    block: usize,
+    offset: usize,
+    previous: Option<usize>,
+    entry: Entry,
+}
+
 /// A small operation-local overlay: a validation or allocation failure can
 /// discard the whole edit before the first disk write.
 pub(super) struct Edit<'a> {
@@ -97,17 +104,29 @@ impl<'a> Edit<'a> {
     }
 
     pub(super) fn lookup(&self, dir: &Inode, name: &[u8]) -> Result<Option<usize>> {
+        Ok(self.find_entry(dir, name)?.map(|found| found.entry.ino))
+    }
+
+    fn find_entry(&self, dir: &Inode, name: &[u8]) -> Result<Option<LocatedEntry>> {
         for index in 0..dir.size() / layout::BLOCK {
-            let block = self.read(dir.pointer(index))?;
+            let pointer = dir.pointer(index);
+            let block = self.read(pointer)?;
             let mut pos = 0;
+            let mut previous = None;
             while pos < layout::BLOCK {
                 let entry = Entry::parse(&block, pos)?;
                 if entry.ino > self.fs.layout.inodes {
                     return Err(Error::InvalidVolume);
                 }
                 if entry.ino != 0 && &block[pos + 8..pos + 8 + entry.name_len] == name {
-                    return Ok(Some(entry.ino));
+                    return Ok(Some(LocatedEntry {
+                        block: pointer,
+                        offset: pos,
+                        previous,
+                        entry,
+                    }));
                 }
+                previous = Some(pos);
                 pos += entry.len;
             }
         }
@@ -155,13 +174,60 @@ impl<'a> Edit<'a> {
         Ok(())
     }
 
+    pub(super) fn remove_entry(&mut self, dir: &Inode, name: &[u8]) -> Result<usize> {
+        let LocatedEntry {
+            block,
+            offset,
+            previous,
+            entry,
+        } = self.find_entry(dir, name)?.ok_or(Error::NotFound)?;
+        let data = self.block_mut(block, WriteOrder::Directory)?;
+        let mut end = offset + entry.len;
+        while end < layout::BLOCK {
+            let next = Entry::parse(data, end)?;
+            if next.ino != 0 {
+                break;
+            }
+            end += next.len;
+        }
+        // Extend the preceding record to make the released space reusable.
+        // The first record in a block stays as an unused record.
+        data[offset..end].fill(0);
+        let start = previous.unwrap_or(offset);
+        layout::put16(data, start + 4, (end - start) as u16);
+        Ok(entry.ino)
+    }
+
+    pub(super) fn free_file(&mut self, ino: usize) -> Result<()> {
+        let inode = self.inode(ino)?;
+        if inode.kind() != layout::REGULAR {
+            return Err(Error::NotFile);
+        }
+        if ino < self.fs.layout.first_ino || inode.links() != 1 {
+            return Err(Error::Unsupported);
+        }
+        let block_bitmap = self.fs.layout.block_bitmap;
+        for index in 0..layout::DIRECT {
+            let block = inode.pointer(index);
+            if block != 0 {
+                self.update_allocation(block_bitmap, block, 12, layout::SUPER + 12, false)?;
+            }
+        }
+        let volume = &self.fs.layout;
+        let (block, pos) = volume.inode_slot(ino)?;
+        let size = volume.inode_size;
+        let inode_bitmap = volume.inode_bitmap;
+        self.block_mut(block, WriteOrder::InodeTable)?[pos..pos + size].fill(0);
+        self.update_allocation(inode_bitmap, ino - 1, 14, layout::SUPER + 16, false)
+    }
+
     pub(super) fn allocate_inode(&mut self) -> Result<usize> {
         let bitmap = self.fs.layout.inode_bitmap;
         let entries = self.read(bitmap)?;
         let ino = (self.fs.layout.first_ino..=self.fs.layout.inodes)
             .find(|&ino| !layout::marked(&entries, ino - 1))
             .ok_or(Error::NoSpace)?;
-        self.reserve(bitmap, ino - 1, 14, layout::SUPER + 16)?;
+        self.update_allocation(bitmap, ino - 1, 14, layout::SUPER + 16, true)?;
         Ok(ino)
     }
 
@@ -172,33 +238,43 @@ impl<'a> Edit<'a> {
         let block = (2..layout.blocks)
             .find(|&b| layout.data_block(b) && !layout::marked(&entries, b))
             .ok_or(Error::NoSpace)?;
-        self.reserve(bitmap, block, 12, layout::SUPER + 12)?;
+        self.update_allocation(bitmap, block, 12, layout::SUPER + 12, true)?;
         self.updates.insert(block, (order, vec![0; layout::BLOCK]));
         Ok(block)
     }
 
-    fn reserve(
+    fn update_allocation(
         &mut self,
         bitmap: usize,
         bit: usize,
         group_at: usize,
         super_at: usize,
+        allocated: bool,
     ) -> Result<()> {
-        let group = self.block_mut(1, WriteOrder::Allocation)?;
-        let free = layout::word(group, group_at)
-            .checked_sub(1)
-            .ok_or(Error::InvalidVolume)?;
-        layout::put16(group, group_at, free);
-        let sb = self.block_mut(0, WriteOrder::Allocation)?;
-        if layout::dword(sb, super_at) != usize::from(free) + 1 {
+        let bitmap = self.block_mut(bitmap, WriteOrder::Allocation)?;
+        if layout::marked(bitmap, bit) == allocated {
             return Err(Error::InvalidVolume);
         }
-        layout::put32(sb, super_at, u32::from(free));
-        self.block_mut(bitmap, WriteOrder::Allocation)?[bit / 8] |= 1 << (bit % 8);
+        bitmap[bit / 8] ^= 1 << (bit % 8);
+
+        let group = self.block_mut(1, WriteOrder::Allocation)?;
+        let old_free = layout::word(group, group_at);
+        let new_free = if allocated {
+            old_free.checked_sub(1)
+        } else {
+            old_free.checked_add(1)
+        }
+        .ok_or(Error::InvalidVolume)?;
+        layout::put16(group, group_at, new_free);
+        let sb = self.block_mut(0, WriteOrder::Allocation)?;
+        if layout::dword(sb, super_at) != usize::from(old_free) {
+            return Err(Error::InvalidVolume);
+        }
+        layout::put32(sb, super_at, u32::from(new_free));
         Ok(())
     }
 
-    /// Keep the primary superblock layout::marked unclean until every block of this
+    /// Keep the primary superblock marked unclean until every block of this
     /// edit is durable. A failed device write can have partially completed.
     pub(super) fn commit(mut self, unix_time_secs: u32) -> Result<()> {
         let device = &self.fs.device;

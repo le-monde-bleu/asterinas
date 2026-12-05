@@ -41,7 +41,7 @@ def inspect_profile(target, enabled, guest_log):
     return report
 
 
-def boot(image, marker, disk=None, *, readonly=False):
+def boot(image, marker, disk=None, *, readonly=False, timeout=120):
     cmd = ["qemu-system-x86_64", "-machine", "q35,accel=kvm", "-cpu", "host",
            "-smp", "1", "-m", "512M", "-bios", "/root/ovmf/release/OVMF.fd",
            "-display", "none", "-monitor", "none", "-serial", "stdio", "-nic", "none",
@@ -50,7 +50,11 @@ def boot(image, marker, disk=None, *, readonly=False):
     if disk:
         cmd.extend(["-drive", f"file={disk},format=raw,if=none,id=vol,readonly={'on' if readonly else 'off'}",
                     "-device", "virtio-blk-pci,drive=vol,disable-legacy=on"])
-    proc = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=120)
+    try:
+        proc = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=timeout)
+    except subprocess.TimeoutExpired as error:
+        output = (error.stdout or b"").decode(errors="replace")
+        raise RuntimeError(f"guest timeout, expected {marker!r}\n{output[-4500:]}") from error
     if proc.returncode != 33 or marker.encode() not in proc.stdout:
         raise RuntimeError(f"guest exit {proc.returncode}, expected {marker!r}\n" +
                            proc.stdout.decode(errors="replace")[-4500:])

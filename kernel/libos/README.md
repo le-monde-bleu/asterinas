@@ -328,9 +328,12 @@ EOF returns zero and leaves the destination untouched. File handles borrow
 the whole filesystem mutably. File data is held in memory until the
 filesystem is dropped. File data growth can return an allocation error.
 Directory and file-name metadata use the application's allocator failure
-behavior. The current API keeps directory entries until the filesystem is dropped.
+behavior. Use `remove_file` after releasing the file handle to delete an entry
+and free its contents. Directory entries themselves last until the filesystem
+is dropped.
 
 Run `python3 kernel/libos/ramfs_assembly_test.py` in the development container
-to exercise the same EOF regression on RAMFS and ext2 in an external
-application. The harness boots each profile twice and checks its
-dependencies and ELF symbols.
+to exercise EOF and repeated creation and removal on both backends in an
+external application. Native ext2 supports removing closed, singly linked
+regular files. The harness boots each profile twice, checks dependency and
+ELF selection, and verifies ext2 free counts and filesystem consistency.
