@@ -93,10 +93,12 @@ def tail_mask(count, tail_percent, repeat):
     return "".join("1" if rank < tail_count else "0" for rank in ranks)
 
 
-def measure(command, directory, exchanges):
+def measure(command, directory, exchanges, *, address=HTTP_ADDRESS,
+            ready_marker=b"LibOS HTTP ready", trace=False):
     log_path = directory / "serial.log"
     ready_event = threading.Event()
     ready = None
+    events = []
     with log_path.open("wb", buffering=0) as log:
         started = time.monotonic_ns()
         with subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT) as guest:
@@ -106,8 +108,14 @@ def measure(command, directory, exchanges):
                 try:
                     for line in guest.stdout:
                         log.write(line)
-                        if ready is None and b"LibOS HTTP ready" in line:
-                            ready = time.monotonic_ns()
+                        observed = time.monotonic_ns()
+                        if trace and b"LibOS " in line:
+                            events.append({
+                                "elapsed_ns": observed - started,
+                                "message": line.decode(errors="replace").strip(),
+                            })
+                        if ready is None and ready_marker in line:
+                            ready = observed
                             ready_event.set()
                 finally:
                     ready_event.set()
@@ -122,7 +130,7 @@ def measure(command, directory, exchanges):
                 first = None
                 for name, request, body in exchanges:
                     before = time.monotonic_ns()
-                    with socket.create_connection(HTTP_ADDRESS, timeout=10) as client:
+                    with socket.create_connection(address, timeout=10) as client:
                         client.sendall(request)
                         with http.client.HTTPResponse(client) as response:
                             response.begin()
@@ -130,14 +138,20 @@ def measure(command, directory, exchanges):
                             finished = time.monotonic_ns()
                             if response.status != 200 or contents != body:
                                 raise RuntimeError(f"incorrect HTTP response for {name}")
+                            if trace:
+                                finished = time.monotonic_ns()
                     samples.append(finished - before)
                     if first is None:
                         first = finished
-                return {
+                result = {
                     "launch_to_ready_ns": ready - started, "launch_to_first_ns": first - started,
                     "launch_to_last_ns": finished - started, "requests_ns": samples,
-                    "file_setup_tsc_ticks": http_file_setup_ticks(log_path.read_bytes()),
                 }
+                if trace:
+                    result["serial_events"] = events.copy()
+                else:
+                    result["file_setup_tsc_ticks"] = http_file_setup_ticks(log_path.read_bytes())
+                return result
             except (Exception, KeyboardInterrupt) as error:
                 with log_path.open("rb") as source:
                     source.seek(max(0, log_path.stat().st_size - 3000))
