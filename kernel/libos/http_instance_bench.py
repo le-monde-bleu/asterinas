@@ -51,6 +51,7 @@ def image_config(path, bundle):
     return {
         "target": target, "features": features, "kernel_arguments": run["boot"]["kcmdline"],
         "qemu": run["qemu"], "boot_method": run["boot"]["method"],
+        "build": run["build"],
         "kernel_rustflags": bundle.get("kernel_rustflags"),
         "target_packages": sorted(set(command_output(*tree, directory=workspace).splitlines())),
         "lock_sha256": digest(workspace / "Cargo.lock"),

@@ -106,3 +106,38 @@ python3 kernel/libos/export_network_app.py udp "$work/udp"
 (cd "$work/http" && cargo osdk build --features concurrent-http,file-ext2)
 (cd "$work/udp" && cargo osdk build --features background-net)
 ```
+
+### Cold HTTP instances and direct boot
+
+From the development container, build both boot profiles from the same
+exported HTTP application. Keep both bundle directories and their generated
+Cargo workspaces until the experiment reports have been saved.
+
+```sh
+work=$(mktemp -d)
+python3 kernel/libos/export_network_app.py http "$work/http"
+(
+    cd "$work/http"
+    for profile in grub direct; do
+        if [ "$profile" = direct ]; then
+            set -- --boot-method vmm-direct --grub-boot-protocol linux
+        else
+            set -- --boot-method grub-rescue-iso --grub-boot-protocol multiboot2
+        fi
+        cargo osdk build "$@" --output "$work/$profile" --scheme tap \
+            --features concurrent-http,file-ramfs --qemu-args="-accel kvm" \
+            --kcmd-args=loglevel=error --kcmd-args=libos.component_trace
+    done
+)
+python3 kernel/libos/http_instance_bench.py \
+    "$work/grub/aster-libos-picoserve" "$work/instances" \
+    --source-commit "$(git rev-parse HEAD)"
+python3 kernel/libos/http_boot_comparison.py \
+    "$work/grub/aster-libos-picoserve" "$work/direct/aster-libos-picoserve" "$work/pairs"
+```
+
+Each trial boots one guest in its own TAP network namespace, validates every
+32 KiB response, and terminates QEMU. The direct profile passes a Linux
+boot-format image to the same VMM and firmware. The GRUB profile boots its
+Multiboot2 ISO as a CD-ROM. The paired report expresses the direct result as a
+percentage change from GRUB, with negative values for shorter durations.
