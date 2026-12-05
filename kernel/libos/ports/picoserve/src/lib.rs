@@ -6,9 +6,15 @@
 #![no_main]
 #![deny(unsafe_code)]
 
-#[cfg(all(feature = "concurrent-http", not(feature = "wait-metrics")))]
+#[cfg(any(
+    all(feature = "concurrent-http", not(feature = "wait-metrics")),
+    feature = "file-ramfs",
+    feature = "file-ext2"
+))]
 extern crate alloc;
 
+#[cfg(any(feature = "file-ramfs", feature = "file-ext2"))]
+mod files;
 mod transport;
 
 use core::{
@@ -51,6 +57,15 @@ fn main() {
 }
 
 fn serve() -> AppExitCode {
+    #[cfg(any(feature = "file-ramfs", feature = "file-ext2"))]
+    let files = match files::prepare() {
+        Ok(files) => alloc::sync::Arc::new(files),
+        Err(error) => {
+            ostd::early_println!("LibOS picoserve could not initialize files: {:?}", error);
+            return AppExitCode::Failure;
+        }
+    };
+
     let Ok(listener) = TcpIpv4Listener::bind(
         Ipv4Cidr::new(ADDRESS, PREFIX_LEN),
         GATEWAY,
@@ -66,9 +81,17 @@ fn serve() -> AppExitCode {
         let listener = alloc::sync::Arc::new(listener);
         for _ in 1..HTTP_WORKERS {
             let listener = listener.clone();
-            if ostd::task::TaskOptions::new(move || serve_connections(&listener))
-                .spawn()
-                .is_err()
+            #[cfg(any(feature = "file-ramfs", feature = "file-ext2"))]
+            let files = files.clone();
+            if ostd::task::TaskOptions::new(move || {
+                serve_connections(
+                    &listener,
+                    #[cfg(any(feature = "file-ramfs", feature = "file-ext2"))]
+                    &files,
+                )
+            })
+            .spawn()
+            .is_err()
             {
                 let _ = console::write(b"LibOS picoserve could not start workers\r\n");
                 return AppExitCode::Failure;
@@ -79,15 +102,44 @@ fn serve() -> AppExitCode {
     if console::write(b"LibOS picoserve ready\r\n").is_err() {
         return AppExitCode::Failure;
     }
-    serve_connections(&listener)
+    serve_connections(
+        &listener,
+        #[cfg(any(feature = "file-ramfs", feature = "file-ext2"))]
+        &files,
+    )
 }
 
-fn serve_connections(listener: &TcpIpv4Listener) -> ! {
+fn serve_connections(
+    listener: &TcpIpv4Listener,
+    #[cfg(any(feature = "file-ramfs", feature = "file-ext2"))] files: &files::Storage,
+) -> ! {
     let app = Router::new()
         .route("/", get(|| async { INDEX }))
         .route("/index.html", get(|| async { INDEX }))
         .route("/assets/about.txt", get(|| async { ABOUT }))
         .route("/empty.txt", get(|| async { "" }));
+    #[cfg(any(feature = "file-ramfs", feature = "file-ext2"))]
+    let app = app
+        .route(
+            "/4096bytes.html",
+            get(move || async move { files::response(files, "/4096bytes.html", 4096) }),
+        )
+        .route(
+            "/32768bytes.html",
+            get(move || async move { files::response(files, "/32768bytes.html", 32768) }),
+        )
+        .route(
+            "/65536bytes.html",
+            get(move || async move { files::response(files, "/65536bytes.html", 65536) }),
+        )
+        .route(
+            "/short.html",
+            get(move || async move { files::response(files, "/short.html", 4096) }),
+        )
+        .route(
+            "/missing.html",
+            get(move || async move { files::response(files, "/missing.html", 4096) }),
+        );
     let config = Config::const_default().close_connection_after_response();
     let mut request_buffer = [0; 2048];
     #[cfg(feature = "wait-metrics")]

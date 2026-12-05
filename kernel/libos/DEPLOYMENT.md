@@ -60,3 +60,24 @@ Both profiles use the same regular-file operations from `files::writable`.
 The application checks offset writes, short reads at EOF, and removal of the
 temporary `/scratch` file. It preserves `/message` for the ext2 readback.
 Use a dedicated demonstration volume for these paths.
+
+### File-backed HTTP
+
+The picoserve port accepts `file-ramfs` or `file-ext2`. Both profiles serve the
+same test files at `/4096bytes.html`, `/32768bytes.html` and `/65536bytes.html`.
+The acceptance script supplies an empty ext2 volume for that profile and
+checks the file contents, a short file and a missing file. The following
+uses the port's existing loopback forwarding and saves the resolved image
+configuration.
+
+```sh
+python3 kernel/libos/http_release_test.py --polling concurrent \
+    --file-backend ramfs --file-size 32768 --requests 120 --concurrency 4 \
+    --report /tmp/libos-http-ramfs.json
+python3 kernel/libos/http_release_test.py --polling concurrent \
+    --file-backend ext2 --file-size 32768 --requests 120 --concurrency 4 \
+    --report /tmp/libos-http-ext2.json
+```
+
+In an isolated network namespace with `libos-test` configured as a TAP
+interface at `10.0.2.2/24`, pass `--network tap` to use the virtual NIC directly.

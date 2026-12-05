@@ -36,6 +36,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "aster-block"
+version = "0.1.0"
+dependencies = [
+ "align_ext",
+ "aster-softirq",
+ "aster-util",
+ "component",
+ "device-id",
+ "dma-pool",
+ "id-alloc",
+ "int-to-c-enum",
+ "intrusive-collections",
+ "io-util",
+ "ostd",
+ "ostd-pod",
+ "spin",
+ "zerocopy",
+]
+
+[[package]]
 name = "aster-cmdline"
 version = "0.1.0"
 dependencies = [
@@ -75,15 +95,27 @@ name = "aster-event-wait"
 version = "0.1.0"
 
 [[package]]
+name = "aster-ext2"
+version = "0.1.0"
+dependencies = [
+ "aster-block",
+ "ostd",
+]
+
+[[package]]
 name = "aster-libos"
 version = "0.1.0"
 dependencies = [
  "aster-bigtcp",
+ "aster-block",
  "aster-console",
  "aster-deadline-queue",
  "aster-event-wait",
+ "aster-ext2",
+ "aster-ramfs",
  "aster-readonly-files",
  "aster-uart",
+ "aster-virtio",
  "aster-virtio-net-iface",
  "aster-work-state",
  "component",
@@ -123,6 +155,13 @@ dependencies = [
  "fdt-util",
  "int-to-c-enum",
  "ostd",
+ "spin",
+]
+
+[[package]]
+name = "aster-ramfs"
+version = "0.1.0"
+dependencies = [
  "spin",
 ]
 
@@ -206,6 +245,7 @@ name = "aster-virtio"
 version = "0.1.0"
 dependencies = [
  "aster-bigtcp",
+ "aster-block",
  "aster-cmdline",
  "aster-device",
  "aster-network",
@@ -214,8 +254,10 @@ dependencies = [
  "aster-util",
  "bitflags 2.13.2",
  "component",
+ "device-id",
  "dma-pool",
  "fdt-util",
+ "id-alloc",
  "int-to-c-enum",
  "ostd",
  "ostd-pod",
@@ -604,6 +646,13 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "6928282826c822ad91bf1c9a1cb90a30ba1c26770749929b4656cd6be829cd7c"
 dependencies = [
  "rustversion",
+]
+
+[[package]]
+name = "io-util"
+version = "0.1.0"
+dependencies = [
+ "smallvec",
 ]
 
 [[package]]

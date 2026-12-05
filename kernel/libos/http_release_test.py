@@ -10,8 +10,10 @@ from pathlib import Path
 import select
 import socket
 import subprocess
+import tempfile
 import time
 
+from ext2_assembly_test import format_volume
 from smoke_test import (
     HTTP_MEMORY_BODY, LIBOS, PICOSERVE_ADDRESS, check_picoserve, command_output,
     inspect_elf, record_image, request_http, run_guest, wait_for_ready,
@@ -23,7 +25,7 @@ GUEST_ADDRESS = ("10.0.2.15", 8000)
 
 
 def http_load(requests, concurrency, concurrent_server, target_address, source_ip,
-              source_port_start, process, log_path, deadline):
+              source_port_start, process, log_path, deadline, path, body):
     if concurrent_server:
         # A partial request and a complete request must be serviced independently.
         wait_for_ready(process, log_path, deadline, b"LibOS picoserve ready")
@@ -46,7 +48,7 @@ def http_load(requests, concurrency, concurrent_server, target_address, source_i
             started = time.monotonic()
             try:
                 source_address = (source_ip, source_port_start + request_id)
-                request_http("/index.html", 200, HTTP_MEMORY_BODY, deadline,
+                request_http(path, 200, body, deadline,
                              address=target_address, source_address=source_address)
             except (OSError, RuntimeError, http.client.HTTPException) as error:
                 errors.append(str(error))
@@ -81,6 +83,8 @@ def main():
                         default="concurrent")
     parser.add_argument("--timeout", type=int, default=2400)
     parser.add_argument("--network", choices=("user", "tap"), default="user")
+    parser.add_argument("--file-backend", choices=("ramfs", "ext2"))
+    parser.add_argument("--file-size", type=int, choices=(4096, 32768, 65536), default=32768)
     parser.add_argument("--source-port-start", type=int, default=20_000,
                         help="first local port in the distinct range assigned to the requests")
     parser.add_argument("--report", type=Path, required=True)
@@ -97,6 +101,10 @@ def main():
         parser.error("the source port range must exclude the forwarded HTTP port")
 
     directory = LIBOS / "ports/picoserve"
+    path = f"/{args.file_size}bytes.html" if args.file_backend else "/index.html"
+    pattern = b"abcdefghijklmnopqrstuvwxyz"
+    body = ((pattern * (args.file_size // len(pattern) + 1))[:args.file_size]
+            if args.file_backend else HTTP_MEMORY_BODY)
     report = {
         "server": "picoserve 0.19.0",
         "polling": args.polling,
@@ -105,15 +113,29 @@ def main():
         "guest_address": GUEST_ADDRESS,
         "client_target_address": target_address,
         "client_source_ports": [first_port, last_port],
-        "request_path": "/index.html",
+        "request_path": path,
         "workload_reference": "test/initramfs/src/benchmark/nginx/http_req10k_conc20_bw/host.sh",
         "requested": {"requests": args.requests, "concurrency": args.concurrency},
     }
+    if args.file_backend:
+        report["file_backend"] = args.file_backend
+        report["workload_reference"] = (
+            f"test/initramfs/src/benchmark/nginx/http_file{args.file_size // 1024}KB_bw/host.sh"
+        )
 
     def measure(process, log_path, deadline):
         report["workload"] = http_load(args.requests, args.concurrency,
                                        args.polling == "concurrent", target_address, source_ip,
-                                       first_port, process, log_path, deadline)
+                                       first_port, process, log_path, deadline, path, body)
+        if args.file_backend:
+            for size in (4096, 32768, 65536):
+                expected = (pattern * (size // len(pattern) + 1))[:size]
+                request_http(f"/{size}bytes.html", 200, expected, deadline,
+                             address=target_address)
+            request_http("/short.html", 200, b"abcde", deadline, address=target_address)
+            request_http("/missing.html", 404, b"file not found", deadline,
+                         address=target_address)
+            report["file_checks"] = [4096, 32768, 65536, "short", "missing"]
 
     try:
         ephemeral = Path("/proc/sys/net/ipv4/ip_local_port_range")
@@ -123,22 +145,43 @@ def main():
         target = Path(json.loads(command_output(
             "cargo", "metadata", "--format-version", "1", "--no-deps", directory=directory,
         ))["target_directory"])
-        features = {
-            "manual": [],
-            "background": ["--features", "background-net"],
-            "concurrent": ["--features", "concurrent-http"],
+        polling = {
+            "manual": "",
+            "background": "background-net",
+            "concurrent": "concurrent-http",
         }[args.polling]
+        selected = [polling, f"file-{args.file_backend}" if args.file_backend else ""]
+        selected = ",".join(filter(None, selected))
+        features = ["--features", selected] if selected else []
         scheme = ["--scheme", "tap"] if args.network == "tap" else []
-        guest_log, _ = run_guest(
-            ["cargo", "osdk", "run", *features, *scheme, "--qemu-args=-accel kvm",
-             "--kcmd-args=loglevel=error", "--kcmd-args=libos.component_trace"],
-            directory, None, args.timeout, probe=measure,
-        )
-        inspect_elf(target, "picoserve", ("picoserve::",), ("aster_core::", "aster_block::"))
+        with tempfile.TemporaryDirectory(prefix="asterinas-http-") as scratch:
+            qemu_args = "-accel kvm"
+            if args.file_backend == "ext2":
+                disk = Path(scratch) / "files.ext2"
+                format_volume(disk)
+                qemu_args += (f" -drive file={disk},format=raw,if=none,id=files"
+                              " -device virtio-blk-pci,drive=files,disable-legacy=on")
+            guest_log, _ = run_guest(
+                ["cargo", "osdk", "run", *features, *scheme, f"--qemu-args={qemu_args}",
+                 "--kcmd-args=loglevel=error", "--kcmd-args=libos.component_trace"],
+                directory, None, args.timeout, probe=measure,
+            )
+        required = {"ostd", "picoserve"}
+        excluded = {"aster-core"}
+        if args.file_backend == "ext2":
+            required.update(("aster-block", "aster-ext2"))
+            excluded.add("aster-ramfs")
+        elif args.file_backend == "ramfs":
+            required.add("aster-ramfs")
+            excluded.update(("aster-block", "aster-ext2"))
+        else:
+            excluded.update(("aster-block", "aster-ext2", "aster-ramfs"))
+        inspect_elf(target, "picoserve", ("picoserve::",),
+                    tuple(name.replace("-", "_") + "::" for name in sorted(excluded)))
         image = record_image(target, APP, guest_log)
         report["image"] = image
         packages = {line.split()[0] for line in image["target_packages"]}
-        if not {"ostd", "picoserve"} <= packages or {"aster-core", "aster-block"} & packages:
+        if not required <= packages or excluded & packages:
             raise RuntimeError(f"unexpected HTTP target dependencies: {sorted(packages)}")
         workload = report["workload"]
         if workload["verified_responses"] != args.requests:

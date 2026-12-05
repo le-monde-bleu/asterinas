@@ -14,5 +14,7 @@ picoserve = { version = "=0.19.0", default-features = false }
 [features]
 background-net = ["aster-libos/background-net"]
 concurrent-http = ["background-net"]
+file-ramfs = ["aster-libos/ramfs"]
+file-ext2 = ["aster-libos/ext2"]
 poll-connection = []
 wait-metrics = []
