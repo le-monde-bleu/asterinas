@@ -4,7 +4,12 @@
 #include <stdint.h>
 #include <string.h>
 
-#if SQLITE_VERSION_NUMBER != 3045001
+#ifdef LIBOS_SPEEDTEST
+#if SQLITE_VERSION_NUMBER != 3048000
+#error "this benchmark expects SQLite 3.48.0"
+#endif
+extern int64_t elapsed_microseconds(void);
+#elif SQLITE_VERSION_NUMBER != 3045001
 #error "this probe expects SQLite 3.45.1"
 #endif
 
@@ -182,6 +187,9 @@ static int fixture_sleep(sqlite3_vfs *vfs, int us) {
 static int fixture_time(sqlite3_vfs *vfs, double *julian_day) {
     (void)vfs;
     *julian_day = 2460263.425925926;
+#ifdef LIBOS_SPEEDTEST
+    *julian_day += (double)elapsed_microseconds() / 86400000000.0;
+#endif
     return SQLITE_OK;
 }
 

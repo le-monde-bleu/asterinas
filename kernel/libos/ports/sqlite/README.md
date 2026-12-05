@@ -45,5 +45,26 @@ original row survived and runs `PRAGMA integrity_check`. An interruption
 during an ext2 metadata edit and concurrent connections are outside the
 coverage of this probe, as is the complete `speedtest1` workload.
 
+## SQLite 3.48.0 benchmark
+
+Build against the official [3.48.0 amalgamation] and [3.48.0 speedtest1 source].
+Use the same compiled Wasm module with both file backends.
+
+```sh
+sh build-speedtest.sh "$wasi_sdk" "$amalgamation_3480000" "$speedtest1_c" "$PWD/speedtest.wasm"
+export SQLITE_PROBE_WASM="$PWD/speedtest.wasm"
+cargo osdk run --features ramfs,speedtest --kcmd-args=loglevel=error --kcmd-args=libos.sqlite_scale=1
+```
+
+For ext2, use `ext2,speedtest` and a fresh dedicated volume attached with the
+same VirtIO arguments as above. The benchmark rejects an existing database.
+Use `libos.sqlite_scale=1000` for the scale configured by Asterinas.
+The harness enables the upstream verification hash and uses one connection,
+SQLite's memory-backed temporary storage, and a limited console-only WASI
+adapter. The reported case durations are derived from the guest TSC.
+The Wasm memory, backing-file size and Wasmi execution fuel are bounded.
+
 [SQLite amalgamation]: https://www.sqlite.org/2024/sqlite-amalgamation-3450100.zip
 [WASI SDK 27]: https://github.com/WebAssembly/wasi-sdk/releases/tag/wasi-sdk-27
+[3.48.0 amalgamation]: https://www.sqlite.org/2025/sqlite-amalgamation-3480000.zip
+[3.48.0 speedtest1 source]: https://github.com/sqlite/sqlite/blob/version-3.48.0/test/speedtest1.c

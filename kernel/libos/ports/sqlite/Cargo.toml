@@ -15,6 +15,7 @@ wasmi = { version = "=0.40.0", default-features = false }
 ramfs = ["aster-libos/ramfs"]
 ext2 = ["aster-libos/ext2"]
 recovery-probe = ["ext2"]
+speedtest = []
 
 [lints.rust]
 unexpected_cfgs = { level = "warn", check-cfg = ["cfg(ktest)"] }

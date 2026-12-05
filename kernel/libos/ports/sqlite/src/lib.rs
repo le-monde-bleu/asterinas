@@ -6,6 +6,8 @@
 
 extern crate alloc;
 
+#[cfg(feature = "speedtest")]
+mod benchmark;
 mod host;
 
 use aster_libos::{
@@ -21,6 +23,8 @@ use self::host::{Host, add_imports};
     not(any(feature = "ramfs", feature = "ext2"))
 ))]
 compile_error!("select one SQLite storage backend");
+#[cfg(all(feature = "speedtest", feature = "recovery-probe"))]
+compile_error!("select either speedtest or the rollback recovery probe");
 
 const ENGINE: &[u8] = include_bytes!(env!("SQLITE_PROBE_WASM"));
 const DATABASE: &str = "/probe.db";
@@ -31,6 +35,8 @@ enum ProbeOutcome {
     Reopened,
     Interrupted,
     Recovered,
+    #[cfg(feature = "speedtest")]
+    Benchmark,
 }
 
 #[ostd::main]
@@ -55,6 +61,8 @@ fn run() -> AppExitCode {
                     b"LibOS SQLite interrupted after durable database write\r\n"
                 }
                 ProbeOutcome::Recovered => b"LibOS SQLite rollback and integrity check passed\r\n",
+                #[cfg(feature = "speedtest")]
+                ProbeOutcome::Benchmark => b"LibOS SQLite speedtest passed\r\n",
             };
             if console::write(marker).is_ok() {
                 AppExitCode::Success
@@ -101,18 +109,42 @@ fn run_probe<F: FileSystem + 'static>(filesystem: &F) -> Result<ProbeOutcome, wa
         Err(Error::NotFound) => false,
         Err(_) => return Err(wasmi::Error::new("open rollback journal")),
     };
+    if cfg!(feature = "speedtest") && (existing || has_journal) {
+        return Err(wasmi::Error::new(
+            "speedtest requires a fresh database directory",
+        ));
+    }
     let mut config = Config::default();
     config.consume_fuel(true);
     let engine = Engine::new(&config);
     let module = Module::new(&engine, ENGINE)?;
     let mut linker = Linker::new(&engine);
     add_imports(&mut linker)?;
+    #[cfg(feature = "speedtest")]
+    benchmark::link(&mut linker)?;
     let mut store = Store::new(&engine, Host::new(filesystem));
-    store.set_fuel(100_000_000)?;
+    store.set_fuel(if cfg!(feature = "speedtest") {
+        80_000_000_000
+    } else {
+        100_000_000
+    })?;
     let instance = linker.instantiate(&mut store, &module)?.start(&mut store)?;
     instance
         .get_typed_func::<(), ()>(&store, "_initialize")?
         .call(&mut store, ())?;
+    #[cfg(feature = "speedtest")]
+    if cfg!(feature = "speedtest") {
+        let speedtest = instance.get_typed_func::<i32, i32>(&store, "run_speedtest")?;
+        let scale = benchmark::scale()?;
+        ostd::early_println!("LibOS SQLite speedtest size {}", scale);
+        let status = speedtest.call(&mut store, scale)?;
+        if status != 0 || !store.data().is_closed() {
+            return Err(wasmi::Error::new(alloc::format!(
+                "speedtest returned {status} or left a file open"
+            )));
+        }
+        return Ok(ProbeOutcome::Benchmark);
+    }
     let probe = instance.get_typed_func::<i32, i32>(&store, "probe")?;
     for initialize in [true, false]
         .into_iter()

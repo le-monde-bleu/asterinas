@@ -9,7 +9,11 @@ const FAILED: i32 = -1;
 const NOT_FOUND: i32 = -2;
 const MAX_HANDLES: usize = 8;
 const MAX_TRANSFER: usize = 64 * 1024;
-const MAX_FILE_SIZE: usize = 16 * 1024 * 1024;
+const MAX_FILE_SIZE: usize = if cfg!(feature = "speedtest") {
+    128 * 1024 * 1024
+} else {
+    16 * 1024 * 1024
+};
 const DATABASE_ID: i32 = 1;
 const JOURNAL_ID: i32 = 2;
 
@@ -255,10 +259,15 @@ fn write<F: FileSystem>(
 ) -> Result<i32, wasmi::Error> {
     let status = code((|| {
         let (offset, ptr, size) = transfer(offset, ptr, size)?;
-        if offset
-            .checked_add(size)
-            .is_none_or(|end| end > MAX_FILE_SIZE)
-        {
+        let end = offset.checked_add(size).ok_or(FAILED)?;
+        if end > MAX_FILE_SIZE {
+            if cfg!(feature = "speedtest") {
+                ostd::early_println!(
+                    "LibOS SQLite write end {} exceeds port limit {}",
+                    end,
+                    MAX_FILE_SIZE
+                );
+            }
             return Err(FAILED);
         }
         let mut buffer = vec![0; size];
@@ -267,7 +276,12 @@ fn write<F: FileSystem>(
             .map_err(|_| FAILED)?;
         let host = caller.data_mut();
         let file = host.handle(handle)?;
-        file.file.write_at(offset, &buffer).map_err(encode_error)?;
+        if let Err(error) = file.file.write_at(offset, &buffer) {
+            if cfg!(feature = "speedtest") {
+                ostd::early_println!("LibOS SQLite file write end {}: {:?}", end, error);
+            }
+            return Err(encode_error(error));
+        }
         let path = file.path;
         if path == JOURNAL_ID
             && host
