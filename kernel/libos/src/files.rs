@@ -8,6 +8,8 @@ pub use aster_readonly_files::{FileError, ReadOnlyFiles, StaticFiles};
 
 #[cfg(feature = "files")]
 mod boot;
+#[cfg(any(feature = "ramfs", feature = "ext2"))]
+pub mod writable;
 
 #[cfg(feature = "files")]
 pub use aster_readonly_files::IndexedBootFiles;

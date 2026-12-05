@@ -4,9 +4,13 @@
 #![no_main]
 #![forbid(unsafe_code)]
 
-use aster_libos::{AppExitCode, console};
+use aster_libos::{
+    AppExitCode, console,
+    files::writable::{Error, File, FileSystem, Result},
+};
 
 const PATH: &str = "/message";
+const SCRATCH: &str = "/scratch";
 const MESSAGE: &[u8] = b"Hello from the external LibOS application";
 
 #[cfg(any(
@@ -17,72 +21,77 @@ compile_error!("select one storage profile, ramfs or ext2");
 
 #[ostd::main]
 fn main() {
-    aster_libos::boot(run);
+    aster_libos::boot(|| {
+        let result = run().and_then(|marker| console::write(marker).map_err(|_| Error::Io));
+        match result {
+            Ok(()) => AppExitCode::Success,
+            Err(error) => {
+                ostd::early_println!("storage application failed: {:?}", error);
+                AppExitCode::Failure
+            }
+        }
+    });
 }
 
 #[cfg(feature = "ramfs")]
-fn run() -> AppExitCode {
-    use aster_libos::files::ramfs::RamFs;
-
-    let mut fs = RamFs::new();
-    if fs.open(PATH).is_ok() {
-        return AppExitCode::Failure;
-    }
-    let Ok(mut file) = fs.create(PATH) else {
-        return AppExitCode::Failure;
-    };
-    let mut actual = [0; MESSAGE.len()];
-    if file.write_at(0, MESSAGE).is_err() || file.read_at(0, &mut actual) != actual.len() {
-        return AppExitCode::Failure;
-    }
-    verify(actual, b"storage application: volatile file verified\r\n")
+fn run() -> Result<&'static [u8]> {
+    let mut fs = aster_libos::files::ramfs::RamFs::new();
+    assert!(!exercise(&mut fs)?);
+    Ok(b"storage application: volatile file verified\r\n")
 }
 
 #[cfg(feature = "ext2")]
-fn run() -> AppExitCode {
+fn run() -> Result<&'static [u8]> {
     use aster_libos::{
         block,
-        ext2::{Access, Error, Ext2, Result},
+        ext2::{Access, Ext2},
+        files::writable,
     };
 
-    fn exercise() -> Result<AppExitCode> {
-        // A fixed time makes this demonstration's disk changes reproducible.
-        const TIME: u32 = 1_700_000_000;
-        let disk = block::lookup_by_name("vda").ok_or(Error::NotFound)?;
-        let mut fs = Ext2::mount(disk, Access::ReadWrite)?;
-        let mut actual = [0; MESSAGE.len()];
-        let marker = match fs.open(PATH) {
-            Ok(mut file) => {
-                if file.read_at(0, &mut actual)? != actual.len()
-                    || file.read_at(MESSAGE.len(), &mut [0])? != 0
-                {
-                    return Ok(AppExitCode::Failure);
-                }
-                b"storage application: persistent file read back\r\n".as_slice()
-            }
-            Err(Error::NotFound) => {
-                let mut file = fs.create(PATH, TIME)?;
-                file.write_at(0, MESSAGE, TIME)?;
-                if file.read_at(0, &mut actual)? != actual.len() {
-                    return Ok(AppExitCode::Failure);
-                }
-                b"storage application: persistent file written\r\n".as_slice()
-            }
-            Err(error) => return Err(error),
-        };
-        Ok(verify(actual, marker))
-    }
-
-    exercise().unwrap_or_else(|error| {
-        ostd::early_println!("storage application failed: {:?}", error);
-        AppExitCode::Failure
+    let disk = block::lookup_by_name("vda").ok_or(Error::NotFound)?;
+    let mounted = Ext2::mount(disk, Access::ReadWrite)?;
+    // A fixed time makes this demonstration's disk changes reproducible.
+    let mut fs = writable::Ext2::new(mounted, || 1_700_000_000);
+    let existing = exercise(&mut fs)?;
+    fs.sync()?;
+    Ok(if existing {
+        b"storage application: persistent file read back\r\n"
+    } else {
+        b"storage application: persistent file written\r\n"
     })
 }
 
-fn verify(actual: [u8; MESSAGE.len()], marker: &[u8]) -> AppExitCode {
-    if actual.as_slice() == MESSAGE && console::write(marker).is_ok() {
-        AppExitCode::Success
-    } else {
-        AppExitCode::Failure
+fn exercise(fs: &mut impl FileSystem) -> Result<bool> {
+    let existing = match fs.open(PATH) {
+        Ok(mut file) => {
+            check_contents(&mut file)?;
+            true
+        }
+        Err(Error::NotFound) => false,
+        Err(error) => return Err(error),
+    };
+    if !existing {
+        write_contents(&mut fs.create(PATH)?)?;
     }
+
+    write_contents(&mut fs.create(SCRATCH)?)?;
+    fs.remove(SCRATCH)?;
+    assert!(matches!(fs.open(SCRATCH), Err(Error::NotFound)));
+    Ok(existing)
+}
+
+fn write_contents(file: &mut impl File) -> Result<()> {
+    let (prefix, suffix) = MESSAGE.split_at(5);
+    file.write_at(0, prefix)?;
+    file.write_at(prefix.len(), suffix)?;
+    check_contents(file)
+}
+
+fn check_contents(file: &mut impl File) -> Result<()> {
+    let mut data = [0; MESSAGE.len() + 1];
+    assert_eq!(file.read_at(0, &mut data)?, MESSAGE.len());
+    assert_eq!(&data[..MESSAGE.len()], MESSAGE);
+    assert_eq!(data[MESSAGE.len()], 0);
+    assert_eq!(file.read_at(MESSAGE.len(), &mut data)?, 0);
+    Ok(())
 }

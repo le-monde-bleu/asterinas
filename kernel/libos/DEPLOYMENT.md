@@ -55,3 +55,8 @@ python3 ext2/release.py run ext2 --ovmf "$ovmf" --disk "$disk"
 A successful launch exits zero. The RAMFS guest prints `volatile file verified`.
 The first ext2 launch prints `persistent file written`, and the second prints
 `persistent file read back`.
+
+Both profiles use the same regular-file operations from `files::writable`.
+The application checks offset writes, short reads at EOF, and removal of the
+temporary `/scratch` file. It preserves `/message` for the ext2 readback.
+Use a dedicated demonstration volume for these paths.
