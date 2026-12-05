@@ -81,3 +81,28 @@ python3 kernel/libos/http_release_test.py --polling concurrent \
 
 In an isolated network namespace with `libos-test` configured as a TAP
 interface at `10.0.2.2/24`, pass `--network tap` to use the virtual NIC directly.
+
+Run the polling comparison from the development container with access to
+KVM, TAP, and network namespaces. Cache both HTTP profiles first if the
+container needs network access to resolve dependencies. The comparison
+alternates the run order and keeps a report for each guest as well as a paired
+summary.
+
+```sh
+CARGO_NET_OFFLINE=true python3 kernel/libos/http_polling_comparison.py \
+    /tmp/libos-http-polling --pairs 3 --requests 300
+python3 kernel/libos/network_contract_test.py --report /tmp/libos-udp-contract.json
+```
+
+Create standalone source workspaces for the same network apps using the
+locked Asterinas checkout as their library source. The export retains the
+individual OSDK profiles and the Asterinas toolchain pin.
+
+```sh
+work=$(mktemp -d)
+python3 kernel/libos/export_network_app.py http "$work/http"
+python3 kernel/libos/export_network_app.py udp "$work/udp"
+(cd "$work/http" && cargo osdk build --features concurrent-http,file-ramfs)
+(cd "$work/http" && cargo osdk build --features concurrent-http,file-ext2)
+(cd "$work/udp" && cargo osdk build --features background-net)
+```
