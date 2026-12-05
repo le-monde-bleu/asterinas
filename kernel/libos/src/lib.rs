@@ -14,6 +14,8 @@ use component::{ComponentSystemInitError, InitStage};
 use ostd::{power, task::TaskOptions};
 #[cfg(feature = "block")]
 pub mod block;
+#[cfg(feature = "ext2")]
+pub use aster_ext2 as ext2;
 
 #[cfg(feature = "console")]
 pub mod console;

@@ -18,6 +18,7 @@ that initialize through constructors at a call site.
 | Multi-socket readiness | `UdpIpv4::wait_readable_until` with `background-net` | `poll` and `ppoll` use the shared scan |
 | Embedded file bytes | `files::StaticFiles` | Applications may choose the shared library directly |
 | Boot archive file bytes | `files` for scan or index, `files-tree` for directory lookup and offset reads | Read-only `bootarchive` mount, enabled by default |
+| Writable ext2 regular files | `ext2` with VirtIO block | Existing Linux VFS ext2 independently reads the same volume |
 | Raw disk I/O | `block` with VirtIO block | Linux block devices, partitions and file systems |
 | Guest–host stream sockets | Linux ABI profile | `vsock` selects Linux socket, transport and VirtIO driver |
 | Optional Linux ptrace policy | Linux ABI profile | `lsm-yama` selects Yama hooks and procfs controls |
@@ -42,6 +43,12 @@ pipe, socket, namespace and descriptor objects.
 | `aster-deadline-queue` | Register, cancel and pop deadlines | Caller supplies time and synchronization | Call site | Construct queue before accepting deadlines | None | Caller enforces synchronization | Clock and expiry dispatch are available |
 | `aster-work-state` | Pending, reserve, release and claim operations | Rust core atomics | Call site | Construct state before publishing notifications | None | Atomic operations with no allocation or sleeping | Queue or worker is ready to consume work |
 | `aster-virtio` block driver | Disk registration and a request worker | PCI or MMIO, DMA, block registry and runnable worker | Device setup, then task setup | Register the disk, start worker, then submit synchronous I/O | Device configured by QEMU | Submission may sleep. Interrupts publish completions. | Disk and worker are both ready |
+
+## Native ext2 provider
+
+| Provides | Requires | Initialization stage | Initialization order | Boot arguments | Execution context | Ready when |
+| --- | --- | --- | --- | --- | --- | --- |
+| Open, create, read, write and sync ordinary files by absolute path | `aster-ext2`, `aster-block`, OSTD and a supported ext2 volume | Application entry | Start the block worker, find device, then mount | None in the provider | Exclusive mount in sleepable task context | Device accepts I/O and the volume is clean |
 
 ## Linux-only choices
 

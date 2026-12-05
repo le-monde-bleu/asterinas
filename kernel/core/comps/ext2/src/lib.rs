@@ -1,0 +1,266 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! Writable ext2 regular files on an exclusively attached block volume.
+//!
+//! Supports clean, single-group dynamic-revision volumes with 4 KiB blocks,
+//! FILETYPE entries, no compatible feature bits and optional sparse-super and
+//! large-file bits. Writable mounts verify that allocated ordinary inodes use
+//! direct blocks, have zero flags and own disjoint data blocks.
+//! Paths are absolute and contain ordinary names, with no symlink traversal.
+//! Access is intended for a trusted native application on a dedicated disk.
+//! The caller must exclude other writers, including partition aliases.
+//!
+//! Successful mutations include a device flush. An interrupted write may
+//! require offline e2fsck. Once a device write has been attempted, a failed commit fences the mount.
+
+#![no_std]
+#![forbid(unsafe_code)]
+
+extern crate alloc;
+
+mod edit;
+mod layout;
+
+use alloc::{sync::Arc, vec, vec::Vec};
+
+use aster_block::{BlockDevice, bio::BioStatus};
+use ostd::{mm::VmIo, sync::Mutex};
+
+use self::{
+    edit::{Edit, WriteOrder},
+    layout::{BLOCK, DIRECT, DIRECTORY, Layout, REGULAR, ROOT},
+};
+
+/// Errors returned by native filesystem operations.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Error {
+    Io,
+    InvalidVolume,
+    Unsupported,
+    InvalidPath,
+    NotFound,
+    AlreadyExists,
+    NotDirectory,
+    NotFile,
+    NoSpace,
+    ReadOnly,
+    Busy,
+    TooLarge,
+}
+
+pub type Result<T> = core::result::Result<T, Error>;
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Access {
+    ReadOnly,
+    ReadWrite,
+}
+
+// Reserve a registered device before reading its metadata. The guard holds
+// the registry lock only while adding/removing an entry, never during I/O.
+static DEVICES: Mutex<Vec<Arc<dyn BlockDevice>>> = Mutex::new(Vec::new());
+
+struct Device(Arc<dyn BlockDevice>);
+
+impl Device {
+    fn acquire(device: Arc<dyn BlockDevice>) -> Result<Self> {
+        let mut devices = DEVICES.lock();
+        if devices.iter().any(|d| d.id() == device.id()) {
+            return Err(Error::Busy);
+        }
+        devices.push(device.clone());
+        Ok(Self(device))
+    }
+
+    fn read(&self, index: usize) -> Result<Vec<u8>> {
+        let mut buf = vec![0; BLOCK];
+        self.0
+            .read_bytes(index * BLOCK, &mut buf)
+            .map_err(|_| Error::Io)?;
+        Ok(buf)
+    }
+
+    fn write(&self, index: usize, buf: &[u8]) -> Result<()> {
+        self.0
+            .write_bytes(index * BLOCK, buf)
+            .map_err(|_| Error::Io)
+    }
+
+    fn flush(&self) -> Result<()> {
+        match self.0.sync() {
+            Ok(BioStatus::Complete) => Ok(()),
+            _ => Err(Error::Io),
+        }
+    }
+}
+
+impl Drop for Device {
+    fn drop(&mut self) {
+        DEVICES.lock().retain(|d| !Arc::ptr_eq(d, &self.0));
+    }
+}
+
+/// An exclusive mount on a whole disk or non-overlapping partition.
+pub struct Ext2 {
+    device: Device,
+    layout: Layout,
+    access: Access,
+    poisoned: bool,
+}
+
+impl Ext2 {
+    pub fn mount(device: Arc<dyn BlockDevice>, access: Access) -> Result<Self> {
+        let device = Device::acquire(device)?;
+        let superblock = device.read(0)?;
+        let layout = Layout::parse(
+            &superblock,
+            &device.read(1)?,
+            device.0.metadata().nr_sectors,
+        )?;
+        if access == Access::ReadWrite {
+            layout.verify_allocations(&device, &superblock)?;
+        }
+        let mut volume = Self {
+            device,
+            layout,
+            access,
+            poisoned: false,
+        };
+        let edit = Edit::new(&mut volume)?;
+        if edit.inode(ROOT)?.kind() != DIRECTORY {
+            return Err(Error::InvalidVolume);
+        }
+        Ok(volume)
+    }
+
+    pub fn open(&mut self, path: &str) -> Result<File<'_>> {
+        let (parent, name) = split_path(path)?;
+        let edit = Edit::new(self)?;
+        let dir = edit.directory(parent)?;
+        let ino = edit.lookup(&dir, name)?.ok_or(Error::NotFound)?;
+        if edit.inode(ino)?.kind() != REGULAR {
+            return Err(Error::NotFile);
+        }
+        Ok(File { volume: self, ino })
+    }
+
+    /// Exclusively creates a regular file. Time is supplied in Unix seconds.
+    pub fn create(&mut self, path: &str, unix_time_secs: u32) -> Result<File<'_>> {
+        let (parent, name) = split_path(path)?;
+        self.writable()?;
+        let mut edit = Edit::new(self)?;
+        let (dir_ino, mut dir) = edit.directory_with_id(parent)?;
+        if edit.lookup(&dir, name)?.is_some() {
+            return Err(Error::AlreadyExists);
+        }
+        let ino = edit.allocate_inode()?;
+        let inode = layout::Inode::regular(edit.fs.layout.inode_size, unix_time_secs);
+        edit.save_inode(ino, &inode)?;
+        edit.insert(&mut dir, name, ino)?;
+        dir.touch(unix_time_secs);
+        edit.save_inode(dir_ino, &dir)?;
+        edit.commit(unix_time_secs)?;
+        Ok(File { volume: self, ino })
+    }
+
+    fn writable(&self) -> Result<()> {
+        if self.poisoned {
+            return Err(Error::Io);
+        }
+        if self.access == Access::ReadOnly {
+            return Err(Error::ReadOnly);
+        }
+        Ok(())
+    }
+
+    pub fn sync(&self) -> Result<()> {
+        if self.poisoned {
+            return Err(Error::Io);
+        }
+        self.device.flush()
+    }
+}
+
+/// An open file borrows its volume, serializing operations on this mount.
+pub struct File<'a> {
+    volume: &'a mut Ext2,
+    ino: usize,
+}
+
+impl File<'_> {
+    pub fn read_at(&mut self, offset: usize, buf: &mut [u8]) -> Result<usize> {
+        let edit = Edit::new(self.volume)?;
+        let inode = edit.inode(self.ino)?;
+        let count = buf.len().min(inode.size().saturating_sub(offset));
+        let mut copied = 0;
+        while copied < count {
+            let pos = offset + copied;
+            let start = pos % BLOCK;
+            let n = (count - copied).min(BLOCK - start);
+            let ptr = inode.pointer(pos / BLOCK);
+            let out = &mut buf[copied..copied + n];
+            if ptr == 0 {
+                out.fill(0);
+            } else {
+                out.copy_from_slice(&edit.read(ptr)?[start..start + n]);
+            }
+            copied += n;
+        }
+        Ok(count)
+    }
+
+    /// Writes the entire buffer or returns an error. Holes read as zero.
+    pub fn write_at(&mut self, offset: usize, buf: &[u8], unix_time_secs: u32) -> Result<()> {
+        self.volume.writable()?;
+        if buf.is_empty() {
+            return Ok(());
+        }
+        let end = offset
+            .checked_add(buf.len())
+            .filter(|&n| n <= DIRECT * BLOCK)
+            .ok_or(Error::TooLarge)?;
+        let mut edit = Edit::new(self.volume)?;
+        let mut inode = edit.inode(self.ino)?;
+        let old_size = inode.size();
+        if offset > old_size && old_size % BLOCK != 0 {
+            let ptr = inode.pointer(old_size / BLOCK);
+            if ptr != 0 {
+                let start = old_size % BLOCK;
+                let n = (offset - old_size).min(BLOCK - start);
+                edit.block_mut(ptr, WriteOrder::Data)?[start..start + n].fill(0);
+            }
+        }
+        let mut pos = offset;
+        while pos < end {
+            let index = pos / BLOCK;
+            let mut ptr = inode.pointer(index);
+            if ptr == 0 {
+                ptr = edit.allocate_block(WriteOrder::Data)?;
+                inode.add_pointer(index, ptr)?;
+            }
+            let start = pos % BLOCK;
+            let n = (end - pos).min(BLOCK - start);
+            edit.block_mut(ptr, WriteOrder::Data)?[start..start + n]
+                .copy_from_slice(&buf[pos - offset..pos - offset + n]);
+            pos += n;
+        }
+        inode.set_size(old_size.max(end));
+        inode.touch(unix_time_secs);
+        edit.save_inode(self.ino, &inode)?;
+        edit.commit(unix_time_secs)
+    }
+}
+
+fn split_path(path: &str) -> Result<(&str, &[u8])> {
+    let path = path.strip_prefix('/').ok_or(Error::InvalidPath)?;
+    if path.split('/').any(|part| {
+        part.is_empty()
+            || part.len() > 255
+            || matches!(part, "." | "..")
+            || part.as_bytes().contains(&0)
+    }) {
+        return Err(Error::InvalidPath);
+    }
+    let (parent, file) = path.rsplit_once('/').unwrap_or(("", path));
+    Ok((parent, file.as_bytes()))
+}

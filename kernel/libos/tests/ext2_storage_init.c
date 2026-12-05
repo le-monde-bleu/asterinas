@@ -35,6 +35,9 @@ int main(void)
 		created = true;
 	}
 
+	struct stat st;
+	assert(fstat(fd, &st) == 0);
+	assert(st.st_size == (off_t)sizeof(payload));
 	char actual[sizeof(payload)];
 	assert(pread(fd, actual, sizeof(actual), 0) == sizeof(actual));
 	assert(memcmp(payload, actual, sizeof(payload)) == 0);

@@ -9,6 +9,7 @@ aster-block = { workspace = true, optional = true }
 aster-console = { workspace = true, optional = true }
 aster-deadline-queue = { workspace = true, optional = true }
 aster-event-wait = { workspace = true, optional = true }
+aster-ext2 = { workspace = true, optional = true }
 aster-readonly-files.workspace = true
 aster-uart = { workspace = true, optional = true }
 aster-virtio = { workspace = true, features = ["block"], optional = true }
@@ -20,6 +21,7 @@ spin = { workspace = true, optional = true }
 
 [features]
 block = ["dep:aster-block", "dep:aster-virtio"]
+ext2 = ["block", "dep:aster-ext2"]
 background-net = ["net", "dep:aster-event-wait", "dep:aster-deadline-queue", "dep:aster-work-state"]
 direct-net-poll = ["background-net"]
 net-poll-metrics = ["background-net"]

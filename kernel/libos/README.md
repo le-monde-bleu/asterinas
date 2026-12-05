@@ -17,6 +17,7 @@ profile takes a boot archive. The storage example takes a VirtIO disk image.
 | `files` | `files::BootFiles` | Trusted, uncompressed `newc` initramfs |
 | `files-tree` | `files::ArchiveTree` | Includes `files` and resolves names through directories |
 | `block` | `block::lookup_by_name`, block I/O through `VmIo` | VirtIO block device |
+| `ext2` | `ext2::Ext2::mount` | Requires a dedicated block volume ([format and API](#native-writable-ext2)) |
 
 See the [capability and contract catalog](CAPABILITIES.md) for shared providers,
 Linux ABI choices and the out-of-tree assembly check.
@@ -288,3 +289,30 @@ example adds VirtIO networking and `aster-bigtcp` while omitting the other
 VirtIO device drivers. The Linux ABI kernel selects those drivers through
 the VirtIO `full` feature and uses the existing `make run_kernel` entry
 point.
+
+## Native writable ext2
+
+Enable `aster-libos/ext2` to use `ext2::Ext2::mount(device, access)`
+on a dedicated block device.
+An application can create or open a regular file by absolute path,
+read or write at a byte offset, and synchronize the volume.
+The caller supplies Unix time in seconds for mutations and excludes other writers,
+including overlapping partitions.
+Open file handles borrow the mount.
+
+The initial profile accepts a clean, single-group ext2 volume with 4 KiB blocks,
+Linux creator OS, dynamic revision, FILETYPE directory entries and no compatible feature bits.
+The optional sparse-super and large-file volume bits are accepted.
+A writable mount checks the allocation bitmaps and block ownership of all allocated inodes.
+It supports ordinary files and directories with zero inode flags, no xattr blocks
+and up to twelve direct blocks each (48 KiB).
+Reserved inodes with data and other inode types are outside the writable profile.
+A failed device write fences the mount, and an interrupted update may require offline e2fsck.
+The native backend uses the Asterinas ext2 disk layout with direct block I/O.
+
+The [assembly test](ext2_assembly_test.py) includes the compatible image formatting command.
+In the development container with KVM and the local OSDK on PATH,
+run `python3 kernel/libos/ext2_assembly_test.py`.
+It builds an external application, boots it with and without the provider,
+tests write failures, verifies persistence and runs e2fsck,
+then boots the Linux ext2 reader against the same disk.

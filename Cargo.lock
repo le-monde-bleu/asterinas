@@ -246,6 +246,14 @@ name = "aster-event-wait"
 version = "0.1.0"
 
 [[package]]
+name = "aster-ext2"
+version = "0.1.0"
+dependencies = [
+ "aster-block",
+ "ostd",
+]
+
+[[package]]
 name = "aster-framebuffer"
 version = "0.1.0"
 dependencies = [
@@ -304,6 +312,7 @@ dependencies = [
  "aster-console",
  "aster-deadline-queue",
  "aster-event-wait",
+ "aster-ext2",
  "aster-readonly-files",
  "aster-uart",
  "aster-virtio",
