@@ -10,6 +10,7 @@ aster-console = { workspace = true, optional = true }
 aster-deadline-queue = { workspace = true, optional = true }
 aster-event-wait = { workspace = true, optional = true }
 aster-ext2 = { workspace = true, optional = true }
+aster-ramfs = { workspace = true, optional = true }
 aster-readonly-files.workspace = true
 aster-uart = { workspace = true, optional = true }
 aster-virtio = { workspace = true, features = ["block"], optional = true }
@@ -29,6 +30,7 @@ console = ["dep:aster-console", "dep:aster-uart"]
 files = ["aster-readonly-files/archive"]
 files-tree = ["files", "aster-readonly-files/archive-tree"]
 net = ["dep:aster-bigtcp", "dep:aster-virtio-net-iface", "dep:spin"]
+ramfs = ["dep:aster-ramfs"]
 tcp = ["net", "aster-bigtcp/tcp"]
 
 [lints]

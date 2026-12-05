@@ -58,6 +58,7 @@ members = [
     "kernel/libs/deadline-queue",
     "kernel/libs/event-wait",
     "kernel/libs/work-state",
+    "kernel/libs/ramfs",
     "kernel/libs/readonly-files",
     "kernel/libs/aster-fuse",
     "kernel/libs/aster-rights",
@@ -120,6 +121,7 @@ default-members = [
     "kernel/libs/deadline-queue",
     "kernel/libs/event-wait",
     "kernel/libs/work-state",
+    "kernel/libs/ramfs",
     "kernel/libs/readonly-files",
     "kernel/libs/aster-fuse",
     "kernel/libs/aster-util",
@@ -214,6 +216,7 @@ aster-libos = { path = "kernel/libos" }
 aster-deadline-queue = { path = "kernel/libs/deadline-queue" }
 aster-event-wait = { path = "kernel/libs/event-wait" }
 aster-work-state = { path = "kernel/libs/work-state" }
+aster-ramfs = { path = "kernel/libs/ramfs" }
 aster-readonly-files = { path = "kernel/libs/readonly-files" }
 aster-bigtcp = { path = "kernel/libs/aster-bigtcp", default-features = false }
 aster-fuse = { path = "kernel/libs/aster-fuse" }

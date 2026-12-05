@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! Read-only file sources for statically linked applications.
+//! File sources for statically linked applications.
 
+#[cfg(feature = "ramfs")]
+pub use aster_ramfs as ramfs;
 pub use aster_readonly_files::{FileError, ReadOnlyFiles, StaticFiles};
 
 #[cfg(feature = "files")]

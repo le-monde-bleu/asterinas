@@ -17,6 +17,7 @@ profile takes a boot archive. The storage example takes a VirtIO disk image.
 | `files` | `files::BootFiles` | Trusted, uncompressed `newc` initramfs |
 | `files-tree` | `files::ArchiveTree` | Includes `files` and resolves names through directories |
 | `block` | `block::lookup_by_name`, block I/O through `VmIo` | VirtIO block device |
+| `ramfs` | `files::ramfs::RamFs` | Volatile writable files, no disk |
 | `ext2` | `ext2::Ext2::mount` | Requires a dedicated block volume ([format and API](#native-writable-ext2)) |
 
 See the [capability and contract catalog](CAPABILITIES.md) for shared providers,
@@ -316,3 +317,20 @@ run `python3 kernel/libos/ext2_assembly_test.py`.
 It builds an external application, boots it with and without the provider,
 tests write failures, verifies persistence and runs e2fsck,
 then boots the Linux ext2 reader against the same disk.
+
+## Use volatile writable files
+
+Enable the `ramfs` feature and construct `aster_libos::files::ramfs::RamFs`
+in the application task. Each instance starts with an empty root. Use
+`create_dir` for parents, then `create` or `open` and offset-based reads and
+writes. A write beyond EOF allocates and zeroes the gap. A read at or beyond
+EOF returns zero and leaves the destination untouched. File handles borrow
+the whole filesystem mutably. File data is held in memory until the
+filesystem is dropped. File data growth can return an allocation error.
+Directory and file-name metadata use the application's allocator failure
+behavior. The current API keeps directory entries until the filesystem is dropped.
+
+Run `python3 kernel/libos/ramfs_assembly_test.py` in the development container
+to exercise the same EOF regression on RAMFS and ext2 in an external
+application. The harness boots each profile twice and checks its
+dependencies and ELF symbols.

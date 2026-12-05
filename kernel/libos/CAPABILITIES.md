@@ -18,6 +18,7 @@ that initialize through constructors at a call site.
 | Multi-socket readiness | `UdpIpv4::wait_readable_until` with `background-net` | `poll` and `ppoll` use the shared scan |
 | Embedded file bytes | `files::StaticFiles` | Applications may choose the shared library directly |
 | Boot archive file bytes | `files` for scan or index, `files-tree` for directory lookup and offset reads | Read-only `bootarchive` mount, enabled by default |
+| Volatile writable regular files | `ramfs` via `files::ramfs::RamFs`, no block device | Linux RAMFS/tmpfs via its VFS |
 | Writable ext2 regular files | `ext2` with VirtIO block | Existing Linux VFS ext2 independently reads the same volume |
 | Raw disk I/O | `block` with VirtIO block | Linux block devices, partitions and file systems |
 | Guest–host stream sockets | Linux ABI profile | `vsock` selects Linux socket, transport and VirtIO driver |
