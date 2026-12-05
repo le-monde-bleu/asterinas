@@ -1,0 +1,57 @@
+# Build and deploy an external LibOS storage application
+
+Use an Asterinas development container and a checkout of `refactor/libos`
+at the source revision you want to deploy. A fresh example workspace uses
+the public LibOS interfaces and has one Cargo feature for each storage profile.
+The runtime supports x86_64, a single vCPU, OVMF and QEMU/KVM.
+
+From the Asterinas checkout, build the matching OSDK and create the external
+workspace in a new directory. The new application's `Cargo.toml` refers to
+this checkout by absolute path.
+
+```sh
+asterinas=$PWD
+revision=$(git rev-parse HEAD)
+OSDK_LOCAL_DEV=1 cargo build --locked --manifest-path osdk/Cargo.toml --bin cargo-osdk
+export PATH="$asterinas/osdk/target/debug:$PATH"
+work=$(mktemp -d)
+python3 "$asterinas/kernel/libos/new_storage_app.py" "$work/storage"
+cd "$work/storage"
+export CARGO_TARGET_DIR="$work/target"
+```
+
+Build and export each profile while its OSDK bundle is current. The exported
+directory includes the ISO, its SHA-256, the target dependency report and a
+standalone QEMU launcher. The `ext2` profile takes an external disk.
+
+```sh
+bundle="$CARGO_TARGET_DIR/osdk/aster-libos-storage-app"
+for profile in ramfs ext2; do
+    cargo osdk build --features "$profile" --kcmd-args=libos.component_trace
+    python3 "$asterinas/kernel/libos/release.py" export "$bundle" "$work/$profile" \
+        --profile "$profile" --revision "$revision"
+done
+```
+
+Copy the release directories to the deployment host. It needs Python 3.11 or
+later, QEMU, access to KVM and an OVMF firmware file. In the examples below
+set `ovmf` to that file and run from the directory containing both releases.
+
+```sh
+python3 ramfs/release.py run ramfs --ovmf "$ovmf"
+```
+
+For the persistent profile, create a new disk image. Preserve that image
+between the two launches to observe the write and subsequent readback.
+
+```sh
+disk=$(mktemp "$PWD/storage.XXXXXXXX")
+truncate -s 16M "$disk"
+mke2fs -q -t ext2 -b 4096 -I 256 -O none,filetype "$disk"
+python3 ext2/release.py run ext2 --ovmf "$ovmf" --disk "$disk"
+python3 ext2/release.py run ext2 --ovmf "$ovmf" --disk "$disk"
+```
+
+A successful launch exits zero. The RAMFS guest prints `volatile file verified`.
+The first ext2 launch prints `persistent file written`, and the second prints
+`persistent file read back`.

@@ -367,7 +367,7 @@ def record_image(target_dir, package, guest_log=b""):
     with (bundle_dir / "bundle.toml").open("rb") as source:
         bundle = tomllib.load(source)
     config = bundle["config"]
-    build = config["build"]
+    build = config["run"]["build"]
     boot = config["run"]["boot"]
     target = f"{config['target_arch']}-unknown-none"
     # OSDK builds in a generated workspace with its own resolved dependencies.
