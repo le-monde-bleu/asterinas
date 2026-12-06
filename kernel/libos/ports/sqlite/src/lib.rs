@@ -139,6 +139,12 @@ fn run_probe<F: FileSystem + 'static>(filesystem: &F) -> Result<ProbeOutcome, wa
         ostd::early_println!("LibOS SQLite speedtest size {}", scale);
         ostd::early_println!("LibOS SQLite speedtest per-file limit {} bytes", file_limit);
         let status = speedtest.call(&mut store, scale);
+        if let Some(memory) = instance.get_memory(&store, "memory") {
+            ostd::early_println!(
+                "LibOS SQLite speedtest linear memory {} bytes",
+                memory.data_size(&store)
+            );
+        }
         ostd::early_println!(
             "LibOS SQLite speedtest fuel consumed {} of {}",
             fuel - store.get_fuel()?,

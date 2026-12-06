@@ -14,7 +14,7 @@ const IO: i32 = 29;
 const NOT_CAPABLE: i32 = 76;
 const MAX_WRITE: usize = 64 * 1024;
 const DEFAULT_FUEL: u64 = 80_000_000_000;
-const MAX_FUEL: u64 = 10_000_000_000_000;
+const MAX_FUEL: u64 = 50_000_000_000_000;
 const MIB: usize = 1024 * 1024;
 
 type Guest<'a, 'fs, F> = Caller<'a, Host<'fs, F>>;
@@ -45,7 +45,9 @@ pub(super) fn fuel() -> Result<u64, wasmi::Error> {
             .parse()
             .ok()
             .filter(|fuel| (1..=MAX_FUEL).contains(fuel))
-            .ok_or_else(|| wasmi::Error::new("libos.sqlite_fuel must be 1 through 10000000000000")),
+            .ok_or_else(|| {
+                wasmi::Error::new(alloc::format!("libos.sqlite_fuel must be 1 through {MAX_FUEL}"))
+            }),
     }
 }
 

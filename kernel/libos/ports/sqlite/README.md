@@ -63,13 +63,38 @@ The harness enables the upstream verification hash and uses one connection,
 SQLite's memory-backed temporary storage, and a limited console-only WASI
 adapter. The reported case durations are derived from the guest TSC.
 The Wasm memory, backing-file size and Wasmi execution fuel are bounded.
+An optional fifth argument to `build-speedtest.sh` sets the Wasm linear-memory
+limit in MiB. It defaults to 128 and accepts values from 128 through 1,024.
+The full-size workload uses memory-backed temporary storage, including during
+`VACUUM`. Use a limit of 1,024 MiB for the full-size run and budget guest memory
+for linear-memory growth as well as the database and rollback journal.
 The speedtest profile accepts `libos.sqlite_fuel=<count>` as a boot argument,
-with a default of 80 billion and a maximum of 10 trillion.
-The guest reports the fuel consumed and the configured budget.
+with a default of 80 billion and a maximum of 50 trillion.
+The guest reports the fuel consumed, the configured budget, and the final size
+of linear memory.
 The speedtest profile also accepts `libos.sqlite_file_mib=<size>`, with a
 default of 128 MiB and a maximum of 1,024 MiB per file.
 For a full-size run, provision memory or disk space for the database and its
 rollback journal together. The ext2 disk may require multiple block groups.
+
+The full-size configuration below uses a 4 GiB guest and a 768 MiB ext2 volume.
+The latter accommodates the database and journal observed together at this
+scale. Run both backends against the same Wasm module and compare their
+`Verification Hash` lines with the host reference.
+
+```sh
+sh build-speedtest.sh "$wasi_sdk" "$amalgamation_3480000" "$speedtest1_c" "$PWD/speedtest.wasm" 1024
+export SQLITE_PROBE_WASM="$PWD/speedtest.wasm"
+set -- --kcmd-args=loglevel=error --kcmd-args=libos.sqlite_scale=1000 \
+    --kcmd-args=libos.sqlite_fuel=50000000000000 --kcmd-args=libos.sqlite_file_mib=512
+cargo osdk run --release --features ramfs,speedtest --qemu-args="-m 4096M" "$@"
+
+disk=$(mktemp)
+truncate -s 768M "$disk"
+mke2fs -q -t ext2 -b 4096 -g 32768 -N 3072 -I 256 -m 0 -O none,filetype "$disk"
+disk_args="-drive file=$disk,format=raw,if=none,id=db -device virtio-blk-pci,drive=db,disable-legacy=on"
+cargo osdk run --release --features ext2,speedtest --qemu-args="-m 4096M $disk_args" "$@"
+```
 
 [SQLite amalgamation]: https://www.sqlite.org/2024/sqlite-amalgamation-3450100.zip
 [WASI SDK 27]: https://github.com/WebAssembly/wasi-sdk/releases/tag/wasi-sdk-27
