@@ -123,11 +123,11 @@ fn run_probe<F: FileSystem + 'static>(filesystem: &F) -> Result<ProbeOutcome, wa
     #[cfg(feature = "speedtest")]
     benchmark::link(&mut linker)?;
     let mut store = Store::new(&engine, Host::new(filesystem));
-    store.set_fuel(if cfg!(feature = "speedtest") {
-        80_000_000_000
-    } else {
-        100_000_000
-    })?;
+    #[cfg(feature = "speedtest")]
+    let fuel = benchmark::fuel()?;
+    #[cfg(not(feature = "speedtest"))]
+    let fuel = 100_000_000;
+    store.set_fuel(fuel)?;
     let instance = linker.instantiate(&mut store, &module)?.start(&mut store)?;
     instance
         .get_typed_func::<(), ()>(&store, "_initialize")?
@@ -137,7 +137,13 @@ fn run_probe<F: FileSystem + 'static>(filesystem: &F) -> Result<ProbeOutcome, wa
         let speedtest = instance.get_typed_func::<i32, i32>(&store, "run_speedtest")?;
         let scale = benchmark::scale()?;
         ostd::early_println!("LibOS SQLite speedtest size {}", scale);
-        let status = speedtest.call(&mut store, scale)?;
+        let status = speedtest.call(&mut store, scale);
+        ostd::early_println!(
+            "LibOS SQLite speedtest fuel consumed {} of {}",
+            fuel - store.get_fuel()?,
+            fuel
+        );
+        let status = status?;
         if status != 0 || !store.data().is_closed() {
             return Err(wasmi::Error::new(alloc::format!(
                 "speedtest returned {status} or left a file open"

@@ -13,6 +13,8 @@ const FAULT: i32 = 21;
 const IO: i32 = 29;
 const NOT_CAPABLE: i32 = 76;
 const MAX_WRITE: usize = 64 * 1024;
+const DEFAULT_FUEL: u64 = 80_000_000_000;
+const MAX_FUEL: u64 = 10_000_000_000_000;
 
 type Guest<'a, 'fs, F> = Caller<'a, Host<'fs, F>>;
 
@@ -28,6 +30,21 @@ pub(super) fn scale() -> Result<i32, wasmi::Error> {
             .ok()
             .filter(|size| (1..=1000).contains(size))
             .ok_or_else(|| wasmi::Error::new("libos.sqlite_scale must be 1 through 1000")),
+    }
+}
+
+pub(super) fn fuel() -> Result<u64, wasmi::Error> {
+    let command_line = &ostd::boot::boot_info().kernel_cmdline;
+    match command_line
+        .split_ascii_whitespace()
+        .find_map(|arg| arg.strip_prefix("libos.sqlite_fuel="))
+    {
+        None => Ok(DEFAULT_FUEL),
+        Some(value) => value
+            .parse()
+            .ok()
+            .filter(|fuel| (1..=MAX_FUEL).contains(fuel))
+            .ok_or_else(|| wasmi::Error::new("libos.sqlite_fuel must be 1 through 10000000000000")),
     }
 }
 

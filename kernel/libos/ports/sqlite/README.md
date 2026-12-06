@@ -63,6 +63,9 @@ The harness enables the upstream verification hash and uses one connection,
 SQLite's memory-backed temporary storage, and a limited console-only WASI
 adapter. The reported case durations are derived from the guest TSC.
 The Wasm memory, backing-file size and Wasmi execution fuel are bounded.
+The speedtest profile accepts `libos.sqlite_fuel=<count>` as a boot argument,
+with a default of 80 billion and a maximum of 10 trillion.
+The guest reports the fuel consumed and the configured budget.
 
 [SQLite amalgamation]: https://www.sqlite.org/2024/sqlite-amalgamation-3450100.zip
 [WASI SDK 27]: https://github.com/WebAssembly/wasi-sdk/releases/tag/wasi-sdk-27
