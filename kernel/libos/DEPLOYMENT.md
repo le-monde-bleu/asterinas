@@ -12,13 +12,22 @@ this checkout by absolute path.
 ```sh
 asterinas=$PWD
 revision=$(git rev-parse HEAD)
-OSDK_LOCAL_DEV=1 cargo build --locked --manifest-path osdk/Cargo.toml --bin cargo-osdk
-export PATH="$asterinas/osdk/target/debug:$PATH"
 work=$(mktemp -d)
+osdk_target="$work/osdk-target"
+OSDK_LOCAL_DEV=1 cargo build --locked --manifest-path "$asterinas/osdk/Cargo.toml" \
+    --target-dir "$osdk_target" --bin cargo-osdk
+export PATH="$osdk_target/debug:$PATH"
+test "$(command -v cargo-osdk)" = "$osdk_target/debug/cargo-osdk"
 python3 "$asterinas/kernel/libos/new_storage_app.py" "$work/storage"
 cd "$work/storage"
 export CARGO_TARGET_DIR="$work/target"
 ```
+
+Keep the source-built OSDK first on `PATH` when building the external app.
+`OSDK_LOCAL_DEV=1` takes effect when compiling OSDK. It makes the generated
+base crate use OSTD and the allocator crates from this checkout. An OSDK
+built in registry mode can resolve a second copy of OSTD from the registry
+alongside the app's path dependency and fail with conflicting allocators.
 
 Build and export each profile while its OSDK bundle is current. The exported
 directory includes the ISO, its SHA-256, the target dependency report and a
