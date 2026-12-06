@@ -2,9 +2,10 @@
 
 //! Writable ext2 regular files on an exclusively attached block volume.
 //!
-//! Supports clean, single-group dynamic-revision volumes with 4 KiB blocks,
-//! FILETYPE entries, no compatible feature bits and optional sparse-super and
-//! large-file bits. Writable mounts verify that allocated ordinary inodes use
+//! Supports clean dynamic-revision volumes with 4 KiB blocks, FILETYPE entries,
+//! no compatible feature bits and optional sparse-super and large-file bits.
+//! The primary group descriptor table must fit in one block.
+//! Writable mounts verify that allocated ordinary inodes use
 //! supported block maps, have zero flags and own disjoint blocks.
 //! Regular files support direct, singly indirect, and doubly indirect blocks.
 //! Their logical size is limited to 2 GiB minus one byte.
@@ -48,6 +49,7 @@ pub enum Error {
     NotDirectory,
     NotFile,
     NoSpace,
+    NoMemory,
     ReadOnly,
     Busy,
     TooLarge,
@@ -119,11 +121,11 @@ impl Ext2 {
         let superblock = device.read(0)?;
         let layout = Layout::parse(
             &superblock,
-            &device.read(1)?,
+            &device.read(layout::GROUP_DESC_BLOCK)?,
             device.0.metadata().nr_sectors,
         )?;
         if access == Access::ReadWrite {
-            layout.verify_allocations(&device, &superblock)?;
+            layout.verify_allocations(&device)?;
         }
         let mut volume = Self {
             device,

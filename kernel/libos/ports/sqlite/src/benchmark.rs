@@ -15,6 +15,7 @@ const NOT_CAPABLE: i32 = 76;
 const MAX_WRITE: usize = 64 * 1024;
 const DEFAULT_FUEL: u64 = 80_000_000_000;
 const MAX_FUEL: u64 = 10_000_000_000_000;
+const MIB: usize = 1024 * 1024;
 
 type Guest<'a, 'fs, F> = Caller<'a, Host<'fs, F>>;
 
@@ -45,6 +46,22 @@ pub(super) fn fuel() -> Result<u64, wasmi::Error> {
             .ok()
             .filter(|fuel| (1..=MAX_FUEL).contains(fuel))
             .ok_or_else(|| wasmi::Error::new("libos.sqlite_fuel must be 1 through 10000000000000")),
+    }
+}
+
+pub(super) fn file_limit() -> Result<usize, wasmi::Error> {
+    let command_line = &ostd::boot::boot_info().kernel_cmdline;
+    match command_line
+        .split_ascii_whitespace()
+        .find_map(|arg| arg.strip_prefix("libos.sqlite_file_mib="))
+    {
+        None => Ok(128 * MIB),
+        Some(value) => value
+            .parse::<usize>()
+            .ok()
+            .filter(|mib| (1..=1024).contains(mib))
+            .map(|mib| mib * MIB)
+            .ok_or_else(|| wasmi::Error::new("libos.sqlite_file_mib must be 1 through 1024")),
     }
 }
 

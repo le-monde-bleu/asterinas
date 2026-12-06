@@ -66,6 +66,10 @@ The Wasm memory, backing-file size and Wasmi execution fuel are bounded.
 The speedtest profile accepts `libos.sqlite_fuel=<count>` as a boot argument,
 with a default of 80 billion and a maximum of 10 trillion.
 The guest reports the fuel consumed and the configured budget.
+The speedtest profile also accepts `libos.sqlite_file_mib=<size>`, with a
+default of 128 MiB and a maximum of 1,024 MiB per file.
+For a full-size run, provision memory or disk space for the database and its
+rollback journal together. The ext2 disk may require multiple block groups.
 
 [SQLite amalgamation]: https://www.sqlite.org/2024/sqlite-amalgamation-3450100.zip
 [WASI SDK 27]: https://github.com/WebAssembly/wasi-sdk/releases/tag/wasi-sdk-27

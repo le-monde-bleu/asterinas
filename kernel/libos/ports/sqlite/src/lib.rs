@@ -122,11 +122,11 @@ fn run_probe<F: FileSystem + 'static>(filesystem: &F) -> Result<ProbeOutcome, wa
     add_imports(&mut linker)?;
     #[cfg(feature = "speedtest")]
     benchmark::link(&mut linker)?;
-    let mut store = Store::new(&engine, Host::new(filesystem));
     #[cfg(feature = "speedtest")]
-    let fuel = benchmark::fuel()?;
+    let (fuel, file_limit) = (benchmark::fuel()?, benchmark::file_limit()?);
     #[cfg(not(feature = "speedtest"))]
-    let fuel = 100_000_000;
+    let (fuel, file_limit) = (100_000_000, 16 * 1024 * 1024);
+    let mut store = Store::new(&engine, Host::new(filesystem, file_limit));
     store.set_fuel(fuel)?;
     let instance = linker.instantiate(&mut store, &module)?.start(&mut store)?;
     instance
@@ -137,6 +137,7 @@ fn run_probe<F: FileSystem + 'static>(filesystem: &F) -> Result<ProbeOutcome, wa
         let speedtest = instance.get_typed_func::<i32, i32>(&store, "run_speedtest")?;
         let scale = benchmark::scale()?;
         ostd::early_println!("LibOS SQLite speedtest size {}", scale);
+        ostd::early_println!("LibOS SQLite speedtest per-file limit {} bytes", file_limit);
         let status = speedtest.call(&mut store, scale);
         ostd::early_println!(
             "LibOS SQLite speedtest fuel consumed {} of {}",

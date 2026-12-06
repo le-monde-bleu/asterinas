@@ -9,16 +9,12 @@ const FAILED: i32 = -1;
 const NOT_FOUND: i32 = -2;
 const MAX_HANDLES: usize = 8;
 const MAX_TRANSFER: usize = 64 * 1024;
-const MAX_FILE_SIZE: usize = if cfg!(feature = "speedtest") {
-    128 * 1024 * 1024
-} else {
-    16 * 1024 * 1024
-};
 const DATABASE_ID: i32 = 1;
 const JOURNAL_ID: i32 = 2;
 
 pub(super) struct Host<'a, F: FileSystem + 'a> {
     filesystem: &'a F,
+    file_limit: usize,
     files: Vec<Option<Handle<F::File<'a>>>>,
     journal_written_with_database_open: bool,
     database_written: bool,
@@ -33,9 +29,10 @@ struct Handle<F> {
 }
 
 impl<'a, F: FileSystem> Host<'a, F> {
-    pub(super) fn new(filesystem: &'a F) -> Self {
+    pub(super) fn new(filesystem: &'a F, file_limit: usize) -> Self {
         Self {
             filesystem,
+            file_limit,
             files: Vec::new(),
             journal_written_with_database_open: false,
             database_written: false,
@@ -211,7 +208,7 @@ pub(super) fn add_imports<'a, F: FileSystem + 'static>(
             code((|| {
                 let size = usize::try_from(size)
                     .ok()
-                    .filter(|&size| size <= MAX_FILE_SIZE)
+                    .filter(|&size| size <= caller.data().file_limit)
                     .ok_or(FAILED)?;
                 caller
                     .data_mut()
@@ -260,12 +257,12 @@ fn write<F: FileSystem>(
     let status = code((|| {
         let (offset, ptr, size) = transfer(offset, ptr, size)?;
         let end = offset.checked_add(size).ok_or(FAILED)?;
-        if end > MAX_FILE_SIZE {
+        if end > caller.data().file_limit {
             if cfg!(feature = "speedtest") {
                 ostd::early_println!(
                     "LibOS SQLite write end {} exceeds port limit {}",
                     end,
-                    MAX_FILE_SIZE
+                    caller.data().file_limit
                 );
             }
             return Err(FAILED);

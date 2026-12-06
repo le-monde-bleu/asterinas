@@ -107,6 +107,11 @@ fn exercise() -> aster_libos::ext2::Result<&'static [u8]> {
             Err(Error::TooLarge)
         );
         fs.create(LARGE, TIME)?.write_at(0, &expected, TIME)?;
+        #[cfg(feature = "multi-group-fixture")]
+        for number in 0..8_u8 {
+            let path = alloc::format!("/lost+found/extra-{number}");
+            fs.create(&path, TIME)?.write_at(0, &[number], TIME)?;
+        }
     }
     let mut actual = [0xff; 96];
     let mut file = fs.open("/payload")?;
@@ -133,6 +138,14 @@ fn exercise() -> aster_libos::ext2::Result<&'static [u8]> {
     assert_eq!(&actual[..4], b"\0\0\0Z");
     assert_eq!(sparse.read_at(FILE_LIMIT, &mut actual)?, 0);
     if !created {
+        #[cfg(feature = "multi-group-fixture")]
+        for number in 0..8_u8 {
+            let path = alloc::format!("/lost+found/extra-{number}");
+            let mut contents = [0xff; 1];
+            assert_eq!(fs.open(&path)?.read_at(0, &mut contents)?, 1);
+            assert_eq!(contents, [number]);
+            fs.remove_file(&path, TIME)?;
+        }
         for _ in 0..2 {
             let mut reclaim = fs.create("/reclaim", TIME)?;
             reclaim.write_at(SINGLE_END, b"ab", TIME)?;

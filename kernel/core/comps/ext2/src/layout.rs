@@ -48,15 +48,51 @@ pub(super) fn marked(bitmap: &[u8], bit: usize) -> bool {
     bitmap[bit / 8] & (1 << (bit % 8)) != 0
 }
 
+pub(super) fn first_clear_bit(bitmap: &[u8], range: Range<usize>) -> Option<usize> {
+    if range.is_empty() {
+        return None;
+    }
+    let start_byte = range.start / 8;
+    for (index, &byte) in bitmap[start_byte..range.end.div_ceil(8)].iter().enumerate() {
+        let base = (start_byte + index) * 8;
+        let available = !byte & (u8::MAX << range.start.saturating_sub(base));
+        if available != 0 {
+            let bit = base + available.trailing_zeros() as usize;
+            return (bit < range.end).then_some(bit);
+        }
+    }
+    None
+}
+
+fn verification_buffer<T: Clone>(len: usize, value: T) -> Result<Vec<T>> {
+    let mut buffer = Vec::new();
+    buffer.try_reserve_exact(len).map_err(|_| Error::NoMemory)?;
+    buffer.resize(len, value);
+    Ok(buffer)
+}
+
 pub(super) struct Layout {
     pub(super) blocks: usize,
     pub(super) inodes: usize,
     pub(super) first_ino: usize,
+    pub(super) inode_size: usize,
+    pub(super) blocks_per_group: usize,
+    pub(super) inodes_per_group: usize,
+    pub(super) groups: Vec<Group>,
+}
+
+#[derive(Clone, Copy)]
+pub(super) struct Group {
+    pub(super) descriptor: usize,
+    pub(super) start: usize,
+    pub(super) end: usize,
+    metadata_end: usize,
     pub(super) block_bitmap: usize,
     pub(super) inode_bitmap: usize,
     inode_table: usize,
     table_end: usize,
-    pub(super) inode_size: usize,
+    free_blocks: usize,
+    free_inodes: usize,
 }
 
 const REVISION: usize = 76;
@@ -70,6 +106,9 @@ const RO_COMPAT: usize = 100;
 const LAST_ORPHAN: usize = 232;
 const FILETYPE: usize = 2;
 const SPARSE_SUPER_AND_LARGE_FILE: usize = 3;
+const SPARSE_SUPER: usize = 1;
+const GROUP_DESC_SIZE: usize = 32;
+pub(super) const GROUP_DESC_BLOCK: usize = 1;
 
 impl Layout {
     pub(super) fn parse(block0: &[u8], group: &[u8], sectors: usize) -> Result<Self> {
@@ -77,8 +116,8 @@ impl Layout {
         if word(sb, 56) != 0xef53 {
             return Err(Error::InvalidVolume);
         }
-        // Dynamic revision, one block group, FILETYPE entries. The compatible
-        // feature mask is deliberately narrow for this read/write backend.
+        // Dynamic revision and FILETYPE entries. The read/write profile
+        // supports one primary block of group descriptors.
         if dword(sb, REVISION) != 1
             || dword(sb, LOG_BLOCK_SIZE) != 2
             || dword(sb, LOG_FRAGMENT_SIZE) != 2
@@ -94,38 +133,74 @@ impl Layout {
             return Err(Error::InvalidVolume);
         }
         let blocks = dword(sb, 4);
-        let per_group = dword(sb, 32);
+        let blocks_per_group = dword(sb, 32);
         let inodes = dword(sb, 0);
+        let inodes_per_group = dword(sb, 40);
         let inode_size = usize::from(word(sb, 88));
         if blocks < 4
-            || blocks > per_group
-            || per_group > BLOCK * 8
-            || dword(sb, 36) != per_group
+            || !(4..=BLOCK * 8).contains(&blocks_per_group)
+            || dword(sb, 36) != blocks_per_group
             || blocks > sectors / SECTORS_PER_BLOCK
-            || inodes < 11
-            || inodes != dword(sb, 40)
-            || inodes > BLOCK * 8
+            || !(11..=BLOCK * 8).contains(&inodes_per_group)
             || !(128..=BLOCK).contains(&inode_size)
             || !inode_size.is_power_of_two()
             || dword(sb, 84) != 11
         {
             return Err(Error::Unsupported);
         }
-        let block_bitmap = dword(group, 0);
-        let inode_bitmap = dword(group, 4);
-        let inode_table = dword(group, 8);
-        let table_end = inode_table
-            .checked_add((inodes * inode_size).div_ceil(BLOCK))
-            .ok_or(Error::InvalidVolume)?;
-        let table = inode_table..table_end;
-        if inode_table < 2
-            || table_end > blocks
-            || block_bitmap == inode_bitmap
-            || [block_bitmap, inode_bitmap]
-                .iter()
-                .any(|&b| !(2..blocks).contains(&b) || table.contains(&b))
-            || dword(sb, 12) != usize::from(word(group, 12))
-            || dword(sb, 16) != usize::from(word(group, 14))
+        let group_count = blocks.div_ceil(blocks_per_group);
+        if group_count > BLOCK / GROUP_DESC_SIZE || inodes != group_count * inodes_per_group {
+            return Err(Error::Unsupported);
+        }
+        let sparse_super = dword(sb, RO_COMPAT) & SPARSE_SUPER != 0;
+        let table_blocks = (inodes_per_group * inode_size).div_ceil(BLOCK);
+        let mut groups = Vec::new();
+        for index in 0..group_count {
+            let descriptor = index * GROUP_DESC_SIZE;
+            let desc = &group[descriptor..descriptor + GROUP_DESC_SIZE];
+            let start = index * blocks_per_group;
+            let end = (start + blocks_per_group).min(blocks);
+            let metadata_end = start
+                + if has_superblock(index, sparse_super) {
+                    2
+                } else {
+                    0
+                };
+            let block_bitmap = dword(desc, 0);
+            let inode_bitmap = dword(desc, 4);
+            let inode_table = dword(desc, 8);
+            let table_end = inode_table
+                .checked_add(table_blocks)
+                .ok_or(Error::InvalidVolume)?;
+            let table = inode_table..table_end;
+            let free_blocks = usize::from(word(desc, 12));
+            let free_inodes = usize::from(word(desc, 14));
+            if inode_table < metadata_end
+                || table_end > end
+                || block_bitmap == inode_bitmap
+                || [block_bitmap, inode_bitmap]
+                    .iter()
+                    .any(|&block| !(metadata_end..end).contains(&block) || table.contains(&block))
+                || free_blocks > end - start
+                || free_inodes > inodes_per_group
+            {
+                return Err(Error::InvalidVolume);
+            }
+            groups.push(Group {
+                descriptor,
+                start,
+                end,
+                metadata_end,
+                block_bitmap,
+                inode_bitmap,
+                inode_table,
+                table_end,
+                free_blocks,
+                free_inodes,
+            });
+        }
+        if groups.iter().map(|group| group.free_blocks).sum::<usize>() != dword(sb, 12)
+            || groups.iter().map(|group| group.free_inodes).sum::<usize>() != dword(sb, 16)
         {
             return Err(Error::InvalidVolume);
         }
@@ -133,32 +208,41 @@ impl Layout {
             blocks,
             inodes,
             first_ino: 11,
-            block_bitmap,
-            inode_bitmap,
-            inode_table,
-            table_end,
             inode_size,
+            blocks_per_group,
+            inodes_per_group,
+            groups,
         })
     }
 
     /// Verify the allocation maps once, before exposing a writable volume.
     /// Read each occupied inode-table block once. Each inode number is visited
     /// once, including files with several hard links.
-    pub(super) fn verify_allocations(&self, device: &Device, sb: &[u8]) -> Result<()> {
-        let blocks = device.read(self.block_bitmap)?;
-        let inodes = device.read(self.inode_bitmap)?;
-        let mut claimed = vec![0u8; self.blocks.div_ceil(8)];
-        let mut free_inodes = 0;
-        let mut regular_links = vec![None; self.inodes];
-        let mut references = vec![0u32; self.inodes];
+    pub(super) fn verify_allocations(&self, device: &Device) -> Result<()> {
+        let mut block_bitmaps = Vec::new();
+        let mut inode_bitmaps = Vec::new();
+        for group in &self.groups {
+            block_bitmaps.push(device.read(group.block_bitmap)?);
+            inode_bitmaps.push(device.read(group.inode_bitmap)?);
+        }
+        let inode_used_fn = |ino: usize| {
+            let (group, bit) = self.inode_position(ino).ok_or(Error::InvalidVolume)?;
+            Ok(marked(&inode_bitmaps[group], bit))
+        };
+        let block_used_fn = |block: usize| {
+            let (group, bit) = self.block_position(block).ok_or(Error::InvalidVolume)?;
+            Ok(marked(&block_bitmaps[group], bit))
+        };
+        let mut claimed = verification_buffer(self.blocks.div_ceil(8), 0u8)?;
+        let mut regular_links = verification_buffer(self.inodes, None)?;
+        let mut references = verification_buffer(self.inodes, 0u32)?;
         let mut cached = None;
         let mut table = Vec::new();
         for ino in 1..=self.inodes {
-            if !marked(&inodes, ino - 1) {
+            if !inode_used_fn(ino)? {
                 if ino < self.first_ino {
                     return Err(Error::InvalidVolume);
                 }
-                free_inodes += 1;
                 continue;
             }
             let (block, pos) = self.inode_slot(ino)?;
@@ -178,7 +262,7 @@ impl Layout {
                 }
                 continue;
             }
-            let map = inode.block_map(self, &blocks, device, None)?;
+            let map = inode.block_map(self, block_used_fn, device, None)?;
             if inode.kind() == REGULAR {
                 regular_links[ino - 1] = Some(inode.links());
             }
@@ -193,7 +277,7 @@ impl Layout {
                     while pos < BLOCK {
                         let entry = Entry::parse(&block, pos)?;
                         if entry.ino != 0 {
-                            if entry.ino > self.inodes || !marked(&inodes, entry.ino - 1) {
+                            if !inode_used_fn(entry.ino)? {
                                 return Err(Error::InvalidVolume);
                             }
                             references[entry.ino - 1] += 1;
@@ -213,36 +297,68 @@ impl Layout {
         {
             return Err(Error::InvalidVolume);
         }
-        let mut free_blocks = 0;
-        for block in 0..self.blocks {
-            let expected = !self.data_block(block) || marked(&claimed, block);
-            if marked(&blocks, block) != expected {
+        for (index, group) in self.groups.iter().enumerate() {
+            let mut free_blocks = 0;
+            for block in group.start..group.end {
+                let expected = !group.data_block(block) || marked(&claimed, block);
+                if marked(&block_bitmaps[index], block - group.start) != expected {
+                    return Err(Error::InvalidVolume);
+                }
+                free_blocks += usize::from(!expected);
+            }
+            let free_inodes = (0..self.inodes_per_group)
+                .filter(|&bit| !marked(&inode_bitmaps[index], bit))
+                .count();
+            if free_blocks != group.free_blocks || free_inodes != group.free_inodes {
                 return Err(Error::InvalidVolume);
             }
-            if !expected {
-                free_blocks += 1;
-            }
-        }
-        if free_blocks != dword(sb, SUPER + 12) || free_inodes != dword(sb, SUPER + 16) {
-            return Err(Error::InvalidVolume);
         }
         Ok(())
     }
 
     pub(super) fn data_block(&self, block: usize) -> bool {
-        (2..self.blocks).contains(&block)
+        self.block_position(block)
+            .is_some_and(|(group, _)| self.groups[group].data_block(block))
+    }
+
+    pub(super) fn block_position(&self, block: usize) -> Option<(usize, usize)> {
+        (block < self.blocks)
+            .then(|| (block / self.blocks_per_group, block % self.blocks_per_group))
+    }
+
+    pub(super) fn inode_position(&self, ino: usize) -> Option<(usize, usize)> {
+        (1..=self.inodes).contains(&ino).then(|| {
+            let index = ino - 1;
+            (index / self.inodes_per_group, index % self.inodes_per_group)
+        })
+    }
+
+    pub(super) fn inode_slot(&self, ino: usize) -> Result<(usize, usize)> {
+        let (group, bit) = self.inode_position(ino).ok_or(Error::InvalidVolume)?;
+        let pos = bit * self.inode_size;
+        Ok((self.groups[group].inode_table + pos / BLOCK, pos % BLOCK))
+    }
+}
+
+impl Group {
+    pub(super) fn data_block(&self, block: usize) -> bool {
+        (self.metadata_end..self.end).contains(&block)
             && block != self.block_bitmap
             && block != self.inode_bitmap
             && !(self.inode_table..self.table_end).contains(&block)
     }
+}
 
-    pub(super) fn inode_slot(&self, ino: usize) -> Result<(usize, usize)> {
-        if !(1..=self.inodes).contains(&ino) {
-            return Err(Error::InvalidVolume);
-        }
-        let pos = (ino - 1) * self.inode_size;
-        Ok((self.inode_table + pos / BLOCK, pos % BLOCK))
-    }
+fn has_superblock(group: usize, sparse: bool) -> bool {
+    !sparse
+        || group <= 1
+        || [3, 5, 7].into_iter().any(|base| {
+            let mut index = group;
+            while index.is_multiple_of(base) {
+                index /= base;
+            }
+            index == 1
+        })
 }
 
 pub(super) struct Inode(Vec<u8>);
@@ -340,7 +456,7 @@ impl Inode {
     pub(super) fn block_map(
         &self,
         layout: &Layout,
-        used: &[u8],
+        mut block_used_fn: impl FnMut(usize) -> Result<bool>,
         device: &Device,
         range: Option<Range<usize>>,
     ) -> Result<BlockMap> {
@@ -348,7 +464,7 @@ impl Inode {
         let file_blocks = self.size().div_ceil(BLOCK);
         let mut claimed = BTreeSet::new();
         let mut read_index_fn = |block| {
-            if !layout.data_block(block) || !marked(used, block) || !claimed.insert(block) {
+            if !layout.data_block(block) || !block_used_fn(block)? || !claimed.insert(block) {
                 return Err(Error::InvalidVolume);
             }
             Ok(IndexBlock {
@@ -402,7 +518,7 @@ impl Inode {
         }
         for (index, ptr) in map.data_entries(self) {
             if !layout.data_block(ptr)
-                || !marked(used, ptr)
+                || !block_used_fn(ptr)?
                 || index >= file_blocks
                 || !claimed.insert(ptr)
             {

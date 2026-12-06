@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 use alloc::{
+    borrow::Cow,
     collections::{BTreeMap, BTreeSet},
     vec,
     vec::Vec,
@@ -9,13 +10,12 @@ use core::ops::Range;
 
 use super::{
     Access, Error, Ext2, Result,
-    layout::{self, BlockMap, Entry, IndexBlock, Inode},
+    layout::{self, BlockMap, Entry, Group, IndexBlock, Inode},
 };
 
-#[derive(Clone, Copy, Eq, Ord, PartialEq, PartialOrd)]
+#[derive(Clone, Copy, Eq, PartialEq)]
 pub(super) enum WriteOrder {
     Data,
-    // Commit sorts by this order. Write leaves before the roots that refer to them.
     Indirect,
     DoubleIndirect,
     Allocation,
@@ -23,11 +23,46 @@ pub(super) enum WriteOrder {
     Directory,
 }
 
+impl WriteOrder {
+    // Write indirect leaves before the roots that refer to them.
+    const COMMIT_SEQUENCE: [Self; 6] = [
+        Self::Data,
+        Self::Indirect,
+        Self::DoubleIndirect,
+        Self::Allocation,
+        Self::InodeTable,
+        Self::Directory,
+    ];
+}
+
 struct LocatedEntry {
     block: usize,
     offset: usize,
     previous: Option<usize>,
     entry: Entry,
+}
+
+#[derive(Clone, Copy)]
+enum Allocation {
+    Block,
+    Inode,
+}
+
+impl Allocation {
+    fn locations(self, group: Group) -> (usize, usize, usize) {
+        match self {
+            Self::Block => (
+                group.block_bitmap,
+                group.descriptor + 12,
+                layout::SUPER + 12,
+            ),
+            Self::Inode => (
+                group.inode_bitmap,
+                group.descriptor + 14,
+                layout::SUPER + 16,
+            ),
+        }
+    }
 }
 
 /// A small operation-local overlay: a validation or allocation failure can
@@ -87,7 +122,8 @@ impl<'a> Edit<'a> {
     pub(super) fn load_inode(&self, ino: usize) -> Result<Inode> {
         let layout = &self.fs.layout;
         let (block, pos) = layout.inode_slot(ino)?;
-        if !layout::marked(&self.read(layout.inode_bitmap)?, ino - 1) {
+        let (group, bit) = layout.inode_position(ino).ok_or(Error::InvalidVolume)?;
+        if !layout::marked(&self.read(layout.groups[group].inode_bitmap)?, bit) {
             return Err(Error::InvalidVolume);
         }
         let inode = Inode::decode(&self.read(block)?[pos..pos + layout.inode_size]);
@@ -103,12 +139,18 @@ impl<'a> Edit<'a> {
             Access::ReadWrite => range,
             Access::ReadOnly => None,
         };
-        inode.block_map(
-            layout,
-            &self.read(layout.block_bitmap)?,
-            &self.fs.device,
-            range,
-        )
+        let mut bitmaps = BTreeMap::new();
+        let block_used_fn = |block| {
+            let (group, bit) = layout.block_position(block).ok_or(Error::InvalidVolume)?;
+            let bitmap = match bitmaps.entry(group) {
+                alloc::collections::btree_map::Entry::Occupied(entry) => entry.into_mut(),
+                alloc::collections::btree_map::Entry::Vacant(entry) => {
+                    entry.insert(self.read(layout.groups[group].block_bitmap)?)
+                }
+            };
+            Ok(layout::marked(bitmap, bit))
+        };
+        inode.block_map(layout, block_used_fn, &self.fs.device, range)
     }
 
     pub(super) fn save_inode(&mut self, ino: usize, inode: &Inode) -> Result<()> {
@@ -245,9 +287,10 @@ impl<'a> Edit<'a> {
         let volume = &self.fs.layout;
         let (block, pos) = volume.inode_slot(ino)?;
         let size = volume.inode_size;
-        let inode_bitmap = volume.inode_bitmap;
+        let (group, bit) = volume.inode_position(ino).ok_or(Error::InvalidVolume)?;
+        let group = volume.groups[group];
         self.block_mut(block, WriteOrder::InodeTable)?[pos..pos + size].fill(0);
-        self.update_allocation(inode_bitmap, ino - 1, 14, layout::SUPER + 16, false)
+        self.update_allocation(group, bit, Allocation::Inode, false)
     }
 
     pub(super) fn discard_file_blocks(
@@ -308,13 +351,9 @@ impl<'a> Edit<'a> {
     }
 
     fn free_block(&mut self, block: usize) -> Result<()> {
-        self.update_allocation(
-            self.fs.layout.block_bitmap,
-            block,
-            12,
-            layout::SUPER + 12,
-            false,
-        )
+        let volume = &self.fs.layout;
+        let (group, bit) = volume.block_position(block).ok_or(Error::InvalidVolume)?;
+        self.update_allocation(volume.groups[group], bit, Allocation::Block, false)
     }
 
     pub(super) fn allocate_file_block(
@@ -359,55 +398,85 @@ impl<'a> Edit<'a> {
     }
 
     pub(super) fn allocate_inode(&mut self) -> Result<usize> {
-        let bitmap = self.fs.layout.inode_bitmap;
-        let entries = self.read(bitmap)?;
-        let ino = (self.fs.layout.first_ino..=self.fs.layout.inodes)
-            .find(|&ino| !layout::marked(&entries, ino - 1))
-            .ok_or(Error::NoSpace)?;
-        self.update_allocation(bitmap, ino - 1, 14, layout::SUPER + 16, true)?;
+        let (index, group) = self.find_free_group(Allocation::Inode)?;
+        let entries = self.read_allocation_block(group.inode_bitmap)?;
+        let layout = &self.fs.layout;
+        let first_bit = if index == 0 { layout.first_ino - 1 } else { 0 };
+        let bit = layout::first_clear_bit(&entries, first_bit..layout.inodes_per_group)
+            .ok_or(Error::InvalidVolume)?;
+        let ino = index * layout.inodes_per_group + bit + 1;
+        self.update_allocation(group, bit, Allocation::Inode, true)?;
         Ok(ino)
     }
 
     pub(super) fn allocate_block(&mut self, order: WriteOrder) -> Result<usize> {
-        let layout = &self.fs.layout;
-        let bitmap = layout.block_bitmap;
-        let entries = self.read(bitmap)?;
-        let block = (2..layout.blocks)
-            .find(|&b| layout.data_block(b) && !layout::marked(&entries, b))
-            .ok_or(Error::NoSpace)?;
-        self.update_allocation(bitmap, block, 12, layout::SUPER + 12, true)?;
+        let (_, group) = self.find_free_group(Allocation::Block)?;
+        let entries = self.read_allocation_block(group.block_bitmap)?;
+        let bit = layout::first_clear_bit(&entries, 0..group.end - group.start)
+            .ok_or(Error::InvalidVolume)?;
+        let block = group.start + bit;
+        if !group.data_block(block) {
+            return Err(Error::InvalidVolume);
+        }
+        self.update_allocation(group, bit, Allocation::Block, true)?;
         self.updates.insert(block, (order, vec![0; layout::BLOCK]));
         Ok(block)
     }
 
+    fn read_allocation_block(&self, block: usize) -> Result<Cow<'_, [u8]>> {
+        match self.updates.get(&block) {
+            Some((_, bytes)) => Ok(Cow::Borrowed(bytes)),
+            None => Ok(Cow::Owned(self.fs.device.read(block)?)),
+        }
+    }
+
+    fn find_free_group(&self, allocation: Allocation) -> Result<(usize, Group)> {
+        let descriptors = self.read_allocation_block(layout::GROUP_DESC_BLOCK)?;
+        self.fs
+            .layout
+            .groups
+            .iter()
+            .copied()
+            .enumerate()
+            .find(|&(_, group)| {
+                let (_, descriptor_at, _) = allocation.locations(group);
+                layout::word(&descriptors, descriptor_at) != 0
+            })
+            .ok_or(Error::NoSpace)
+    }
+
     fn update_allocation(
         &mut self,
-        bitmap: usize,
+        group: Group,
         bit: usize,
-        group_at: usize,
-        super_at: usize,
+        allocation: Allocation,
         allocated: bool,
     ) -> Result<()> {
+        let (bitmap, group_at, super_at) = allocation.locations(group);
         let bitmap = self.block_mut(bitmap, WriteOrder::Allocation)?;
         if layout::marked(bitmap, bit) == allocated {
             return Err(Error::InvalidVolume);
         }
         bitmap[bit / 8] ^= 1 << (bit % 8);
 
-        let group = self.block_mut(1, WriteOrder::Allocation)?;
-        let old_free = layout::word(group, group_at);
+        let descriptors = self.block_mut(layout::GROUP_DESC_BLOCK, WriteOrder::Allocation)?;
+        let old_free = layout::word(descriptors, group_at);
         let new_free = if allocated {
             old_free.checked_sub(1)
         } else {
             old_free.checked_add(1)
         }
         .ok_or(Error::InvalidVolume)?;
-        layout::put16(group, group_at, new_free);
+        layout::put16(descriptors, group_at, new_free);
         let sb = self.block_mut(0, WriteOrder::Allocation)?;
-        if layout::dword(sb, super_at) != usize::from(old_free) {
-            return Err(Error::InvalidVolume);
+        let total = layout::dword(sb, super_at) as u32;
+        let new_total = if allocated {
+            total.checked_sub(1)
+        } else {
+            total.checked_add(1)
         }
-        layout::put32(sb, super_at, u32::from(new_free));
+        .ok_or(Error::InvalidVolume)?;
+        layout::put32(sb, super_at, new_total);
         Ok(())
     }
 
@@ -423,10 +492,12 @@ impl<'a> Edit<'a> {
         if let Some((_, updated)) = self.updates.remove(&0) {
             sb = updated;
         }
-        let mut writes: Vec<_> = self.updates.into_iter().collect();
-        writes.sort_unstable_by_key(|(index, (order, _))| (*order, *index));
-        for (index, (_, data)) in writes {
-            device.write(index, &data)?;
+        for order in WriteOrder::COMMIT_SEQUENCE {
+            for (&index, (pending_order, data)) in &self.updates {
+                if *pending_order == order {
+                    device.write(index, data)?;
+                }
+            }
         }
         device.flush()?;
         layout::put32(&mut sb, layout::LAST_WRITE_TIME, unix_time_secs);

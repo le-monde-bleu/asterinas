@@ -7,7 +7,9 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import shutil
+import struct
 import subprocess
 import tempfile
 
@@ -17,11 +19,12 @@ from smoke_test import LIBOS, REPO, inspect_elf, record_image
 APP = "aster-libos-ext2-fixture"
 
 
-def build_app(work, target, enabled):
+def build_app(work, target, enabled, *, multi_group=False):
     env = dict(os.environ, CARGO_TARGET_DIR=str(target))
+    features = "ext2,multi-group-fixture" if multi_group else "ext2"
     subprocess.run(
         ["cargo", "osdk", "build", "--kcmd-args=earlycon", "--kcmd-args=libos.component_trace",
-         *(["--features", "ext2"] if enabled else [])],
+         *(["--features", features] if enabled else [])],
         cwd=work, env=env, check=True,
     )
     directory = target / "osdk"
@@ -62,11 +65,37 @@ def boot(image, marker, disk=None, *, readonly=False, timeout=120):
     return proc.stdout
 
 
-def format_volume(path):
+def format_volume(path, *, multi_group=False):
     with path.open("xb") as image:
-        image.truncate(16 * 1024 * 1024)
-    subprocess.run(["mke2fs", "-q", "-t", "ext2", "-b", "4096", "-I", "256",
+        image.truncate(16 * 1024 * 1024 + (64 * 4096 if multi_group else 0))
+    # With 256 blocks per group, the fixture's dense 1 MiB write must cross a
+    # group boundary even before accounting for the payload and sparse file.
+    groups = ["-g", "256", "-N", "272"] if multi_group else []
+    subprocess.run(["mke2fs", "-q", "-t", "ext2", "-b", "4096", "-I", "256", *groups,
                     "-O", "none,filetype", str(path)], check=True)
+
+
+def inspect_later_group_inode(volume):
+    with volume.open("rb") as image:
+        image.seek(1024)
+        superblock = image.read(1024)
+    block_count = struct.unpack_from("<I", superblock, 4)[0]
+    blocks_per_group = struct.unpack_from("<I", superblock, 32)[0]
+    inodes_per_group = struct.unpack_from("<I", superblock, 40)[0]
+    output = subprocess.check_output(
+        ["debugfs", "-R", "stat /lost+found/extra-7", str(volume)], text=True,
+    )
+    match = re.search(r"^Inode:\s+(\d+)", output, re.MULTILINE)
+    if block_count % blocks_per_group == 0:
+        raise RuntimeError("mke2fs did not retain the partial final block group")
+    if not match or int(match[1]) <= inodes_per_group:
+        raise RuntimeError("fixture did not allocate an inode beyond the first group")
+    return {
+        "blocks_per_group": blocks_per_group,
+        "last_group_blocks": block_count % blocks_per_group,
+        "inodes_per_group": inodes_per_group,
+        "later_group_inode": int(match[1]),
+    }
 
 
 def linux_image(work):
@@ -87,6 +116,7 @@ def linux_image(work):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--report", type=Path)
+    parser.add_argument("--multi-group", action="store_true")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="asterinas-native-ext2-") as scratch:
         work = Path(scratch).resolve()
@@ -108,6 +138,7 @@ aster-libos = {{ path = {json.dumps(str(LIBOS))}, features = ["console"] }}
 ostd = {{ path = {json.dumps(str(REPO / "ostd"))} }}
 [features]
 ext2 = ["aster-libos/ext2"]
+multi-group-fixture = []
 """, encoding="utf-8")
         target = work / "target"
         boots = []
@@ -119,9 +150,9 @@ ext2 = ["aster-libos/ext2"]
 
         image = build_app(work, target, False)
         omitted = inspect_profile(target, False, check_boot(image, "ext2 fixture: omitted"))
-        image = build_app(work, target, True)
+        image = build_app(work, target, True, multi_group=args.multi_group)
         volume = work / "volume.ext2"
-        format_volume(volume)
+        format_volume(volume, multi_group=args.multi_group)
         before = hashlib.sha256(volume.read_bytes()).hexdigest()
         check_boot(image, "ext2 fixture: device rejected write", volume, readonly=True)
         after = hashlib.sha256(volume.read_bytes()).hexdigest()
@@ -141,6 +172,7 @@ ext2 = ["aster-libos/ext2"]
         enabled = inspect_profile(target, True, check_boot(
             image, "ext2 fixture: created and synced", volume, timeout=300,
         ))
+        group_checks = inspect_later_group_inode(volume) if args.multi_group else None
         with volume.open("rb") as disk:
             disk.seek(1024 + 48)
             if int.from_bytes(disk.read(4), "little") != 1_700_000_000:
@@ -159,6 +191,8 @@ ext2 = ["aster-libos/ext2"]
         if args.report:
             args.report.write_text(json.dumps({"omitted": omitted, "enabled": enabled,
                 "guest_checks": boots, "read_only_disk_unchanged": True,
+                "multi_group": args.multi_group,
+                "multi_group_checks": group_checks,
                 "sha256_before_read_only_boot": before, "sha256_after_read_only_boot": after,
                 "interrupted_superblock_state": 0, "superblock_write_time": 1_700_000_000,
                 "e2fsck_after_native": fsck.returncode, "e2fsck_output": fsck.stdout.splitlines(),

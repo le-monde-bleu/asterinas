@@ -336,15 +336,16 @@ The caller supplies Unix time in seconds for mutations and excludes other writer
 including overlapping partitions.
 Open file handles borrow the mount.
 
-The initial profile accepts a clean, single-group ext2 volume with 4 KiB blocks,
+The native profile accepts a clean ext2 volume with 4 KiB blocks,
 Linux creator OS, dynamic revision, FILETYPE directory entries and no compatible feature bits.
 The optional sparse-super and large-file volume bits are accepted.
+The primary descriptor table must fit in one block, which allows up to 128 block groups.
 A writable mount checks the allocation bitmaps and block ownership of all allocated inodes.
 It supports ordinary files and directories with zero inode flags and no xattr blocks.
 An ordinary file can use twelve direct data blocks, a singly indirect index,
 and a doubly indirect index.
 Its logical size is limited to 2 GiB minus one byte,
-and its allocated blocks must fit in the single-group volume.
+and its allocated blocks must fit in the volume.
 A directory can use up to twelve direct blocks (48 KiB).
 Reserved inodes with data and other inode types are outside the writable profile.
 A failed device write fences the mount, and an interrupted update may require offline e2fsck.
@@ -358,6 +359,7 @@ tests write failures, verifies persistence across the direct and indirect
 boundaries, and exercises truncate and removal of doubly indirect blocks.
 It runs e2fsck and boots the Asterinas Linux ABI kernel to read the same disk
 using its own ext2 driver.
+Pass `--multi-group` to force the dense file fixture to span block groups.
 
 ## Use volatile writable files
 
