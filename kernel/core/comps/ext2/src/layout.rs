@@ -3,7 +3,12 @@
 //! The disk layout follows the superblock, group descriptor, inode and directory
 //! records in Asterinas' fs/fs_impls/ext2. All fields below are little-endian.
 
-use alloc::{collections::BTreeSet, vec, vec::Vec};
+use alloc::{
+    collections::{BTreeMap, BTreeSet},
+    vec,
+    vec::Vec,
+};
+use core::ops::Range;
 
 use super::{Device, Error, Result};
 
@@ -13,9 +18,12 @@ pub(super) const SUPER: usize = 1024;
 pub(super) const LAST_WRITE_TIME: usize = SUPER + 48;
 pub(super) const STATE: usize = SUPER + 58;
 pub(super) const DIRECT: usize = 12;
+pub(super) const SINGLE_INDIRECT: usize = DIRECT;
+pub(super) const DOUBLE_INDIRECT: usize = DIRECT + 1;
 const POINTER_SIZE: usize = size_of::<u32>();
 const INDIRECT_ENTRIES: usize = BLOCK / POINTER_SIZE;
-pub(super) const MAX_FILE_SIZE: usize = (DIRECT + INDIRECT_ENTRIES) * BLOCK;
+// Keep sparse files within the size range that needs no LARGE_FILE flag update.
+pub(super) const MAX_FILE_SIZE: usize = i32::MAX as usize;
 pub(super) const REGULAR: u16 = 0x8000;
 pub(super) const DIRECTORY: u16 = 0x4000;
 pub(super) const ROOT: usize = 2;
@@ -170,7 +178,7 @@ impl Layout {
                 }
                 continue;
             }
-            let map = inode.block_map(self, &blocks, device)?;
+            let map = inode.block_map(self, &blocks, device, None)?;
             if inode.kind() == REGULAR {
                 regular_links[ino - 1] = Some(inode.links());
             }
@@ -239,9 +247,15 @@ impl Layout {
 
 pub(super) struct Inode(Vec<u8>);
 
-/// The optional index is loaded once per operation and validated with its inode.
+/// Loaded leaf indexes, keyed by logical range.
+/// Leaf zero is singly indirect.
 pub(super) struct BlockMap {
-    indirect: Option<Vec<u8>>,
+    pub(super) leaves: BTreeMap<usize, IndexBlock>,
+}
+
+pub(super) struct IndexBlock {
+    pub(super) block: usize,
+    pub(super) bytes: Vec<u8>,
 }
 
 impl BlockMap {
@@ -249,34 +263,50 @@ impl BlockMap {
         if index < DIRECT {
             inode.pointer(index)
         } else {
-            self.indirect
-                .as_ref()
-                .map_or(0, |block| dword(block, (index - DIRECT) * POINTER_SIZE))
+            let (leaf, byte_offset) = Self::locate(index);
+            self.leaves
+                .get(&leaf)
+                .map_or(0, |index| dword(&index.bytes, byte_offset))
         }
     }
 
-    pub(super) fn set_indirect_entry(&mut self, staged: &mut [u8], index: usize, ptr: usize) {
-        let block = self.indirect.get_or_insert_with(|| vec![0; BLOCK]);
-        let offset = (index - DIRECT) * POINTER_SIZE;
-        put32(block, offset, ptr as u32);
-        put32(staged, offset, ptr as u32);
+    /// Returns the logical leaf number and the byte offset within it.
+    pub(super) fn locate(index: usize) -> (usize, usize) {
+        let indexed = index - DIRECT;
+        (
+            indexed / INDIRECT_ENTRIES,
+            indexed % INDIRECT_ENTRIES * POINTER_SIZE,
+        )
+    }
+
+    pub(super) fn child_offset(leaf: usize) -> usize {
+        (leaf - 1) * POINTER_SIZE
+    }
+
+    pub(super) fn data_entries(&self, inode: &Inode) -> impl Iterator<Item = (usize, usize)> {
+        (0..DIRECT)
+            .map(|index| (index, inode.pointer(index)))
+            .chain(self.leaves.iter().flat_map(|(&leaf, index)| {
+                index_pointers(&index.bytes)
+                    .enumerate()
+                    .map(move |(slot, ptr)| (DIRECT + leaf * INDIRECT_ENTRIES + slot, ptr))
+            }))
+            .filter(|&(_, ptr)| ptr != 0)
     }
 
     pub(super) fn allocated_blocks(&self, inode: &Inode) -> impl Iterator<Item = usize> {
-        let count = self.indexed_blocks();
-        (0..count)
-            .map(|index| self.data_pointer(inode, index))
-            .chain(core::iter::once(inode.indirect_pointer()))
+        self.data_entries(inode)
+            .map(|(_, ptr)| ptr)
+            .chain(self.leaves.values().map(|index| index.block))
+            .chain(core::iter::once(inode.pointer(DOUBLE_INDIRECT)))
             .filter(|&ptr| ptr != 0)
     }
+}
 
-    fn indexed_blocks(&self) -> usize {
-        if self.indirect.is_some() {
-            DIRECT + INDIRECT_ENTRIES
-        } else {
-            DIRECT
-        }
-    }
+fn index_pointers(bytes: &[u8]) -> impl Iterator<Item = usize> {
+    (0..BLOCK)
+        .step_by(POINTER_SIZE)
+        .map(|offset| dword(bytes, offset))
 }
 
 impl Inode {
@@ -312,29 +342,65 @@ impl Inode {
         layout: &Layout,
         used: &[u8],
         device: &Device,
+        range: Option<Range<usize>>,
     ) -> Result<BlockMap> {
         self.validate()?;
         let file_blocks = self.size().div_ceil(BLOCK);
         let mut claimed = BTreeSet::new();
-        let indirect = self.indirect_pointer();
-        let index = if indirect == 0 {
-            None
-        } else {
-            if file_blocks <= DIRECT || !layout.data_block(indirect) || !marked(used, indirect) {
+        let mut read_index_fn = |block| {
+            if !layout.data_block(block) || !marked(used, block) || !claimed.insert(block) {
                 return Err(Error::InvalidVolume);
             }
-            claimed.insert(indirect);
-            Some(device.read(indirect)?)
+            Ok(IndexBlock {
+                block,
+                bytes: device.read(block)?,
+            })
         };
-        let map = BlockMap { indirect: index };
-        for index in 0..map.indexed_blocks() {
-            let ptr = map.data_pointer(self, index);
-            if ptr == 0 {
-                if self.kind() == DIRECTORY && index < file_blocks {
+        let includes_leaf_fn = |leaf| {
+            range.as_ref().is_none_or(|range| {
+                let start = DIRECT + leaf * INDIRECT_ENTRIES;
+                !range.is_empty() && start < range.end && range.start < start + INDIRECT_ENTRIES
+            })
+        };
+        let mut leaves = BTreeMap::new();
+        let single = self.pointer(SINGLE_INDIRECT);
+        if single != 0 && includes_leaf_fn(0) {
+            if file_blocks <= DIRECT {
+                return Err(Error::InvalidVolume);
+            }
+            leaves.insert(0, read_index_fn(single)?);
+        }
+        let double = self.pointer(DOUBLE_INDIRECT);
+        if double != 0
+            && range
+                .as_ref()
+                .is_none_or(|range| !range.is_empty() && range.end > DIRECT + INDIRECT_ENTRIES)
+        {
+            if file_blocks <= DIRECT + INDIRECT_ENTRIES {
+                return Err(Error::InvalidVolume);
+            }
+            let root = read_index_fn(double)?;
+            for (slot, block) in index_pointers(&root.bytes).enumerate() {
+                if block != 0 {
+                    let leaf = slot + 1;
+                    if DIRECT + leaf * INDIRECT_ENTRIES >= file_blocks {
+                        return Err(Error::InvalidVolume);
+                    }
+                    if includes_leaf_fn(leaf) {
+                        leaves.insert(leaf, read_index_fn(block)?);
+                    }
+                }
+            }
+        }
+        let map = BlockMap { leaves };
+        if self.kind() == DIRECTORY {
+            for index in 0..file_blocks {
+                if self.pointer(index) == 0 {
                     return Err(Error::InvalidVolume);
                 }
-                continue;
             }
+        }
+        for (index, ptr) in map.data_entries(self) {
             if !layout.data_block(ptr)
                 || !marked(used, ptr)
                 || index >= file_blocks
@@ -343,7 +409,7 @@ impl Inode {
                 return Err(Error::InvalidVolume);
             }
         }
-        if claimed.len() * SECTORS_PER_BLOCK != self.sectors() {
+        if range.is_none() && claimed.len() * SECTORS_PER_BLOCK != self.sectors() {
             return Err(Error::InvalidVolume);
         }
         Ok(map)
@@ -362,10 +428,6 @@ impl Inode {
     pub(super) fn pointer(&self, index: usize) -> usize {
         dword(&self.0, 40 + 4 * index)
     }
-    pub(super) fn indirect_pointer(&self) -> usize {
-        self.pointer(DIRECT)
-    }
-
     pub(super) fn add_pointer(&mut self, index: usize, block: usize) -> Result<()> {
         self.account_block()?;
         put32(&mut self.0, 40 + 4 * index, block as u32);
@@ -396,11 +458,13 @@ impl Inode {
         if !matches!(self.kind(), REGULAR | DIRECTORY)
             || self.size() > MAX_FILE_SIZE
             || (self.kind() == DIRECTORY
-                && (self.size() > BLOCK * DIRECT || self.indirect_pointer() != 0))
+                && (self.size() > BLOCK * DIRECT
+                    || self.pointer(SINGLE_INDIRECT) != 0
+                    || self.pointer(DOUBLE_INDIRECT) != 0))
             || (self.kind() == REGULAR && dword(&self.0, 108) != 0)
             || dword(&self.0, 32) != 0
             || dword(&self.0, 104) != 0
-            || (DIRECT + 1..15).any(|i| self.pointer(i) != 0)
+            || self.pointer(DOUBLE_INDIRECT + 1) != 0
         {
             return Err(Error::Unsupported);
         }

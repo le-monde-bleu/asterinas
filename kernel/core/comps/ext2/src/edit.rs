@@ -1,16 +1,23 @@
 // SPDX-License-Identifier: MPL-2.0
 
-use alloc::{collections::BTreeMap, vec, vec::Vec};
+use alloc::{
+    collections::{BTreeMap, BTreeSet},
+    vec,
+    vec::Vec,
+};
+use core::ops::Range;
 
 use super::{
-    Error, Ext2, Result,
-    layout::{self, BlockMap, Entry, Inode},
+    Access, Error, Ext2, Result,
+    layout::{self, BlockMap, Entry, IndexBlock, Inode},
 };
 
 #[derive(Clone, Copy, Eq, Ord, PartialEq, PartialOrd)]
 pub(super) enum WriteOrder {
     Data,
+    // Commit sorts by this order. Write leaves before the roots that refer to them.
     Indirect,
+    DoubleIndirect,
     Allocation,
     InodeTable,
     Directory,
@@ -70,18 +77,38 @@ impl<'a> Edit<'a> {
     }
 
     pub(super) fn inode(&self, ino: usize) -> Result<Inode> {
-        self.inode_with_map(ino).map(|(inode, _)| inode)
+        let inode = self.load_inode(ino)?;
+        if self.fs.access == Access::ReadOnly {
+            self.block_map(&inode, None)?;
+        }
+        Ok(inode)
     }
 
-    pub(super) fn inode_with_map(&self, ino: usize) -> Result<(Inode, BlockMap)> {
+    pub(super) fn load_inode(&self, ino: usize) -> Result<Inode> {
         let layout = &self.fs.layout;
         let (block, pos) = layout.inode_slot(ino)?;
         if !layout::marked(&self.read(layout.inode_bitmap)?, ino - 1) {
             return Err(Error::InvalidVolume);
         }
         let inode = Inode::decode(&self.read(block)?[pos..pos + layout.inode_size]);
-        let map = inode.block_map(layout, &self.read(layout.block_bitmap)?, &self.fs.device)?;
-        Ok((inode, map))
+        inode.validate()?;
+        Ok(inode)
+    }
+
+    pub(super) fn block_map(&self, inode: &Inode, range: Option<Range<usize>>) -> Result<BlockMap> {
+        let layout = &self.fs.layout;
+        // Writable mounts have already checked every inode and allocation.
+        // Read-only mounts still validate the full map before exposing its data.
+        let range = match self.fs.access {
+            Access::ReadWrite => range,
+            Access::ReadOnly => None,
+        };
+        inode.block_map(
+            layout,
+            &self.read(layout.block_bitmap)?,
+            &self.fs.device,
+            range,
+        )
     }
 
     pub(super) fn save_inode(&mut self, ino: usize, inode: &Inode) -> Result<()> {
@@ -204,7 +231,8 @@ impl<'a> Edit<'a> {
     }
 
     pub(super) fn free_file(&mut self, ino: usize) -> Result<()> {
-        let (inode, map) = self.inode_with_map(ino)?;
+        let inode = self.load_inode(ino)?;
+        let map = self.block_map(&inode, None)?;
         if inode.kind() != layout::REGULAR {
             return Err(Error::NotFile);
         }
@@ -228,27 +256,53 @@ impl<'a> Edit<'a> {
         map: &mut BlockMap,
         keep: usize,
     ) -> Result<()> {
-        let indirect = inode.indirect_pointer();
-        let keep_indirect = indirect != 0
-            && (layout::DIRECT..keep).any(|index| map.data_pointer(inode, index) != 0);
-        for index in keep..inode.size().div_ceil(layout::BLOCK) {
-            let ptr = map.data_pointer(inode, index);
-            if ptr == 0 {
-                continue;
-            }
+        let removed: Vec<_> = map
+            .data_entries(inode)
+            .filter(|&(index, _)| index >= keep)
+            .collect();
+        let mut changed_leaves = BTreeSet::new();
+        for (index, ptr) in removed {
             if index < layout::DIRECT {
                 inode.clear_pointer(index);
-            } else if keep_indirect {
-                let staged = self.block_mut(indirect, WriteOrder::Indirect)?;
-                map.set_indirect_entry(staged, index, 0);
+            } else {
+                let (leaf, byte_offset) = BlockMap::locate(index);
+                let index = map.leaves.get_mut(&leaf).ok_or(Error::InvalidVolume)?;
+                layout::put32(&mut index.bytes, byte_offset, 0);
+                changed_leaves.insert(leaf);
             }
             inode.unaccount_block()?;
             self.free_block(ptr)?;
         }
-        if indirect != 0 && !keep_indirect {
-            inode.clear_pointer(layout::DIRECT);
+        let empty: Vec<_> = map
+            .leaves
+            .iter()
+            .filter(|(_, index)| index.bytes.iter().all(|&byte| byte == 0))
+            .map(|(&leaf, index)| (leaf, index.block))
+            .collect();
+        let root = inode.pointer(layout::DOUBLE_INDIRECT);
+        let keep_root =
+            map.leaves.range(1..).count() != empty.iter().filter(|&&(leaf, _)| leaf != 0).count();
+        for (leaf, block) in empty {
+            map.leaves.remove(&leaf);
+            changed_leaves.remove(&leaf);
+            if leaf == 0 {
+                inode.clear_pointer(layout::SINGLE_INDIRECT);
+            } else if keep_root {
+                let staged = self.block_mut(root, WriteOrder::DoubleIndirect)?;
+                layout::put32(staged, BlockMap::child_offset(leaf), 0);
+            }
             inode.unaccount_block()?;
-            self.free_block(indirect)?;
+            self.free_block(block)?;
+        }
+        if root != 0 && !keep_root {
+            inode.clear_pointer(layout::DOUBLE_INDIRECT);
+            inode.unaccount_block()?;
+            self.free_block(root)?;
+        }
+        for leaf in changed_leaves {
+            let index = map.leaves.get(&leaf).ok_or(Error::InvalidVolume)?;
+            self.updates
+                .insert(index.block, (WriteOrder::Indirect, index.bytes.clone()));
         }
         Ok(())
     }
@@ -273,13 +327,33 @@ impl<'a> Edit<'a> {
         if index < layout::DIRECT {
             inode.add_pointer(index, data)?;
         } else {
-            if inode.indirect_pointer() == 0 {
-                let indirect = self.allocate_block(WriteOrder::Indirect)?;
-                inode.add_pointer(layout::DIRECT, indirect)?;
-            }
+            let (leaf, byte_offset) = BlockMap::locate(index);
+            let leaf = match map.leaves.entry(leaf) {
+                alloc::collections::btree_map::Entry::Occupied(entry) => entry.into_mut(),
+                alloc::collections::btree_map::Entry::Vacant(entry) => {
+                    let block = self.allocate_block(WriteOrder::Indirect)?;
+                    if leaf == 0 {
+                        inode.add_pointer(layout::SINGLE_INDIRECT, block)?;
+                    } else {
+                        let mut root = inode.pointer(layout::DOUBLE_INDIRECT);
+                        if root == 0 {
+                            root = self.allocate_block(WriteOrder::DoubleIndirect)?;
+                            inode.add_pointer(layout::DOUBLE_INDIRECT, root)?;
+                        }
+                        inode.account_block()?;
+                        let staged = self.block_mut(root, WriteOrder::DoubleIndirect)?;
+                        layout::put32(staged, BlockMap::child_offset(leaf), block as u32);
+                    }
+                    entry.insert(IndexBlock {
+                        block,
+                        bytes: vec![0; layout::BLOCK],
+                    })
+                }
+            };
             inode.account_block()?;
-            let staged = self.block_mut(inode.indirect_pointer(), WriteOrder::Indirect)?;
-            map.set_indirect_entry(staged, index, data);
+            layout::put32(&mut leaf.bytes, byte_offset, data as u32);
+            let staged = self.block_mut(leaf.block, WriteOrder::Indirect)?;
+            layout::put32(staged, byte_offset, data as u32);
         }
         Ok(data)
     }

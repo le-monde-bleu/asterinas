@@ -6,8 +6,9 @@
 //! FILETYPE entries, no compatible feature bits and optional sparse-super and
 //! large-file bits. Writable mounts verify that allocated ordinary inodes use
 //! supported block maps, have zero flags and own disjoint blocks.
-//! Regular files support direct and singly indirect blocks. Directories use
-//! direct blocks only.
+//! Regular files support direct, singly indirect, and doubly indirect blocks.
+//! Their logical size is limited to 2 GiB minus one byte.
+//! Directories use direct blocks only.
 //! Paths are absolute and contain ordinary names, with no symlink traversal.
 //! Access is intended for a trusted native application on a dedicated disk.
 //! The caller must exclude other writers, including partition aliases.
@@ -242,13 +243,15 @@ impl File<'_> {
             return Err(Error::TooLarge);
         }
         let mut edit = Edit::new(self.volume)?;
-        let (mut inode, mut map) = edit.inode_with_map(self.ino)?;
+        let mut inode = edit.load_inode(self.ino)?;
         let old_size = inode.size();
         if size == old_size {
             return Ok(());
         }
         let boundary = size.min(old_size);
         let tail = boundary % BLOCK;
+        let range = (size > old_size).then(|| boundary / BLOCK..boundary.div_ceil(BLOCK));
+        let mut map = edit.block_map(&inode, range)?;
         if tail != 0 {
             let ptr = map.data_pointer(&inode, boundary / BLOCK);
             if ptr != 0 {
@@ -266,8 +269,14 @@ impl File<'_> {
 
     pub fn read_at(&mut self, offset: usize, buf: &mut [u8]) -> Result<usize> {
         let edit = Edit::new(self.volume)?;
-        let (inode, map) = edit.inode_with_map(self.ino)?;
+        let inode = edit.load_inode(self.ino)?;
         let count = buf.len().min(inode.size().saturating_sub(offset));
+        let range = if count == 0 {
+            0..0
+        } else {
+            offset / BLOCK..(offset + count).div_ceil(BLOCK)
+        };
+        let map = edit.block_map(&inode, Some(range))?;
         let mut copied = 0;
         while copied < count {
             let pos = offset + copied;
@@ -296,9 +305,12 @@ impl File<'_> {
             .filter(|&n| n <= MAX_FILE_SIZE)
             .ok_or(Error::TooLarge)?;
         let mut edit = Edit::new(self.volume)?;
-        let (mut inode, mut map) = edit.inode_with_map(self.ino)?;
+        let mut inode = edit.load_inode(self.ino)?;
         let old_size = inode.size();
-        if offset > old_size && old_size % BLOCK != 0 {
+        let clear_old_tail = offset > old_size && !old_size.is_multiple_of(BLOCK);
+        let map_start = if clear_old_tail { old_size } else { offset };
+        let mut map = edit.block_map(&inode, Some(map_start / BLOCK..end.div_ceil(BLOCK)))?;
+        if clear_old_tail {
             let ptr = map.data_pointer(&inode, old_size / BLOCK);
             if ptr != 0 {
                 let start = old_size % BLOCK;

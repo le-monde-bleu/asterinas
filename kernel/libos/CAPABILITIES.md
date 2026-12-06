@@ -49,7 +49,7 @@ pipe, socket, namespace and descriptor objects.
 
 | Provides | Requires | Initialization stage | Initialization order | Boot arguments | Execution context | Ready when |
 | --- | --- | --- | --- | --- | --- | --- |
-| Open, create, read, write, sync and remove ordinary files by absolute path (up to 4 MiB + 48 KiB; removal requires one link) | `aster-ext2`, `aster-block`, OSTD and a supported ext2 volume | Application entry | Start the block worker, find device, then mount | None in the provider | Exclusive mount in sleepable task context | Device accepts I/O and the volume is clean |
+| Open, create, read, write, truncate, sync and remove ordinary files by absolute path (up to 2 GiB minus one byte in logical size; removal requires one link) | `aster-ext2`, `aster-block`, OSTD and a supported ext2 volume | Application entry | Start the block worker, find device, then mount | None in the provider | Exclusive mount in sleepable task context | Device accepts I/O and the volume is clean |
 
 ## Linux-only choices
 

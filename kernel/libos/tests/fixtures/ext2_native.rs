@@ -52,7 +52,9 @@ fn exercise() -> aster_libos::ext2::Result<&'static [u8]> {
     const PAYLOAD: &[u8] = b"Asterinas ext2 writeback regression\n\0";
     const TIME: u32 = 1_700_000_000;
     const DIRECT_END: usize = 12 * 4096;
-    const FILE_LIMIT: usize = DIRECT_END + 4096 * 1024;
+    const SINGLE_END: usize = DIRECT_END + 4096 * 1024;
+    const FIRST_DOUBLE_LEAF_END: usize = SINGLE_END + 4096 * 1024;
+    const FILE_LIMIT: usize = i32::MAX as usize;
     const LARGE: &str = "/large";
     let expected: alloc::vec::Vec<_> = (0usize..1024 * 1024)
         .map(|offset| (offset ^ (offset >> 12)) as u8)
@@ -97,6 +99,8 @@ fn exercise() -> aster_libos::ext2::Result<&'static [u8]> {
         sparse.write_at(4096, b"cd", TIME)?;
         sparse.write_at(3 * 4096, b"Z", TIME)?;
         sparse.write_at(DIRECT_END - 2, b"abcd", TIME)?;
+        sparse.write_at(SINGLE_END - 2, b"efgh", TIME)?;
+        sparse.write_at(FIRST_DOUBLE_LEAF_END - 2, b"ijkl", TIME)?;
         sparse.write_at(FILE_LIMIT - 1, b"Z", TIME)?;
         assert_eq!(
             sparse.write_at(FILE_LIMIT, b"!", TIME),
@@ -118,10 +122,31 @@ fn exercise() -> aster_libos::ext2::Result<&'static [u8]> {
     assert!(actual[5..].iter().all(|&byte| byte == 0));
     assert_eq!(sparse.read_at(DIRECT_END - 2, &mut actual[..8])?, 8);
     assert_eq!(&actual[..8], b"abcd\0\0\0\0");
+    assert_eq!(sparse.read_at(SINGLE_END - 2, &mut actual[..4])?, 4);
+    assert_eq!(&actual[..4], b"efgh");
+    assert_eq!(
+        sparse.read_at(FIRST_DOUBLE_LEAF_END - 2, &mut actual[..4])?,
+        4
+    );
+    assert_eq!(&actual[..4], b"ijkl");
     assert_eq!(sparse.read_at(FILE_LIMIT - 4, &mut actual)?, 4);
     assert_eq!(&actual[..4], b"\0\0\0Z");
     assert_eq!(sparse.read_at(FILE_LIMIT, &mut actual)?, 0);
     if !created {
+        for _ in 0..2 {
+            let mut reclaim = fs.create("/reclaim", TIME)?;
+            reclaim.write_at(SINGLE_END, b"ab", TIME)?;
+            reclaim.write_at(FIRST_DOUBLE_LEAF_END, b"cd", TIME)?;
+            reclaim.set_len(SINGLE_END + 1, TIME)?;
+            reclaim.set_len(FIRST_DOUBLE_LEAF_END + 2, TIME)?;
+            assert_eq!(reclaim.read_at(SINGLE_END, &mut actual[..2])?, 2);
+            assert_eq!(&actual[..2], b"a\0");
+            assert_eq!(reclaim.read_at(FIRST_DOUBLE_LEAF_END, &mut actual[..2])?, 2);
+            assert_eq!(&actual[..2], b"\0\0");
+            reclaim.set_len(SINGLE_END, TIME)?;
+            reclaim.write_at(FIRST_DOUBLE_LEAF_END, b"ef", TIME)?;
+            fs.remove_file("/reclaim", TIME)?;
+        }
         let mut large = fs.open(LARGE)?;
         let mut readback = alloc::vec![0; expected.len()];
         assert_eq!(large.read_at(0, &mut readback)?, expected.len());
@@ -136,6 +161,12 @@ fn exercise() -> aster_libos::ext2::Result<&'static [u8]> {
         ro.open("/payload")?.write_at(0, b"x", TIME),
         Err(Error::ReadOnly)
     );
+    assert_eq!(
+        ro.open("/lost+found/offsets")?
+            .read_at(SINGLE_END - 2, &mut actual[..4])?,
+        4
+    );
+    assert_eq!(&actual[..4], b"efgh");
     Ok(if created {
         b"ext2 fixture: created and synced\r\n"
     } else {
