@@ -95,6 +95,18 @@ of `dump.rdb`, and synchronization of the directory.
 Restart QEMU with the same volume and run `redis-cli -p 16379 GET example`.
 The foreground profile keeps automatic RDB scheduling and AOF disabled.
 
+To verify replacement and cold restart automatically, run:
+
+```sh
+out="$(mktemp -d)/redis"
+bash kernel/libos/ports/redis/build.sh "$out" --rdb-save
+python3 kernel/libos/ports/redis/check-rdb-roundtrip.py "$out" "$out/roundtrip"
+```
+
+The test creates a fresh ext2 volume, saves two versions, then writes an
+unsaved key before stopping the VM.
+A second boot checks the last saved version and the absence of the unsaved key.
+
 ## Validate under QEMU TCG
 
 For the x86_64 q35/OVMF profile, pass `--tcg` to both commands. The build
