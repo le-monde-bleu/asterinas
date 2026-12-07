@@ -20,6 +20,7 @@ that initialize through constructors at a call site.
 | Boot archive file bytes | `files` for scan or index, `files-tree` for directory lookup and offset reads | Read-only `bootarchive` mount, enabled by default |
 | Volatile writable regular files | `ramfs` via `files::ramfs::RamFs`, no block device | Linux RAMFS/tmpfs via its VFS |
 | Writable ext2 regular files | `ext2` with VirtIO block | Existing Linux VFS ext2 independently reads the same volume |
+| Host-exported read-only regular files | `virtiofs` via `files::virtiofs::SharedRoot` | Linux virtiofs uses the same FUSE protocol and VirtIO filesystem transport through VFS |
 | Raw disk I/O | `block` with VirtIO block | Linux block devices, partitions and file systems |
 | Guest–host stream sockets | Linux ABI profile | `vsock` selects Linux socket, transport and VirtIO driver |
 | Optional Linux ptrace policy | Linux ABI profile | `lsm-yama` selects Yama hooks and procfs controls |
@@ -50,6 +51,12 @@ pipe, socket, namespace and descriptor objects.
 | Provides | Requires | Initialization stage | Initialization order | Boot arguments | Execution context | Ready when |
 | --- | --- | --- | --- | --- | --- | --- |
 | Open, create, read, write, truncate, sync and remove ordinary files by absolute path (up to 2 GiB minus one byte in logical size; removal requires one link) | `aster-ext2`, `aster-block`, OSTD and a supported ext2 volume | Application entry | Start the block worker, find device, then mount | None in the provider | Exclusive mount in sleepable task context | Device accepts I/O and the volume is clean |
+
+## Native virtiofs provider
+
+| Provides | Requires | Initialization stage | Initialization order | Boot arguments | Execution context | Ready when |
+| --- | --- | --- | --- | --- | --- | --- |
+| Open, offset read and close of regular files via canonical relative paths. Path traversal requires directories and rejects symbolic links | `aster-fuse`, `aster-virtio/filesystem`, OSTD and a host export | Application setup | Find a matching device tag, acquire a shared FUSE session, then open files | The caller supplies a tag. The picoserve profile uses `aster-virtiofs` | Sleepable task context, including file close and drop | The daemon and device are connected and FUSE negotiation has completed |
 
 ## Linux-only choices
 

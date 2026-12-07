@@ -9,11 +9,16 @@
 #[cfg(any(
     all(feature = "concurrent-http", not(feature = "wait-metrics")),
     feature = "file-ramfs",
-    feature = "file-ext2"
+    feature = "file-ext2",
+    feature = "file-virtiofs"
 ))]
 extern crate alloc;
 
-#[cfg(any(feature = "file-ramfs", feature = "file-ext2"))]
+#[cfg(any(
+    feature = "file-ramfs",
+    feature = "file-ext2",
+    feature = "file-virtiofs"
+))]
 mod files;
 mod transport;
 
@@ -57,7 +62,11 @@ fn main() {
 }
 
 fn serve() -> AppExitCode {
-    #[cfg(any(feature = "file-ramfs", feature = "file-ext2"))]
+    #[cfg(any(
+        feature = "file-ramfs",
+        feature = "file-ext2",
+        feature = "file-virtiofs"
+    ))]
     let files = match files::prepare() {
         Ok(files) => alloc::sync::Arc::new(files),
         Err(error) => {
@@ -81,12 +90,20 @@ fn serve() -> AppExitCode {
         let listener = alloc::sync::Arc::new(listener);
         for _ in 1..HTTP_WORKERS {
             let listener = listener.clone();
-            #[cfg(any(feature = "file-ramfs", feature = "file-ext2"))]
+            #[cfg(any(
+                feature = "file-ramfs",
+                feature = "file-ext2",
+                feature = "file-virtiofs"
+            ))]
             let files = files.clone();
             if ostd::task::TaskOptions::new(move || {
                 serve_connections(
                     &listener,
-                    #[cfg(any(feature = "file-ramfs", feature = "file-ext2"))]
+                    #[cfg(any(
+                        feature = "file-ramfs",
+                        feature = "file-ext2",
+                        feature = "file-virtiofs"
+                    ))]
                     &files,
                 )
             })
@@ -104,21 +121,34 @@ fn serve() -> AppExitCode {
     }
     serve_connections(
         &listener,
-        #[cfg(any(feature = "file-ramfs", feature = "file-ext2"))]
+        #[cfg(any(
+            feature = "file-ramfs",
+            feature = "file-ext2",
+            feature = "file-virtiofs"
+        ))]
         &files,
     )
 }
 
 fn serve_connections(
     listener: &TcpIpv4Listener,
-    #[cfg(any(feature = "file-ramfs", feature = "file-ext2"))] files: &files::Storage,
+    #[cfg(any(
+        feature = "file-ramfs",
+        feature = "file-ext2",
+        feature = "file-virtiofs"
+    ))]
+    files: &files::Storage,
 ) -> ! {
     let app = Router::new()
         .route("/", get(|| async { INDEX }))
         .route("/index.html", get(|| async { INDEX }))
         .route("/assets/about.txt", get(|| async { ABOUT }))
         .route("/empty.txt", get(|| async { "" }));
-    #[cfg(any(feature = "file-ramfs", feature = "file-ext2"))]
+    #[cfg(any(
+        feature = "file-ramfs",
+        feature = "file-ext2",
+        feature = "file-virtiofs"
+    ))]
     let app = app
         .route(
             "/4096bytes.html",

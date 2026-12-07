@@ -103,6 +103,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "aster-fuse"
+version = "0.1.0"
+dependencies = [
+ "bitflags 2.13.2",
+ "int-to-c-enum",
+ "ostd",
+ "ostd-pod",
+ "zerocopy",
+]
+
+[[package]]
 name = "aster-libos"
 version = "0.1.0"
 dependencies = [
@@ -112,6 +123,7 @@ dependencies = [
  "aster-deadline-queue",
  "aster-event-wait",
  "aster-ext2",
+ "aster-fuse",
  "aster-ramfs",
  "aster-readonly-files",
  "aster-uart",
@@ -248,9 +260,11 @@ dependencies = [
  "aster-block",
  "aster-cmdline",
  "aster-device",
+ "aster-fuse",
  "aster-network",
  "aster-pci",
  "aster-rights",
+ "aster-softirq",
  "aster-util",
  "bitflags 2.13.2",
  "component",
@@ -259,9 +273,11 @@ dependencies = [
  "fdt-util",
  "id-alloc",
  "int-to-c-enum",
+ "io-util",
  "ostd",
  "ostd-pod",
  "short-vis-path",
+ "smallvec",
  "spin",
  "typeflags-util",
  "zerocopy",

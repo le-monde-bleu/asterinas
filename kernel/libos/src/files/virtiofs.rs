@@ -5,8 +5,8 @@
 use alloc::{sync::Arc, vec::Vec};
 
 use aster_fuse::{
-    FuseError, FuseFileHandle, FuseNodeId, LookupOperation, OpenOperation, OpenReq,
-    ReadReq, ReleaseFlags, ReleaseKind, ops::release::ReleaseOptions,
+    FuseError, FuseFileHandle, FuseNodeId, LookupOperation, OpenOperation, OpenReq, ReadReq,
+    ReleaseFlags, ReleaseKind, ops::release::ReleaseOptions,
 };
 use aster_virtio::device::filesystem::device::{self, FileSystemDevice, FuseSession};
 use ostd::{
@@ -15,6 +15,7 @@ use ostd::{
 };
 
 const REGULAR_FILE: u32 = 0o100000;
+const DIRECTORY: u32 = 0o040000;
 const TYPE_MASK: u32 = 0o170000;
 // One page fits the peer's limit even when FUSE_INIT negotiates few pages.
 const MAX_READ: usize = 4096;
@@ -33,6 +34,7 @@ pub enum Error {
     DeviceNotFound,
     InvalidPath,
     NotFound,
+    NotDirectory,
     NotRegularFile,
     Fuse(FuseError),
 }
@@ -54,10 +56,16 @@ impl SharedRoot {
         let device = device::find_device_by_tag(tag).ok_or(Error::DeviceNotFound)?;
         let slot = {
             let mut sessions = SESSIONS.lock();
-            if let Some(slot) = sessions.iter().find(|slot| Arc::ptr_eq(&slot.device, &device)) {
+            if let Some(slot) = sessions
+                .iter()
+                .find(|slot| Arc::ptr_eq(&slot.device, &device))
+            {
                 slot.clone()
             } else {
-                let slot = Arc::new(SessionSlot { device, session: Mutex::new(None) });
+                let slot = Arc::new(SessionSlot {
+                    device,
+                    session: Mutex::new(None),
+                });
                 sessions.push(slot.clone());
                 slot
             }
@@ -76,25 +84,52 @@ impl SharedRoot {
         Ok(Self(session))
     }
 
-    /// Opens a regular file by its name in the exported root.
-    pub fn open(&self, name: &str) -> Result<File<'_>, Error> {
-        if matches!(name, "" | "." | "..")
-            || name.contains(['/', '\0'])
-            || name.len() > MAX_NAME_LENGTH
+    /// Opens a regular file by a canonical path relative to the exported root.
+    /// Empty, dot, and dot-dot components are invalid. Symbolic links are
+    /// rejected at every component.
+    pub fn open(&self, path: &str) -> Result<File<'_>, Error> {
+        if path.contains('\0')
+            || path
+                .split('/')
+                .any(|name| matches!(name, "" | "." | "..") || name.len() > MAX_NAME_LENGTH)
         {
             return Err(Error::InvalidPath);
         }
-        let entry = self.0.do_fuse_op(aster_fuse::FUSE_ROOT_ID, LookupOperation::new(name))?;
-        let node = entry.nodeid();
-        if node.as_u64() == 0 {
-            return Err(Error::NotFound);
+        let mut names = path.split('/').peekable();
+        let mut parent: Option<LookupRef<'_>> = None;
+        while let Some(name) = names.next() {
+            let node = parent
+                .as_ref()
+                .map_or(aster_fuse::FUSE_ROOT_ID, |parent| parent.node);
+            let entry = self.0.do_fuse_op(node, LookupOperation::new(name))?;
+            let node = entry.nodeid();
+            if node.as_u64() == 0 {
+                return Err(Error::NotFound);
+            }
+            let lookup = LookupRef {
+                session: &self.0,
+                node,
+            };
+            let kind = entry.attr().mode() & TYPE_MASK;
+            if names.peek().is_some() {
+                if kind != DIRECTORY {
+                    return Err(Error::NotDirectory);
+                }
+                parent = Some(lookup);
+            } else {
+                if kind != REGULAR_FILE {
+                    return Err(Error::NotRegularFile);
+                }
+                let opened = self
+                    .0
+                    .do_fuse_op(node, OpenOperation::new(OpenReq::new(READ_ONLY)))?;
+                return Ok(File {
+                    lookup,
+                    handle: Some(opened.fh()),
+                });
+            }
         }
-        let lookup = LookupRef { session: &self.0, node };
-        if entry.attr().mode() & TYPE_MASK != REGULAR_FILE {
-            return Err(Error::NotRegularFile);
-        }
-        let opened = self.0.do_fuse_op(node, OpenOperation::new(OpenReq::new(READ_ONLY)))?;
-        Ok(File { lookup, handle: Some(opened.fh()) })
+        Err(Error::InvalidPath)
     }
 }
 
@@ -125,7 +160,9 @@ impl File<'_> {
         if output.is_empty() {
             return Ok(0);
         }
-        let handle = self.handle.ok_or(Error::Fuse(FuseError::MalformedResponse))?;
+        let handle = self
+            .handle
+            .ok_or(Error::Fuse(FuseError::MalformedResponse))?;
         let session = self.lookup.session;
         let buffer = session.alloc_read_buf(output.len())?;
         let request = ReadReq::new(handle, offset, output.len() as u32, READ_ONLY);

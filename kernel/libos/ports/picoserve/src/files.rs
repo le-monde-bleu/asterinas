@@ -2,21 +2,39 @@
 
 use alloc::{vec, vec::Vec};
 
+#[cfg(feature = "file-virtiofs")]
+use aster_libos::files::virtiofs;
+#[cfg(not(feature = "file-virtiofs"))]
 use aster_libos::files::writable::{Error, File, FileSystem, Result};
 use picoserve::{
     io::Write,
     response::{Content, StatusCode},
 };
 
-#[cfg(all(feature = "file-ramfs", feature = "file-ext2"))]
+#[cfg(any(
+    all(feature = "file-ramfs", feature = "file-ext2"),
+    all(
+        feature = "file-virtiofs",
+        any(feature = "file-ramfs", feature = "file-ext2")
+    )
+))]
 compile_error!("select one HTTP file backend");
 
-#[cfg(feature = "file-ramfs")]
+#[cfg(all(feature = "file-ramfs", not(feature = "file-virtiofs")))]
 pub(super) type Storage = aster_libos::files::ramfs::SharedRamFs;
 
-#[cfg(not(feature = "file-ramfs"))]
+#[cfg(not(any(feature = "file-ramfs", feature = "file-virtiofs")))]
 pub(super) type Storage = aster_libos::files::writable::Ext2;
 
+#[cfg(feature = "file-virtiofs")]
+pub(super) type Storage = virtiofs::SharedRoot;
+
+#[cfg(feature = "file-virtiofs")]
+pub(super) fn prepare() -> Result<Storage, virtiofs::Error> {
+    Storage::from_tag("aster-virtiofs")
+}
+
+#[cfg(not(feature = "file-virtiofs"))]
 pub(super) fn prepare() -> Result<Storage> {
     #[cfg(feature = "file-ramfs")]
     let fs = Storage::new();
@@ -32,6 +50,7 @@ pub(super) fn prepare() -> Result<Storage> {
     Ok(fs)
 }
 
+#[cfg(not(feature = "file-virtiofs"))]
 fn seed_files(fs: &impl FileSystem) -> Result<()> {
     for (path, size) in [
         ("/4096bytes.html", 4096),
@@ -48,34 +67,69 @@ fn seed_files(fs: &impl FileSystem) -> Result<()> {
     Ok(())
 }
 
+#[cfg(not(feature = "file-virtiofs"))]
 fn write_fixture(file: &mut impl File, size: usize) -> Result<()> {
     let data: Vec<_> = (0..size).map(|index| b'a' + (index % 26) as u8).collect();
     file.write_at(0, &data)
 }
 
-pub(super) fn response(fs: &impl FileSystem, path: &str, limit: usize) -> ResultResponse {
+pub(super) fn response(fs: &Storage, path: &str, limit: usize) -> ResultResponse {
     match read_file(fs, path, limit) {
         Ok(body) => Ok(FileBody(body)),
-        Err(Error::NotFound) => Err((StatusCode::NOT_FOUND, "file not found")),
-        Err(_) => Err((StatusCode::INTERNAL_SERVER_ERROR, "could not read file")),
+        Err(ReadError::NotFound) => Err((StatusCode::NOT_FOUND, "file not found")),
+        Err(ReadError::Io) => Err((StatusCode::INTERNAL_SERVER_ERROR, "could not read file")),
     }
 }
 
 type ResultResponse = core::result::Result<FileBody, (StatusCode, &'static str)>;
+type ReadResult<T> = core::result::Result<T, ReadError>;
 
-fn read_file(fs: &impl FileSystem, path: &str, limit: usize) -> Result<Vec<u8>> {
-    let mut file = fs.open(path)?;
+enum ReadError {
+    NotFound,
+    Io,
+}
+
+#[cfg(not(feature = "file-virtiofs"))]
+fn read_file(fs: &impl FileSystem, path: &str, limit: usize) -> ReadResult<Vec<u8>> {
+    let mut file = fs.open(path).map_err(|error| match error {
+        Error::NotFound => ReadError::NotFound,
+        _ => ReadError::Io,
+    })?;
+    read_body(limit, |offset, output| {
+        file.read_at(offset, output).map_err(|_| ReadError::Io)
+    })
+}
+
+#[cfg(feature = "file-virtiofs")]
+fn read_file(fs: &Storage, path: &str, limit: usize) -> ReadResult<Vec<u8>> {
+    let relative = path.strip_prefix('/').ok_or(ReadError::Io)?;
+    let file = fs.open(relative).map_err(|error| match error {
+        virtiofs::Error::NotFound => ReadError::NotFound,
+        _ => ReadError::Io,
+    })?;
+    let body = read_body(limit, |offset, output| {
+        file.read_at(offset as u64, output)
+            .map_err(|_| ReadError::Io)
+    })?;
+    file.close().map_err(|_| ReadError::Io)?;
+    Ok(body)
+}
+
+fn read_body(
+    limit: usize,
+    mut read_at: impl FnMut(usize, &mut [u8]) -> ReadResult<usize>,
+) -> ReadResult<Vec<u8>> {
     let mut body = vec![0; limit + 1];
     let mut length = 0;
     while length < body.len() {
-        let count = file.read_at(length, &mut body[length..])?;
+        let count = read_at(length, &mut body[length..])?;
         if count == 0 {
             body.truncate(length);
             return Ok(body);
         }
         length += count;
     }
-    Err(Error::Io)
+    Err(ReadError::Io)
 }
 
 pub(super) struct FileBody(Vec<u8>);
