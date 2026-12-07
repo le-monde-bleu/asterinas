@@ -2,7 +2,7 @@
 
 //! The console and clock imports required by the upstream benchmark.
 
-use aster_libos::{console, files::writable::FileSystem};
+use aster_libos::{console, files::writable::FileSystem, time::monotonic};
 use wasmi::{Caller, Extern, Linker, Memory};
 
 use super::host::Host;
@@ -34,6 +34,22 @@ pub(super) fn scale() -> Result<i32, wasmi::Error> {
     }
 }
 
+pub(super) fn cache_pages() -> Result<Option<i32>, wasmi::Error> {
+    ostd::boot::boot_info()
+        .kernel_cmdline
+        .split_ascii_whitespace()
+        .take_while(|arg| *arg != "--")
+        .find_map(|arg| arg.strip_prefix("libos.sqlite_cache_pages="))
+        .map(|value| {
+            value
+                .parse()
+                .ok()
+                .filter(|&pages| pages > 0)
+                .ok_or_else(|| wasmi::Error::new("libos.sqlite_cache_pages must be a positive i32"))
+        })
+        .transpose()
+}
+
 pub(super) fn fuel() -> Result<u64, wasmi::Error> {
     let command_line = &ostd::boot::boot_info().kernel_cmdline;
     match command_line
@@ -46,7 +62,9 @@ pub(super) fn fuel() -> Result<u64, wasmi::Error> {
             .ok()
             .filter(|fuel| (1..=MAX_FUEL).contains(fuel))
             .ok_or_else(|| {
-                wasmi::Error::new(alloc::format!("libos.sqlite_fuel must be 1 through {MAX_FUEL}"))
+                wasmi::Error::new(alloc::format!(
+                    "libos.sqlite_fuel must be 1 through {MAX_FUEL}"
+                ))
             }),
     }
 }
@@ -70,14 +88,9 @@ pub(super) fn file_limit() -> Result<usize, wasmi::Error> {
 pub(super) fn link<'fs, F: FileSystem + 'static>(
     linker: &mut Linker<Host<'fs, F>>,
 ) -> Result<(), wasmi::Error> {
-    let start = ostd::arch::read_tsc();
-    let frequency = u128::from(ostd::arch::tsc_freq());
-    if frequency == 0 {
-        return Err(wasmi::Error::new("TSC frequency unavailable"));
-    }
+    let start = monotonic();
     linker.func_wrap("env", "elapsed_microseconds", move || {
-        let ticks = u128::from(ostd::arch::read_tsc().wrapping_sub(start));
-        (ticks * 1_000_000 / frequency) as i64
+        monotonic().saturating_sub(start).as_micros() as i64
     })?;
     linker.func_wrap(WASI, "fd_write", write::<F>)?;
     linker.func_wrap(WASI, "fd_fdstat_get", fdstat::<F>)?;

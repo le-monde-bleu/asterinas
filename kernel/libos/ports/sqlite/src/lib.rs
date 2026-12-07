@@ -134,11 +134,25 @@ fn run_probe<F: FileSystem + 'static>(filesystem: &F) -> Result<ProbeOutcome, wa
         .call(&mut store, ())?;
     #[cfg(feature = "speedtest")]
     if cfg!(feature = "speedtest") {
-        let speedtest = instance.get_typed_func::<i32, i32>(&store, "run_speedtest")?;
         let scale = benchmark::scale()?;
         ostd::early_println!("LibOS SQLite speedtest size {}", scale);
         ostd::early_println!("LibOS SQLite speedtest per-file limit {} bytes", file_limit);
-        let status = speedtest.call(&mut store, scale);
+        let status = match benchmark::cache_pages()? {
+            Some(pages) => {
+                let speedtest = instance
+                    .get_typed_func::<(i32, i32), i32>(&store, "run_speedtest_with_cache")
+                    .map_err(|_| {
+                        wasmi::Error::new("rebuild the speedtest Wasm to set its cache size")
+                    })?;
+                ostd::early_println!("LibOS SQLite speedtest cache pages {}", pages);
+                speedtest.call(&mut store, (scale, pages))
+            }
+            None => {
+                let speedtest = instance.get_typed_func::<i32, i32>(&store, "run_speedtest")?;
+                ostd::early_println!("LibOS SQLite speedtest cache pages module default");
+                speedtest.call(&mut store, scale)
+            }
+        };
         if let Some(memory) = instance.get_memory(&store, "memory") {
             ostd::early_println!(
                 "LibOS SQLite speedtest linear memory {} bytes",

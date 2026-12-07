@@ -32,5 +32,5 @@ printf '%s\n' file_open file_close file_read file_write file_size file_sync file
     -DSQLITE_OMIT_WAL -DSQLITE_OMIT_LOAD_EXTENSION -DSQLITE_TEMP_STORE=3 -DLIBOS_SPEEDTEST \
     -I "$amalgamation" "$source_dir/speedtest.c" "$source_dir/transaction.c" \
     "$work/speedtest1.o" "$amalgamation/sqlite3.c" \
-    -Wl,--allow-undefined-file="$work/imports" -Wl,--export=run_speedtest \
+    -Wl,--allow-undefined-file="$work/imports" -Wl,--export=run_speedtest -Wl,--export=run_speedtest_with_cache \
     -Wl,--max-memory="$memory_bytes" -o "$output"

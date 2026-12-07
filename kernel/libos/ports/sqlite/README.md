@@ -61,7 +61,13 @@ same VirtIO arguments as above. The benchmark rejects an existing database.
 Use `libos.sqlite_scale=1000` for the scale configured by Asterinas.
 The harness enables the upstream verification hash and uses one connection,
 SQLite's memory-backed temporary storage, and a limited console-only WASI
-adapter. The reported case durations are derived from the guest TSC.
+adapter. Case durations use the LibOS monotonic clock. For QEMU q35/OVMF
+TCG, boot the image with `libos.clock=q35-acpi-pm` to calibrate that clock.
+Set `libos.sqlite_cache_pages=<pages>` to pass a positive page count to
+upstream `--cachesize`. The guest logs the selected page count or
+`module default`. Wasm built from the current source uses the upstream
+cache setting when the argument is omitted. Rebuild earlier Wasm modules
+to enable the explicit cache option.
 The Wasm memory, backing-file size and Wasmi execution fuel are bounded.
 An optional fifth argument to `build-speedtest.sh` sets the Wasm linear-memory
 limit in MiB. It defaults to 128 and accepts values from 128 through 1,024.
@@ -86,6 +92,7 @@ scale. Run both backends against the same Wasm module and compare their
 sh build-speedtest.sh "$wasi_sdk" "$amalgamation_3480000" "$speedtest1_c" "$PWD/speedtest.wasm" 1024
 export SQLITE_PROBE_WASM="$PWD/speedtest.wasm"
 set -- --kcmd-args=loglevel=error --kcmd-args=libos.sqlite_scale=1000 \
+    --kcmd-args=libos.sqlite_cache_pages=65536 \
     --kcmd-args=libos.sqlite_fuel=50000000000000 --kcmd-args=libos.sqlite_file_mib=512
 cargo osdk run --release --features ramfs,speedtest --qemu-args="-m 4096M" "$@"
 
