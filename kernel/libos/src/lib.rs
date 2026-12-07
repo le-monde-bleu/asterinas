@@ -5,7 +5,7 @@
 #![no_std]
 #![deny(unsafe_code)]
 
-#[cfg(feature = "console")]
+#[cfg(any(feature = "console", feature = "virtiofs"))]
 extern crate alloc;
 #[cfg(feature = "console")]
 extern crate aster_uart as _;

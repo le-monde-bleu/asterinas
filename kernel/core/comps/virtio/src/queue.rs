@@ -403,7 +403,7 @@ impl VirtQueue {
     /// even if [`Self::can_pop`] returns true because [`Self::can_pop`] does not check validity.
     ///
     /// Ref: linux virtio_ring.c virtqueue_get_buf_ctx
-    #[cfg(feature = "net")]
+    #[cfg(any(feature = "net", feature = "filesystem"))]
     pub(crate) fn pop_used(&mut self) -> Result<(u16, u32), PopUsedError> {
         self.pop_used_with_min_bytes(0)
     }

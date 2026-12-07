@@ -8,6 +8,8 @@ pub use aster_readonly_files::{FileError, ReadOnlyFiles, StaticFiles};
 
 #[cfg(feature = "files")]
 mod boot;
+#[cfg(feature = "virtiofs")]
+pub mod virtiofs;
 #[cfg(any(feature = "ramfs", feature = "ext2"))]
 pub mod writable;
 

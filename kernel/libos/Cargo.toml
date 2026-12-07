@@ -10,10 +10,11 @@ aster-console = { workspace = true, optional = true }
 aster-deadline-queue = { workspace = true, optional = true }
 aster-event-wait = { workspace = true, optional = true }
 aster-ext2 = { workspace = true, optional = true }
+aster-fuse = { workspace = true, optional = true }
 aster-ramfs = { workspace = true, optional = true }
 aster-readonly-files.workspace = true
 aster-uart = { workspace = true, optional = true }
-aster-virtio = { workspace = true, features = ["block"], optional = true }
+aster-virtio = { workspace = true, optional = true }
 aster-virtio-net-iface = { workspace = true, optional = true }
 aster-work-state = { workspace = true, optional = true }
 component.workspace = true
@@ -21,7 +22,7 @@ ostd.workspace = true
 spin = { workspace = true, optional = true }
 
 [features]
-block = ["dep:aster-block", "dep:aster-virtio"]
+block = ["dep:aster-block", "aster-virtio/block"]
 ext2 = ["block", "dep:aster-ext2"]
 background-net = ["net", "dep:aster-event-wait", "dep:aster-deadline-queue", "dep:aster-work-state"]
 direct-net-poll = ["background-net"]
@@ -32,6 +33,7 @@ files-tree = ["files", "aster-readonly-files/archive-tree"]
 net = ["dep:aster-bigtcp", "dep:aster-virtio-net-iface", "dep:spin"]
 ramfs = ["dep:aster-ramfs"]
 tcp = ["net", "aster-bigtcp/tcp"]
+virtiofs = ["dep:aster-fuse", "aster-virtio/filesystem"]
 
 [lints]
 workspace = true

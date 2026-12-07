@@ -19,6 +19,7 @@ profile takes a boot archive. The storage example takes a VirtIO disk image.
 | `block` | `block::lookup_by_name`, block I/O through `VmIo` | VirtIO block device |
 | `ramfs` | `files::ramfs::RamFs` | Volatile writable files, no disk |
 | `ext2` | `ext2::Ext2::mount` | Requires a dedicated block volume ([format and API](#native-writable-ext2)) |
+| `virtiofs` | `files::virtiofs::SharedRoot::from_tag` | Read-only regular files from a tagged VirtIO filesystem export |
 
 See the [capability and contract catalog](CAPABILITIES.md) for shared providers,
 Linux ABI choices and the out-of-tree assembly check.
