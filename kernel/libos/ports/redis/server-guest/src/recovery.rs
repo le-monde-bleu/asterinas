@@ -15,21 +15,21 @@ impl core::fmt::Display for LongJump {
 
 impl HostError for LongJump {}
 
-fn memory(caller: &Caller<'_, crate::State>) -> Result<wasmi::Memory, Error> {
+fn memory(caller: &Caller<'_, crate::State<'_>>) -> Result<wasmi::Memory, Error> {
     caller
         .get_export("memory")
         .and_then(Extern::into_memory)
         .ok_or_else(|| Error::new("missing guest memory"))
 }
 
-fn global(caller: &Caller<'_, crate::State>, name: &str) -> Result<wasmi::Global, Error> {
+fn global(caller: &Caller<'_, crate::State<'_>>, name: &str) -> Result<wasmi::Global, Error> {
     caller
         .get_export(name)
         .and_then(Extern::into_global)
         .ok_or_else(|| Error::new("missing guest global"))
 }
 
-fn i32_global(caller: &Caller<'_, crate::State>, name: &str) -> Result<i32, Error> {
+fn i32_global(caller: &Caller<'_, crate::State<'_>>, name: &str) -> Result<i32, Error> {
     global(caller, name)?
         .get(caller)
         .i32()
@@ -37,7 +37,7 @@ fn i32_global(caller: &Caller<'_, crate::State>, name: &str) -> Result<i32, Erro
 }
 
 fn invoke(
-    mut caller: Caller<'_, crate::State>,
+    mut caller: Caller<'_, crate::State<'_>>,
     index: i32,
     left: i32,
     right: i32,
@@ -71,7 +71,7 @@ fn invoke(
     Ok(())
 }
 
-pub fn install(linker: &mut Linker<crate::State>) -> Result<(), Error> {
+pub fn install(linker: &mut Linker<crate::State<'_>>) -> Result<(), Error> {
     linker.func_wrap("env", "invoke_vii", invoke)?;
     linker.func_wrap(
         "env",
@@ -86,7 +86,7 @@ pub fn install(linker: &mut Linker<crate::State>) -> Result<(), Error> {
     linker.func_wrap(
         "env",
         "__wasm_setjmp",
-        |mut caller: Caller<'_, crate::State>,
+        |mut caller: Caller<'_, crate::State<'_>>,
          address: i32,
          label: i32,
          frame: i32|
@@ -102,7 +102,7 @@ pub fn install(linker: &mut Linker<crate::State>) -> Result<(), Error> {
     linker.func_wrap(
         "env",
         "__wasm_setjmp_test",
-        |caller: Caller<'_, crate::State>, address: i32, frame: i32| -> Result<i32, Error> {
+        |caller: Caller<'_, crate::State<'_>>, address: i32, frame: i32| -> Result<i32, Error> {
             let mut bytes = [0; 8];
             memory(&caller)?
                 .read(&caller, address as u32 as usize, &mut bytes)
@@ -118,10 +118,12 @@ pub fn install(linker: &mut Linker<crate::State>) -> Result<(), Error> {
     linker.func_wrap(
         "env",
         "setTempRet0",
-        |mut caller: Caller<'_, crate::State>, value: i32| caller.data_mut().temp_ret = value,
+        |mut caller: Caller<'_, crate::State<'_>>, value: i32| caller.data_mut().temp_ret = value,
     )?;
-    linker.func_wrap("env", "getTempRet0", |caller: Caller<'_, crate::State>| {
-        caller.data().temp_ret
-    })?;
+    linker.func_wrap(
+        "env",
+        "getTempRet0",
+        |caller: Caller<'_, crate::State<'_>>| caller.data().temp_ret,
+    )?;
     Ok(())
 }

@@ -7,6 +7,7 @@ extern crate alloc;
 
 mod network;
 mod pipe;
+mod rdb;
 mod recovery;
 mod wasi;
 
@@ -27,7 +28,12 @@ struct Client {
     flags: [bool; 2],
 }
 
-struct State {
+const LISTENER_FD: i32 = 4;
+const FIRST_CLIENT_FD: i32 = LISTENER_FD + 1;
+const CLIENT_SLOTS: i32 = 128;
+
+struct State<'fs> {
+    files: rdb::Files<'fs>,
     temp_ret: i32,
     reserved: bool,
     address: u32,
@@ -38,16 +44,16 @@ struct State {
     pipes: Vec<pipe::Pipe>,
 }
 
-type Guest<'a> = Caller<'a, State>;
+type Guest<'a, 'fs> = Caller<'a, State<'fs>>;
 
-fn memory(caller: &Guest<'_>) -> Result<Memory, Error> {
+fn memory(caller: &Guest<'_, '_>) -> Result<Memory, Error> {
     caller
         .get_export("memory")
         .and_then(Extern::into_memory)
         .ok_or_else(|| Error::new("missing guest memory"))
 }
 
-fn load<const N: usize>(caller: &Guest<'_>, address: i32) -> Result<[u8; N], Error> {
+fn load<const N: usize>(caller: &Guest<'_, '_>, address: i32) -> Result<[u8; N], Error> {
     let mut bytes = [0; N];
     memory(caller)?
         .read(caller, address as u32 as usize, &mut bytes)
@@ -55,17 +61,17 @@ fn load<const N: usize>(caller: &Guest<'_>, address: i32) -> Result<[u8; N], Err
     Ok(bytes)
 }
 
-fn save(caller: &mut Guest<'_>, address: i32, bytes: &[u8]) -> Result<(), Error> {
+fn save(caller: &mut Guest<'_, '_>, address: i32, bytes: &[u8]) -> Result<(), Error> {
     memory(caller)?
         .write(caller, address as u32 as usize, bytes)
         .map_err(|_| Error::new("invalid guest write"))
 }
 
 fn client_index(fd: i32) -> Option<usize> {
-    usize::try_from(fd.checked_sub(4)?).ok()
+    usize::try_from(fd.checked_sub(FIRST_CLIENT_FD)?).ok()
 }
 
-impl State {
+impl State<'_> {
     fn client(&self, fd: i32) -> Option<&Client> {
         self.clients.get(client_index(fd)?)?.as_ref()
     }
@@ -81,6 +87,7 @@ fn main() {
 }
 
 fn run() -> Result<(), Error> {
+    let volume = rdb::mount()?;
     let engine = Engine::default();
     let module = Module::new(&engine, include_bytes!("../redis-server.wasm").as_slice())?;
     let mut linker = Linker::new(&engine);
@@ -88,13 +95,14 @@ fn run() -> Result<(), Error> {
     network::install(&mut linker)?;
     wasi::install(&mut linker)?;
     let state = State {
+        files: rdb::Files::new(&volume),
         temp_ret: 0,
         reserved: false,
         address: 0,
         port: 0,
         listener: None,
         listener_flags: [false; 2],
-        clients: (0..128).map(|_| None).collect(),
+        clients: (0..CLIENT_SLOTS).map(|_| None).collect(),
         pipes: Vec::new(),
     };
     let mut store = Store::new(&engine, state);

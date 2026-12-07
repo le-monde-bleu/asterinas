@@ -2,7 +2,7 @@
 use aster_libos::net::{Ipv4Address, Ipv4Cidr, tcp::TcpIpv4Listener};
 use wasmi::{Error, Linker};
 
-use crate::{Client, Guest, State, client_index};
+use crate::{Client, FIRST_CLIENT_FD, Guest, LISTENER_FD, State, client_index};
 
 const BADF: i32 = 8;
 const AGAIN: i32 = 6;
@@ -10,13 +10,13 @@ const INVAL: i32 = 28;
 const NOTSUP: i32 = 58;
 const MFILE: i32 = 33;
 
-pub fn close(caller: &mut Guest<'_>, fd: i32) -> i32 {
+pub fn close(caller: &mut Guest<'_, '_>, fd: i32) -> i32 {
     let state = caller.data_mut();
     if let Some((pipe, end)) = crate::pipe::get_mut(state, fd) {
         pipe.open[end] = false;
         return 0;
     }
-    if fd == 3 && state.reserved {
+    if fd == LISTENER_FD && state.reserved {
         state.listener = None;
         state.reserved = false;
         state.listener_flags = [false; 2];
@@ -29,12 +29,12 @@ pub fn close(caller: &mut Guest<'_>, fd: i32) -> i32 {
         .map_or(BADF, |_| 0)
 }
 
-pub fn install(linker: &mut Linker<State>) -> Result<(), Error> {
+pub fn install(linker: &mut Linker<State<'_>>) -> Result<(), Error> {
     const NET: &str = "redis_net";
     linker.func_wrap(
         NET,
         "pipe",
-        |mut caller: Guest<'_>, fds: i32| -> Result<i32, Error> {
+        |mut caller: Guest<'_, '_>, fds: i32| -> Result<i32, Error> {
             let state = caller.data_mut();
             if state.pipes.len() >= 8 {
                 return Ok(-MFILE);
@@ -48,20 +48,20 @@ pub fn install(linker: &mut Linker<State>) -> Result<(), Error> {
             Ok(0)
         },
     )?;
-    linker.func_wrap(NET, "socket", |mut caller: Guest<'_>| {
+    linker.func_wrap(NET, "socket", |mut caller: Guest<'_, '_>| {
         let state = caller.data_mut();
         if state.reserved {
             return -MFILE;
         }
         state.reserved = true;
-        3
+        LISTENER_FD
     })?;
     linker.func_wrap(
         NET,
         "bind",
-        |mut caller: Guest<'_>, fd: i32, address: i32, port: i32| {
+        |mut caller: Guest<'_, '_>, fd: i32, address: i32, port: i32| {
             let state = caller.data_mut();
-            if fd != 3 || !state.reserved {
+            if fd != LISTENER_FD || !state.reserved {
                 return -BADF;
             }
             if !(1..=65535).contains(&port) || state.listener.is_some() {
@@ -80,9 +80,9 @@ pub fn install(linker: &mut Linker<State>) -> Result<(), Error> {
     linker.func_wrap(
         NET,
         "listen",
-        |mut caller: Guest<'_>, fd: i32, backlog: i32| {
+        |mut caller: Guest<'_, '_>, fd: i32, backlog: i32| {
             let state = caller.data_mut();
-            if fd != 3 || !state.reserved {
+            if fd != LISTENER_FD || !state.reserved {
                 return -BADF;
             }
             if state.port == 0 || backlog <= 0 || state.listener.is_some() {
@@ -102,9 +102,9 @@ pub fn install(linker: &mut Linker<State>) -> Result<(), Error> {
             0
         },
     )?;
-    linker.func_wrap(NET, "accept", |mut caller: Guest<'_>, fd: i32| {
+    linker.func_wrap(NET, "accept", |mut caller: Guest<'_, '_>, fd: i32| {
         let state = caller.data_mut();
-        let Some(listener) = state.listener.as_ref().filter(|_| fd == 3) else {
+        let Some(listener) = state.listener.as_ref().filter(|_| fd == LISTENER_FD) else {
             return -BADF;
         };
         let Some(idx) = state.clients.iter().position(Option::is_none) else {
@@ -118,14 +118,14 @@ pub fn install(linker: &mut Linker<State>) -> Result<(), Error> {
             peer,
             flags: [false; 2],
         });
-        idx as i32 + 4
+        idx as i32 + FIRST_CLIENT_FD
     })?;
     linker.func_wrap(
         NET,
         "endpoint",
-        |caller: Guest<'_>, fd: i32, peer: i32| -> i64 {
+        |caller: Guest<'_, '_>, fd: i32, peer: i32| -> i64 {
             let state = caller.data();
-            if peer == 0 && (state.client(fd).is_some() || fd == 3 && state.reserved) {
+            if peer == 0 && (state.client(fd).is_some() || fd == LISTENER_FD && state.reserved) {
                 return (i64::from(state.address) << 16) | i64::from(state.port);
             }
             let Some(client) = state.client(fd) else {
@@ -140,17 +140,17 @@ pub fn install(linker: &mut Linker<State>) -> Result<(), Error> {
             }
         },
     )?;
-    linker.func_wrap(NET, "close", |mut caller: Guest<'_>, fd: i32| {
+    linker.func_wrap(NET, "close", |mut caller: Guest<'_, '_>, fd: i32| {
         -close(&mut caller, fd)
     })?;
     linker.func_wrap(
         NET,
         "flags",
-        |mut caller: Guest<'_>, fd: i32, operation: i32, value: i32| {
+        |mut caller: Guest<'_, '_>, fd: i32, operation: i32, value: i32| {
             let state = caller.data_mut();
             let flags = if let Some((pipe, end)) = crate::pipe::get_mut(state, fd) {
                 &mut pipe.flags[end]
-            } else if fd == 3 && state.reserved {
+            } else if fd == LISTENER_FD && state.reserved {
                 &mut state.listener_flags
             } else {
                 let Some(client) = client_index(fd)

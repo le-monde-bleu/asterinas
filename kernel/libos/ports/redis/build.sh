@@ -4,14 +4,25 @@ set -euo pipefail
 
 port=$(cd -- "$(dirname -- "$0")" && pwd)
 repo=$(cd -- "$port/../../../.." && pwd)
-if (( $# < 1 || $# > 2 )) || [[ $# == 2 && $2 != --tcg ]]; then
-    echo "Usage: WASI_SDK_PATH=/path/to/wasi-sdk-27.0 bash $0 NEW_OUTPUT_DIR [--tcg]" >&2
+if (( $# < 1 || $# > 3 )); then
+    echo "Usage: WASI_SDK_PATH=/path/to/wasi-sdk-27.0 bash $0 NEW_OUTPUT_DIR [--tcg] [--rdb]" >&2
     exit 2
 fi
+output=$1
+shift
+boot_args=(--kcmd-args=loglevel=warn)
+build_features=()
+for option in "$@"; do
+    case "$option" in
+        --tcg) boot_args+=(--kcmd-args=libos.clock=q35-acpi-pm) ;;
+        --rdb) build_features=(--features rdb) ;;
+        *) echo "Unknown option: $option" >&2; exit 2 ;;
+    esac
+done
 sdk=$(realpath "${WASI_SDK_PATH:?Set WASI_SDK_PATH to WASI SDK 27.0}")
 "$sdk/bin/clang" --version | grep -F wasi-sdk-27
-mkdir -- "$1"
-work=$(realpath "$1")
+mkdir -- "$output"
+work=$(realpath "$output")
 archive="$work/redis.tar.gz"
 if [[ -n ${REDIS_SOURCE_ARCHIVE:-} ]]; then
     cp -- "$REDIS_SOURCE_ARCHIVE" "$archive"
@@ -69,13 +80,9 @@ export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$repo/target}"
 export CARGO_INCREMENTAL=0
 cd server-guest
 cargo metadata --locked --format-version 1 >/dev/null
-boot_args=(--kcmd-args=loglevel=warn)
-if [[ "${2:-}" == --tcg ]]; then
-    boot_args+=(--kcmd-args=libos.clock=q35-acpi-pm)
-fi
-cargo osdk build --release --output "$work/server-bundle" "${boot_args[@]}"
+cargo osdk build --release --output "$work/server-bundle" "${build_features[@]}" "${boot_args[@]}"
 cargo tree --manifest-path "$work/server-bundle/aster-libos-redis-run-base/Cargo.toml" \
-    --target x86_64-unknown-none -e normal --prefix none >"$work/server-guest-deps.txt"
+    "${build_features[@]}" --target x86_64-unknown-none -e normal --prefix none >"$work/server-guest-deps.txt"
 if grep -q '^aster-core ' "$work/server-guest-deps.txt"; then
     echo "The guest depends on aster-core" >&2
     exit 1

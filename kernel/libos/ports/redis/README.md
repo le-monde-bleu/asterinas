@@ -45,6 +45,36 @@ Pass `--measure` to the smoke test to also run the stage 44 throughput
 workload. The workload client in `kernel/libos/redis_workload_test.py` can
 also target a running Redis server on the Linux ABI path.
 
+## Load an existing RDB snapshot
+
+Build with `build.sh OUTPUT_DIR --rdb` to enable the read-only startup
+profile. Attach an ext2 volume as the first VirtIO block device (`vda`).
+Place the snapshot at `/dump.rdb` on that volume. Wait for Redis to report
+readiness before checking the imported keys. An empty volume starts with
+an empty database. Use snapshots containing keys without absolute expiry.
+Redis evaluates stored expiry timestamps against the profile's synthetic
+wall clock, which starts at the same epoch on each boot.
+
+For a fresh test volume and an RDB file produced by Redis 8.8.0:
+
+```sh
+disk="$(mktemp --suffix=.ext2)"
+truncate -s 16M "$disk"
+mke2fs -q -F -t ext2 -b 4096 -m 0 -O none,filetype "$disk"
+debugfs -w -R "write dump.rdb /dump.rdb" "$disk"
+e2fsck -fn "$disk"
+```
+
+Add these arguments to the QEMU invocation for the resulting boot image:
+
+```sh
+-drive file="$disk",format=raw,if=none,id=rdb,readonly=on \
+-device virtio-blk-pci,drive=rdb,disable-legacy=on
+```
+
+Use `DBSIZE` and `GET` to check the keys from the host. This profile
+provides startup recovery via the attached volume.
+
 ## Validate under QEMU TCG
 
 For the x86_64 q35/OVMF profile, pass `--tcg` to both commands. The build

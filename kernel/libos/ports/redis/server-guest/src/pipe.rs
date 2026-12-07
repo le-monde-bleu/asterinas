@@ -3,7 +3,7 @@ use alloc::collections::VecDeque;
 
 use crate::State;
 
-pub const FIRST: i32 = 132;
+pub const FIRST: i32 = crate::FIRST_CLIENT_FD + crate::CLIENT_SLOTS;
 const CAPACITY: usize = 4096;
 
 pub struct Pipe {
@@ -40,14 +40,14 @@ impl Pipe {
     }
 }
 
-pub fn get(state: &State, fd: i32) -> Option<(&Pipe, usize)> {
+pub fn get<'a>(state: &'a State<'_>, fd: i32) -> Option<(&'a Pipe, usize)> {
     let offset = usize::try_from(fd.checked_sub(FIRST)?).ok()?;
     let end = offset % 2;
     let pipe = state.pipes.get(offset / 2)?;
     pipe.open[end].then_some((pipe, end))
 }
 
-pub fn get_mut(state: &mut State, fd: i32) -> Option<(&mut Pipe, usize)> {
+pub fn get_mut<'a>(state: &'a mut State<'_>, fd: i32) -> Option<(&'a mut Pipe, usize)> {
     let offset = usize::try_from(fd.checked_sub(FIRST)?).ok()?;
     let end = offset % 2;
     let pipe = state.pipes.get_mut(offset / 2)?;

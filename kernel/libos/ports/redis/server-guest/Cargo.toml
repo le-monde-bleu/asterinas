@@ -6,6 +6,9 @@ edition = "2024"
 [workspace]
 resolver = "3"
 
+[features]
+rdb = ["aster-libos/ext2"]
+
 [dependencies]
 aster-libos = { path = "@ASTERINAS@/kernel/libos", features = ["console", "tcp", "background-net"] }
 ostd = { path = "@ASTERINAS@/ostd" }
