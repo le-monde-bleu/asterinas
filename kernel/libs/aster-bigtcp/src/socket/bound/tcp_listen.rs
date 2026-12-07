@@ -24,7 +24,7 @@ use crate::{
     iface::{BindPortConfig, BoundTcpPort, PacketSlice, PollableIfaceMut},
     socket::{
         option::{RawTcpOption, RawTcpSetOption},
-        unbound::{RawTcpSocket, new_tcp_socket},
+        unbound::{RawTcpSocket, TcpBufferSizes, new_tcp_socket_with_buffers},
     },
     socket_table::{ConnectionKey, ListenerKey},
 };
@@ -33,6 +33,7 @@ pub type TcpListener<E> = Socket<TcpListenerInner<E>, E>;
 
 pub(super) struct TcpBacklog<E: Ext> {
     socket: Box<RawTcpSocket>,
+    buffer_sizes: TcpBufferSizes,
     max_conn: usize,
     pub(super) connecting: BTreeMap<ConnectionKey, TcpConnection<E>>,
     pub(super) connected: VecDeque<TcpConnection<E>>,
@@ -78,6 +79,19 @@ impl<E: Ext> TcpListener<E> {
         option: &RawTcpOption,
         observer: E::TcpEventObserver,
     ) -> Result<Self, (BoundTcpPort<E>, ListenError)> {
+        Self::new_listen_with_buffers(bound, max_conn, option, observer, TcpBufferSizes::default())
+    }
+
+    /// Listens with explicit queue capacities for incoming TCP connections.
+    ///
+    /// Polling the iface is _not_ required after this method succeeds.
+    pub fn new_listen_with_buffers(
+        bound: BoundTcpPort<E>,
+        max_conn: usize,
+        option: &RawTcpOption,
+        observer: E::TcpEventObserver,
+        buffer_sizes: TcpBufferSizes,
+    ) -> Result<Self, (BoundTcpPort<E>, ListenError)> {
         let local_endpoint = bound.endpoint();
 
         let iface = bound.iface().clone();
@@ -90,7 +104,7 @@ impl<E: Ext> TcpListener<E> {
         }
 
         let socket = {
-            let mut socket = new_tcp_socket();
+            let mut socket = new_tcp_socket_with_buffers(buffer_sizes);
 
             option.apply(&mut socket);
 
@@ -104,6 +118,7 @@ impl<E: Ext> TcpListener<E> {
         let inner = {
             let backlog = TcpBacklog {
                 socket,
+                buffer_sizes,
                 max_conn,
                 connecting: BTreeMap::new(),
                 connected: VecDeque::new(),
@@ -234,7 +249,7 @@ impl<E: Ext> TcpListenerBg<E> {
         }
 
         let new_socket = {
-            let mut socket = new_tcp_socket();
+            let mut socket = new_tcp_socket_with_buffers(backlog.buffer_sizes);
             RawTcpOption::inherit(&backlog.socket, &mut socket);
             socket.listen(backlog.socket.listen_endpoint()).unwrap();
             socket

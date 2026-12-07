@@ -17,4 +17,4 @@ pub use event::{SocketEventObserver, SocketEvents};
 pub use option::{RawTcpOption, RawTcpSetOption};
 pub use unbound::{RawUdpSocket, UDP_RECV_PAYLOAD_LEN, UDP_SEND_PAYLOAD_LEN};
 #[cfg(feature = "tcp")]
-pub use unbound::{TCP_RECV_BUF_LEN, TCP_SEND_BUF_LEN};
+pub use unbound::{TCP_RECV_BUF_LEN, TCP_SEND_BUF_LEN, TcpBufferSizes};

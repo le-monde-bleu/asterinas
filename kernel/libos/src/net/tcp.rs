@@ -4,6 +4,7 @@
 
 use core::{convert::Infallible, time::Duration};
 
+pub use aster_bigtcp::socket::TcpBufferSizes;
 use aster_bigtcp::{
     errors::tcp::{IoError, RecvError, SendError},
     iface::BindPortConfig,
@@ -48,6 +49,20 @@ impl TcpIpv4Listener {
         port: u16,
         backlog: usize,
     ) -> Result<Self, TcpError> {
+        Self::bind_with_buffers(address, gateway, port, backlog, TcpBufferSizes::default())
+    }
+
+    /// Listens with explicit receive and send queue sizes for incoming connections.
+    ///
+    /// The queues should accommodate the interface MTU and the application's
+    /// in-flight data. The interface stays configured if binding the port fails.
+    pub fn bind_with_buffers(
+        address: Ipv4Cidr,
+        gateway: Ipv4Address,
+        port: u16,
+        backlog: usize,
+        buffer_sizes: TcpBufferSizes,
+    ) -> Result<Self, TcpError> {
         if backlog == 0 {
             return Err(TcpError::InvalidBacklog);
         }
@@ -66,8 +81,14 @@ impl TcpIpv4Listener {
             is_nagle_enabled: false,
         };
         let activity: SocketActivity = Default::default();
-        let socket = TcpListener::new_listen(bound, backlog, &options, activity.clone())
-            .map_err(|_| TcpError::BindFailed)?;
+        let socket = TcpListener::new_listen_with_buffers(
+            bound,
+            backlog,
+            &options,
+            activity.clone(),
+            buffer_sizes,
+        )
+        .map_err(|_| TcpError::BindFailed)?;
         Ok(Self {
             socket,
             network,

@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: MPL-2.0
 
 use alloc::vec::Vec;
-use core::{array, time::Duration};
+use core::{array, num::NonZeroUsize, time::Duration};
 
 use aster_libos::{
     net::{
         IpEndpoint, Ipv4Address, Ipv4Cidr,
-        tcp::{TcpError, TcpIpv4Listener, TcpStream},
+        tcp::{TcpBufferSizes, TcpError, TcpIpv4Listener, TcpStream},
     },
     time::monotonic,
 };
@@ -19,6 +19,11 @@ const FIRST_CLIENT: i32 = LISTENER_FD + 1;
 const CLIENT_COUNT: usize = 128;
 const LOCAL: Ipv4Address = Ipv4Address::new(10, 0, 2, 15);
 const GATEWAY: Ipv4Address = Ipv4Address::new(10, 0, 2, 2);
+const BUFFERS: TcpBufferSizes = TcpBufferSizes::new(
+    NonZeroUsize::new(16 * 1024).unwrap(),
+    NonZeroUsize::new(32 * 1024).unwrap(),
+)
+.unwrap();
 
 const AGAIN: i32 = 6;
 const BADF: i32 = 8;
@@ -213,8 +218,13 @@ pub(crate) fn install(linker: &mut Linker<State<'_>>) -> Result<(), Error> {
                 return if net.backlog == backlog { 0 } else { -INVAL };
             }
             let address = Ipv4Cidr::new(LOCAL, 24);
-            let Ok(listener) = TcpIpv4Listener::bind(address, GATEWAY, net.port, backlog as usize)
-            else {
+            let Ok(listener) = TcpIpv4Listener::bind_with_buffers(
+                address,
+                GATEWAY,
+                net.port,
+                backlog as usize,
+                BUFFERS,
+            ) else {
                 return -INVAL;
             };
             net.listener = Some(listener);

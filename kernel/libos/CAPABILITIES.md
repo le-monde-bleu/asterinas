@@ -26,6 +26,10 @@ that initialize through constructors at a call site.
 | Optional Linux ptrace policy | Linux ABI profile | `lsm-yama` selects Yama hooks and procfs controls |
 | Confidential guest support | Linux ABI profile for a supported platform | `cvm_guest` supplies device and TSM facilities on x86_64 TDX |
 
+Native TCP listeners can select receive and send queue capacities for incoming
+connections through `TcpIpv4Listener::bind_with_buffers`. The default listener
+and outgoing connections use the existing TCP capacities.
+
 Linux process identity, credentials, capability checks, namespaces, resource
 limits, POSIX signals, ELF loading, Unix sockets and Netlink are currently
 provided by the Linux ABI. Linux mount namespaces, descriptor tables and page
