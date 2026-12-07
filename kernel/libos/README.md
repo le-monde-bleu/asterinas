@@ -174,6 +174,31 @@ Both variants use background network polling. The report contains per-batch
 future poll counts, host vCPU CPU time in clock ticks, response time after the
 last request fragment in nanoseconds, and the unstripped ELF size in bytes.
 
+### Serve host files through VirtIO-FS
+
+Select `file-virtiofs` to read the fixed file routes from a host export
+with the tag `aster-virtiofs`. Put `32768bytes.html` in the export for the
+32 KiB route. The guest uses read-only file operations.
+
+Use the following commands in the development container with KVM and
+`virtiofsd` to test two exports against the same image:
+
+```sh
+work="$(mktemp -d)"
+python3 kernel/libos/export_network_app.py http "$work/http"
+(
+  cd "$work/http"
+  cargo osdk build --release --features file-virtiofs,background-net \
+    --kcmd-args=earlycon --output "$work/image"
+)
+python3 kernel/libos/virtiofs_http_test.py \
+  "$work/image/aster-libos-picoserve-osdk-bin.iso" "$work/test"
+```
+
+The test creates different 32 KiB files in two host directories, validates
+both HTTP bodies and the image hash, and checks the empty-file and missing-file
+responses. The report and the QEMU and virtiofsd logs stay in `"$work/test"`.
+
 ## Run the application acceptance checks
 
 Use the development container, a matching OSDK on `PATH`, and access to KVM.
