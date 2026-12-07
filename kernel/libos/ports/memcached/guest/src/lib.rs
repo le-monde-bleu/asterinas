@@ -8,6 +8,16 @@ extern crate alloc;
 mod cpu;
 mod deadlines;
 mod descriptor;
+#[cfg(feature = "graph-bfs-http")]
+mod graph_http;
+mod select;
+mod stream_file;
+#[cfg(feature = "thumbnailer-http")]
+mod thumbnail_http;
+#[cfg(feature = "worker-http")]
+mod transport;
+#[cfg(feature = "worker-http")]
+mod worker;
 
 use alloc::{
     collections::{BTreeMap, VecDeque},
@@ -20,6 +30,8 @@ use core::{
 };
 
 use aster_libos::{AppExitCode, net::ReadinessNotifier};
+#[cfg(not(feature = "worker-http"))]
+use ostd::sync::WaitQueue;
 use ostd::{
     arch::cpu::context::{FsBase, UserContext},
     irq::DisabledLocalIrqGuard,
@@ -27,7 +39,7 @@ use ostd::{
         CachePolicy, FallibleVmRead, FrameAllocOptions, MAX_USERSPACE_VADDR, PageFlags,
         PageProperty, UFrame, VmIo, VmSpace, tlb::TlbFlushOp,
     },
-    sync::{Mutex, WaitQueue, Waiter, Waker},
+    sync::{Mutex, Waiter, Waker},
     task::{TaskOptions, disable_preempt},
     user::{ReturnReason, UserContextApi, UserMode, UserModeHooks},
 };
@@ -42,7 +54,45 @@ const STACK: usize = 0x7000_0000;
 const ARCH_SET_FS: usize = 0x1002;
 const CLONE_MEMCACHED_THREAD: usize = 0x7d0f00;
 const WORKER_LIMIT: u32 = 32;
+const UDP_SEND_BUDGET: usize = 32;
+const REALTIME_EPOCH: u64 = 1_700_000_000;
 const IMAGE_SIZE: usize = include_bytes!("../memcached").len();
+
+#[cfg(not(any(
+    feature = "graph-bfs",
+    feature = "iperf3",
+    feature = "thumbnailer",
+    feature = "worker-http"
+)))]
+const APP_ARGS: &[&[u8]] = &[
+    b"memcached\0",
+    b"-l\0",
+    b"10.0.2.15\0",
+    b"-p\0",
+    b"11211\0",
+    b"-U\0",
+    b"0\0",
+];
+#[cfg(feature = "iperf3")]
+const APP_ARGS: &[&[u8]] = &[
+    b"iperf3\0",
+    b"-s\0",
+    b"-B\0",
+    b"10.0.2.15\0",
+    b"--one-off\0",
+    b"--forceflush\0",
+];
+
+#[cfg(feature = "thumbnailer")]
+const APP_ARGS: &[&[u8]] = &[b"thumbnail\0", b"200\0", b"200\0", b"--hex\0"];
+#[cfg(feature = "thumbnailer-http")]
+const APP_ARGS: &[&[u8]] = &[b"thumbnail\0", b"--worker\0"];
+#[cfg(feature = "graph-bfs-http")]
+const APP_ARGS: &[&[u8]] = &[b"graph-bfs\0", b"--worker\0"];
+#[cfg(feature = "thumbnailer")]
+const APP_STDIN: Option<&[u8]> = Some(include_bytes!("../input.jpg"));
+#[cfg(not(feature = "thumbnailer"))]
+const APP_STDIN: Option<&[u8]> = None;
 
 #[repr(align(8))]
 struct AlignedImage([u8; IMAGE_SIZE]);
@@ -71,6 +121,10 @@ fn map_page(
         .map_err(|_| ())?
         .into();
     frame.write_bytes(offset, page).map_err(|_| ())?;
+    map_frame(space, address, frame, flags)
+}
+
+fn map_frame(space: &VmSpace, address: usize, frame: UFrame, flags: PageFlags) -> Result<(), ()> {
     let preempt = disable_preempt();
     let mut cursor = space
         .cursor_mut(&preempt, &(address..address + PAGE))
@@ -174,18 +228,30 @@ fn load_image(space: &VmSpace) -> Result<(usize, usize, usize, usize), ()> {
 fn run() -> AppExitCode {
     let space = Arc::new(VmSpace::new());
     let Ok((entry, phdr, phent, phnum)) = load_image(&space) else {
-        ostd::early_println!("Memcached: cannot map the embedded static ELF");
+        ostd::early_println!("cannot map the embedded static ELF");
         return AppExitCode::Failure;
     };
-    let args: [&[u8]; 7] = [
-        b"memcached\0",
-        b"-l\0",
-        b"10.0.2.15\0",
-        b"-p\0",
-        b"11211\0",
-        b"-U\0",
-        b"0\0",
-    ];
+    #[cfg(not(feature = "graph-bfs"))]
+    let args = APP_ARGS;
+    #[cfg(feature = "graph-bfs")]
+    let graph_args: [&[u8]; 3] = {
+        let size: &[u8] = match ostd::boot::boot_info()
+            .kernel_cmdline
+            .split_ascii_whitespace()
+            .find_map(|arg| arg.strip_prefix("libos.graph_bfs_size="))
+        {
+            None | Some("10") => b"10\0",
+            Some("10000") => b"10000\0",
+            Some("100000") => b"100000\0",
+            Some(_) => {
+                ostd::early_println!("libos.graph_bfs_size must be 10, 10000, or 100000");
+                return AppExitCode::Failure;
+            }
+        };
+        [b"graph-bfs\0", size, b"42\0"]
+    };
+    #[cfg(feature = "graph-bfs")]
+    let args = &graph_args[..];
     let args_offset = PAGE - args.iter().map(|arg| arg.len()).sum::<usize>();
     let mut words = alloc::vec![args.len()];
     let mut offset = STACK + args_offset;
@@ -199,7 +265,7 @@ fn run() -> AppExitCode {
     ]);
     let mut stack: Vec<u8> = words.into_iter().flat_map(usize::to_ne_bytes).collect();
     stack.resize(args_offset, 0);
-    stack.extend(args.into_iter().flatten().copied());
+    stack.extend(args.iter().flat_map(|arg| arg.iter().copied()));
     if map_page(&space, STACK, &stack, 0, PageFlags::RW).is_err()
         || map_zeroed(&space, STACK - 8 * PAGE, STACK, PageFlags::RW).is_err()
     {
@@ -208,6 +274,8 @@ fn run() -> AppExitCode {
     let mut context = UserContext::default();
     context.set_instruction_pointer(entry);
     context.set_stack_pointer(STACK);
+    #[cfg(feature = "worker-http")]
+    let worker = Arc::new(worker::Worker::new());
     let threads = Arc::new(Threads {
         next_id: AtomicU32::new(0),
         live_workers: AtomicU32::new(0),
@@ -218,22 +286,43 @@ fn run() -> AppExitCode {
         }),
         signal_actions: Mutex::new([[0; 4]; 65]),
         nofile: Mutex::new([descriptor::FD_LIMIT as u64; 2]),
-        files: Mutex::new(descriptor::Files::default()),
+        files: Mutex::new(descriptor::Files::new(APP_STDIN)),
         changes: ReadinessNotifier::default(),
         deadlines: deadlines::Deadlines::new(),
+        #[cfg(feature = "worker-http")]
+        worker: worker.clone(),
     });
     cpu::UserCpu::install();
+    #[cfg(not(feature = "worker-http"))]
     let exit = Arc::new((Mutex::new(None), WaitQueue::new()));
+    #[cfg(not(feature = "worker-http"))]
     let user_exit = exit.clone();
-    TaskOptions::new(move || {
+    #[cfg(feature = "worker-http")]
+    let user_worker = worker.clone();
+    let task = TaskOptions::new(move || {
         let status = execute(space, threads, context, FsBase::default(), 1, None, 0);
-        *user_exit.0.lock() = Some(status);
-        user_exit.1.wake_one();
+        #[cfg(not(feature = "worker-http"))]
+        {
+            *user_exit.0.lock() = Some(status);
+            user_exit.1.wake_one();
+        }
+        #[cfg(feature = "worker-http")]
+        {
+            let _ = status;
+            user_worker.stop();
+        }
     })
     .local_data(cpu::UserCpu::new())
-    .spawn()
-    .unwrap();
-    exit.1.wait_until(|| exit.0.lock().take())
+    .spawn();
+    if task.is_err() {
+        return AppExitCode::Failure;
+    }
+    #[cfg(not(feature = "worker-http"))]
+    return exit.1.wait_until(|| exit.0.lock().take());
+    #[cfg(feature = "thumbnailer-http")]
+    return thumbnail_http::serve(&worker);
+    #[cfg(feature = "graph-bfs-http")]
+    graph_http::serve(&worker)
 }
 
 struct Threads {
@@ -246,6 +335,8 @@ struct Threads {
     files: Mutex<descriptor::Files>,
     changes: ReadinessNotifier,
     deadlines: deadlines::Deadlines,
+    #[cfg(feature = "worker-http")]
+    worker: Arc<worker::Worker>,
 }
 
 struct Memory {
@@ -255,12 +346,42 @@ struct Memory {
 
 impl Memory {
     fn map(&mut self, space: &VmSpace, length: usize, flags: PageFlags) -> Result<usize, ()> {
+        self.allocate_mapping(length, |start| {
+            map_zeroed(space, start, start + length, flags)
+        })
+    }
+
+    fn map_shared(
+        &mut self,
+        space: &VmSpace,
+        frames: &[UFrame],
+        flags: PageFlags,
+    ) -> Result<usize, ()> {
+        self.allocate_mapping(frames.len() * PAGE, |start| {
+            for (index, frame) in frames.iter().enumerate() {
+                let address = start + index * PAGE;
+                if map_frame(space, address, frame.clone(), flags).is_err() {
+                    if index != 0 {
+                        unmap(space, start, address);
+                    }
+                    return Err(());
+                }
+            }
+            Ok(())
+        })
+    }
+
+    fn allocate_mapping(
+        &mut self,
+        length: usize,
+        map: impl FnOnce(usize) -> Result<(), ()>,
+    ) -> Result<usize, ()> {
         let (&start, &end) = self
             .free_mappings
             .iter()
             .find(|(start, end)| **end - **start >= length)
             .ok_or(())?;
-        map_zeroed(space, start, start + length, flags)?;
+        map(start)?;
         self.free_mappings.remove(&start);
         if start + length < end {
             self.free_mappings.insert(start + length, end);
@@ -292,6 +413,41 @@ impl Drop for WorkerSlot {
 }
 
 impl Threads {
+    fn socket_io(
+        &self,
+        fd: i32,
+        mut operation: impl FnMut(&mut descriptor::Files) -> isize,
+    ) -> isize {
+        let mut files = self.files.lock();
+        let result = operation(&mut files);
+        if result != -11 {
+            return result;
+        }
+        let Some(source) = files.blocking_io_source(fd) else {
+            return result;
+        };
+        drop(files);
+
+        let (waiter, waker) = Waiter::new_pair();
+        loop {
+            let _changes = self.changes.register(&waker);
+            let _socket = source.register(&waker);
+            let mut files = self.files.lock();
+            if !files
+                .blocking_io_source(fd)
+                .is_some_and(|current| source.same_source(&current))
+            {
+                return -11;
+            }
+            let result = operation(&mut files);
+            drop(files);
+            if result != -11 {
+                return result;
+            }
+            waiter.wait();
+        }
+    }
+
     fn wait_events(
         &self,
         space: &VmSpace,
@@ -328,14 +484,7 @@ impl Threads {
         if count > 1024 {
             return Err(-90);
         }
-        let mut reader = space.reader(iov, count * 16).map_err(|_| -14isize)?;
-        let mut vectors = Vec::new();
-        vectors.try_reserve_exact(count).map_err(|_| -12isize)?;
-        for _ in 0..count {
-            let base = reader.read_val::<usize>().map_err(|_| -14isize)?;
-            let length = reader.read_val::<usize>().map_err(|_| -14isize)?;
-            vectors.push((base, length));
-        }
+        let vectors = read_iovecs(space, iov, count)?;
 
         // Keep the descriptor table locked so a close and re-open cannot
         // redirect the remaining vectors to a different connection.
@@ -354,6 +503,39 @@ impl Threads {
             if sent as usize != length {
                 break;
             }
+        }
+        Ok(transferred)
+    }
+
+    fn read_vectors(
+        &self,
+        space: &VmSpace,
+        fd: i32,
+        iov: usize,
+        count: usize,
+    ) -> Result<isize, isize> {
+        let vectors = read_iovecs(space, iov, count)?;
+        let mut files = self.files.lock();
+        let mut transferred = 0;
+        for (base, length) in vectors {
+            if length == 0 {
+                continue;
+            }
+            let received = files.read(space, fd, base, length);
+            if received < 0 {
+                return if transferred == 0 {
+                    Err(received)
+                } else {
+                    Ok(transferred)
+                };
+            }
+            transferred += received;
+            if received as usize != length {
+                break;
+            }
+        }
+        if transferred > 0 {
+            self.changes.notify();
         }
         Ok(transferred)
     }
@@ -434,16 +616,13 @@ fn execute(
     mut signal_mask: u64,
 ) -> AppExitCode {
     let mut user = UserMode::new(context);
+    let mut udp_writes = 0;
     let status = (|| {
         'dispatch: loop {
             let reason = user.execute(&Activate(&space, fs_base));
             cpu::UserCpu::after_user_run();
             if reason != ReturnReason::UserSyscall {
-                ostd::early_println!(
-                    "Memcached: user task {} stopped with {:?}",
-                    thread_id,
-                    reason
-                );
+                ostd::early_println!("user task {} stopped with {:?}", thread_id, reason);
                 return AppExitCode::Failure;
             }
             let parent_context =
@@ -461,6 +640,15 @@ fn execute(
                 };
             }
             match (regs.rax, regs.rdi) {
+                (23, nfds) => {
+                    regs.rax = select::wait(
+                        &threads,
+                        &space,
+                        nfds,
+                        [regs.rsi, regs.rdx, regs.r10],
+                        regs.r8,
+                    ) as usize;
+                }
                 (158, ARCH_SET_FS) if regs.rsi < MAX_USERSPACE_VADDR => {
                     fs_base = FsBase::new(regs.rsi);
                     regs.rax = 0;
@@ -516,6 +704,28 @@ fn execute(
                     } else {
                         regs.rax = (-22isize) as usize;
                     }
+                }
+                (9, 0)
+                    if (1..=stream_file::MAX_LEN).contains(&regs.rsi)
+                        && regs.r10 == 1
+                        && regs.r9 == 0
+                        && regs.rdx & !3 == 0 =>
+                {
+                    let result = (|| {
+                        let file = threads.files.lock().stream_file(regs.r8 as i32)?;
+                        let mut file = file.lock();
+                        let mut flags = PageFlags::empty();
+                        flags.set(PageFlags::R, regs.rdx & 1 != 0);
+                        flags.set(PageFlags::W, regs.rdx & 2 != 0);
+                        let address = threads
+                            .memory
+                            .lock()
+                            .map_shared(&space, file.frames(regs.rsi)?, flags)
+                            .map_err(|_| -12isize)?;
+                        file.mark_mapped();
+                        Ok::<usize, isize>(address)
+                    })();
+                    regs.rax = result.unwrap_or_else(|errno| errno as usize);
                 }
                 (13, signal)
                     if (1..=64).contains(&signal)
@@ -642,6 +852,9 @@ fn execute(
                     regs.rax = tid as usize;
                 }
                 (56, _) => regs.rax = (-22isize) as usize,
+                // musl realloc falls back to allocating and copying on mremap failure.
+                #[cfg(any(feature = "graph-bfs", feature = "graph-bfs-http"))]
+                (25, _) => regs.rax = (-38isize) as usize,
                 (202, address) if regs.rsi & !128 == 0 && address % 4 == 0 => {
                     regs.rax =
                         threads.futex_wait(&space, address, regs.rdx as u32, regs.r10) as usize;
@@ -662,7 +875,8 @@ fn execute(
                     memory.release(address, address + length);
                     regs.rax = 0;
                 }
-                (2, path_addr) => {
+                (2 | 87, path_addr) => {
+                    let is_unlink = regs.rax == 87;
                     let mut reader = user_access!(space.reader(path_addr, 96));
                     let mut path = Vec::new();
                     while path.len() < 96 {
@@ -673,18 +887,76 @@ fn execute(
                         path.push(byte);
                     }
                     let path = core::str::from_utf8(&path).unwrap_or("");
-                    ostd::early_println!("Memcached open path {}", path);
-                    if path.starts_with("/proc/self/task/") && path.ends_with("/comm") {
+                    let is_stream_file = path.strip_prefix("/tmp/iperf3.").is_some_and(|suffix| {
+                        suffix.len() == 6 && suffix.bytes().all(|byte| byte.is_ascii_alphanumeric())
+                    });
+                    if is_unlink {
+                        regs.rax = if is_stream_file {
+                            threads.files.lock().unlink_stream_file(path.as_bytes())
+                        } else {
+                            -2
+                        } as usize;
+                        continue;
+                    }
+                    // musl mkstemp uses O_RDWR | O_CREAT | O_EXCL and O_LARGEFILE.
+                    const OPEN_TEMP: usize = 2 | 0o100 | 0o200;
+                    const LARGEFILE: usize = 0o100000;
+                    if is_stream_file && regs.rsi & !(LARGEFILE | descriptor::CLOEXEC) == OPEN_TEMP
+                    {
+                        regs.rax = threads
+                            .files
+                            .lock()
+                            .create_stream_file(path.as_bytes(), regs.rsi)
+                            as usize;
+                        continue;
+                    }
+                    if path == "/dev/urandom"
+                        && regs.rsi & !(LARGEFILE | descriptor::OPEN_FLAGS) == 0
+                    {
+                        regs.rax = threads.files.lock().open_random(regs.rsi) as usize;
+                        continue;
+                    }
+                    // musl falls back to UTC without a local timezone file.
+                    if path == "/etc/localtime"
+                        || (path.starts_with("/proc/self/task/") && path.ends_with("/comm"))
+                    {
                         regs.rax = (-2isize) as usize;
                     } else {
+                        ostd::early_println!("unsupported user-mode open path {}", path);
                         return AppExitCode::Failure;
                     }
+                }
+                (77, fd) => {
+                    let file = threads.files.lock().stream_file(fd as i32);
+                    let result = file.and_then(|file| {
+                        if (regs.rsi as i64) < 0 {
+                            return Err(-22);
+                        }
+                        file.lock().resize(regs.rsi)
+                    });
+                    regs.rax = result.map_or_else(|errno| errno as usize, |()| 0);
                 }
                 (41, 2) if regs.rsi & !descriptor::OPEN_FLAGS == 1 && matches!(regs.rdx, 0 | 6) => {
                     regs.rax = threads
                         .files
                         .lock()
                         .socket(regs.rsi & descriptor::OPEN_FLAGS)
+                        as usize;
+                }
+                (41, 2)
+                    if regs.rsi & !descriptor::OPEN_FLAGS == 2 && matches!(regs.rdx, 0 | 17) =>
+                {
+                    regs.rax = threads
+                        .files
+                        .lock()
+                        .udp_socket(regs.rsi & descriptor::OPEN_FLAGS)
+                        as usize;
+                }
+                (42, fd) => {
+                    regs.rax = threads
+                        .files
+                        .lock()
+                        .connect_datagram(fd as i32, &space, regs.rsi, regs.rdx)
                         as usize;
                 }
                 (49, fd) => {
@@ -705,6 +977,13 @@ fn execute(
                         .accept(fd as i32, &space, regs.rsi, regs.rdx, flags)
                         as usize;
                 }
+                (51, fd) => {
+                    regs.rax = threads
+                        .files
+                        .lock()
+                        .local(fd as i32, &space, regs.rsi, regs.rdx)
+                        as usize;
+                }
                 (52, fd) => {
                     regs.rax = threads
                         .files
@@ -716,8 +995,31 @@ fn execute(
                     regs.rax = threads
                         .files
                         .lock()
-                        .socket_option(fd as i32, regs.rsi, regs.rdx)
+                        .socket_option(fd as i32, regs.rsi, regs.rdx, &space, regs.r10, regs.r8)
                         as usize;
+                }
+                (45, fd) => {
+                    let recv = |files: &mut descriptor::Files| {
+                        files.recvfrom(
+                            &space,
+                            fd as i32,
+                            regs.rsi,
+                            regs.rdx,
+                            regs.r10,
+                            [regs.r8, regs.r9],
+                        )
+                    };
+                    regs.rax = if regs.r10 & 0x40 != 0 {
+                        recv(&mut threads.files.lock())
+                    } else {
+                        threads.socket_io(fd as i32, recv)
+                    } as usize;
+                }
+                (55, fd) => {
+                    regs.rax =
+                        threads.files.lock().get_socket_option(
+                            fd as i32, &space, regs.rsi, regs.rdx, regs.r10, regs.r8,
+                        ) as usize;
                 }
                 (46, fd) if fd >= 3 => {
                     regs.rax = match threads.send_message(&space, fd as i32, regs.rsi) {
@@ -765,25 +1067,49 @@ fn execute(
                 (32, fd @ (1 | 2)) => {
                     regs.rax = threads.files.lock().dup_console(fd) as usize;
                 }
+                #[cfg(feature = "worker-http")]
+                (0, 0) => {
+                    regs.rax = threads.worker.read(&space, regs.rsi, regs.rdx, true) as usize;
+                }
+                #[cfg(feature = "worker-http")]
+                (19, 0) => {
+                    regs.rax = worker_vectors(&space, regs.rsi, regs.rdx, |base, len, first| {
+                        threads.worker.read(&space, base, len, first)
+                    }) as usize;
+                }
+                #[cfg(not(feature = "worker-http"))]
+                (0, 0) if APP_STDIN.is_some() => {
+                    regs.rax = threads.files.lock().read(&space, 0, regs.rsi, regs.rdx) as usize;
+                }
                 (0, fd) if fd >= 3 => {
-                    regs.rax = threads
-                        .files
-                        .lock()
-                        .read(&space, fd as i32, regs.rsi, regs.rdx)
-                        as usize;
+                    regs.rax = threads.socket_io(fd as i32, |files| {
+                        files.read(&space, fd as i32, regs.rsi, regs.rdx)
+                    }) as usize;
                     if (regs.rax as isize) > 0 {
                         threads.changes.notify();
                     }
                 }
+                (19, fd) if fd >= 3 || (fd == 0 && APP_STDIN.is_some()) => {
+                    regs.rax = threads
+                        .read_vectors(&space, fd as i32, regs.rsi, regs.rdx)
+                        .unwrap_or_else(|errno| errno) as usize;
+                }
                 (1, fd) if fd >= 3 => {
-                    let mut files = threads.files.lock();
-                    if let Some(target) = files.console_target(fd as i32) {
-                        drop(files);
+                    let console_target = threads.files.lock().console_target(fd as i32);
+                    if let Some(target) = console_target {
                         regs.rax = user_access!(output(&space, target, regs.rsi, regs.rdx));
                     } else {
-                        regs.rax =
+                        regs.rax = threads.socket_io(fd as i32, |files| {
                             files.write(&space, fd as i32, regs.rsi, regs.rdx, &threads.changes)
-                                as usize;
+                        }) as usize;
+                        if (regs.rax as isize) > 0 && threads.files.lock().is_udp(fd as i32) {
+                            udp_writes += 1;
+                            if udp_writes == UDP_SEND_BUDGET {
+                                udp_writes = 0;
+                                // A busy UDP stream must leave time for the control connection.
+                                ostd::task::Task::yield_now();
+                            }
+                        }
                     }
                 }
                 (35, address) => {
@@ -804,13 +1130,41 @@ fn execute(
                 (228, clock @ (0 | 1 | 4 | 5 | 6 | 7)) => {
                     let instant = aster_libos::time::monotonic();
                     let epoch = if clock == 0 || clock == 5 {
-                        1_700_000_000
+                        REALTIME_EPOCH
                     } else {
                         0
                     };
                     let mut writer = user_access!(space.writer(regs.rsi, 16));
                     user_access!(writer.write_val(&(epoch + instant.as_secs())));
                     user_access!(writer.write_val(&u64::from(instant.subsec_nanos())));
+                    regs.rax = 0;
+                }
+                (230, clock @ (0 | 1)) if regs.rsi <= 1 => {
+                    let deadline = read_duration(&space, regs.rdx).and_then(|duration| {
+                        if regs.rsi == 0 {
+                            aster_libos::time::monotonic()
+                                .checked_add(duration)
+                                .ok_or(-22)
+                        } else {
+                            let epoch = if clock == 0 { REALTIME_EPOCH } else { 0 };
+                            Ok(duration.saturating_sub(Duration::from_secs(epoch)))
+                        }
+                    });
+                    regs.rax = match deadline {
+                        Ok(deadline) => {
+                            let (waiter, waker) = Waiter::new_pair();
+                            threads.deadlines.wait(&waiter, &waker, Some(deadline));
+                            0
+                        }
+                        Err(errno) => errno as usize,
+                    };
+                }
+                (228, 2) => {
+                    let [user, kernel] = cpu::UserCpu::process_cpu_micros();
+                    let micros = user.saturating_add(kernel);
+                    let mut writer = user_access!(space.writer(regs.rsi, 16));
+                    user_access!(writer.write_val(&(micros / 1_000_000)));
+                    user_access!(writer.write_val(&(micros % 1_000_000 * 1_000)));
                     regs.rax = 0;
                 }
                 (102 | 104 | 107 | 108, _) => regs.rax = 1000,
@@ -854,9 +1208,23 @@ fn execute(
                 }
                 (16, 1 | 2) if regs.rsi == 0x5413 => regs.rax = (-25isize) as usize,
                 (1, fd @ (1 | 2)) => {
+                    #[cfg(feature = "worker-http")]
+                    if fd == 1 {
+                        regs.rax = threads.worker.write(&space, regs.rsi, regs.rdx) as usize;
+                        continue;
+                    }
                     regs.rax = user_access!(output(&space, fd, regs.rsi, regs.rdx));
                 }
-                (20, fd @ (1 | 2)) if regs.rdx <= 16 => {
+                (20, fd @ (1 | 2))
+                    if regs.rdx <= 16 || (fd == 1 && cfg!(feature = "worker-http")) =>
+                {
+                    #[cfg(feature = "worker-http")]
+                    if fd == 1 {
+                        regs.rax = worker_vectors(&space, regs.rsi, regs.rdx, |base, len, _| {
+                            threads.worker.write(&space, base, len)
+                        }) as usize;
+                        continue;
+                    }
                     let mut total = 0;
                     for index in 0..regs.rdx {
                         let mut iov =
@@ -878,11 +1246,7 @@ fn execute(
                     };
                 }
                 _ => {
-                    ostd::early_println!(
-                        "Memcached: unsupported syscall {} in task {}",
-                        regs.rax,
-                        thread_id
-                    );
+                    ostd::early_println!("unsupported syscall {} in task {}", regs.rax, thread_id);
                     return AppExitCode::Failure;
                 }
             }
@@ -900,6 +1264,61 @@ fn execute(
 #[ostd::main]
 fn main() {
     aster_libos::boot(run);
+}
+
+fn read_iovecs(
+    space: &VmSpace,
+    address: usize,
+    count: usize,
+) -> Result<Vec<(usize, usize)>, isize> {
+    if count > 1024 {
+        return Err(-22);
+    }
+    let mut vectors = Vec::new();
+    if count == 0 {
+        return Ok(vectors);
+    }
+    let mut reader = space.reader(address, count * 16).map_err(|_| -14isize)?;
+    vectors.try_reserve_exact(count).map_err(|_| -12isize)?;
+    let mut total = 0usize;
+    for _ in 0..count {
+        let base = reader.read_val::<usize>().map_err(|_| -14isize)?;
+        let len = reader.read_val::<usize>().map_err(|_| -14isize)?;
+        total = total
+            .checked_add(len)
+            .filter(|n| *n <= isize::MAX as usize)
+            .ok_or(-22isize)?;
+        vectors.push((base, len));
+    }
+    Ok(vectors)
+}
+
+#[cfg(feature = "worker-http")]
+fn worker_vectors(
+    space: &VmSpace,
+    address: usize,
+    count: usize,
+    mut transfer: impl FnMut(usize, usize, bool) -> isize,
+) -> isize {
+    let vectors = match read_iovecs(space, address, count) {
+        Ok(vectors) => vectors,
+        Err(error) => return error,
+    };
+    let mut total = 0;
+    for (base, len) in vectors {
+        if len == 0 {
+            continue;
+        }
+        let transferred = transfer(base, len, total == 0);
+        if transferred < 0 {
+            return if total == 0 { transferred } else { total };
+        }
+        total += transferred;
+        if transferred as usize != len {
+            break;
+        }
+    }
+    total
 }
 
 fn read_duration(space: &VmSpace, address: usize) -> Result<Duration, isize> {

@@ -180,12 +180,27 @@ impl<E: Ext> PollContext<'_, E> {
         let mut processed = false;
         let is_unicast = cx.is_unicast(ip_repr.dst_addr());
 
+        // A connected UDP socket takes precedence over a listener sharing its port.
+        if is_unicast
+            && sockets.udp_socket_iter().any(|socket| {
+                socket.can_process(udp_repr.dst_port)
+                    && socket.process(cx, ip_repr, udp_repr, udp_payload.clone(), Some(true))
+            })
+        {
+            return true;
+        }
         for socket in sockets.udp_socket_iter() {
             if !socket.can_process(udp_repr.dst_port) {
                 continue;
             }
 
-            processed |= socket.process(cx, ip_repr, udp_repr, udp_payload.clone());
+            processed |= socket.process(
+                cx,
+                ip_repr,
+                udp_repr,
+                udp_payload.clone(),
+                is_unicast.then_some(false),
+            );
             if processed && is_unicast {
                 break;
             }

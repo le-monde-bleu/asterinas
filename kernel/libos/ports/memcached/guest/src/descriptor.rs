@@ -6,30 +6,39 @@ use alloc::{
 };
 
 use aster_libos::net::{
-    IpEndpoint, Ipv4Address, Ipv4Cidr, ReadinessNotifier, ReadinessSource,
-    tcp::{TcpIpv4Listener, TcpStream},
+    IpEndpoint, Ipv4Address, Ipv4Cidr, ReadinessNotifier, ReadinessSource, UdpIpv4,
+    tcp::{TcpBufferSizes, TcpIpv4Listener, TcpStream},
 };
 use ostd::{
     mm::{FallibleVmRead, FallibleVmWrite, VmSpace},
     sync::Mutex,
 };
 
+use super::stream_file::StreamFile;
+
 pub const NONBLOCK: usize = 0x800;
 pub const CLOEXEC: usize = 0x8_0000;
 pub const OPEN_FLAGS: usize = NONBLOCK | CLOEXEC;
 pub const FD_LIMIT: i32 = 1024;
 const PIPE_CAPACITY: usize = 4096;
+const RANDOM_READ_LIMIT: usize = 1024 * 1024;
+const GUEST_IPV4: Ipv4Address = Ipv4Address::new(10, 0, 2, 15);
+const GATEWAY: Ipv4Address = Ipv4Address::new(10, 0, 2, 2);
 
 pub struct Files {
     entries: BTreeMap<i32, Entry>,
+    stream_files: BTreeMap<Vec<u8>, Arc<Mutex<StreamFile>>>,
     limit: i32,
+    stdin: Option<&'static [u8]>,
 }
 
-impl Default for Files {
-    fn default() -> Self {
+impl Files {
+    pub fn new(stdin: Option<&'static [u8]>) -> Self {
         Self {
             entries: BTreeMap::new(),
+            stream_files: BTreeMap::new(),
             limit: FD_LIMIT,
+            stdin,
         }
     }
 }
@@ -43,11 +52,15 @@ struct Entry {
 enum Kind {
     Console(usize),
     TcpSocket(Option<u16>),
-    Listener(TcpIpv4Listener),
-    Stream(TcpStream, IpEndpoint),
+    Listener(TcpIpv4Listener, u16),
+    Stream(TcpStream, IpEndpoint, u16),
+    UdpUnbound { reuse: bool },
+    Udp(UdpIpv4),
     Counter(u64),
     PipeRead(Arc<Mutex<VecDeque<u8>>>),
     PipeWrite(Arc<Mutex<VecDeque<u8>>>),
+    StreamFile(Arc<Mutex<StreamFile>>),
+    Random,
     Epoll(BTreeMap<i32, Event>),
 }
 
@@ -57,36 +70,89 @@ struct Event {
 }
 
 impl Files {
+    pub fn create_stream_file(&mut self, path: &[u8], flags: usize) -> isize {
+        if self.stream_files.contains_key(path) {
+            return -17;
+        }
+        if self.stream_files.len() >= FD_LIMIT as usize {
+            return -28;
+        }
+        let file = Arc::new(Mutex::new(StreamFile::default()));
+        let fd = self.insert(Kind::StreamFile(file.clone()), flags, 3);
+        if fd >= 0 {
+            self.stream_files.insert(path.to_vec(), file);
+        }
+        fd as isize
+    }
+
+    pub fn unlink_stream_file(&mut self, path: &[u8]) -> isize {
+        self.stream_files.remove(path).map_or(-2, |_| 0)
+    }
+
+    pub fn stream_file(&self, fd: i32) -> Result<Arc<Mutex<StreamFile>>, isize> {
+        match &self.entries.get(&fd).ok_or(-9isize)?.kind {
+            Kind::StreamFile(file) => Ok(file.clone()),
+            _ => Err(-19),
+        }
+    }
+
+    pub fn open_random(&mut self, flags: usize) -> isize {
+        self.insert(Kind::Random, flags, 3) as isize
+    }
+
     pub fn socket(&mut self, flags: usize) -> i32 {
         self.insert(Kind::TcpSocket(None), flags, 3)
     }
 
+    pub fn udp_socket(&mut self, flags: usize) -> i32 {
+        self.insert(Kind::UdpUnbound { reuse: false }, flags, 3)
+    }
+
     pub fn bind(&mut self, fd: i32, space: &VmSpace, address: usize, length: usize) -> isize {
-        if length < 16 {
-            return -22;
-        }
-        let Ok(mut reader) = space.reader(address, 16) else {
-            return -14;
+        let local = match read_endpoint(space, address, length) {
+            Ok(local) => local,
+            Err(errno) => return errno,
         };
-        let Ok(family) = reader.read_val::<u16>() else {
-            return -14;
-        };
-        let Ok(port) = reader.read_val::<[u8; 2]>() else {
-            return -14;
-        };
-        let Ok(ip) = reader.read_val::<[u8; 4]>() else {
-            return -14;
-        };
-        if family != 2 || (ip != [10, 0, 2, 15] && ip != [0; 4]) {
+        if local.addr != GUEST_IPV4.into() && local.addr != Ipv4Address::UNSPECIFIED.into() {
             return -99;
         }
         let Some(entry) = self.entries.get_mut(&fd) else {
             return -9;
         };
-        let Kind::TcpSocket(bound) = &mut entry.kind else {
-            return -22;
+        match &mut entry.kind {
+            Kind::TcpSocket(bound) => *bound = Some(local.port),
+            Kind::UdpUnbound { reuse } => {
+                let guest = Ipv4Cidr::new(GUEST_IPV4, 24);
+                let Ok(socket) = UdpIpv4::bind_with_reuse(guest, GATEWAY, local.port, *reuse)
+                else {
+                    return -98;
+                };
+                entry.kind = Kind::Udp(socket);
+            }
+            _ => return -22,
+        }
+        0
+    }
+
+    pub fn connect_datagram(
+        &self,
+        fd: i32,
+        space: &VmSpace,
+        address: usize,
+        length: usize,
+    ) -> isize {
+        let Some(entry) = self.entries.get(&fd) else {
+            return -9;
         };
-        *bound = Some(u16::from_be_bytes(port));
+        let Kind::Udp(socket) = &entry.kind else {
+            return -95;
+        };
+        let peer = match read_endpoint(space, address, length) {
+            Ok(peer) if peer.port != 0 && peer.addr != Ipv4Address::UNSPECIFIED.into() => peer,
+            Ok(_) => return -22,
+            Err(errno) => return errno,
+        };
+        socket.set_peer(Some(peer));
         0
     }
 
@@ -97,12 +163,11 @@ impl Files {
         let Kind::TcpSocket(Some(port)) = entry.kind else {
             return -22;
         };
-        let local = Ipv4Cidr::new(Ipv4Address::new(10, 0, 2, 15), 24);
-        let gateway = Ipv4Address::new(10, 0, 2, 2);
-        let Ok(listener) = TcpIpv4Listener::bind(local, gateway, port, backlog.max(1)) else {
+        let local = Ipv4Cidr::new(GUEST_IPV4, 24);
+        let Ok(listener) = TcpIpv4Listener::bind(local, GATEWAY, port, backlog.max(1)) else {
             return -98;
         };
-        entry.kind = Kind::Listener(listener);
+        entry.kind = Kind::Listener(listener, port);
         0
     }
 
@@ -138,7 +203,7 @@ impl Files {
         let Some(entry) = self.entries.get(&fd) else {
             return -9;
         };
-        let Kind::Listener(listener) = &entry.kind else {
+        let Kind::Listener(listener, port) = &entry.kind else {
             return -22;
         };
         let Some((stream, peer)) = listener.accept_with_peer() else {
@@ -147,30 +212,108 @@ impl Files {
         if addr != 0 && Self::write_peer(space, peer, addr, addrlen).is_none() {
             return -14;
         }
-        self.insert(Kind::Stream(stream, peer), flags, 3) as isize
+        self.insert(Kind::Stream(stream, peer, *port), flags, 3) as isize
     }
 
     pub fn peer(&self, fd: i32, space: &VmSpace, addr: usize, addrlen: usize) -> isize {
         let Some(entry) = self.entries.get(&fd) else {
             return -9;
         };
-        let Kind::Stream(_, peer) = &entry.kind else {
+        let Some(peer) = (match &entry.kind {
+            Kind::Stream(_, peer, _) => Some(*peer),
+            Kind::Udp(socket) => socket.peer(),
+            _ => None,
+        }) else {
             return -107;
         };
-        if Self::write_peer(space, *peer, addr, addrlen).is_some() {
+        if Self::write_peer(space, peer, addr, addrlen).is_some() {
             0
         } else {
             -14
         }
     }
 
-    pub fn socket_option(&self, fd: i32, level: usize, option: usize) -> isize {
+    pub fn local(&self, fd: i32, space: &VmSpace, addr: usize, addrlen: usize) -> isize {
         let Some(entry) = self.entries.get(&fd) else {
             return -9;
         };
+        let endpoint = match &entry.kind {
+            Kind::TcpSocket(Some(port)) | Kind::Listener(_, port) | Kind::Stream(_, _, port) => {
+                IpEndpoint::new(GUEST_IPV4.into(), *port)
+            }
+            Kind::Udp(socket) => socket.local_endpoint(),
+            _ => return -88,
+        };
+        Self::write_peer(space, endpoint, addr, addrlen).map_or(-14, |_| 0)
+    }
+
+    pub fn get_socket_option(
+        &self,
+        fd: i32,
+        space: &VmSpace,
+        level: usize,
+        option: usize,
+        address: usize,
+        length: usize,
+    ) -> isize {
+        let Some(entry) = self.entries.get(&fd) else {
+            return -9;
+        };
+        let (receive, send) = match &entry.kind {
+            Kind::Udp(socket) => socket.buffer_sizes(),
+            Kind::TcpSocket(_) | Kind::Listener(..) | Kind::Stream(..) => {
+                let sizes = TcpBufferSizes::default();
+                (sizes.receive(), sizes.send())
+            }
+            _ => return -88,
+        };
+        let capacity = match (level, option) {
+            (1, 7) => send,
+            (1, 8) => receive,
+            _ => return -92,
+        };
+        write_socket_option(
+            space,
+            address,
+            length,
+            &i32::try_from(capacity).unwrap().to_ne_bytes(),
+        )
+    }
+
+    pub fn socket_option(
+        &mut self,
+        fd: i32,
+        level: usize,
+        option: usize,
+        space: &VmSpace,
+        value: usize,
+        len: usize,
+    ) -> isize {
+        let Some(entry) = self.entries.get_mut(&fd) else {
+            return -9;
+        };
+        if let Kind::UdpUnbound { reuse } = &mut entry.kind {
+            if (level, option) != (1, 2) {
+                return -92;
+            }
+            if len < 4 {
+                return -22;
+            }
+            let Ok(enabled) = space
+                .reader(value, 4)
+                .and_then(|mut reader| reader.read_val::<i32>())
+            else {
+                return -14;
+            };
+            *reuse = enabled != 0;
+            return 0;
+        }
+        if matches!(entry.kind, Kind::Udp(_)) {
+            return -92;
+        }
         if !matches!(
             entry.kind,
-            Kind::TcpSocket(_) | Kind::Listener(_) | Kind::Stream(_, _)
+            Kind::TcpSocket(_) | Kind::Listener(..) | Kind::Stream(..)
         ) {
             return -88;
         }
@@ -192,7 +335,34 @@ impl Files {
         }
     }
 
+    pub fn is_udp(&self, fd: i32) -> bool {
+        self.entries
+            .get(&fd)
+            .is_some_and(|entry| matches!(entry.kind, Kind::Udp(_)))
+    }
+
     pub fn read(&mut self, space: &VmSpace, fd: i32, addr: usize, len: usize) -> isize {
+        if fd == 0 {
+            let Some(input) = self.stdin.as_mut() else {
+                return -9;
+            };
+            let count = len.min(input.len());
+            if count == 0 {
+                return 0;
+            }
+            let Ok(mut writer) = space.writer(addr, count) else {
+                return -14;
+            };
+            let mut reader = ostd::mm::VmReader::from(&input[..count]);
+            return match writer.write_fallible(&mut reader) {
+                Ok(written) | Err((_, written)) if written != 0 => {
+                    *input = &input[written..];
+                    written as isize
+                }
+                Ok(_) => 0,
+                Err(_) => -14,
+            };
+        }
         let Some(entry) = self.entries.get_mut(&fd) else {
             return -9;
         };
@@ -200,6 +370,24 @@ impl Files {
             return -14;
         };
         match &mut entry.kind {
+            Kind::Udp(socket) => receive_udp(socket, space, addr, len, None, false),
+            Kind::Random => {
+                let mut written = 0;
+                let limit = len.min(RANDOM_READ_LIMIT);
+                while written < limit {
+                    let Some(random) = ostd::arch::read_random() else {
+                        return if written == 0 { -5 } else { written as isize };
+                    };
+                    let bytes = random.to_ne_bytes();
+                    let count = (limit - written).min(bytes.len());
+                    let mut source = ostd::mm::VmReader::from(&bytes[..count]);
+                    if writer.write_fallible(&mut source).is_err() {
+                        return if written == 0 { -14 } else { written as isize };
+                    }
+                    written += count;
+                }
+                written as isize
+            }
             Kind::Counter(counter) if len >= 8 => {
                 if *counter == 0 {
                     return -11;
@@ -210,7 +398,7 @@ impl Files {
                 *counter = 0;
                 8
             }
-            Kind::Stream(stream, _) => {
+            Kind::Stream(stream, ..) => {
                 let mut buffer = alloc::vec![0; len.min(64 * 1024)];
                 match stream.recv(&mut buffer) {
                     Ok(Some(received)) => {
@@ -241,6 +429,30 @@ impl Files {
             }
             _ => -22,
         }
+    }
+
+    pub fn recvfrom(
+        &self,
+        space: &VmSpace,
+        fd: i32,
+        addr: usize,
+        len: usize,
+        flags: usize,
+        source: [usize; 2],
+    ) -> isize {
+        let Some(entry) = self.entries.get(&fd) else {
+            return -9;
+        };
+        let Kind::Udp(socket) = &entry.kind else {
+            return -95;
+        };
+        const MSG_TRUNC: usize = 0x20;
+        const MSG_DONTWAIT: usize = 0x40;
+        if flags & !(MSG_TRUNC | MSG_DONTWAIT) != 0 {
+            return -95;
+        }
+        let peer = (source[0] != 0).then_some(source);
+        receive_udp(socket, space, addr, len, peer, flags & MSG_TRUNC != 0)
     }
 
     fn insert(&mut self, kind: Kind, flags: usize, start: i32) -> i32 {
@@ -416,7 +628,7 @@ impl Files {
                 *counter = total;
                 8
             }
-            Kind::Stream(stream, _) => {
+            Kind::Stream(stream, ..) => {
                 let mut buffer = alloc::vec![0; len.min(64 * 1024)];
                 let mut destination = ostd::mm::VmWriter::from(buffer.as_mut_slice());
                 if reader.read_fallible(&mut destination).is_err() {
@@ -426,6 +638,24 @@ impl Files {
                     Ok(Some(sent)) => sent as isize,
                     Ok(None) => -11,
                     Err(_) => -32,
+                }
+            }
+            Kind::Udp(socket) => {
+                let Some(peer) = socket.peer() else {
+                    return -89;
+                };
+                if len > 65_507 {
+                    return -90;
+                }
+                let mut data = alloc::vec![0; len];
+                let mut destination = ostd::mm::VmWriter::from(data.as_mut_slice());
+                if reader.read_fallible(&mut destination).is_err() {
+                    return -14;
+                }
+                match socket.try_send_to(&data, peer) {
+                    Ok(true) => len as isize,
+                    Ok(false) => -11,
+                    Err(_) => -90,
                 }
             }
             Kind::PipeWrite(bytes) => {
@@ -444,7 +674,9 @@ impl Files {
             }
             _ => return -22,
         };
-        changes.notify();
+        if result > 0 && matches!(entry.kind, Kind::Counter(_) | Kind::PipeWrite(_)) {
+            changes.notify();
+        }
         result
     }
 
@@ -458,12 +690,46 @@ impl Files {
         };
         interests
             .keys()
-            .filter_map(|fd| match &self.entries.get(fd)?.kind {
-                Kind::Listener(listener) => Some(listener.readiness_source()),
-                Kind::Stream(stream, _) => Some(stream.readiness_source()),
-                _ => None,
-            })
+            .filter_map(|fd| self.readiness_source(*fd))
             .collect()
+    }
+
+    pub fn readiness_source(&self, fd: i32) -> Option<ReadinessSource> {
+        match &self.entries.get(&fd)?.kind {
+            Kind::Listener(listener, _) => Some(listener.readiness_source()),
+            Kind::Stream(stream, ..) => Some(stream.readiness_source()),
+            Kind::Udp(socket) => Some(socket.readiness_source()),
+            _ => None,
+        }
+    }
+
+    pub fn blocking_io_source(&self, fd: i32) -> Option<ReadinessSource> {
+        let entry = self.entries.get(&fd)?;
+        if entry.nonblocking {
+            return None;
+        }
+        match &entry.kind {
+            Kind::Stream(stream, ..) => Some(stream.readiness_source()),
+            Kind::Udp(socket) => Some(socket.readiness_source()),
+            _ => None,
+        }
+    }
+
+    pub fn readiness(&self, fd: i32) -> Option<(bool, bool)> {
+        if (0..=2).contains(&fd) {
+            return Some((fd == 0, fd != 0));
+        }
+        let entry = self.entries.get(&fd)?;
+        Some(match &entry.kind {
+            Kind::Console(target) => (*target == 0, *target != 0),
+            Kind::Counter(value) => (*value > 0, *value < u64::MAX - 1),
+            Kind::PipeRead(bytes) => (!bytes.lock().is_empty(), false),
+            Kind::PipeWrite(bytes) => (false, bytes.lock().len() < PIPE_CAPACITY),
+            Kind::Listener(listener, _) => (listener.has_pending_connection(), false),
+            Kind::Stream(stream, ..) => stream.readiness(),
+            Kind::Udp(socket) => socket.readiness(),
+            _ => (false, false),
+        })
     }
 
     pub fn ready(&self, epoll: i32, space: &VmSpace, addr: usize, limit: usize) -> Option<isize> {
@@ -493,9 +759,13 @@ impl Files {
                         0
                     }
                 }
-                Kind::Listener(listener) => u32::from(listener.has_pending_connection()),
-                Kind::Stream(stream, _) => {
+                Kind::Listener(listener, _) => u32::from(listener.has_pending_connection()),
+                Kind::Stream(stream, ..) => {
                     let (read, write) = stream.readiness();
+                    u32::from(read) | (u32::from(write) << 2)
+                }
+                Kind::Udp(socket) => {
+                    let (read, write) = socket.readiness();
                     u32::from(read) | (u32::from(write) << 2)
                 }
                 _ => 0,
@@ -513,4 +783,73 @@ impl Files {
         }
         (written > 0).then_some(written as isize)
     }
+}
+
+fn read_endpoint(space: &VmSpace, address: usize, len: usize) -> Result<IpEndpoint, isize> {
+    if len < 16 {
+        return Err(-22);
+    }
+    let mut reader = space.reader(address, 16).map_err(|_| -14isize)?;
+    let family = reader.read_val::<u16>().map_err(|_| -14isize)?;
+    if family != 2 {
+        return Err(-97);
+    }
+    let port = u16::from_be_bytes(reader.read_val().map_err(|_| -14isize)?);
+    let ip = Ipv4Address::from(reader.read_val::<[u8; 4]>().map_err(|_| -14isize)?);
+    Ok(IpEndpoint::new(ip.into(), port))
+}
+
+fn receive_udp(
+    socket: &UdpIpv4,
+    space: &VmSpace,
+    address: usize,
+    length: usize,
+    source: Option<[usize; 2]>,
+    report_full_len: bool,
+) -> isize {
+    let mut data = alloc::vec![0; length.min(65_507)];
+    let Some((received, peer)) = socket.receive(|bytes, peer| {
+        let copied = data.len().min(bytes.len());
+        data[..copied].copy_from_slice(&bytes[..copied]);
+        (bytes.len(), peer)
+    }) else {
+        return -11;
+    };
+    let copied = data.len().min(received);
+    if copied != 0 {
+        let Ok(mut writer) = space.writer(address, copied) else {
+            return -14;
+        };
+        let mut reader = ostd::mm::VmReader::from(&data[..copied]);
+        if writer.write_fallible(&mut reader).is_err() {
+            return -14;
+        }
+    }
+    if let Some([address, len]) = source
+        && Files::write_peer(space, peer, address, len).is_none()
+    {
+        return -14;
+    }
+    (if report_full_len { received } else { copied }) as isize
+}
+
+fn write_socket_option(space: &VmSpace, address: usize, length: usize, value: &[u8]) -> isize {
+    let result = (|| {
+        let requested = space.reader(length, 4).ok()?.read_val::<u32>().ok()?;
+        let bytes = &value[..value.len().min(requested as usize)];
+        if !bytes.is_empty() {
+            let mut source = ostd::mm::VmReader::from(bytes);
+            space
+                .writer(address, bytes.len())
+                .ok()?
+                .write_fallible(&mut source)
+                .ok()?;
+        }
+        space
+            .writer(length, 4)
+            .ok()?
+            .write_val(&(bytes.len() as u32))
+            .ok()
+    })();
+    result.map_or(-14, |_| 0)
 }

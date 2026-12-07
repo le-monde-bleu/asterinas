@@ -1,0 +1,35 @@
+--- function.hpp
++++ function.hpp
+@@ -43,8 +43,10 @@
+   static tjhandle tj_handle = tjInitDecompress();
+ 
+   int orig_width, orig_height, subsamp, colorspace;
+-  tjDecompressHeader3(
++  if (!tj_handle || tjDecompressHeader3(
+     tj_handle, reinterpret_cast<const unsigned char *>(jpeg_data.data()),
+     jpeg_data.size(), &orig_width, &orig_height, &subsamp, &colorspace
+-  );
++  ) != 0 || orig_width <= 0 || orig_height <= 0 ||
++      static_cast<int64_t>(orig_width) * orig_height > 32 * 1024 * 1024)
++    throw std::runtime_error("invalid JPEG header");
+ 
+@@ -70,7 +72,8 @@
+ 
+-  tjDecompress2(
++  if (tjDecompress2(
+     tj_handle, reinterpret_cast<const unsigned char *>(jpeg_data.data()),
+     jpeg_data.size(), buffer.data(), scaled_width, 0, scaled_height,
+-    TJPF_BGR, TJFLAG_FASTDCT | TJFLAG_FASTUPSAMPLE
+-  );
++    TJPF_BGR, TJFLAG_FASTDCT | TJFLAG_FASTUPSAMPLE | TJFLAG_STOPONWARNING
++  ) != 0)
++    throw std::runtime_error("invalid JPEG data");
+ 
+@@ -91,5 +94,7 @@
+   // Final scaling
+   if (scaled_width != target_width || scaled_height != target_height) {
+     cv::resize(temp, out, cv::Size(target_width, target_height), 0, 0, cv::INTER_LINEAR);
++  } else {
++    out = temp.clone();
+   }
+ }

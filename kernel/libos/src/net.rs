@@ -9,6 +9,7 @@ use core::time::Duration;
 
 pub use aster_bigtcp::wire::{IpEndpoint, Ipv4Address, Ipv4Cidr};
 use aster_bigtcp::{
+    errors::udp::SendError,
     ext::Ext,
     iface::{BindPortConfig, Iface, InterfaceFlags, InterfaceName},
     socket::{ReceiveBehavior, UdpSocket},
@@ -89,6 +90,7 @@ enum InterfaceError {
 /// A UDP socket on the shared LibOS IPv4 interface.
 pub struct UdpIpv4 {
     socket: UdpSocket<PolledNetwork>,
+    local: IpEndpoint,
     iface: Arc<dyn Iface<PolledNetwork>>,
     activity: SocketActivity,
 }
@@ -99,6 +101,16 @@ impl UdpIpv4 {
     /// Subsequent sockets share the interface and must use the same IPv4 configuration.
     /// The interface stays configured if binding the port fails.
     pub fn bind(address: Ipv4Cidr, gateway: Ipv4Address, port: u16) -> Result<Self, UdpError> {
+        Self::bind_with_reuse(address, gateway, port, false)
+    }
+
+    /// Binds a UDP port and optionally allows other reusable sockets to share it.
+    pub fn bind_with_reuse(
+        address: Ipv4Cidr,
+        gateway: Ipv4Address,
+        port: u16,
+        reuse: bool,
+    ) -> Result<Self, UdpError> {
         let network =
             NetworkInterface::configure(address, gateway).map_err(|error| match error {
                 InterfaceError::NoDevice => UdpError::NoDevice,
@@ -107,16 +119,55 @@ impl UdpIpv4 {
         let iface = network.iface.clone();
         let endpoint = IpEndpoint::new(address.address().into(), port);
         let bound = iface
-            .bind_udp(BindPortConfig::new(endpoint, false))
+            .bind_udp(BindPortConfig::new(endpoint, reuse))
             .map_err(|_| UdpError::BindFailed)?;
+        let local = bound.endpoint();
         let activity: SocketActivity = Default::default();
         let socket =
             UdpSocket::new_bind(bound, activity.clone()).map_err(|_| UdpError::BindFailed)?;
         Ok(Self {
             socket,
+            local,
             iface,
             activity,
         })
+    }
+
+    /// Returns the actual bound endpoint, including an allocated ephemeral port.
+    pub fn local_endpoint(&self) -> IpEndpoint {
+        self.local
+    }
+
+    /// Selects a peer to receive from, or restores reception from any peer.
+    pub fn set_peer(&self, peer: Option<IpEndpoint>) {
+        self.socket.set_peer(peer);
+    }
+
+    /// Returns the selected peer.
+    pub fn peer(&self) -> Option<IpEndpoint> {
+        self.socket.peer()
+    }
+
+    /// Returns the receive and send payload capacities, in bytes.
+    pub fn buffer_sizes(&self) -> (usize, usize) {
+        self.socket.raw_with(|socket| {
+            (
+                socket.payload_recv_capacity(),
+                socket.payload_send_capacity(),
+            )
+        })
+    }
+
+    /// Returns whether the socket can receive and send, respectively.
+    pub fn readiness(&self) -> (bool, bool) {
+        self.socket
+            .raw_with(|socket| (socket.can_recv(), socket.can_send()))
+    }
+
+    /// Returns a notifier for changes to the socket's readiness.
+    #[cfg(feature = "background-net")]
+    pub fn readiness_source(&self) -> ReadinessSource {
+        self.activity.source()
     }
 
     /// Processes incoming and queued outgoing packets.
@@ -129,11 +180,34 @@ impl UdpIpv4 {
     /// Queues a datagram for transmission on the next poll.
     /// With background polling enabled, this also wakes the polling task.
     pub fn send_to(&mut self, bytes: &[u8], peer: IpEndpoint) -> Result<(), UdpError> {
-        self.socket
+        if self.try_send_to(bytes, peer)? {
+            Ok(())
+        } else {
+            Err(UdpError::SendFailed)
+        }
+    }
+
+    /// Queues a datagram, returning false if the send queue has no space.
+    pub fn try_send_to(&self, bytes: &[u8], peer: IpEndpoint) -> Result<bool, UdpError> {
+        match self
+            .socket
             .send(bytes.len(), peer, |buffer| buffer.copy_from_slice(bytes))
-            .map_err(|_| UdpError::SendFailed)?;
+        {
+            Ok(()) => {}
+            Err(SendError::BufferFull) => return Ok(false),
+            Err(_) => return Err(UdpError::SendFailed),
+        }
         notify_background(&self.iface);
-        Ok(())
+        Ok(true)
+    }
+
+    /// Consumes one datagram and passes its payload and peer to `receive`.
+    pub fn receive<R>(&self, receive: impl FnOnce(&[u8], IpEndpoint) -> R) -> Option<R> {
+        self.socket
+            .recv(ReceiveBehavior::Recv, |bytes, meta| {
+                receive(bytes, meta.endpoint)
+            })
+            .ok()
     }
 
     /// Returns cumulative device notifications, callback polls, background
@@ -147,16 +221,14 @@ impl UdpIpv4 {
     ///
     /// An oversized datagram is discarded and reported as an error.
     pub fn recv_from(&self, buffer: &mut [u8]) -> Result<Option<(usize, IpEndpoint)>, UdpError> {
-        self.socket
-            .recv(ReceiveBehavior::Recv, |bytes, meta| {
-                let destination = buffer
-                    .get_mut(..bytes.len())
-                    .ok_or(UdpError::ReceiveBufferTooSmall)?;
-                destination.copy_from_slice(bytes);
-                Ok((bytes.len(), meta.endpoint))
-            })
-            .ok()
-            .transpose()
+        self.receive(|bytes, peer| {
+            let destination = buffer
+                .get_mut(..bytes.len())
+                .ok_or(UdpError::ReceiveBufferTooSmall)?;
+            destination.copy_from_slice(bytes);
+            Ok((bytes.len(), peer))
+        })
+        .transpose()
     }
 
     /// Receives a datagram by a [LibOS monotonic deadline](crate::time::monotonic).

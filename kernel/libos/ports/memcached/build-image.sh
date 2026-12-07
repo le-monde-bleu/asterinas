@@ -1,10 +1,39 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: MPL-2.0
-# Embed the static Memcached ELF into a native Asterinas LibOS image.
+# Embed a static service ELF into a native Asterinas LibOS image.
 set -euo pipefail
 
+service=memcached
+features=()
+if [ "${1:-}" = --graph-bfs ]; then
+    service=graph-bfs
+    features=(--features graph-bfs)
+    shift
+elif [ "${1:-}" = --graph-bfs-http ]; then
+    service=graph-bfs-http
+    features=(--features graph-bfs-http)
+    shift
+elif [ "${1:-}" = --thumbnailer-http ]; then
+    service=thumbnailer-http
+    features=(--features thumbnailer-http)
+    shift
+elif [ "${1:-}" = --iperf3 ]; then
+    service=iperf3
+    features=(--features iperf3)
+    shift
+elif [ "${1:-}" = --thumbnailer ]; then
+    service=thumbnailer
+    features=(--features thumbnailer)
+    shift
+    if [ "$#" -ne 3 ]; then
+        echo "Usage: $0 --thumbnailer STATIC_ELF INPUT_JPEG NEW_OUTPUT" >&2
+        exit 2
+    fi
+    input=$(realpath -e -- "$2")
+    set -- "$1" "$3"
+fi
 if [ "$#" -ne 2 ]; then
-    echo "Usage: $0 MEMCACHED_ELF NEW_OUTPUT" >&2
+    echo "Usage: $0 [--iperf3] STATIC_ELF NEW_OUTPUT" >&2
     exit 2
 fi
 
@@ -16,24 +45,42 @@ out=$(realpath -e -- "$2")
 cp -r -- "$port/guest" "$out/guest"
 cp -- "$repo/rust-toolchain.toml" "$out/guest/"
 cp -- "$elf" "$out/guest/memcached"
-python3 - "$out/guest/Cargo.toml" "$repo" <<'PY'
+if [ "$service" = thumbnailer ]; then
+    cp -- "$input" "$out/guest/input.jpg"
+fi
+if [ "$service" = thumbnailer-http ]; then
+    cp -- "$port/../thumbnailer/thumbnail_http.rs" "$out/guest/src/"
+elif [ "$service" = graph-bfs-http ]; then
+    cp -- "$port/../graph-bfs/graph_http.rs" "$out/guest/src/"
+fi
+if [[ "$service" == *-http ]]; then
+    cp -- "$port/../picoserve/src/transport.rs" "$out/guest/src/"
+fi
+python3 - "$out/guest" "$repo" "$service" <<'PY'
 from pathlib import Path
 import json
 import sys
 
-manifest = Path(sys.argv[1])
+guest = Path(sys.argv[1])
+manifest = guest / "Cargo.toml"
 source = manifest.read_text(encoding="utf-8")
 for dependency in ("kernel/libos", "kernel/libs/deadline-queue", "ostd"):
     encoded = json.dumps(str(Path(sys.argv[2]) / dependency))
     source = source.replace(f'"@ASTERINAS@/{dependency}"', encoded)
-manifest.write_text(source, encoding="utf-8")
+service = sys.argv[3]
+manifest.write_text(source.replace("aster-libos-memcached", f"aster-libos-{service}"), encoding="utf-8")
+lock = guest / "Cargo.lock"
+lock.write_text(
+    lock.read_text(encoding="utf-8").replace("aster-libos-memcached", f"aster-libos-{service}"),
+    encoding="utf-8",
+)
 PY
 
 cd "$out/guest"
-cargo tree --locked --target x86_64-unknown-none -e normal --prefix none >"$out/guest-deps.txt"
+cargo tree --locked --target x86_64-unknown-none -e normal --prefix none "${features[@]}" >"$out/guest-deps.txt"
 if grep -q '^aster-core ' "$out/guest-deps.txt"; then
-    echo "The Memcached image cannot depend on aster-core" >&2
+    echo "The $service image cannot depend on aster-core" >&2
     exit 1
 fi
-cargo osdk build --release --output "$out/image" >"$out/build.log" 2>&1
-printf '%s\n' "$out/image/aster-libos-memcached-osdk-bin.iso"
+cargo osdk build --release --output "$out/image" "${features[@]}" >"$out/build.log" 2>&1
+printf '%s\n' "$out/image/aster-libos-$service-osdk-bin.iso"

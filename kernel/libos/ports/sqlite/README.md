@@ -103,6 +103,34 @@ disk_args="-drive file=$disk,format=raw,if=none,id=db -device virtio-blk-pci,dri
 cargo osdk run --release --features ext2,speedtest --qemu-args="-m 4096M $disk_args" "$@"
 ```
 
+### Paired Asterinas Linux ABI comparison
+
+Build both executions from the same SQLite 3.48.0 amalgamation and
+`speedtest1.c`. Use an x86-64 musl C toolchain for the Linux ABI ELF and
+the same 1 GiB linear memory configuration for the native Wasm.
+
+```sh
+bash build-speedtest.sh "$wasi_sdk" "$amalgamation" "$speedtest1" "$PWD/speedtest.wasm" 1024
+bash build-speedtest-linux.sh "$musl_cc" "$amalgamation" "$speedtest1" linux-elf
+bash build-speedtest-linux-images.sh "$asterinas_iso" linux-elf/sqlite-speedtest1.elf linux
+bash build-speedtest-native-images.sh speedtest.wasm native
+python3 -B compare-speedtest.py native linux short --scale 1
+python3 -B compare-speedtest.py native linux full-ramfs --scale 1000 --backend ramfs --repeats 3
+python3 -B compare-speedtest.py native linux full-ext2 --scale 1000 --backend ext2 --repeats 2
+python3 -B report-speedtest.py full-ramfs/summary.json full-ext2/summary.json >comparison.md
+```
+
+The runs set 4 KiB pages, DELETE rollback journals, a 65,536-page cache,
+FULL synchronization and memory-backed temporary storage. They use SQLite's
+Unix VFS over Asterinas tmpfs or ext2 on the Linux ABI side. The native side
+uses Wasmi and the LibOS regular-file interfaces for RAMFS or ext2.
+
+The benchmark markers bracket the same upstream entry point. The runner
+timestamps both markers on the host, records the guest duration and case
+times, and keeps VM startup separate. It copies the same initial ext2 image
+for each trial, verifies filesystem and database integrity after guest exit,
+then removes the disposable volume after saving the checks.
+
 [SQLite amalgamation]: https://www.sqlite.org/2024/sqlite-amalgamation-3450100.zip
 [WASI SDK 27]: https://github.com/WebAssembly/wasi-sdk/releases/tag/wasi-sdk-27
 [3.48.0 amalgamation]: https://www.sqlite.org/2025/sqlite-amalgamation-3480000.zip

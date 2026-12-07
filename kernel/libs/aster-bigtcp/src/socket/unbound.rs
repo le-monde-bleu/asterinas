@@ -23,6 +23,16 @@ pub struct TcpBufferSizes {
 
 #[cfg(feature = "tcp")]
 impl TcpBufferSizes {
+    /// Returns the receive queue capacity in bytes.
+    pub const fn receive(self) -> usize {
+        self.receive.get()
+    }
+
+    /// Returns the send queue capacity in bytes.
+    pub const fn send(self) -> usize {
+        self.send.get()
+    }
+
     /// Selects capacities up to the default for each direction.
     pub const fn new(receive: NonZeroUsize, send: NonZeroUsize) -> Option<Self> {
         if receive.get() > TCP_RECV_BUF_LEN || send.get() > TCP_SEND_BUF_LEN {

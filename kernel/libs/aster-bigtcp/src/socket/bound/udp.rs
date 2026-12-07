@@ -8,7 +8,7 @@ use ostd::sync::SpinLock;
 use smoltcp::{
     iface::Context,
     socket::udp::UdpMetadata,
-    wire::{IpRepr, UdpRepr},
+    wire::{IpEndpoint, IpRepr, UdpRepr},
 };
 
 use super::{
@@ -27,6 +27,7 @@ pub type UdpSocket<E> = Socket<UdpSocketInner, E>;
 /// States needed by [`UdpSocketBg`].
 pub struct UdpSocketInner {
     socket: SpinLock<Box<RawUdpSocket>, BottomHalfDisabled>,
+    peer: SpinLock<Option<IpEndpoint>, BottomHalfDisabled>,
     need_dispatch: AtomicBool,
 }
 
@@ -52,11 +53,20 @@ impl<E: Ext> UdpSocketBg<E> {
         ip_repr: &IpRepr,
         udp_repr: &UdpRepr,
         udp_payload: PacketSlice<'_>,
+        connected: Option<bool>,
     ) -> bool {
         if !self.accepts(ip_repr, udp_repr) {
             return false;
         }
 
+        let peer = self.inner.peer.lock();
+        if connected.is_some_and(|connected| connected != peer.is_some())
+            || peer.is_some_and(|peer| {
+                peer.addr != ip_repr.src_addr() || peer.port != udp_repr.src_port
+            })
+        {
+            return false;
+        }
         let mut socket = self.inner.socket.lock();
 
         // The socket can close concurrently. If this happens, skip it because
@@ -72,6 +82,8 @@ impl<E: Ext> UdpSocketBg<E> {
             udp_repr,
             udp_payload,
         );
+        drop(socket);
+        drop(peer);
 
         self.notify_events(SocketEvents::CAN_RECV);
 
@@ -148,6 +160,7 @@ impl<E: Ext> UdpSocket<E> {
 
         let inner = UdpSocketInner {
             socket: SpinLock::new(socket),
+            peer: SpinLock::new(None),
             need_dispatch: AtomicBool::new(false),
         };
 
@@ -159,6 +172,17 @@ impl<E: Ext> UdpSocket<E> {
             .register_udp_socket(socket.inner().clone());
 
         Ok(socket)
+    }
+
+    /// Selects the remote endpoint accepted by this socket. Passing `None`
+    /// lets it receive datagrams from any peer at its local endpoint.
+    pub fn set_peer(&self, peer: Option<IpEndpoint>) {
+        *self.0.inner.peer.lock() = peer;
+    }
+
+    /// Returns the remote endpoint selected for this socket.
+    pub fn peer(&self) -> Option<IpEndpoint> {
+        *self.0.inner.peer.lock()
     }
 
     /// Sends some data.

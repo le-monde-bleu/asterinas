@@ -150,6 +150,11 @@ impl ReadinessNotifier {
 }
 
 impl ReadinessSource {
+    /// Returns whether two handles observe the same source of readiness changes.
+    pub fn same_source(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.0, &other.0)
+    }
+
     /// Subscribes to one readiness change. Dropping the guard cancels this subscription.
     /// Check the readiness predicate after registering and register again after a wake
     /// if the predicate still requires waiting.

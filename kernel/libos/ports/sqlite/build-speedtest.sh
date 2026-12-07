@@ -29,6 +29,7 @@ printf '%s\n' file_open file_close file_read file_write file_size file_sync file
     file_set_len elapsed_microseconds > "$work/imports"
 "$sdk/bin/clang" -O2 -Dmain=speedtest_main -I "$amalgamation" -c "$speedtest" -o "$work/speedtest1.o"
 "$sdk/bin/clang" -O2 -mexec-model=reactor -DSQLITE_OS_OTHER=1 -DSQLITE_THREADSAFE=0 \
+    -DSQLITE_DEFAULT_PAGE_SIZE=4096 -DSQLITE_DEFAULT_SYNCHRONOUS=2 \
     -DSQLITE_OMIT_WAL -DSQLITE_OMIT_LOAD_EXTENSION -DSQLITE_TEMP_STORE=3 -DLIBOS_SPEEDTEST \
     -I "$amalgamation" "$source_dir/speedtest.c" "$source_dir/transaction.c" \
     "$work/speedtest1.o" "$amalgamation/sqlite3.c" \

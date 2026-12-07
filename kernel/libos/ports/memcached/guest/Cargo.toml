@@ -9,7 +9,17 @@ edition = "2024"
 aster-deadline-queue = { path = "@ASTERINAS@/kernel/libs/deadline-queue" }
 aster-libos = { path = "@ASTERINAS@/kernel/libos", features = ["console", "tcp", "background-net"] }
 ostd = { path = "@ASTERINAS@/ostd" }
+picoserve = { version = "=0.19.0", default-features = false, features = ["json"], optional = true }
+serde = { version = "=1.0.229", default-features = false, features = ["alloc", "derive"], optional = true }
 xmas-elf = "=0.10.0"
+
+[features]
+graph-bfs = []
+graph-bfs-http = ["worker-http"]
+iperf3 = []
+thumbnailer = []
+thumbnailer-http = ["worker-http", "aster-libos/ext2", "aster-libos/files", "aster-libos/virtiofs"]
+worker-http = ["dep:picoserve", "dep:serde"]
 
 [lints.rust]
 unexpected_cfgs = { level = "warn", check-cfg = ["cfg(ktest)"] }
