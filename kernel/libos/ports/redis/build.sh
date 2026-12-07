@@ -4,8 +4,8 @@ set -euo pipefail
 
 port=$(cd -- "$(dirname -- "$0")" && pwd)
 repo=$(cd -- "$port/../../../.." && pwd)
-if (( $# != 1 )); then
-    echo "Usage: WASI_SDK_PATH=/path/to/wasi-sdk-27.0 bash $0 NEW_OUTPUT_DIR" >&2
+if (( $# < 1 || $# > 2 )) || [[ $# == 2 && $2 != --tcg ]]; then
+    echo "Usage: WASI_SDK_PATH=/path/to/wasi-sdk-27.0 bash $0 NEW_OUTPUT_DIR [--tcg]" >&2
     exit 2
 fi
 sdk=$(realpath "${WASI_SDK_PATH:?Set WASI_SDK_PATH to WASI SDK 27.0}")
@@ -69,7 +69,11 @@ export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$repo/target}"
 export CARGO_INCREMENTAL=0
 cd server-guest
 cargo metadata --locked --format-version 1 >/dev/null
-cargo osdk build --release --output "$work/server-bundle" --kcmd-args=loglevel=warn
+boot_args=(--kcmd-args=loglevel=warn)
+if [[ "${2:-}" == --tcg ]]; then
+    boot_args+=(--kcmd-args=libos.clock=q35-acpi-pm)
+fi
+cargo osdk build --release --output "$work/server-bundle" "${boot_args[@]}"
 cargo tree --manifest-path "$work/server-bundle/aster-libos-redis-run-base/Cargo.toml" \
     --target x86_64-unknown-none -e normal --prefix none >"$work/server-guest-deps.txt"
 if grep -q '^aster-core ' "$work/server-guest-deps.txt"; then

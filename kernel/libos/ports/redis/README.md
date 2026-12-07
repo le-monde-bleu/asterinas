@@ -1,6 +1,6 @@
 # Redis on Asterinas LibOS
 
-This x86_64 QEMU/KVM port runs Redis 8.8.0 as a WASI Preview 1 module.
+This x86_64 QEMU port runs Redis 8.8.0 as a WASI Preview 1 module.
 Wasmi runs inside the native LibOS guest. The guest adapts TCP sockets,
 readiness notifications, Redis's notification pipe, and Lua error recovery
 to the services used by this profile.
@@ -10,13 +10,14 @@ and a limit of 128 clients. It disables RDB automatic saves and AOF.
 The host forwards connections on loopback. Keep this development image on
 an isolated network because it runs with protected mode disabled and without
 authentication. The guest uses a synthetic wall clock and a boot-relative
-monotonic clock backed by the architectural counter. Redis TIME and absolute expiry use that synthetic epoch.
-The WASI adapter is specific to this Redis profile.
+monotonic clock backed by the architectural counter. Redis TIME and absolute
+expiry use that synthetic epoch. The WASI adapter is specific to this Redis profile.
 
 ## Build from source and boot
 
-Use the Asterinas development container with `/dev/kvm`, OVMF, QEMU, Bash,
-Python 3, GNU Make, curl, and the x86_64 Linux build of WASI SDK 27.0.
+Use the Asterinas development container with OVMF, QEMU, Bash, Python 3,
+GNU Make, curl, and the x86_64 Linux build of WASI SDK 27.0. KVM also
+requires `/dev/kvm`.
 Run these commands from the repository root. The output directory must be
 new and may be outside the checkout. Use paths without whitespace for the
 checkout, SDK, and output because the upstream Makefiles expand tool commands.
@@ -43,6 +44,26 @@ Pass `--check-clock` to verify its clock rate and relative key expiry.
 Pass `--measure` to the smoke test to also run the stage 44 throughput
 workload. The workload client in `kernel/libos/redis_workload_test.py` can
 also target a running Redis server on the Linux ABI path.
+
+## Validate under QEMU TCG
+
+For the x86_64 q35/OVMF profile, pass `--tcg` to both commands. The build
+adds `libos.clock=q35-acpi-pm` so LibOS calibrates its TSC against the q35
+ACPI power-management timer at startup. Use default QEMU virtual time for
+this profile. The host-side throughput measurement uses KVM vCPU accounting.
+
+```sh
+out="$(mktemp -d)/redis-tcg"
+bash kernel/libos/ports/redis/build.sh "$out" --tcg
+python3 kernel/libos/ports/redis/check-server-guest.py "$out" --tcg --check-clock
+```
+
+The picoserve regression can exercise the same calibration with both
+network polling modes.
+
+```sh
+python3 kernel/libos/smoke_test.py --picoserve-only --compare-network-polling --tcg-clock
+```
 
 The build downloads Redis sources under Redis's upstream license choices.
 Refer to the license files in the checksum-verified source archive.

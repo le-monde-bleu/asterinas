@@ -5,8 +5,13 @@ root = pathlib.Path(sys.argv[1])
 with socket.socket() as sock:
     sock.bind(("127.0.0.1", 0))
     port = sock.getsockname()[1]
+tcg = "--tcg" in sys.argv
+measure = "--measure" in sys.argv
+if tcg and measure:
+    raise SystemExit("--measure requires KVM vCPU accounting")
+accelerator, cpu = ("tcg", "max") if tcg else ("kvm", "host")
 args = [
-    "qemu-system-x86_64", "-machine", "q35,accel=kvm", "-cpu", "host",
+    "qemu-system-x86_64", "-machine", f"q35,accel={accelerator}", "-cpu", cpu,
     "-bios", os.environ.get("OVMF_PATH", "/root/ovmf/release/OVMF.fd"), "-m", "1024M", "-smp", "1", "-name", "libos-redis,debug-threads=on",
     "-display", "none", "-monitor", "none", "-serial", "stdio", "-no-reboot",
     "-device", "isa-debug-exit,iobase=0xf4,iosize=0x04",
@@ -14,7 +19,6 @@ args = [
     "-netdev", f"user,id=net0,hostfwd=tcp:127.0.0.1:{port}-:6379",
     "-device", "virtio-net-pci,netdev=net0,disable-legacy=on",
 ]
-measure = "--measure" in sys.argv
 log = root/("redis-native-benchmark-serial.log" if measure else "server-guest-serial.log")
 with log.open("wb") as out, subprocess.Popen(args, stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT) as guest:
     try:
@@ -23,6 +27,8 @@ with log.open("wb") as out, subprocess.Popen(args, stdin=subprocess.DEVNULL, std
             if guest.poll() is not None or time.monotonic() >= deadline:
                 raise RuntimeError("Redis guest has not reached ready state")
             time.sleep(.1)
+        if tcg and b"LibOS q35 ACPI PM timer calibrated TSC" not in log.read_bytes():
+            raise RuntimeError("build the TCG image with build.sh OUTPUT_DIR --tcg")
         target = ("127.0.0.1", port)
         with socket.create_connection(target, timeout=5) as client, client.makefile("rb") as wire:
             for cmd, expected in [(b"PING", b"+PONG\r\n"), (b"SET phase43 aster", b"+OK\r\n"), (b"GET phase43", b"$5\r\naster\r\n")]:

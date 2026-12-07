@@ -506,7 +506,13 @@ def main():
     parser.add_argument("--picoserve-wait-report", type=Path, help="measure both picoserve wait policies")
     parser.add_argument("--wait-repeats", type=int, default=3, help="guest boots per wait policy")
     parser.add_argument("--source-commit", help="commit of an exported source tree without Git metadata")
+    parser.add_argument(
+        "--tcg-clock", action="store_true",
+        help="use q35 ACPI PM calibration for the picoserve TCG regression",
+    )
     args = parser.parse_args()
+    if args.tcg_clock and not args.picoserve_only:
+        parser.error("--tcg-clock requires --picoserve-only")
     if args.timeout <= 0:
         parser.error("--timeout must be positive")
     if args.source_commit and args.report is None:
@@ -573,13 +579,21 @@ def main():
         for background in modes:
             mode = "background" if background else "manual"
             features = cargo_features("background-net" if background else None)
-            run_guest(
-                ["cargo", "osdk", "run", *features],
+            command = ["cargo", "osdk", "run", *features]
+            if args.tcg_clock:
+                command.extend([
+                    "--release", "--qemu-args=-accel tcg",
+                    "--kcmd-args=loglevel=warn", "--kcmd-args=libos.clock=q35-acpi-pm",
+                ])
+            output, _ = run_guest(
+                command,
                 LIBOS / "ports" / "picoserve",
                 None,
                 args.timeout,
                 probe=check_picoserve,
             )
+            if args.tcg_clock and b"LibOS q35 ACPI PM timer calibrated TSC" not in output:
+                raise RuntimeError("picoserve did not use the q35 ACPI PM timer")
             print(f"picoserve completed shutdown, deadline, and 40 request checks ({mode})", flush=True)
         return
 
