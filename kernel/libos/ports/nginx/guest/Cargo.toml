@@ -1,0 +1,15 @@
+[package]
+name = "aster-libos-nginx"
+version = "0.1.0"
+edition = "2024"
+
+[workspace]
+resolver = "3"
+
+[dependencies]
+aster-libos = { path = "@ASTERINAS@/kernel/libos", features = ["console", "tcp", "background-net", "ramfs"] }
+ostd = { path = "@ASTERINAS@/ostd" }
+wasmi = { version = "=0.40.0", default-features = false }
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(ktest)"] }

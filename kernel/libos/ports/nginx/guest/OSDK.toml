@@ -1,0 +1,22 @@
+supported_archs = ["x86_64"]
+
+[boot]
+method = "grub-rescue-iso"
+
+[grub]
+boot_protocol = "multiboot2"
+
+[qemu]
+args = """
+    -machine q35,accel=kvm -bios /root/ovmf/release/OVMF.fd -cpu host -m 512M -smp 1
+    -display none -monitor none -serial stdio
+    -netdev user,id=net0,hostfwd=tcp:127.0.0.1:18080-:8080
+    -device virtio-net-pci,netdev=net0,disable-legacy=on
+"""
+
+[run.boot]
+kcmd_args = ["earlycon", "loglevel=warn"]
+
+[[run.boot.component_kcmd_args]]
+argument = "earlycon"
+components = ["aster-uart", "aster-cmdline"]
