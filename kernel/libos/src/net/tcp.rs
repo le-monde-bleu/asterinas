@@ -39,6 +39,12 @@ pub struct TcpIpv4Listener {
 }
 
 impl TcpIpv4Listener {
+    /// Returns a notifier for changes to the listener's readiness.
+    #[cfg(feature = "background-net")]
+    pub fn readiness_source(&self) -> super::ReadinessSource {
+        self.activity.source()
+    }
+
     /// Configures the VirtIO interface and listens on the given port.
     ///
     /// TCP and UDP sockets on this interface must use the same IPv4 configuration.
@@ -170,6 +176,12 @@ pub struct TcpStream {
 }
 
 impl TcpStream {
+    /// Returns a notifier for changes to the stream's readiness.
+    #[cfg(feature = "background-net")]
+    pub fn readiness_source(&self) -> super::ReadinessSource {
+        self.activity.source()
+    }
+
     /// Returns `(readable, writable)` without consuming data or errors.
     ///
     /// Read readiness includes end of stream. A terminal error makes the affected

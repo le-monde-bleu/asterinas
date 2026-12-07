@@ -1,0 +1,15 @@
+[package]
+name = "aster-libos-memcached"
+version = "0.1.0"
+edition = "2024"
+
+[workspace]
+
+[dependencies]
+aster-deadline-queue = { path = "@ASTERINAS@/kernel/libs/deadline-queue" }
+aster-libos = { path = "@ASTERINAS@/kernel/libos", features = ["console", "tcp", "background-net"] }
+ostd = { path = "@ASTERINAS@/ostd" }
+xmas-elf = "=0.10.0"
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(ktest)"] }

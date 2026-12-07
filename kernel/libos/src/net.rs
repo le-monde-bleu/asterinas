@@ -24,7 +24,9 @@ mod background;
 pub mod tcp;
 
 #[cfg(feature = "background-net")]
-use background::{BackgroundPoll as PollMode, SocketActivity};
+use background::{BackgroundPoll as PollMode, ReadinessNotifier as SocketActivity};
+#[cfg(feature = "background-net")]
+pub use background::{ReadinessNotifier, ReadinessSource};
 
 #[cfg(not(feature = "background-net"))]
 #[derive(Clone, Default)]

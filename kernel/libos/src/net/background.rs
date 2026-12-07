@@ -95,34 +95,90 @@ impl PollState {
     }
 }
 
+/// One-shot wake registrations for a source whose readiness can change.
 #[derive(Clone)]
-pub(super) struct SocketActivity(Arc<SpinLock<Vec<Arc<Waker>>, LocalIrqDisabled>>);
+pub struct ReadinessNotifier(ReadinessSource);
 
-impl SocketActivity {
+/// The subscription side of a readiness notifier.
+#[derive(Clone)]
+pub struct ReadinessSource(Arc<SpinLock<Vec<ReadinessWaiter>, LocalIrqDisabled>>);
+
+struct ReadinessWaiter {
+    waker: Arc<Waker>,
+    registration: Option<Arc<()>>,
+}
+
+impl ReadinessNotifier {
+    /// Subscribes `waker` until the registration is dropped or activity is reported.
+    /// Check the readiness predicate after subscribing to avoid losing a wakeup.
+    pub fn register<'a>(&'a self, waker: &'a Arc<Waker>) -> impl Drop + use<'a> {
+        self.0.register(waker)
+    }
+
+    /// Returns a handle that can subscribe to readiness changes.
+    pub fn source(&self) -> ReadinessSource {
+        self.0.clone()
+    }
+
+    /// Wakes all subscribers after a readiness change.
+    pub fn notify(&self) {
+        let waiters = core::mem::take(&mut *self.0.0.lock());
+        for waiter in waiters {
+            waiter.waker.wake_up();
+        }
+    }
+
     fn subscribe(&self, waker: &Arc<Waker>) {
-        let mut waiters = self.0.lock();
-        if !waiters.iter().any(|item| Arc::ptr_eq(item, waker)) {
-            waiters.push(waker.clone());
+        let mut waiters = self.0.0.lock();
+        if !waiters
+            .iter()
+            .any(|item| item.registration.is_none() && Arc::ptr_eq(&item.waker, waker))
+        {
+            waiters.push(ReadinessWaiter {
+                waker: waker.clone(),
+                registration: None,
+            });
         }
     }
 
     fn unsubscribe(&self, waker: &Arc<Waker>) {
-        self.0.lock().retain(|item| !Arc::ptr_eq(item, waker));
+        self.0
+            .0
+            .lock()
+            .retain(|item| item.registration.is_some() || !Arc::ptr_eq(&item.waker, waker));
     }
 }
 
-impl Default for SocketActivity {
+impl ReadinessSource {
+    /// Subscribes to one readiness change. Dropping the guard cancels this subscription.
+    /// Check the readiness predicate after registering and register again after a wake
+    /// if the predicate still requires waiting.
+    pub fn register<'a>(&'a self, waker: &Arc<Waker>) -> impl Drop + use<'a> {
+        let registration = Arc::new(());
+        self.0.lock().push(ReadinessWaiter {
+            waker: waker.clone(),
+            registration: Some(registration.clone()),
+        });
+        Registration::new(move || {
+            self.0.lock().retain(|item| {
+                !item
+                    .registration
+                    .as_ref()
+                    .is_some_and(|id| Arc::ptr_eq(id, &registration))
+            });
+        })
+    }
+}
+
+impl Default for ReadinessNotifier {
     fn default() -> Self {
-        Self(Arc::new(SpinLock::new(Vec::new())))
+        Self(ReadinessSource(Arc::new(SpinLock::new(Vec::new()))))
     }
 }
 
-impl SocketEventObserver for SocketActivity {
+impl SocketEventObserver for ReadinessNotifier {
     fn on_events(&self, _events: SocketEvents) {
-        let waiters = core::mem::take(&mut *self.0.lock());
-        for waker in waiters {
-            waker.wake_up();
-        }
+        self.notify();
     }
 }
 
@@ -199,7 +255,7 @@ impl BackgroundPoll {
     /// Drives a connection on socket notifications and the active future's deadline.
     pub(super) fn drive<T>(
         &self,
-        activity: &SocketActivity,
+        activity: &ReadinessNotifier,
         mut poll: impl FnMut() -> (Option<T>, Option<Duration>),
     ) -> T {
         let (waiter, waker) = Waiter::new_pair();
@@ -231,7 +287,7 @@ impl BackgroundPoll {
 
     pub(super) fn wait_until<T>(
         &self,
-        activity: &SocketActivity,
+        activity: &ReadinessNotifier,
         deadline: Duration,
         operation: impl FnMut() -> Option<T>,
     ) -> Option<T> {
@@ -240,7 +296,7 @@ impl BackgroundPoll {
 
     pub(super) fn wait_until_many<'a, T>(
         &self,
-        activities: impl Iterator<Item = &'a SocketActivity> + Clone,
+        activities: impl Iterator<Item = &'a ReadinessNotifier> + Clone,
         deadline: Duration,
         mut operation: impl FnMut() -> Option<T>,
     ) -> Option<T> {
