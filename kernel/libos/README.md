@@ -380,3 +380,8 @@ to exercise EOF and repeated creation and removal on both backends in an
 external application. Native ext2 supports removing closed, singly linked
 regular files. The harness boots each profile twice, checks dependency and
 ELF selection, and verifies ext2 free counts and filesystem consistency.
+
+## Run the Redis port
+
+The [Redis port](ports/redis/README.md) builds Redis 8.8.0 from source and
+runs its foreground in-memory TCP profile in a native QEMU/KVM guest.

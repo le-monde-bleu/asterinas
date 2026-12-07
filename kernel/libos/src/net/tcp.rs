@@ -7,7 +7,10 @@ use core::{convert::Infallible, time::Duration};
 use aster_bigtcp::{
     errors::tcp::{IoError, RecvError, SendError},
     iface::BindPortConfig,
-    socket::{RawTcpOption, ReceiveBehavior, TcpConnection, TcpListener},
+    socket::{
+        RawTcpOption, ReceiveBehavior, SocketEventObserver, SocketEvents, TcpConnection,
+        TcpListener,
+    },
 };
 
 use super::{
@@ -83,10 +86,20 @@ impl TcpIpv4Listener {
     ///
     /// The connection remains usable after the listener is dropped.
     pub fn accept(&self) -> Option<TcpStream> {
-        let (socket, _) = self.socket.accept()?;
+        self.accept_with_peer().map(|(stream, _)| stream)
+    }
+
+    /// Returns an established connection and its peer endpoint, if one is waiting.
+    pub fn accept_with_peer(&self) -> Option<(TcpStream, IpEndpoint)> {
+        let (socket, peer) = self.socket.accept()?;
         let activity: SocketActivity = Default::default();
         socket.init_observer(activity.clone());
-        Some(TcpStream { socket, activity })
+        Some((TcpStream { socket, activity }, peer))
+    }
+
+    /// Checks whether an established connection is queued without accepting it.
+    pub fn has_pending_connection(&self) -> bool {
+        self.socket.can_accept()
     }
 
     /// Waits for an established connection until an absolute time from guest boot.
@@ -95,6 +108,26 @@ impl TcpIpv4Listener {
         wait_for_io(&self.network.iface, &self.activity, deadline, || {
             self.accept()
         })
+    }
+
+    /// Waits for a predicate on this listener and the given streams to yield a result.
+    ///
+    /// Pass every stream whose activity can change the predicate's result. A timeout
+    /// returns `None`. The deadline is absolute time from guest boot. Call from a task
+    /// context that may block.
+    #[cfg(feature = "background-net")]
+    pub fn wait_until_events<T>(
+        &self,
+        streams: &[&TcpStream],
+        deadline: Duration,
+        operation: impl FnMut() -> Option<T>,
+    ) -> Option<T> {
+        let activities =
+            core::iter::once(&self.activity).chain(streams.iter().map(|stream| &stream.activity));
+        self.network
+            .iface
+            .sched_poll()
+            .wait_until_many(activities, deadline, operation)
     }
 }
 
@@ -116,6 +149,20 @@ pub struct TcpStream {
 }
 
 impl TcpStream {
+    /// Returns `(readable, writable)` without consuming data or errors.
+    ///
+    /// Read readiness includes end of stream. A terminal error makes the affected
+    /// direction ready so that the following operation can report the error.
+    pub fn readiness(&self) -> (bool, bool) {
+        self.socket.raw_with(|socket| {
+            let reset = socket.is_rst_closed();
+            let readable =
+                reset || socket.is_recv_shut() || socket.can_recv() || !socket.may_recv_new();
+            let writable = reset || socket.can_send() || !socket.may_send();
+            (readable, writable)
+        })
+    }
+
     /// Checks whether all queued bytes have been acknowledged by the peer.
     pub fn is_send_drained(&self) -> Result<bool, TcpError> {
         self.socket.raw_with(|socket| {
@@ -141,6 +188,7 @@ impl TcpStream {
         if !self.socket.shut_send() {
             return Err(TcpError::SendClosed);
         }
+        self.activity.on_events(SocketEvents::CLOSED_SEND);
         notify_background(self.socket.iface());
         Ok(())
     }
@@ -150,6 +198,8 @@ impl TcpStream {
     /// In manual mode, poll the interface to transmit the reset.
     pub fn abort(&self) {
         self.socket.reset();
+        self.activity
+            .on_events(SocketEvents::CLOSED_RECV | SocketEvents::CLOSED_SEND);
         notify_background(self.socket.iface());
     }
 

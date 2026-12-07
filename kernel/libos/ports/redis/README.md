@@ -1,0 +1,47 @@
+# Redis on Asterinas LibOS
+
+This x86_64 QEMU/KVM port runs Redis 8.8.0 as a WASI Preview 1 module.
+Wasmi runs inside the native LibOS guest. The guest adapts TCP sockets,
+readiness notifications, Redis's notification pipe, and Lua error recovery
+to the services used by this profile.
+
+The profile uses foreground IPv4 TCP at `10.0.2.15:6379`, one I/O thread,
+and a limit of 128 clients. It disables RDB automatic saves and AOF.
+The host forwards connections on loopback. Keep this development image on
+an isolated network because it runs with protected mode disabled and without
+authentication. The guest uses a synthetic wall clock and a boot-relative
+monotonic clock. Redis TIME and absolute expiry use that synthetic epoch.
+The WASI adapter is specific to this Redis profile.
+
+## Build from source and boot
+
+Use the Asterinas development container with `/dev/kvm`, OVMF, QEMU, Bash,
+Python 3, GNU Make, curl, and the x86_64 Linux build of WASI SDK 27.0.
+Run these commands from the repository root. The output directory must be
+new and may be outside the checkout. Use paths without whitespace for the
+checkout, SDK, and output because the upstream Makefiles expand tool commands.
+
+```sh
+cargo build --locked --manifest-path osdk/Cargo.toml -p cargo-osdk
+export PATH="$PWD/osdk/target/debug:$PATH"
+export WASI_SDK_PATH=/path/to/wasi-sdk-27.0-x86_64-linux
+out="$(mktemp -d)/redis"
+bash kernel/libos/ports/redis/build.sh "$out"
+python3 kernel/libos/ports/redis/check-server-guest.py "$out"
+```
+
+Set `REDIS_SOURCE_ARCHIVE` to a previously downloaded archive to reuse it.
+The builder checks the same SHA-256 with either input path. Set `OVMF_PATH`
+if the firmware is outside the development container's default location.
+
+The build produces `server-bundle/aster-libos-redis-osdk-bin.iso` and a
+target-specific dependency list in `server-guest-deps.txt`. The smoke test
+checks the first connection after boot, PING/SET/GET, cross-client reads,
+reconnect, effective configuration, and Lua error recovery. It stores
+serial output and the effective configuration alongside the bundle.
+Pass `--measure` to the smoke test to also run the stage 44 throughput
+workload. The workload client in `kernel/libos/redis_workload_test.py` can
+also target a running Redis server on the Linux ABI path.
+
+The build downloads Redis sources under Redis's upstream license choices.
+Refer to the license files in the checksum-verified source archive.

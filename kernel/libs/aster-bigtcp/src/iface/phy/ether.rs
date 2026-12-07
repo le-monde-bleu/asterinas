@@ -185,6 +185,14 @@ impl<D, E: Ext> EtherIface<D, E> {
                     return None;
                 }
 
+                // Learn the on-link sender before replying to a request for our address
+                // (RFC 826). This lets us send an immediate response to its next IP packet.
+                if iface_cx.in_same_network(&IpAddress::Ipv4(*source_protocol_addr)) {
+                    self.arp_table
+                        .lock()
+                        .insert(*source_protocol_addr, *source_hardware_addr);
+                }
+
                 Some(ArpRepr::EthernetIpv4 {
                     operation: ArpOperation::Reply,
                     source_hardware_addr: self.ether_addr,
