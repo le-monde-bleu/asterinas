@@ -47,6 +47,16 @@ impl SharedExt2 {
         volume.remove_regular_file(path, unix_time_secs, |ino| open_files.contains_key(&ino))
     }
 
+    /// Renames a regular file within its directory, replacing a closed
+    /// regular file if the destination exists. Source handles pin the inode.
+    pub fn rename_file(&self, source: &str, destination: &str, unix_time_secs: u32) -> Result<()> {
+        let mut state = self.state.lock();
+        let State { volume, open_files } = &mut *state;
+        volume.rename_regular_file(source, destination, unix_time_secs, |ino| {
+            open_files.contains_key(&ino)
+        })
+    }
+
     pub fn sync(&self) -> Result<()> {
         self.state.lock().volume.sync()
     }

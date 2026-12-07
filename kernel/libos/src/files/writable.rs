@@ -134,6 +134,13 @@ impl Ext2 {
     pub fn sync(&self) -> Result<()> {
         Ok(self.filesystem.sync()?)
     }
+
+    /// Renames a regular file within its directory, replacing a closed regular file.
+    pub fn rename_file(&self, source: &str, destination: &str) -> Result<()> {
+        Ok(self
+            .filesystem
+            .rename_file(source, destination, (self.unix_time_secs)())?)
+    }
 }
 
 #[cfg(feature = "ext2")]

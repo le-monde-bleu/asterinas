@@ -5,7 +5,7 @@ set -euo pipefail
 port=$(cd -- "$(dirname -- "$0")" && pwd)
 repo=$(cd -- "$port/../../../.." && pwd)
 if (( $# < 1 || $# > 3 )); then
-    echo "Usage: WASI_SDK_PATH=/path/to/wasi-sdk-27.0 bash $0 NEW_OUTPUT_DIR [--tcg] [--rdb]" >&2
+    echo "Usage: WASI_SDK_PATH=/path/to/wasi-sdk-27.0 bash $0 NEW_OUTPUT_DIR [--tcg] [--rdb|--rdb-save]" >&2
     exit 2
 fi
 output=$1
@@ -16,6 +16,7 @@ for option in "$@"; do
     case "$option" in
         --tcg) boot_args+=(--kcmd-args=libos.clock=q35-acpi-pm) ;;
         --rdb) build_features=(--features rdb) ;;
+        --rdb-save) build_features=(--features rdb-save) ;;
         *) echo "Unknown option: $option" >&2; exit 2 ;;
     esac
 done

@@ -42,6 +42,13 @@ struct LocatedEntry {
     entry: Entry,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum CommitOrder {
+    Standard,
+    /// The new inode already exists on disk and the edit allocates no storage.
+    ReplaceExisting,
+}
+
 #[derive(Clone, Copy)]
 enum Allocation {
     Block,
@@ -272,6 +279,19 @@ impl<'a> Edit<'a> {
         Ok(entry.ino)
     }
 
+    /// Repoints a regular-file directory entry at another regular-file inode.
+    pub(super) fn replace_regular_file_entry(
+        &mut self,
+        dir: &Inode,
+        name: &[u8],
+        ino: usize,
+    ) -> Result<()> {
+        let entry = self.find_entry(dir, name)?.ok_or(Error::NotFound)?;
+        let block = self.block_mut(entry.block, WriteOrder::Directory)?;
+        layout::put32(block, entry.offset, ino as u32);
+        Ok(())
+    }
+
     pub(super) fn free_file(&mut self, ino: usize) -> Result<()> {
         let inode = self.load_inode(ino)?;
         let map = self.block_map(&inode, None)?;
@@ -482,7 +502,17 @@ impl<'a> Edit<'a> {
 
     /// Keep the primary superblock marked unclean until every block of this
     /// edit is durable. A failed device write can have partially completed.
-    pub(super) fn commit(mut self, unix_time_secs: u32) -> Result<()> {
+    pub(super) fn commit(self, unix_time_secs: u32) -> Result<()> {
+        self.commit_ordered(unix_time_secs, CommitOrder::Standard)
+    }
+
+    /// Commit a replacement of an existing directory entry. The incoming
+    /// inode is already durable and this edit allocates no blocks or inodes.
+    pub(super) fn commit_replacement(self, unix_time_secs: u32) -> Result<()> {
+        self.commit_ordered(unix_time_secs, CommitOrder::ReplaceExisting)
+    }
+
+    fn commit_ordered(mut self, unix_time_secs: u32, sequence: CommitOrder) -> Result<()> {
         let device = &self.fs.device;
         let mut sb = device.read(0)?;
         self.fs.poisoned = true;
@@ -492,7 +522,20 @@ impl<'a> Edit<'a> {
         if let Some((_, updated)) = self.updates.remove(&0) {
             sb = updated;
         }
+        if sequence == CommitOrder::ReplaceExisting {
+            for (&index, (order, data)) in &self.updates {
+                if *order == WriteOrder::Directory {
+                    device.write(index, data)?;
+                }
+            }
+            // Remove all directory references to the displaced inode before
+            // releasing its storage. The volume stays marked unclean on error.
+            device.flush()?;
+        }
         for order in WriteOrder::COMMIT_SEQUENCE {
+            if sequence == CommitOrder::ReplaceExisting && order == WriteOrder::Directory {
+                continue;
+            }
             for (&index, (pending_order, data)) in &self.updates {
                 if *pending_order == order {
                     device.write(index, data)?;

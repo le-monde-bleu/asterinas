@@ -8,6 +8,7 @@ resolver = "3"
 
 [features]
 rdb = ["aster-libos/ext2"]
+rdb-save = ["rdb"]
 
 [dependencies]
 aster-libos = { path = "@ASTERINAS@/kernel/libos", features = ["console", "tcp", "background-net"] }

@@ -208,6 +208,49 @@ impl Ext2 {
         edit.commit(unix_time_secs)
     }
 
+    fn rename_regular_file(
+        &mut self,
+        source: &str,
+        destination: &str,
+        unix_time_secs: u32,
+        is_open: impl FnOnce(usize) -> bool,
+    ) -> Result<()> {
+        let (src_parent, src_name) = split_path(source)?;
+        let (dst_parent, dst_name) = split_path(destination)?;
+        self.writable()?;
+        let mut edit = Edit::new(self)?;
+        let (dir_ino, mut dir) = edit.directory_with_id(src_parent)?;
+        let (destination_dir, _) = edit.directory_with_id(dst_parent)?;
+        if dir_ino != destination_dir {
+            return Err(Error::Unsupported);
+        }
+        let incoming = edit.lookup(&dir, src_name)?.ok_or(Error::NotFound)?;
+        if edit.load_inode(incoming)?.kind() != REGULAR {
+            return Err(Error::NotFile);
+        }
+        let displaced = edit.lookup(&dir, dst_name)?;
+        if displaced == Some(incoming) {
+            return Ok(());
+        }
+        if let Some(displaced) = displaced {
+            if is_open(displaced) {
+                return Err(Error::Busy);
+            }
+            edit.free_file(displaced)?;
+            edit.replace_regular_file_entry(&dir, dst_name, incoming)?;
+        } else {
+            edit.insert(&mut dir, dst_name, incoming)?;
+        }
+        edit.remove_entry(&dir, src_name)?;
+        dir.touch(unix_time_secs);
+        edit.save_inode(dir_ino, &dir)?;
+        if displaced.is_some() {
+            edit.commit_replacement(unix_time_secs)
+        } else {
+            edit.commit(unix_time_secs)
+        }
+    }
+
     fn writable(&self) -> Result<()> {
         if self.poisoned {
             return Err(Error::Io);

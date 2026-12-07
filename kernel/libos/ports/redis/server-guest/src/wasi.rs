@@ -20,7 +20,14 @@ const RIGHT_FD_READ: u64 = 1 << 1;
 const RIGHT_FD_WRITE: u64 = 1 << 6;
 const RIGHT_PATH_OPEN: u64 = 1 << 13;
 const RIGHT_FD_FILESTAT_GET: u64 = 1 << 21;
+const RIGHT_FD_DATASYNC: u64 = 1 << 0;
+const RIGHT_FD_SYNC: u64 = 1 << 4;
+const RIGHT_PATH_CREATE_FILE: u64 = 1 << 10;
+const RIGHT_PATH_RENAME_SOURCE: u64 = 1 << 16;
+const RIGHT_PATH_RENAME_TARGET: u64 = 1 << 17;
+const RIGHT_PATH_UNLINK_FILE: u64 = 1 << 26;
 const SNAPSHOT_RIGHTS: u64 = RIGHT_FD_READ | RIGHT_FD_FILESTAT_GET;
+const SAVE_RIGHTS: u64 = RIGHT_FD_WRITE | RIGHT_FD_SYNC | RIGHT_FD_DATASYNC;
 const ROOT_NAME: &[u8] = b"/";
 const ARGS: &[&[u8]] = &[
     b"redis-server\0",
@@ -39,7 +46,15 @@ const ARGS: &[&[u8]] = &[
     b"--maxclients\0",
     b"128\0",
 ];
-const REALTIME_BASE: u64 = 1_796_601_600_000_000_000;
+
+fn inheritable_file_rights() -> u64 {
+    SNAPSHOT_RIGHTS
+        | if cfg!(feature = "rdb-save") {
+            SAVE_RIGHTS
+        } else {
+            0
+        }
+}
 
 fn put(c: &mut Guest<'_, '_>, ptr: i32, number: u32) -> Result<(), Error> {
     save(c, ptr, &number.to_le_bytes())
@@ -52,7 +67,7 @@ fn now() -> u64 {
 }
 fn clock(id: u32) -> u64 {
     if id == 0 {
-        REALTIME_BASE + now()
+        crate::realtime(now())
     } else {
         now()
     }
@@ -62,6 +77,16 @@ fn advance(ptr: i32, offset: u32) -> Result<i32, Error> {
         .checked_add(offset)
         .map(|result| result as i32)
         .ok_or_else(|| Error::new("guest address overflow"))
+}
+
+fn iov_range(c: &Guest<'_, '_>, iov: i32, index: u32) -> Result<core::ops::Range<usize>, Error> {
+    let entry = advance(iov, index * 8)?;
+    let begin = get(c, entry)? as usize;
+    let len = get(c, advance(entry, 4)?)? as usize;
+    let end = begin
+        .checked_add(len)
+        .ok_or_else(|| Error::new("iov overflow"))?;
+    Ok(begin..end)
 }
 
 fn io(
@@ -75,30 +100,41 @@ fn io(
     if !(0..=1024).contains(&count) {
         return Ok(INVAL);
     }
+    if write && c.data().files.is_open(fd) {
+        let mem = memory(&c)?;
+        let bytes = mem.data(&c);
+        let result = out as u32 as usize;
+        if bytes.get(result..result.saturating_add(4)).is_none() {
+            return Err(Error::new("invalid guest write"));
+        }
+        for index in 0..count as u32 {
+            if bytes.get(iov_range(&c, iov, index)?).is_none() {
+                return Err(Error::new("invalid iov"));
+            }
+        }
+    }
     let mut total = 0u32;
     for index in 0..count as u32 {
-        let entry = advance(iov, index * 8)?;
-        let begin = get(&c, entry)? as usize;
-        let len = get(&c, advance(entry, 4)?)? as usize;
-        let end = begin
-            .checked_add(len)
-            .ok_or_else(|| Error::new("iov overflow"))?;
+        let range = iov_range(&c, iov, index)?;
+        let len = range.len();
         let mem = memory(&c)?;
         let (bytes, state) = mem.data_and_store_mut(&mut c);
         let chunk = bytes
-            .get_mut(begin..end)
+            .get_mut(range)
             .ok_or_else(|| Error::new("invalid iov"))?;
         if chunk.is_empty() {
             continue;
         }
         let result = if state.files.is_open(fd) {
-            if write {
-                return Ok(BADF);
-            }
-            if state.files.rights() & RIGHT_FD_READ == 0 {
+            let required = if write { RIGHT_FD_WRITE } else { RIGHT_FD_READ };
+            if state.files.rights() & required == 0 {
                 return Ok(NOTCAPABLE);
             }
-            state.files.read(chunk)
+            if write {
+                state.files.write(chunk)
+            } else {
+                state.files.read(chunk)
+            }
         } else if let Some((pipe, end)) = crate::pipe::get_mut(state, fd) {
             if end != usize::from(write) {
                 return Ok(BADF);
@@ -189,7 +225,7 @@ fn poll(
             let id = fd as u32;
             let timeout = u64::from_le_bytes(raw[24..32].try_into().unwrap());
             if raw[40] & 1 == 1 {
-                timeout.saturating_sub(if id == 0 { REALTIME_BASE } else { 0 })
+                timeout.saturating_sub(if id == 0 { crate::realtime(0) } else { 0 })
             } else {
                 now().saturating_add(timeout)
             }
@@ -269,16 +305,25 @@ fn fd_fdstat_get(mut c: Guest<'_, '_>, fd: i32, ptr: i32) -> Result<i32, Error> 
         _ if crate::pipe::get(state, fd).is_some() => 2,
         LISTENER_FD if state.reserved => 6,
         _ if state.client(fd).is_some() => 6,
-        _ if state.files.directory(fd) => DIRECTORY,
+        _ if state.files.is_preopen(fd) || state.files.is_opened_directory(fd) => DIRECTORY,
         _ if state.files.is_open(fd) => REGULAR_FILE,
         _ => return Ok(BADF),
     };
     match stat[0] {
-        DIRECTORY => {
-            stat[8..16].copy_from_slice(&RIGHT_PATH_OPEN.to_le_bytes());
-            stat[16..24].copy_from_slice(&SNAPSHOT_RIGHTS.to_le_bytes());
+        DIRECTORY if state.files.is_preopen(fd) => {
+            let mut rights = RIGHT_PATH_OPEN;
+            if cfg!(feature = "rdb-save") {
+                rights |= RIGHT_PATH_CREATE_FILE
+                    | RIGHT_PATH_RENAME_SOURCE
+                    | RIGHT_PATH_RENAME_TARGET
+                    | RIGHT_PATH_UNLINK_FILE;
+            }
+            stat[8..16].copy_from_slice(&rights.to_le_bytes());
+            stat[16..24].copy_from_slice(&inheritable_file_rights().to_le_bytes());
         }
-        REGULAR_FILE => stat[8..16].copy_from_slice(&state.files.rights().to_le_bytes()),
+        DIRECTORY | REGULAR_FILE => {
+            stat[8..16].copy_from_slice(&state.files.rights().to_le_bytes())
+        }
         _ => {}
     }
     if state.client(fd).is_some_and(|s| s.flags[1]) {
@@ -315,32 +360,85 @@ fn path_open(
     (rights, inheriting): (i64, i64),
     out: i32,
 ) -> Result<i32, Error> {
-    if !c.data().files.directory(fd) {
+    if !c.data().files.is_preopen(fd) {
         return Ok(BADF);
     }
-    if flags != 0 || fdflags != 0 || rights as u64 & RIGHT_FD_WRITE != 0 {
+    let flags = flags as u32;
+    let supported_flags = if cfg!(feature = "rdb-save") {
+        rdb::CREATE | rdb::TRUNCATE | rdb::OPEN_DIRECTORY
+    } else {
+        0
+    };
+    if flags & !supported_flags != 0 || fdflags != 0 {
         return Ok(NOTSUP);
     }
-    if rights as u64 & !SNAPSHOT_RIGHTS != 0 || inheriting as u64 & !SNAPSHOT_RIGHTS != 0 {
+    let rights = rights as u64;
+    let allowed = inheritable_file_rights();
+    if rights & !allowed != 0 || inheriting as u64 & !allowed != 0 {
         return Ok(NOTCAPABLE);
     }
-    let start = path as u32 as usize;
-    let range = start..start.saturating_add(len as u32 as usize);
+    let mutating = flags & (rdb::CREATE | rdb::TRUNCATE) != 0;
+    if mutating != (rights & RIGHT_FD_WRITE != 0) {
+        return Ok(NOTCAPABLE);
+    }
     let mem = memory(&c)?;
     let (bytes, state) = mem.data_and_store_mut(&mut c);
     let out_start = out as u32 as usize;
     if bytes.get(out_start..out_start.saturating_add(4)).is_none() {
         return Err(Error::new("invalid guest write"));
     }
-    let path = bytes
-        .get(range)
-        .ok_or_else(|| Error::new("invalid RDB path"))?;
-    let opened = match state.files.open(fd, path, rights as u64) {
+    let path = guest_path(bytes, path, len)?;
+    let opened = match state.files.open(fd, path, flags, rights) {
         Ok(opened) => opened,
         Err(errno) => return Ok(errno),
     };
     put(&mut c, out, opened as u32)?;
     Ok(0)
+}
+
+fn guest_path(bytes: &[u8], address: i32, length: i32) -> Result<&[u8], Error> {
+    let start = address as u32 as usize;
+    bytes
+        .get(start..start.saturating_add(length as u32 as usize))
+        .ok_or_else(|| Error::new("invalid RDB path"))
+}
+
+fn path_rename(
+    mut c: Guest<'_, '_>,
+    from_fd: i32,
+    from: i32,
+    from_len: i32,
+    to_fd: i32,
+    to: i32,
+    to_len: i32,
+) -> Result<i32, Error> {
+    let mem = memory(&c)?;
+    let (bytes, state) = mem.data_and_store_mut(&mut c);
+    let from = guest_path(bytes, from, from_len)?;
+    let to = guest_path(bytes, to, to_len)?;
+    Ok(state
+        .files
+        .rename((from_fd, from), (to_fd, to))
+        .err()
+        .unwrap_or(0))
+}
+
+fn path_unlink_file(mut c: Guest<'_, '_>, fd: i32, path: i32, len: i32) -> Result<i32, Error> {
+    let mem = memory(&c)?;
+    let (bytes, state) = mem.data_and_store_mut(&mut c);
+    let path = guest_path(bytes, path, len)?;
+    Ok(state.files.unlink(fd, path).err().unwrap_or(0))
+}
+
+fn sync(c: Guest<'_, '_>, fd: i32, right: u64) -> i32 {
+    let files = &c.data().files;
+    if !files.is_open(fd) {
+        return BADF;
+    }
+    if files.rights() & right == 0 {
+        return NOTCAPABLE;
+    }
+    files.sync().err().unwrap_or(0)
 }
 
 pub fn install(linker: &mut Linker<State<'_>>) -> Result<(), Error> {
@@ -401,7 +499,7 @@ pub fn install(linker: &mut Linker<State<'_>>) -> Result<(), Error> {
         W,
         "fd_prestat_get",
         |mut c: Guest<'_, '_>, fd: i32, ptr: i32| -> Result<i32, Error> {
-            if !c.data().files.directory(fd) {
+            if !c.data().files.is_preopen(fd) {
                 return Ok(BADF);
             }
             let mut prestat = [0; 8];
@@ -414,7 +512,7 @@ pub fn install(linker: &mut Linker<State<'_>>) -> Result<(), Error> {
         W,
         "fd_prestat_dir_name",
         |mut c: Guest<'_, '_>, fd: i32, ptr: i32, len: i32| -> Result<i32, Error> {
-            if !c.data().files.directory(fd) {
+            if !c.data().files.is_preopen(fd) {
                 return Ok(BADF);
             }
             if len < ROOT_NAME.len() as i32 {
@@ -439,7 +537,12 @@ pub fn install(linker: &mut Linker<State<'_>>) -> Result<(), Error> {
     })?;
     linker.func_wrap(W, "fd_renumber", |_: i32, _: i32| BADF)?;
     linker.func_wrap(W, "fd_seek", |_: i32, _: i64, _: i32, _: i32| 70i32)?;
-    linker.func_wrap(W, "fd_sync", |_: i32| BADF)?;
+    linker.func_wrap(W, "fd_sync", |c: Guest<'_, '_>, fd: i32| {
+        sync(c, fd, RIGHT_FD_SYNC)
+    })?;
+    linker.func_wrap(W, "fd_datasync", |c: Guest<'_, '_>, fd: i32| {
+        sync(c, fd, RIGHT_FD_DATASYNC)
+    })?;
     linker.func_wrap(W, "path_create_directory", |_: i32, _: i32, _: i32| BADF)?;
     linker.func_wrap(
         W,
@@ -469,12 +572,8 @@ pub fn install(linker: &mut Linker<State<'_>>) -> Result<(), Error> {
             )
         },
     )?;
-    linker.func_wrap(
-        W,
-        "path_rename",
-        |_: i32, _: i32, _: i32, _: i32, _: i32, _: i32| BADF,
-    )?;
-    linker.func_wrap(W, "path_unlink_file", |_: i32, _: i32, _: i32| BADF)?;
+    linker.func_wrap(W, "path_rename", path_rename)?;
+    linker.func_wrap(W, "path_unlink_file", path_unlink_file)?;
     linker.func_wrap(W, "poll_oneoff", poll)?;
     linker.func_wrap(W, "proc_exit", |status: i32| -> Result<(), Error> {
         Err(Error::i32_exit(status))

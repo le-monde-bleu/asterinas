@@ -31,6 +31,15 @@ struct Client {
 const LISTENER_FD: i32 = 4;
 const FIRST_CLIENT_FD: i32 = LISTENER_FD + 1;
 const CLIENT_SLOTS: i32 = 128;
+const REALTIME_BASE: u64 = 1_796_601_600_000_000_000;
+
+fn realtime(nanoseconds_since_boot: u64) -> u64 {
+    REALTIME_BASE + nanoseconds_since_boot
+}
+
+fn realtime_seconds() -> u32 {
+    (realtime(aster_libos::time::monotonic().as_nanos() as u64) / 1_000_000_000) as u32
+}
 
 struct State<'fs> {
     files: rdb::Files<'fs>,
@@ -87,7 +96,7 @@ fn main() {
 }
 
 fn run() -> Result<(), Error> {
-    let volume = rdb::mount()?;
+    let volume = rdb::mount(realtime_seconds)?;
     let engine = Engine::default();
     let module = Module::new(&engine, include_bytes!("../redis-server.wasm").as_slice())?;
     let mut linker = Linker::new(&engine);

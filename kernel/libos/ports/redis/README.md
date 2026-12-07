@@ -75,6 +75,26 @@ Add these arguments to the QEMU invocation for the resulting boot image:
 Use `DBSIZE` and `GET` to check the keys from the host. This profile
 provides startup recovery via the attached volume.
 
+To enable manual snapshots, build with `--rdb-save` and attach a writable ext2 volume.
+Run the following with `out` set to the build output and `disk` set to a test volume.
+
+```sh
+qemu-system-x86_64 -machine q35,accel=kvm -cpu host -m 1G -smp 1 \
+  -bios "${OVMF_PATH:-/root/ovmf/release/OVMF.fd}" -display none -serial stdio \
+  -monitor none -no-reboot -boot d -cdrom "$out/server-bundle/aster-libos-redis-osdk-bin.iso" \
+  -drive file="$disk",format=raw,if=none,id=rdb,cache=directsync \
+  -device virtio-blk-pci,drive=rdb,disable-legacy=on \
+  -netdev user,id=net0,hostfwd=tcp:127.0.0.1:16379-:6379 \
+  -device virtio-net-pci,netdev=net0,disable-legacy=on
+```
+
+From the host, run `redis-cli -p 16379 SET example persisted` and
+`redis-cli -p 16379 SAVE`.
+A successful reply follows synchronization of the temporary file, replacement
+of `dump.rdb`, and synchronization of the directory.
+Restart QEMU with the same volume and run `redis-cli -p 16379 GET example`.
+The foreground profile keeps automatic RDB scheduling and AOF disabled.
+
 ## Validate under QEMU TCG
 
 For the x86_64 q35/OVMF profile, pass `--tcg` to both commands. The build
