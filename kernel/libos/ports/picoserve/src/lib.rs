@@ -34,7 +34,7 @@ use aster_libos::{
 };
 use picoserve::{Config, Router, Server, routing::get};
 
-use self::transport::{JiffiesTimer, Socket, now};
+use self::transport::{MonotonicTimer, Socket, now};
 
 const ADDRESS: Ipv4Address = Ipv4Address::new(10, 0, 2, 15);
 const GATEWAY: Ipv4Address = Ipv4Address::new(10, 0, 2, 2);
@@ -153,7 +153,12 @@ fn serve_connections(
             let _ = console::write(b"LibOS picoserve accepted its first connection\r\n");
         }
         let deadline = Cell::new(None);
-        let server = Server::custom(&app, JiffiesTimer(&deadline), &config, &mut request_buffer);
+        let server = Server::custom(
+            &app,
+            MonotonicTimer(&deadline),
+            &config,
+            &mut request_buffer,
+        );
         let _ = drive_picoserve_connection(
             &stream,
             &deadline,
@@ -174,7 +179,7 @@ fn drive_picoserve_connection<F: Future>(
 ) -> F::Output {
     let mut future = pin!(future);
     // This port's futures are driven by socket events and the deadlines
-    // reported by JiffiesTimer. Its handlers do not await other wake sources.
+    // reported by MonotonicTimer. Its handlers do not await other wake sources.
     let mut context = Context::from_waker(Waker::noop());
     let mut poll = || {
         deadline.set(None);

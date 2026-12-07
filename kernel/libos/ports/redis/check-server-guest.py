@@ -16,7 +16,7 @@ args = [
 ]
 measure = "--measure" in sys.argv
 log = root/("redis-native-benchmark-serial.log" if measure else "server-guest-serial.log")
-with log.open("wb") as out, subprocess.Popen(args, stdout=out, stderr=subprocess.STDOUT) as guest:
+with log.open("wb") as out, subprocess.Popen(args, stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT) as guest:
     try:
         deadline = time.monotonic() + 40
         while b"Ready to accept connections" not in log.read_bytes():
@@ -56,6 +56,19 @@ with log.open("wb") as out, subprocess.Popen(args, stdout=out, stderr=subprocess
             for key, value in expected.items():
                 assert command(client, wire, b"CONFIG", b"GET", key.encode()) == [key, value]
             (root/"redis-native-version.json").write_text(json.dumps({"redis_version": "8.8.0", "effective_config": expected, "qemu": args, "lua_eval": 42}, indent=2)+"\n")
+            if "--check-clock" in sys.argv:
+                # Check deltas because this profile uses a fixed realtime epoch.
+                assert command(client, wire, b"SET", b"clock-test", b"aster", b"PX", b"1200") == "OK"
+                assert command(client, wire, b"EXISTS", b"clock-test") == "1"
+                sec_before, usec_before = map(int, command(client, wire, b"TIME"))
+                host_before = time.monotonic()
+                time.sleep(2)
+                sec_after, usec_after = map(int, command(client, wire, b"TIME"))
+                host_elapsed = time.monotonic() - host_before
+                guest_elapsed = (sec_after - sec_before) + (usec_after - usec_before) / 1e6
+                assert 0.8 <= guest_elapsed / host_elapsed <= 1.2, (host_elapsed, guest_elapsed)
+                assert command(client, wire, b"EXISTS", b"clock-test") == "0"
+                print(f"Redis clock and TTL passed (host {host_elapsed:.3f} s, guest {guest_elapsed:.3f} s)", flush=True)
         print("Redis 8.8.0 runtime configuration and Lua EVAL validated", flush=True)
         if measure:
             def cpu():

@@ -13,8 +13,10 @@ use core::{
     time::Duration,
 };
 
-use aster_libos::net::tcp::{TcpError, TcpStream};
-use ostd::timer::Jiffies;
+use aster_libos::{
+    net::tcp::{TcpError, TcpStream},
+    time::monotonic,
+};
 use picoserve::{
     Timeouts,
     io::{ErrorKind, ErrorType, Read, Write},
@@ -137,9 +139,9 @@ impl picoserve::io::Socket<()> for Socket<'_> {
 }
 
 #[derive(Clone, Copy)]
-pub(super) struct JiffiesTimer<'a>(pub &'a Cell<Option<Duration>>);
+pub(super) struct MonotonicTimer<'a>(pub &'a Cell<Option<Duration>>);
 
-impl time::Timer<()> for JiffiesTimer<'_> {
+impl time::Timer<()> for MonotonicTimer<'_> {
     async fn delay(&self, duration: time::Duration) {
         let _ = self
             .run_with_timeout(duration, core::future::pending::<()>())
@@ -171,5 +173,5 @@ impl time::Timer<()> for JiffiesTimer<'_> {
 }
 
 pub(super) fn now() -> Duration {
-    Jiffies::elapsed().as_duration()
+    monotonic()
 }

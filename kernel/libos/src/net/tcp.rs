@@ -102,7 +102,7 @@ impl TcpIpv4Listener {
         self.socket.can_accept()
     }
 
-    /// Waits for an established connection until an absolute time from guest boot.
+    /// Waits for an established connection until a [LibOS monotonic deadline](crate::time::monotonic).
     /// Call from a task context that may block. A timeout returns `None`.
     pub fn accept_until(&self, deadline: Duration) -> Option<TcpStream> {
         wait_for_io(&self.network.iface, &self.activity, deadline, || {
@@ -113,8 +113,8 @@ impl TcpIpv4Listener {
     /// Waits for a predicate on this listener and the given streams to yield a result.
     ///
     /// Pass every stream whose activity can change the predicate's result. A timeout
-    /// returns `None`. The deadline is absolute time from guest boot. Call from a task
-    /// context that may block.
+    /// returns `None`. Use [the LibOS monotonic clock](crate::time::monotonic) for
+    /// the absolute deadline. Call from a task context that may block.
     #[cfg(feature = "background-net")]
     pub fn wait_until_events<T>(
         &self,
@@ -212,7 +212,7 @@ impl TcpStream {
 
     /// Drives a connection operation on socket events and its active deadline.
     ///
-    /// The callback reports completion or the absolute guest deadline to arm
+    /// The callback reports completion or the [LibOS monotonic deadline](crate::time::monotonic) to arm
     /// before sleeping. Call from a task that may block.
     #[cfg(feature = "background-net")]
     pub fn drive_on_events<T>(&self, poll: impl FnMut() -> (Option<T>, Option<Duration>)) -> T {
@@ -269,7 +269,7 @@ impl TcpStream {
         }
     }
 
-    /// Receives until an absolute time from guest boot, returning `None` on timeout.
+    /// Receives until a [LibOS monotonic deadline](crate::time::monotonic), returning `None` on timeout.
     /// Call from a task context that may block.
     pub fn recv_until(
         &self,
@@ -282,7 +282,7 @@ impl TcpStream {
         .transpose()
     }
 
-    /// Queues bytes until an absolute time from guest boot, returning `None` on timeout.
+    /// Queues bytes until a [LibOS monotonic deadline](crate::time::monotonic), returning `None` on timeout.
     /// Call from a task context that may block.
     pub fn send_until(&self, bytes: &[u8], deadline: Duration) -> Result<Option<usize>, TcpError> {
         wait_for_io(self.socket.iface(), &self.activity, deadline, || {

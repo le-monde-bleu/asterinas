@@ -39,7 +39,7 @@ impl<D: WithDevice, E: Ext> IpIface<D, E> {
     ) -> Arc<Self> {
         let interface = driver.with(|device| {
             let config = Config::new(wire::HardwareAddress::Ip);
-            let now = get_network_timestamp();
+            let now = get_network_timestamp::<E>();
 
             let mut interface = new_interface(config, device.capabilities(), now);
             interface.update_ip_addrs(|ip_addrs| {

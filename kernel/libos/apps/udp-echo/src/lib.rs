@@ -11,8 +11,8 @@ use core::time::Duration;
 use aster_libos::{
     AppExitCode, console,
     net::{Ipv4Address, Ipv4Cidr, UdpError, UdpIpv4},
+    time::monotonic,
 };
-use ostd::timer::Jiffies;
 
 const ADDRESS: Ipv4Address = Ipv4Address::new(10, 0, 2, 15);
 const GATEWAY: Ipv4Address = Ipv4Address::new(10, 0, 2, 2);
@@ -46,10 +46,10 @@ fn app_main() -> AppExitCode {
         return AppExitCode::Failure;
     }
 
-    let mut deadline = Jiffies::elapsed().as_duration() + Duration::from_secs(60);
+    let mut deadline = monotonic() + Duration::from_secs(60);
     let mut echoed = false;
     let mut buffer = [0; 1472];
-    while Jiffies::elapsed().as_duration() < deadline {
+    while monotonic() < deadline {
         let (len, peer) = match socket.recv_from_until(&mut buffer, deadline) {
             Ok(Some(packet)) => packet,
             Ok(None) => break,
@@ -76,7 +76,7 @@ fn app_main() -> AppExitCode {
         socket.poll();
         echoed = true;
         // Leave the socket open briefly so the peer can retry after ARP resolution.
-        deadline = Jiffies::elapsed().as_duration() + Duration::from_secs(2);
+        deadline = monotonic() + Duration::from_secs(2);
     }
 
     if echoed {

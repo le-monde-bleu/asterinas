@@ -19,8 +19,8 @@ use aster_libos::{
         Ipv4Address, Ipv4Cidr,
         tcp::{TcpIpv4Listener, TcpStream},
     },
+    time::monotonic,
 };
-use ostd::timer::Jiffies;
 
 #[cfg(feature = "scan-files")]
 type Files = aster_libos::files::BootFiles;
@@ -202,5 +202,5 @@ fn respond(stream: &TcpStream, files: &Files, deadline: Duration) -> Option<()> 
 }
 
 fn now() -> Duration {
-    Jiffies::elapsed().as_duration()
+    monotonic()
 }

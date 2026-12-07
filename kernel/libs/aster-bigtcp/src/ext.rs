@@ -1,5 +1,9 @@
 // SPDX-License-Identifier: MPL-2.0
 
+use core::time::Duration;
+
+use ostd::timer::Jiffies;
+
 use crate::{iface::ScheduleNextPoll, socket::SocketEventObserver};
 
 /// Extension to be implemented by users of this crate.
@@ -19,4 +23,9 @@ pub trait Ext {
 
     /// The type for UDP sockets to observe events.
     type UdpEventObserver: SocketEventObserver;
+
+    /// Returns the time in the same clock domain as interface poll deadlines.
+    fn monotonic_time() -> Duration {
+        Jiffies::elapsed().as_duration()
+    }
 }

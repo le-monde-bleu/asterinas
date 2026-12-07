@@ -22,7 +22,7 @@ use aster_work_state::PendingWork;
 use ostd::{
     sync::{LocalIrqDisabled, SpinLock, Waiter, Waker},
     task::{Task, TaskOptions},
-    timer::{self, Jiffies},
+    timer,
 };
 
 use super::PolledNetwork;
@@ -78,7 +78,7 @@ impl PollState {
     }
 
     fn tick(&self) {
-        let now = Jiffies::elapsed().as_duration();
+        let now = crate::time::monotonic();
         let deadline = self.deadline_ms.load(Ordering::Relaxed);
         if deadline != NO_DEADLINE && now.as_millis() >= u128::from(deadline) {
             self.notify();
@@ -219,7 +219,7 @@ impl BackgroundPoll {
                 // Recheck after arming. The timer callback may have run just before insertion.
                 if !deadline
                     .get()
-                    .is_some_and(|when| Jiffies::elapsed().as_duration() >= when)
+                    .is_some_and(|when| crate::time::monotonic() >= when)
                 {
                     waiter.wait();
                 }
@@ -244,7 +244,7 @@ impl BackgroundPoll {
         deadline: Duration,
         mut operation: impl FnMut() -> Option<T>,
     ) -> Option<T> {
-        if Jiffies::elapsed().as_duration() >= deadline {
+        if crate::time::monotonic() >= deadline {
             return None;
         }
         if let Some(result) = operation() {
@@ -264,7 +264,7 @@ impl BackgroundPoll {
                     for activity in activities.clone() {
                         activity.subscribe(&waker);
                     }
-                    if Jiffies::elapsed().as_duration() >= deadline {
+                    if crate::time::monotonic() >= deadline {
                         Some(None)
                     } else {
                         operation().map(Some)

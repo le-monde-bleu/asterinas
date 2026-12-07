@@ -22,6 +22,7 @@ pub mod console;
 pub mod files;
 #[cfg(feature = "net")]
 pub mod net;
+pub mod time;
 
 pub use ostd::power::ExitCode as AppExitCode;
 
@@ -31,6 +32,7 @@ pub use ostd::power::ExitCode as AppExitCode;
 /// runs in a task after its components are initialized. When it returns, the
 /// runtime powers off the guest with the returned exit code.
 pub fn boot(app: fn() -> AppExitCode) {
+    time::init();
     #[cfg(feature = "console")]
     let mut trace = component_trace_requested(&ostd::boot::boot_info().kernel_cmdline)
         .then(alloc::vec::Vec::new);

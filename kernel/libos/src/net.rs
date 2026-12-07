@@ -157,7 +157,7 @@ impl UdpIpv4 {
             .transpose()
     }
 
-    /// Receives a datagram by an absolute deadline measured from guest boot.
+    /// Receives a datagram by a [LibOS monotonic deadline](crate::time::monotonic).
     /// A timeout returns `None` and socket errors are returned immediately.
     /// Call this from a task context that may block.
     pub fn recv_from_until(
@@ -173,7 +173,7 @@ impl UdpIpv4 {
 
     /// Waits until any socket can receive a datagram or the deadline expires.
     ///
-    /// The deadline is absolute time elapsed since guest boot.
+    /// Use [the LibOS monotonic clock](crate::time::monotonic) for the absolute deadline.
     /// Each result indicates whether the corresponding socket was readable
     /// when checked. It does not consume datagrams or reserve them for the
     /// caller. A timeout returns all false. Call from a task that may block.
@@ -205,6 +205,10 @@ impl UdpIpv4 {
 enum PolledNetwork {}
 
 impl Ext for PolledNetwork {
+    fn monotonic_time() -> Duration {
+        crate::time::monotonic()
+    }
+
     type ScheduleNextPoll = PollMode;
     type TcpEventObserver = SocketActivity;
     type UdpEventObserver = SocketActivity;
@@ -241,7 +245,7 @@ fn wait_for_io<T>(
     }
     #[cfg(not(feature = "background-net"))]
     {
-        while ostd::timer::Jiffies::elapsed().as_duration() < deadline {
+        while crate::time::monotonic() < deadline {
             iface.poll();
             if let Some(result) = operation() {
                 return Some(result);

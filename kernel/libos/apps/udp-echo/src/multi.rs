@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 use super::{
-    ADDRESS, AppExitCode, Duration, GATEWAY, GUEST_PORT, Ipv4Cidr, Jiffies, UdpIpv4, console,
+    ADDRESS, AppExitCode, Duration, GATEWAY, GUEST_PORT, Ipv4Cidr, UdpIpv4, console, monotonic,
 };
 
 pub(super) fn run() -> AppExitCode {
@@ -13,7 +13,7 @@ pub(super) fn run() -> AppExitCode {
         return AppExitCode::Failure;
     };
     let mut sockets = [first, second];
-    let timeout = Jiffies::elapsed().as_duration() + Duration::from_millis(100);
+    let timeout = monotonic() + Duration::from_millis(100);
     if UdpIpv4::wait_readable_until([&sockets[0], &sockets[1]], timeout) != [false; 2] {
         return AppExitCode::Failure;
     }
@@ -23,7 +23,7 @@ pub(super) fn run() -> AppExitCode {
 
     let mut echoed = [false; 2];
     let mut buffer = [0; 1472];
-    let mut deadline = Jiffies::elapsed().as_duration() + Duration::from_secs(60);
+    let mut deadline = monotonic() + Duration::from_secs(60);
     loop {
         let readable = UdpIpv4::wait_readable_until([&sockets[0], &sockets[1]], deadline);
         if readable == [false; 2] {
@@ -41,7 +41,7 @@ pub(super) fn run() -> AppExitCode {
             }
         }
         if echoed == [true; 2] {
-            deadline = Jiffies::elapsed().as_duration() + Duration::from_secs(2);
+            deadline = monotonic() + Duration::from_secs(2);
         }
     }
     if echoed == [true; 2] {

@@ -10,7 +10,7 @@ and a limit of 128 clients. It disables RDB automatic saves and AOF.
 The host forwards connections on loopback. Keep this development image on
 an isolated network because it runs with protected mode disabled and without
 authentication. The guest uses a synthetic wall clock and a boot-relative
-monotonic clock. Redis TIME and absolute expiry use that synthetic epoch.
+monotonic clock backed by the architectural counter. Redis TIME and absolute expiry use that synthetic epoch.
 The WASI adapter is specific to this Redis profile.
 
 ## Build from source and boot
@@ -39,6 +39,7 @@ target-specific dependency list in `server-guest-deps.txt`. The smoke test
 checks the first connection after boot, PING/SET/GET, cross-client reads,
 reconnect, effective configuration, and Lua error recovery. It stores
 serial output and the effective configuration alongside the bundle.
+Pass `--check-clock` to verify its clock rate and relative key expiry.
 Pass `--measure` to the smoke test to also run the stage 44 throughput
 workload. The workload client in `kernel/libos/redis_workload_test.py` can
 also target a running Redis server on the Linux ABI path.

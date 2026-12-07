@@ -262,7 +262,7 @@ impl<E: Ext> IfaceCommon<E> {
         budget: usize,
     ) -> (Option<u64>, bool) {
         let mut interface = self.interface();
-        interface.context_mut().now = get_network_timestamp();
+        interface.context_mut().now = get_network_timestamp::<E>();
 
         let sockets = self.sockets.lock();
         #[cfg(feature = "tcp")]

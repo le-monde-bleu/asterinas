@@ -2,8 +2,7 @@
 use alloc::vec::Vec;
 use core::time::Duration;
 
-use aster_libos::net::tcp::TcpError;
-use ostd::timer::Jiffies;
+use aster_libos::{net::tcp::TcpError, time::monotonic};
 use wasmi::{Error, Linker};
 
 use crate::{Guest, State, load, memory, network, save};
@@ -37,7 +36,7 @@ fn get(c: &Guest<'_>, ptr: i32) -> Result<u32, Error> {
     load(c, ptr).map(u32::from_le_bytes)
 }
 fn now() -> u64 {
-    Jiffies::elapsed().as_duration().as_nanos() as u64
+    monotonic().as_nanos() as u64
 }
 fn clock(id: u32) -> u64 {
     if id == 0 {
