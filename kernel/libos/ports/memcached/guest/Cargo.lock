@@ -124,6 +124,7 @@ dependencies = [
  "aster-event-wait",
  "aster-ext2",
  "aster-fuse",
+ "aster-ramfs",
  "aster-readonly-files",
  "aster-uart",
  "aster-virtio",
@@ -169,6 +170,13 @@ dependencies = [
  "fdt-util",
  "int-to-c-enum",
  "ostd",
+ "spin",
+]
+
+[[package]]
+name = "aster-ramfs"
+version = "0.1.0"
+dependencies = [
  "spin",
 ]
 

@@ -17,6 +17,7 @@ xmas-elf = "=0.10.0"
 graph-bfs = []
 graph-bfs-http = ["worker-http"]
 iperf3 = []
+sqlite = ["aster-libos/ramfs"]
 thumbnailer = []
 thumbnailer-http = ["worker-http", "aster-libos/ext2", "aster-libos/files", "aster-libos/virtiofs"]
 worker-http = ["dep:picoserve", "dep:serde"]

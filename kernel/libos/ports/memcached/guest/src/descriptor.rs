@@ -16,6 +16,11 @@ use ostd::{
 
 use super::stream_file::StreamFile;
 
+#[cfg(feature = "sqlite")]
+mod sqlite_file;
+#[cfg(feature = "sqlite")]
+pub(crate) use sqlite_file::handles_syscall as handles_sqlite_syscall;
+
 pub const NONBLOCK: usize = 0x800;
 pub const CLOEXEC: usize = 0x8_0000;
 pub const OPEN_FLAGS: usize = NONBLOCK | CLOEXEC;
@@ -30,6 +35,8 @@ pub struct Files {
     stream_files: BTreeMap<Vec<u8>, Arc<Mutex<StreamFile>>>,
     limit: i32,
     stdin: Option<&'static [u8]>,
+    #[cfg(feature = "sqlite")]
+    sqlite: sqlite_file::Volume,
 }
 
 impl Files {
@@ -39,6 +46,8 @@ impl Files {
             stream_files: BTreeMap::new(),
             limit: FD_LIMIT,
             stdin,
+            #[cfg(feature = "sqlite")]
+            sqlite: sqlite_file::Volume::new(),
         }
     }
 }
@@ -54,13 +63,17 @@ enum Kind {
     TcpSocket(Option<u16>),
     Listener(TcpIpv4Listener, u16),
     Stream(TcpStream, IpEndpoint, u16),
-    UdpUnbound { reuse: bool },
+    UdpUnbound {
+        reuse: bool,
+    },
     Udp(UdpIpv4),
     Counter(u64),
     PipeRead(Arc<Mutex<VecDeque<u8>>>),
     PipeWrite(Arc<Mutex<VecDeque<u8>>>),
     StreamFile(Arc<Mutex<StreamFile>>),
     Random,
+    #[cfg(feature = "sqlite")]
+    Sqlite(sqlite_file::Handle),
     Epoll(BTreeMap<i32, Event>),
 }
 

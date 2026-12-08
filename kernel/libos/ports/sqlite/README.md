@@ -1,8 +1,36 @@
-# SQLite transaction on native Asterinas LibOS
+# SQLite on native Asterinas LibOS
 
-This port runs SQLite 3.45.1 as a WebAssembly module in a native LibOS image.
-SQLite calls a small VFS implemented alongside the probe. Its eight file
-imports use the same Rust operations on either RAMFS or ext2.
+## Static x86-64 ELF RAMFS probe
+
+Build the short probe inside the project container with a musl cross compiler
+and the SQLite 3.48.0 amalgamation. Use the same executable for both Asterinas
+Linux ABI and the native LibOS image.
+
+```sh
+x86_64-unknown-linux-musl-gcc -O2 -static -DSQLITE_THREADSAFE=0 \
+    -DSQLITE_OMIT_LOAD_EXTENSION -DSQLITE_MAX_MMAP_SIZE=0 \
+    -DSQLITE_TEMP_STORE=3 -I"$amalgamation" \
+    elf-probe.c "$amalgamation/sqlite3.c" -lm -o sqlite-probe.elf
+bash ../memcached/build-image.sh --sqlite sqlite-probe.elf "$out/native"
+```
+
+The LibOS image starts the ELF with `/volume/probe.db`. Add
+`libos.sqlite_memory=1` to its kernel command line for the in-memory control.
+On Asterinas Linux ABI, mount a fresh tmpfs at `/volume` and run
+`sqlite-probe.elf /volume/probe.db` or `sqlite-probe.elf :memory:`.
+
+The file probe uses DELETE rollback journaling and FULL synchronous mode. It
+prints populate, initial commit, 21 small commits and three query timings in
+microseconds. Successful runs end with `SQLITE_ELF_OK`. In file mode, the
+probe also checks two connections in one process for writer contention,
+rollback after a write, and integrity after close and reopen. The ELF file
+adapter serves regular files directly under `/volume`. It supports the
+single-process rollback journal workload.
+
+## WebAssembly transaction probe
+
+This probe runs SQLite 3.45.1 with a custom VFS. Its eight file imports use
+the same Rust operations on either RAMFS or ext2.
 
 Build the module with the [SQLite amalgamation] and [WASI SDK 27].
 

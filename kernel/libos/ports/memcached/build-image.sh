@@ -17,6 +17,10 @@ elif [ "${1:-}" = --thumbnailer-http ]; then
     service=thumbnailer-http
     features=(--features thumbnailer-http)
     shift
+elif [ "${1:-}" = --sqlite ]; then
+    service=sqlite-elf
+    features=(--features sqlite)
+    shift
 elif [ "${1:-}" = --iperf3 ]; then
     service=iperf3
     features=(--features iperf3)

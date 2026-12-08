@@ -61,6 +61,7 @@ const IMAGE_SIZE: usize = include_bytes!("../memcached").len();
 #[cfg(not(any(
     feature = "graph-bfs",
     feature = "iperf3",
+    feature = "sqlite",
     feature = "thumbnailer",
     feature = "worker-http"
 )))]
@@ -82,6 +83,19 @@ const APP_ARGS: &[&[u8]] = &[
     b"--one-off\0",
     b"--forceflush\0",
 ];
+
+#[cfg(feature = "sqlite")]
+fn sqlite_args() -> &'static [&'static [u8]] {
+    if ostd::boot::boot_info()
+        .kernel_cmdline
+        .split_ascii_whitespace()
+        .any(|arg| arg == "libos.sqlite_memory=1")
+    {
+        &[b"sqlite\0", b":memory:\0"]
+    } else {
+        &[b"sqlite\0", b"/volume/probe.db\0"]
+    }
+}
 
 #[cfg(feature = "thumbnailer")]
 const APP_ARGS: &[&[u8]] = &[b"thumbnail\0", b"200\0", b"200\0", b"--hex\0"];
@@ -231,8 +245,10 @@ fn run() -> AppExitCode {
         ostd::early_println!("cannot map the embedded static ELF");
         return AppExitCode::Failure;
     };
-    #[cfg(not(feature = "graph-bfs"))]
+    #[cfg(not(any(feature = "graph-bfs", feature = "sqlite")))]
     let args = APP_ARGS;
+    #[cfg(feature = "sqlite")]
+    let args = sqlite_args();
     #[cfg(feature = "graph-bfs")]
     let graph_args: [&[u8]; 3] = {
         let size: &[u8] = match ostd::boot::boot_info()
@@ -638,6 +654,17 @@ fn execute(
                         }
                     }
                 };
+            }
+            #[cfg(feature = "sqlite")]
+            if descriptor::handles_sqlite_syscall(regs.rax)
+                && let Some(result) = threads.files.lock().sqlite_syscall(
+                    &space,
+                    regs.rax,
+                    [regs.rdi, regs.rsi, regs.rdx, regs.r10],
+                )
+            {
+                regs.rax = result as usize;
+                continue;
             }
             match (regs.rax, regs.rdi) {
                 (23, nfds) => {

@@ -199,6 +199,18 @@ impl RamFs {
         }
     }
 
+    fn unlink_file(&mut self, path: &str) -> Result<(), Error> {
+        let (directory, name) = self.parent(path)?;
+        match directory.get(name) {
+            Some(Node::File(_)) => {
+                directory.remove(name);
+                Ok(())
+            }
+            Some(Node::Directory(_)) => Err(Error::NotFile),
+            None => Err(Error::NotFound),
+        }
+    }
+
     fn insert(&mut self, path: &str, node: Node) -> Result<&mut Node, Error> {
         let (directory, name) = self.parent(path)?;
         if directory.contains_key(name) {
@@ -257,6 +269,11 @@ impl SharedRamFs {
         Ok(File::new(self.filesystem.lock().open_data(path)?))
     }
 
+    /// Removes the name, allowing open handles to keep accessing the file.
+    pub fn unlink_file(&self, path: &str) -> Result<(), Error> {
+        self.filesystem.lock().unlink_file(path)
+    }
+
     /// Returns `Busy` while any handle to the file is open.
     pub fn remove_file(&self, path: &str) -> Result<(), Error> {
         self.filesystem.lock().remove_file(path)
@@ -310,7 +327,26 @@ impl File<'_> {
 
 #[cfg(test)]
 mod tests {
-    use super::{CHUNK_SIZE, RamFs};
+    use super::{CHUNK_SIZE, Error, RamFs, SharedRamFs};
+
+    #[test]
+    fn unlink_preserves_open_file_and_allows_recreation() {
+        let fs = SharedRamFs::new();
+        let mut original = fs.create("/journal").unwrap();
+        original.write_at(0, b"old").unwrap();
+
+        assert_eq!(fs.remove_file("/journal"), Err(Error::Busy));
+        fs.unlink_file("/journal").unwrap();
+        assert!(matches!(fs.open("/journal"), Err(Error::NotFound)));
+
+        let mut replacement = fs.create("/journal").unwrap();
+        replacement.write_at(0, b"new").unwrap();
+        let mut data = [0; 3];
+        assert_eq!(original.read_at(0, &mut data), 3);
+        assert_eq!(&data, b"old");
+        assert_eq!(replacement.read_at(0, &mut data), 3);
+        assert_eq!(&data, b"new");
+    }
 
     #[test]
     fn truncation_clears_data_across_chunk_boundaries() {
