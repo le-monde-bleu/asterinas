@@ -16,6 +16,7 @@
 //!
 //! Successful mutations include a device flush. An interrupted write may
 //! require offline e2fsck. Once a device write has been attempted, a failed commit fences the mount.
+//! A buffered overwrite stages whole blocks until explicitly synchronized.
 
 #![no_std]
 #![forbid(unsafe_code)]
@@ -27,9 +28,18 @@ mod layout;
 mod shared;
 
 use alloc::{sync::Arc, vec, vec::Vec};
+use core::ops::Range;
 
-use aster_block::{BlockDevice, bio::BioStatus};
-use ostd::{mm::VmIo, sync::Mutex};
+use aster_block::{
+    BlockDevice,
+    bio::{BioDirection, BioSegment, BioStatus},
+    id::Bid,
+};
+use io_util::batch::IoBatch;
+use ostd::{
+    mm::{VmIo, VmReader},
+    sync::Mutex,
+};
 pub use shared::{SharedExt2, SharedFile};
 
 use self::{
@@ -63,6 +73,15 @@ pub enum Access {
     ReadWrite,
 }
 
+/// Controls when a writable mount marks its primary superblock clean.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum CleanPolicy {
+    /// Mark the volume clean after each durable edit.
+    PerCommit,
+    /// Keep the volume unclean until explicitly unmounted.
+    UntilUnmount,
+}
+
 // Reserve a registered device before reading its metadata. The guard holds
 // the registry lock only while adding/removing an entry, never during I/O.
 static DEVICES: Mutex<Vec<Arc<dyn BlockDevice>>> = Mutex::new(Vec::new());
@@ -93,6 +112,26 @@ impl Device {
             .map_err(|_| Error::Io)
     }
 
+    fn submit_data(&self, first: usize, blocks: &[&[u8]], batch: &mut IoBatch) -> Result<()> {
+        const { assert!(BLOCK == aster_block::BLOCK_SIZE) };
+        debug_assert!(!blocks.is_empty());
+        let mut segments = Vec::with_capacity(blocks.len());
+        for block in blocks {
+            debug_assert_eq!(block.len(), BLOCK);
+            // Allocate each DMA segment independently so a run does not
+            // require a physically contiguous allocation in memory.
+            let segment =
+                BioSegment::try_alloc(1, BioDirection::ToDevice).map_err(|_| Error::NoMemory)?;
+            segment
+                .write(0, &mut VmReader::from(*block).to_fallible())
+                .map_err(|_| Error::Io)?;
+            segments.push(segment);
+        }
+        self.0
+            .write_blocks_async(Bid::from_offset(first * BLOCK), segments, None, batch)
+            .map_err(|_| Error::Io)
+    }
+
     fn flush(&self) -> Result<()> {
         match self.0.sync() {
             Ok(BioStatus::Complete) => Ok(()),
@@ -112,11 +151,45 @@ pub struct Ext2 {
     device: Device,
     layout: Layout,
     access: Access,
+    clean_policy: CleanPolicy,
+    last_write_time: Option<u32>,
     poisoned: bool,
+    metadata: Mutex<MetadataCache>,
+}
+
+// Only fixed metadata blocks may enter this mount-local, direct-mapped cache.
+// File data, directories and indirect blocks can change roles after allocation.
+#[derive(Default)]
+struct MetadataCache([Option<(usize, Vec<u8>)>; 16]);
+
+impl MetadataCache {
+    fn get(&self, index: usize) -> Option<Vec<u8>> {
+        self.0[index % self.0.len()]
+            .as_ref()
+            .filter(|(block, _)| *block == index)
+            .map(|(_, data)| data.clone())
+    }
+
+    fn insert(&mut self, index: usize, data: Vec<u8>) {
+        self.0[index % self.0.len()] = Some((index, data));
+    }
 }
 
 impl Ext2 {
     pub fn mount(device: Arc<dyn BlockDevice>, access: Access) -> Result<Self> {
+        Self::mount_with_policy(device, access, CleanPolicy::PerCommit)
+    }
+
+    /// Mounts a clean volume. With `UntilUnmount`, dropping the mount or
+    /// shutting down without calling `unmount` leaves the volume unclean.
+    pub fn mount_with_policy(
+        device: Arc<dyn BlockDevice>,
+        access: Access,
+        clean_policy: CleanPolicy,
+    ) -> Result<Self> {
+        if access == Access::ReadOnly && clean_policy == CleanPolicy::UntilUnmount {
+            return Err(Error::ReadOnly);
+        }
         let device = Device::acquire(device)?;
         let superblock = device.read(0)?;
         let layout = Layout::parse(
@@ -124,20 +197,73 @@ impl Ext2 {
             &device.read(layout::GROUP_DESC_BLOCK)?,
             device.0.metadata().nr_sectors,
         )?;
+        let mut metadata = MetadataCache::default();
         if access == Access::ReadWrite {
-            layout.verify_allocations(&device)?;
+            let bitmaps = layout.verify_allocations(&device)?;
+            // Prefer the groups near the root inode when cache slots collide.
+            for (group, bitmap) in layout.groups.iter().zip(bitmaps).rev() {
+                metadata.insert(group.block_bitmap, bitmap);
+            }
         }
+        metadata.insert(0, superblock);
         let mut volume = Self {
             device,
             layout,
             access,
+            clean_policy,
+            last_write_time: None,
             poisoned: false,
+            metadata: Mutex::new(metadata),
         };
         let edit = Edit::new(&mut volume)?;
         if edit.inode(ROOT)?.kind() != DIRECTORY {
             return Err(Error::InvalidVolume);
         }
+        if clean_policy == CleanPolicy::UntilUnmount {
+            let mut sb = volume.read_block(0)?;
+            layout::put16(&mut sb, layout::STATE, 0);
+            volume.device.write(0, &sb)?;
+            volume.device.flush()?;
+            volume.metadata.get_mut().insert(0, sb);
+        }
         Ok(volume)
+    }
+
+    /// Releases the mount and, if needed, marks it clean on disk.
+    ///
+    /// A mount fenced by a failed edit cannot be marked clean. An I/O error
+    /// during unmount leaves the final on-disk clean flag uncertain.
+    pub fn unmount(self) -> Result<()> {
+        self.finish_unmount()
+    }
+
+    fn finish_unmount(&self) -> Result<()> {
+        if self.poisoned {
+            return Err(Error::Io);
+        }
+        if self.clean_policy == CleanPolicy::UntilUnmount {
+            // Every successful edit has already flushed its data and metadata.
+            let mut sb = self.read_block(0)?;
+            if let Some(time) = self.last_write_time {
+                layout::put32(&mut sb, layout::LAST_WRITE_TIME, time);
+            }
+            layout::put16(&mut sb, layout::STATE, 1);
+            self.device.write(0, &sb)?;
+            self.device.flush()?;
+        }
+        Ok(())
+    }
+
+    fn read_block(&self, index: usize) -> Result<Vec<u8>> {
+        if self.layout.data_block(index) {
+            return self.device.read(index);
+        }
+        if let Some(data) = self.metadata.lock().get(index) {
+            return Ok(data);
+        }
+        let data = self.device.read(index)?;
+        self.metadata.lock().insert(index, data.clone());
+        Ok(data)
     }
 
     pub fn open(&mut self, path: &str) -> Result<File<'_>> {
@@ -275,7 +401,87 @@ pub struct File<'a> {
     ino: usize,
 }
 
+/// An exclusive batch of whole-block overwrites to a preallocated file range.
+///
+/// Dropping the batch discards staged writes. Call `sync` to persist them.
+#[must_use]
+pub struct BufferedOverwrite<'a> {
+    edit: Edit<'a>,
+    ino: usize,
+    inode: layout::Inode,
+    range: Range<usize>,
+    blocks: Vec<usize>,
+    written: bool,
+}
+
+impl BufferedOverwrite<'_> {
+    /// Stages aligned whole blocks at an absolute file offset inside the range.
+    pub fn write_at(&mut self, offset: usize, buf: &[u8]) -> Result<()> {
+        if !offset.is_multiple_of(BLOCK)
+            || !buf.len().is_multiple_of(BLOCK)
+            || offset < self.range.start
+            || offset
+                .checked_add(buf.len())
+                .is_none_or(|end| end > self.range.end)
+        {
+            return Err(Error::Unsupported);
+        }
+        let first = (offset - self.range.start) / BLOCK;
+        for (index, data) in buf.as_chunks::<BLOCK>().0.iter().enumerate() {
+            self.edit
+                .overwrite_data_block(self.blocks[first + index], data)?;
+        }
+        self.written |= !buf.is_empty();
+        Ok(())
+    }
+
+    /// Commits all staged writes in one ordered device update.
+    pub fn sync(mut self, unix_time_secs: u32) -> Result<()> {
+        if !self.written {
+            return Ok(());
+        }
+        self.inode.touch(unix_time_secs);
+        self.edit.save_inode(self.ino, &self.inode)?;
+        self.edit.commit(unix_time_secs)
+    }
+}
+
 impl File<'_> {
+    /// Starts a buffered overwrite of an aligned, allocated range up to 64 KiB.
+    /// The batch borrows this file until it is synchronized or discarded.
+    pub fn begin_overwrite(&mut self, range: Range<usize>) -> Result<BufferedOverwrite<'_>> {
+        const MAX_BUFFERED_BYTES: usize = 64 * 1024;
+        self.volume.writable()?;
+        if range.is_empty()
+            || !range.start.is_multiple_of(BLOCK)
+            || !range.end.is_multiple_of(BLOCK)
+            || range.end - range.start > MAX_BUFFERED_BYTES
+        {
+            return Err(Error::Unsupported);
+        }
+        let mut edit = Edit::new(self.volume)?;
+        let inode = edit.load_inode_for_update(self.ino)?;
+        if range.end > inode.size() {
+            return Err(Error::Unsupported);
+        }
+        let indices = range.start / BLOCK..range.end / BLOCK;
+        let map = edit.block_map(&inode, Some(indices.clone()))?;
+        let blocks: Vec<_> = indices
+            .map(|index| map.data_pointer(&inode, index))
+            .collect();
+        if blocks.contains(&0) {
+            return Err(Error::Unsupported);
+        }
+        Ok(BufferedOverwrite {
+            edit,
+            ino: self.ino,
+            inode,
+            range,
+            blocks,
+            written: false,
+        })
+    }
+
     /// Returns the current length in bytes.
     pub fn size(&mut self) -> Result<usize> {
         Ok(Edit::new(self.volume)?.inode(self.ino)?.size())
@@ -350,7 +556,7 @@ impl File<'_> {
             .filter(|&n| n <= MAX_FILE_SIZE)
             .ok_or(Error::TooLarge)?;
         let mut edit = Edit::new(self.volume)?;
-        let mut inode = edit.load_inode(self.ino)?;
+        let mut inode = edit.load_inode_for_update(self.ino)?;
         let old_size = inode.size();
         let clear_old_tail = offset > old_size && !old_size.is_multiple_of(BLOCK);
         let map_start = if clear_old_tail { old_size } else { offset };
@@ -372,8 +578,12 @@ impl File<'_> {
             }
             let start = pos % BLOCK;
             let n = (end - pos).min(BLOCK - start);
-            edit.block_mut(ptr, WriteOrder::Data)?[start..start + n]
-                .copy_from_slice(&buf[pos - offset..pos - offset + n]);
+            let data = &buf[pos - offset..pos - offset + n];
+            if n == BLOCK {
+                edit.overwrite_data_block(ptr, data)?;
+            } else {
+                edit.block_mut(ptr, WriteOrder::Data)?[start..start + n].copy_from_slice(data);
+            }
             pos += n;
         }
         inode.set_size(old_size.max(end));

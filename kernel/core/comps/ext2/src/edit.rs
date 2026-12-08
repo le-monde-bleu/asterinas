@@ -8,6 +8,8 @@ use alloc::{
 };
 use core::ops::Range;
 
+use io_util::batch::IoBatch;
+
 use super::{
     Access, Error, Ext2, Result,
     layout::{self, BlockMap, Entry, Group, IndexBlock, Inode},
@@ -96,7 +98,7 @@ impl<'a> Edit<'a> {
         }
         match self.updates.get(&block) {
             Some((_, buf)) => Ok(buf.clone()),
-            None => self.fs.device.read(block),
+            None => self.fs.read_block(block),
         }
     }
 
@@ -106,7 +108,7 @@ impl<'a> Edit<'a> {
         }
         let (_, buf) = match self.updates.entry(block) {
             alloc::collections::btree_map::Entry::Vacant(entry) => {
-                entry.insert((order, self.fs.device.read(block)?))
+                entry.insert((order, self.fs.read_block(block)?))
             }
             alloc::collections::btree_map::Entry::Occupied(entry) => {
                 if entry.get().0 != order {
@@ -118,6 +120,25 @@ impl<'a> Edit<'a> {
         Ok(buf)
     }
 
+    pub(super) fn overwrite_data_block(&mut self, block: usize, data: &[u8]) -> Result<()> {
+        if block >= self.fs.layout.blocks || data.len() != layout::BLOCK {
+            return Err(Error::InvalidVolume);
+        }
+        match self.updates.entry(block) {
+            alloc::collections::btree_map::Entry::Vacant(entry) => {
+                entry.insert((WriteOrder::Data, data.to_vec()));
+            }
+            alloc::collections::btree_map::Entry::Occupied(mut entry) => {
+                let (order, buf) = entry.get_mut();
+                if *order != WriteOrder::Data {
+                    return Err(Error::InvalidVolume);
+                }
+                buf.copy_from_slice(data);
+            }
+        }
+        Ok(())
+    }
+
     pub(super) fn inode(&self, ino: usize) -> Result<Inode> {
         let inode = self.load_inode(ino)?;
         if self.fs.access == Access::ReadOnly {
@@ -127,15 +148,29 @@ impl<'a> Edit<'a> {
     }
 
     pub(super) fn load_inode(&self, ino: usize) -> Result<Inode> {
+        let (block, pos) = self.allocated_inode_slot(ino)?;
+        let inode = Inode::decode(&self.read(block)?[pos..pos + self.fs.layout.inode_size]);
+        inode.validate()?;
+        Ok(inode)
+    }
+
+    pub(super) fn load_inode_for_update(&mut self, ino: usize) -> Result<Inode> {
+        let (block, pos) = self.allocated_inode_slot(ino)?;
+        let size = self.fs.layout.inode_size;
+        let buf = self.block_mut(block, WriteOrder::InodeTable)?;
+        let inode = Inode::decode(&buf[pos..pos + size]);
+        inode.validate()?;
+        Ok(inode)
+    }
+
+    fn allocated_inode_slot(&self, ino: usize) -> Result<(usize, usize)> {
         let layout = &self.fs.layout;
         let (block, pos) = layout.inode_slot(ino)?;
         let (group, bit) = layout.inode_position(ino).ok_or(Error::InvalidVolume)?;
         if !layout::marked(&self.read(layout.groups[group].inode_bitmap)?, bit) {
             return Err(Error::InvalidVolume);
         }
-        let inode = Inode::decode(&self.read(block)?[pos..pos + layout.inode_size]);
-        inode.validate()?;
-        Ok(inode)
+        Ok((block, pos))
     }
 
     pub(super) fn block_map(&self, inode: &Inode, range: Option<Range<usize>>) -> Result<BlockMap> {
@@ -446,7 +481,7 @@ impl<'a> Edit<'a> {
     fn read_allocation_block(&self, block: usize) -> Result<Cow<'_, [u8]>> {
         match self.updates.get(&block) {
             Some((_, bytes)) => Ok(Cow::Borrowed(bytes)),
-            None => Ok(Cow::Owned(self.fs.device.read(block)?)),
+            None => Ok(Cow::Owned(self.fs.read_block(block)?)),
         }
     }
 
@@ -512,16 +547,61 @@ impl<'a> Edit<'a> {
         self.commit_ordered(unix_time_secs, CommitOrder::ReplaceExisting)
     }
 
+    fn write_data_blocks(&self) -> Result<()> {
+        // Limit temporary DMA usage even when the device accepts more segments.
+        const MAX_DATA_BLOCKS_PER_BIO: usize = 16;
+        let device = &self.fs.device;
+        let max_blocks = device
+            .0
+            .metadata()
+            .max_nr_segments_per_bio
+            .clamp(1, MAX_DATA_BLOCKS_PER_BIO);
+        let mut data_blocks = self
+            .updates
+            .iter()
+            .filter(|(_, (order, _))| *order == WriteOrder::Data)
+            .peekable();
+        let mut run = Vec::new();
+        let mut batch = IoBatch::new();
+        while let Some((&first, (_, data))) = data_blocks.next() {
+            run.push(data.as_slice());
+            while run.len() < max_blocks {
+                let Some((_, (_, data))) =
+                    data_blocks.next_if(|(index, _)| **index == first + run.len())
+                else {
+                    break;
+                };
+                run.push(data.as_slice());
+            }
+            let submitted = device.submit_data(first, &run, &mut batch);
+            run.clear();
+            // Drain older requests even if allocating or queuing this run failed.
+            // At most two data BIOs are live before the metadata phase.
+            if submitted.is_err() || batch.len() >= 2 || data_blocks.peek().is_none() {
+                let completed = batch.wait_all().map_err(|_| Error::Io);
+                submitted?;
+                completed?;
+                batch = IoBatch::new();
+            }
+        }
+        Ok(())
+    }
+
     fn commit_ordered(mut self, unix_time_secs: u32, sequence: CommitOrder) -> Result<()> {
         let device = &self.fs.device;
-        let mut sb = device.read(0)?;
-        self.fs.poisoned = true;
-        layout::put16(&mut sb, layout::STATE, 0);
-        device.write(0, &sb)?;
-        device.flush()?;
-        if let Some((_, updated)) = self.updates.remove(&0) {
-            sb = updated;
+        let per_commit = self.fs.clean_policy == super::CleanPolicy::PerCommit;
+        let mut sb_update = self.updates.remove(&0).map(|(_, block)| block);
+        if per_commit {
+            let mut sb = self.fs.read_block(0)?;
+            self.fs.poisoned = true;
+            layout::put16(&mut sb, layout::STATE, 0);
+            device.write(0, &sb)?;
+            device.flush()?;
+            if sb_update.is_none() {
+                sb_update = Some(sb);
+            }
         }
+        self.fs.poisoned = true;
         if sequence == CommitOrder::ReplaceExisting {
             for (&index, (order, data)) in &self.updates {
                 if *order == WriteOrder::Directory {
@@ -533,6 +613,10 @@ impl<'a> Edit<'a> {
             device.flush()?;
         }
         for order in WriteOrder::COMMIT_SEQUENCE {
+            if order == WriteOrder::Data {
+                self.write_data_blocks()?;
+                continue;
+            }
             if sequence == CommitOrder::ReplaceExisting && order == WriteOrder::Directory {
                 continue;
             }
@@ -542,11 +626,26 @@ impl<'a> Edit<'a> {
                 }
             }
         }
+        if per_commit {
+            device.flush()?;
+        }
+        if let Some(sb) = &mut sb_update {
+            layout::put32(sb, layout::LAST_WRITE_TIME, unix_time_secs);
+            layout::put16(sb, layout::STATE, u16::from(per_commit));
+            device.write(0, sb)?;
+        }
         device.flush()?;
-        layout::put32(&mut sb, layout::LAST_WRITE_TIME, unix_time_secs);
-        layout::put16(&mut sb, layout::STATE, 1);
-        device.write(0, &sb)?;
-        device.flush()?;
+        // Publish only the final, durable metadata. Failed commits fence the mount.
+        let metadata = self.fs.metadata.get_mut();
+        for (index, (order, data)) in self.updates {
+            if matches!(order, WriteOrder::InodeTable | WriteOrder::Allocation) {
+                metadata.insert(index, data);
+            }
+        }
+        if let Some(sb) = sb_update {
+            metadata.insert(0, sb);
+        }
+        self.fs.last_write_time = Some(unix_time_secs);
         self.fs.poisoned = false;
         Ok(())
     }

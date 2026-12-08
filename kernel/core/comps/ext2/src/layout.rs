@@ -217,8 +217,9 @@ impl Layout {
 
     /// Verify the allocation maps once, before exposing a writable volume.
     /// Read each occupied inode-table block once. Each inode number is visited
-    /// once, including files with several hard links.
-    pub(super) fn verify_allocations(&self, device: &Device) -> Result<()> {
+    /// once, including files with several hard links. Return the verified
+    /// block bitmaps in group order for reuse by the mount.
+    pub(super) fn verify_allocations(&self, device: &Device) -> Result<Vec<Vec<u8>>> {
         let mut block_bitmaps = Vec::new();
         let mut inode_bitmaps = Vec::new();
         for group in &self.groups {
@@ -313,7 +314,7 @@ impl Layout {
                 return Err(Error::InvalidVolume);
             }
         }
-        Ok(())
+        Ok(block_bitmaps)
     }
 
     pub(super) fn data_block(&self, block: usize) -> bool {

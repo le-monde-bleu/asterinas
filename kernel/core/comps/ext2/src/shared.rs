@@ -61,6 +61,11 @@ impl SharedExt2 {
         self.state.lock().volume.sync()
     }
 
+    /// Releases the mount after its borrowed file handles have been dropped.
+    pub fn unmount(self) -> Result<()> {
+        self.state.lock().volume.finish_unmount()
+    }
+
     fn register(&self, state: &mut State, ino: usize) -> SharedFile<'_> {
         *state.open_files.entry(ino).or_default() += 1;
         SharedFile { mount: self, ino }

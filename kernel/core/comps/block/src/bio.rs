@@ -442,6 +442,12 @@ impl BioSegment {
         Self::alloc_inner(nblocks, 0, nblocks * BLOCK_SIZE, direction)
     }
 
+    /// Allocates a BIO segment or returns the DMA allocation error.
+    pub fn try_alloc(nblocks: usize, direction: BioDirection) -> ostd::Result<Self> {
+        let len = nblocks.checked_mul(BLOCK_SIZE).ok_or(Error::Overflow)?;
+        Self::try_alloc_inner(nblocks, 0, len, direction)
+    }
+
     /// The inner function that do the real segment allocation.
     ///
     /// Support two extended parameters:
@@ -459,6 +465,15 @@ impl BioSegment {
         len: usize,
         direction: BioDirection,
     ) -> Self {
+        Self::try_alloc_inner(nblocks, offset_within_first_block, len, direction).unwrap()
+    }
+
+    fn try_alloc_inner(
+        nblocks: usize,
+        offset_within_first_block: usize,
+        len: usize,
+        direction: BioDirection,
+    ) -> ostd::Result<Self> {
         let offset = offset_within_first_block;
         assert!(
             is_sector_aligned(offset)
@@ -468,19 +483,21 @@ impl BioSegment {
         );
 
         // The target segment is whether from the pool or newly-allocated
-        let bio_segment_inner = target_pool(direction)
-            .and_then(|pool| pool.alloc(nblocks, offset, len))
-            .unwrap_or_else(|| {
-                let dma_stream = DmaStream::alloc_uninit(nblocks, false).unwrap();
-                BioSegmentInner {
-                    storage: Slice::new(DmaBuffer::Direct(dma_stream), offset..offset + len),
-                    direction,
+        let bio_segment_inner =
+            match target_pool(direction).and_then(|pool| pool.alloc(nblocks, offset, len)) {
+                Some(segment) => segment,
+                None => {
+                    let dma_stream = DmaStream::alloc_uninit(nblocks, false)?;
+                    BioSegmentInner {
+                        storage: Slice::new(DmaBuffer::Direct(dma_stream), offset..offset + len),
+                        direction,
+                    }
                 }
-            });
+            };
 
-        Self {
+        Ok(Self {
             inner: Arc::new(bio_segment_inner),
-        }
+        })
     }
 
     /// Constructs a new `BioSegment` with a given `USegment` and the bio direction.

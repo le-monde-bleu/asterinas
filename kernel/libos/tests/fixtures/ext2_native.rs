@@ -106,7 +106,32 @@ fn exercise() -> aster_libos::ext2::Result<&'static [u8]> {
             sparse.write_at(FILE_LIMIT, b"!", TIME),
             Err(Error::TooLarge)
         );
-        fs.create(LARGE, TIME)?.write_at(0, &expected, TIME)?;
+        let mut large = fs.create(LARGE, TIME)?;
+        let mut initial = expected.clone();
+        const BATCH_BYTES: usize = 16 * 4096;
+        initial[..BATCH_BYTES].fill(0);
+        large.write_at(0, &initial, TIME)?;
+        {
+            let mut discarded = large.begin_overwrite(0..BATCH_BYTES)?;
+            discarded.write_at(0, &expected[..4096])?;
+        }
+        let mut unchanged = [0xff; 4096];
+        assert_eq!(large.read_at(0, &mut unchanged)?, unchanged.len());
+        assert_eq!(unchanged, [0; 4096]);
+        let mut batch = large.begin_overwrite(0..BATCH_BYTES)?;
+        assert!(matches!(
+            batch.write_at(BATCH_BYTES, &expected[..4096]),
+            Err(Error::Unsupported)
+        ));
+        for (index, block) in expected[..BATCH_BYTES]
+            .as_chunks::<4096>()
+            .0
+            .iter()
+            .enumerate()
+        {
+            batch.write_at(index * 4096, block)?;
+        }
+        batch.sync(TIME)?;
         #[cfg(feature = "multi-group-fixture")]
         for number in 0..8_u8 {
             let path = alloc::format!("/lost+found/extra-{number}");
@@ -165,6 +190,18 @@ fn exercise() -> aster_libos::ext2::Result<&'static [u8]> {
         assert_eq!(large.read_at(0, &mut readback)?, expected.len());
         assert_eq!(readback, expected);
         assert_eq!(large.read_at(expected.len(), &mut actual)?, 0);
+
+        // One full indirect block, with a partial write on either side.
+        let start = DIRECT_END - 1;
+        let patch = [0x5a; 4096 + 2];
+        let end = start + patch.len();
+        large.write_at(start, &patch, TIME)?;
+        let around = &mut readback[start - 1..end + 1];
+        assert_eq!(large.read_at(start - 1, around)?, patch.len() + 2);
+        assert_eq!(around[0], expected[start - 1]);
+        assert_eq!(&around[1..=patch.len()], &patch);
+        assert_eq!(around[patch.len() + 1], expected[end]);
+        large.write_at(start, &expected[start..end], TIME)?;
     }
     fs.sync()?;
     drop(fs);

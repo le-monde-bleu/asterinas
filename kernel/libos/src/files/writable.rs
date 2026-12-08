@@ -135,6 +135,11 @@ impl Ext2 {
         Ok(self.filesystem.sync()?)
     }
 
+    /// Releases the ext2 mount and completes its clean shutdown.
+    pub fn unmount(self) -> Result<()> {
+        Ok(self.filesystem.unmount()?)
+    }
+
     /// Renames a regular file within its directory, replacing a closed regular file.
     pub fn rename_file(&self, source: &str, destination: &str) -> Result<()> {
         Ok(self
