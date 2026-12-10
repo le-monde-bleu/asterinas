@@ -24,6 +24,7 @@ spin = { workspace = true, optional = true }
 [features]
 block = ["dep:aster-block", "aster-virtio/block"]
 ext2 = ["block", "dep:aster-ext2"]
+ext2-io-diagnostics = ["ext2", "aster-ext2/io-diagnostics"]
 background-net = ["net", "dep:aster-event-wait", "dep:aster-deadline-queue", "dep:aster-work-state"]
 direct-net-poll = ["background-net"]
 net-poll-metrics = ["background-net"]

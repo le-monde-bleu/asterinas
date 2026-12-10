@@ -434,9 +434,9 @@ impl Inode {
         &self.0
     }
 
-    pub(super) fn regular(inode_size: usize, unix_time_secs: u32) -> Self {
+    pub(super) fn regular(inode_size: usize, permissions: u16, unix_time_secs: u32) -> Self {
         let mut inode = Self(vec![0; inode_size]);
-        put16(&mut inode.0, 0, REGULAR | 0o600);
+        put16(&mut inode.0, 0, REGULAR | (permissions & 0o7777));
         put16(&mut inode.0, 26, 1);
         put32(&mut inode.0, 8, unix_time_secs);
         inode.touch(unix_time_secs);
@@ -534,6 +534,16 @@ impl Inode {
 
     pub(super) fn links(&self) -> u16 {
         word(self.bytes(), 26)
+    }
+
+    pub(super) fn mode(&self) -> u16 {
+        word(&self.0, 0)
+    }
+
+    pub(super) fn set_permissions(&mut self, permissions: u16, unix_time_secs: u32) {
+        let mode = self.kind() | (permissions & 0o7777);
+        put16(&mut self.0, 0, mode);
+        put32(&mut self.0, 12, unix_time_secs);
     }
 
     pub(super) fn kind(&self) -> u16 {

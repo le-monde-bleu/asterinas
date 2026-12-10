@@ -572,6 +572,13 @@ impl Files {
     }
 
     pub fn close(&mut self, fd: i32) -> isize {
+        #[cfg(feature = "sqlite-ext2")]
+        if let Some(entry) = self.entries.get_mut(&fd)
+            && let Kind::Sqlite(handle) = &mut entry.kind
+            && let Err(error) = handle.flush_pending()
+        {
+            return error;
+        }
         if self.entries.remove(&fd).is_none() {
             return -9;
         }

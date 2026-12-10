@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: MPL-2.0
 
-use alloc::{collections::BTreeMap, string::String};
-
-use aster_libos::files::ramfs::{Error, File, SharedRamFs};
 use ostd::mm::{FallibleVmRead, FallibleVmWrite, VmReader, VmSpace, VmWriter};
 
 use super::{CLOEXEC, Files, Kind};
 
-static RAMFS: SharedRamFs = SharedRamFs::new();
+#[cfg_attr(feature = "sqlite-ext2", path = "sqlite_ext2.rs")]
+#[cfg_attr(not(feature = "sqlite-ext2"), path = "sqlite_ramfs.rs")]
+mod storage;
+
+use storage::File;
+pub(super) use storage::Volume;
 
 const CREATE: usize = 0o100;
 const EXCLUSIVE: usize = 0o200;
@@ -18,12 +20,6 @@ const NOFOLLOW: usize = 0o400000;
 const AT_FDCWD: i32 = -100;
 const OWNER: u32 = 1000;
 const MAX_FILE_SIZE: usize = 64 * 1024 * 1024;
-const MAX_FILES: usize = 32;
-
-pub(super) struct Volume {
-    files: BTreeMap<String, Metadata>,
-    next_inode: u64,
-}
 
 #[derive(Clone, Copy)]
 pub(super) struct Metadata {
@@ -31,23 +27,18 @@ pub(super) struct Metadata {
     mode: u32,
 }
 
+pub(super) struct Stat {
+    metadata: Metadata,
+    size: usize,
+    links: u64,
+}
+
 pub(super) enum Handle {
     Directory(Metadata),
-    Regular {
-        metadata: Metadata,
-        data: File<'static>,
-        access: usize,
-    },
+    Regular { data: File, access: usize },
 }
 
 impl Volume {
-    pub(super) fn new() -> Self {
-        Self {
-            files: BTreeMap::new(),
-            next_inode: 3,
-        }
-    }
-
     fn open(&mut self, path: &str, flags: usize, mode: u32) -> Result<Handle, isize> {
         let access = flags & 3;
         if access == 3
@@ -65,53 +56,27 @@ impl Volume {
             };
         }
         let name = file_name(path)?;
+        let existing = self.lookup(name)?;
         if flags & DIRECTORY != 0 {
-            return Err(if self.files.contains_key(name) {
-                -20
-            } else {
-                -2
-            });
+            return Err(if existing.is_some() { -20 } else { -2 });
         }
         if flags & TRUNCATE != 0 && access == 0 {
             return Err(-22);
         }
-        let (metadata, mut data) = if let Some(&metadata) = self.files.get(name) {
-            if flags & (CREATE | EXCLUSIVE) == (CREATE | EXCLUSIVE) {
-                return Err(-17);
-            }
-            (metadata, RAMFS.open(name).map_err(errno)?)
-        } else {
-            if flags & CREATE == 0 {
-                return Err(-2);
-            }
-            if self.files.len() >= MAX_FILES {
-                return Err(-28);
-            }
-            let inode = self.next_inode;
-            let next_inode = inode.checked_add(1).ok_or(-28isize)?;
-            let metadata = Metadata {
-                inode,
-                mode: 0o100000 | (mode & 0o777),
-            };
-            let data = RAMFS.create(name).map_err(errno)?;
-            self.files.insert(String::from(name), metadata);
-            self.next_inode = next_inode;
-            (metadata, data)
+        let mut data = match existing {
+            Some(_) if flags & (CREATE | EXCLUSIVE) == (CREATE | EXCLUSIVE) => return Err(-17),
+            Some(file) => file,
+            None if flags & CREATE != 0 => self.create_file(name, mode)?,
+            None => return Err(-2),
         };
         if flags & TRUNCATE != 0 {
-            data.set_len(0).map_err(errno)?;
+            data.set_len(0)?;
         }
-        Ok(Handle::Regular {
-            metadata,
-            data,
-            access,
-        })
+        Ok(Handle::Regular { data, access })
     }
 
     fn unlink(&mut self, path: &str) -> Result<usize, isize> {
-        let name = file_name(path)?;
-        RAMFS.unlink_file(name).map_err(errno)?;
-        self.files.remove(name);
+        self.remove(file_name(path)?)?;
         Ok(0)
     }
 
@@ -120,16 +85,15 @@ impl Volume {
             return write_stat(space, address, metadata, 0, 2);
         }
         let name = file_name(path)?;
-        let &metadata = self.files.get(name).ok_or(-2isize)?;
-        let size = RAMFS.open(name).map_err(errno)?.size();
-        write_stat(space, address, metadata, size, 1)
+        let stat = self.lookup(name)?.ok_or(-2isize)?.stat()?;
+        write_stat(space, address, stat.metadata, stat.size, stat.links)
     }
 }
 
 pub(crate) fn handles_syscall(number: usize) -> bool {
     matches!(
         number,
-        2 | 4..=6 | 17 | 18 | 72 | 74 | 75 | 77 | 87 | 93 | 257 | 262 | 263
+        2 | 4..=6 | 17 | 18 | 72 | 74 | 75 | 77 | 87 | 91 | 93 | 257 | 262 | 263 | 306
     )
 }
 
@@ -160,7 +124,7 @@ impl Files {
             262 if d & !0x100 == 0 => with_path(space, b, |path| self.sqlite.stat(path, space, c)),
             263 if c == 0 => with_path(space, b, |path| self.sqlite.unlink(path)),
             87 => with_path(space, a, |path| self.sqlite.unlink(path)),
-            5 | 17 | 18 | 72 | 74 | 75 | 77 | 93 => {
+            5 | 17 | 18 | 72 | 74 | 75 | 77 | 91 | 93 | 306 => {
                 let Some(entry) = self.entries.get_mut(&(a as i32)) else {
                     return if number == 72 { None } else { Some(-9) };
                 };
@@ -170,23 +134,26 @@ impl Files {
                 match number {
                     5 => match handle {
                         Handle::Directory(metadata) => write_stat(space, b, *metadata, 0, 2),
-                        Handle::Regular { metadata, data, .. } => {
-                            let linked = self
-                                .sqlite
-                                .files
-                                .values()
-                                .any(|item| item.inode == metadata.inode);
-                            write_stat(space, b, *metadata, data.size(), u64::from(linked))
-                        }
+                        Handle::Regular { data, .. } => data.stat().and_then(|stat| {
+                            write_stat(space, b, stat.metadata, stat.size, stat.links)
+                        }),
                     },
                     17 | 18 => handle.transfer(space, b, c, d, number == 18),
                     72 if (5..=7).contains(&b) => handle.lock(space, b, c),
                     72 if b == 3 => Ok(handle.access()),
                     72 if b == 1 || b == 2 => return None,
-                    74 | 75 => Ok(0),
+                    74 | 75 => match handle {
+                        Handle::Regular { data, .. } => data.sync().map(|()| 0),
+                        Handle::Directory(_) => self.sync_sqlite().map(|()| 0),
+                    },
+                    306 => self.sync_sqlite().map(|()| 0),
+                    91 => match handle {
+                        Handle::Regular { data, .. } => data.chmod(b as u32).map(|()| 0),
+                        Handle::Directory(_) => Err(-1),
+                    },
                     77 => match handle {
                         Handle::Regular { data, access, .. } if *access != 0 => {
-                            check_size(b).and_then(|()| data.set_len(b).map(|()| 0).map_err(errno))
+                            check_size(b).and_then(|()| data.set_len(b).map(|()| 0))
                         }
                         _ => Err(-22),
                     },
@@ -207,9 +174,41 @@ impl Files {
         self.insert_at(fd, Kind::Sqlite(handle), flags);
         Ok(fd as usize)
     }
+
+    fn sync_sqlite(&mut self) -> Result<(), isize> {
+        #[cfg(feature = "sqlite-ext2")]
+        self.flush_sqlite_files()?;
+        self.sqlite.sync()
+    }
+
+    #[cfg(feature = "sqlite-ext2")]
+    fn flush_sqlite_files(&mut self) -> Result<(), isize> {
+        for entry in self.entries.values_mut() {
+            if let Kind::Sqlite(handle) = &mut entry.kind {
+                handle.flush_pending()?;
+            }
+        }
+        Ok(())
+    }
+
+    #[cfg(feature = "sqlite-ext2")]
+    pub fn finish_sqlite(&mut self) -> Result<(), isize> {
+        self.flush_sqlite_files()?;
+        self.entries
+            .retain(|_, entry| !matches!(entry.kind, Kind::Sqlite(_)));
+        self.sqlite.finish()
+    }
 }
 
 impl Handle {
+    #[cfg(feature = "sqlite-ext2")]
+    pub(super) fn flush_pending(&mut self) -> Result<(), isize> {
+        if let Self::Regular { data, .. } = self {
+            data.flush_pending()?;
+        }
+        Ok(())
+    }
+
     fn access(&self) -> usize {
         match self {
             Self::Directory(_) => 0,
@@ -249,10 +248,10 @@ impl Handle {
                 .map_err(|_| -14isize)?
                 .read_fallible(&mut VmWriter::from(&mut bytes[..len]))
                 .map_err(|_| -14isize)?;
-            data.write_at(offset, &bytes[..len]).map_err(errno)?;
+            data.write_at(offset, &bytes[..len])?;
             Ok(len)
         } else {
-            let len = data.read_at(offset, &mut bytes[..len]);
+            let len = data.read_at(offset, &mut bytes[..len])?;
             if len != 0 {
                 space
                     .writer(address, len)
@@ -388,18 +387,5 @@ fn check_size(size: usize) -> Result<(), isize> {
         Err(-27)
     } else {
         Ok(())
-    }
-}
-
-fn errno(error: Error) -> isize {
-    match error {
-        Error::InvalidPath => -22,
-        Error::NotFound => -2,
-        Error::NotDirectory => -20,
-        Error::NotFile => -21,
-        Error::AlreadyExists => -17,
-        Error::Busy => -16,
-        Error::TooLarge => -27,
-        Error::NoMemory => -12,
     }
 }

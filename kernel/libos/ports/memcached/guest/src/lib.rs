@@ -1266,6 +1266,14 @@ fn execute(
                     regs.rax = total;
                 }
                 (60 | 231, status) => {
+                    #[cfg(feature = "sqlite-ext2")]
+                    if status == 0
+                        && thread_id == 1
+                        && let Err(error) = threads.files.lock().finish_sqlite()
+                    {
+                        ostd::early_println!("SQLite ext2 shutdown failed: {}", error);
+                        return AppExitCode::Failure;
+                    }
                     return if status == 0 {
                         AppExitCode::Success
                     } else {

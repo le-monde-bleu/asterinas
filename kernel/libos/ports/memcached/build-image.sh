@@ -5,6 +5,7 @@ set -euo pipefail
 
 service=memcached
 features=()
+kernel_args=()
 if [ "${1:-}" = --graph-bfs ]; then
     service=graph-bfs
     features=(--features graph-bfs)
@@ -17,6 +18,14 @@ elif [ "${1:-}" = --thumbnailer-http ]; then
     service=thumbnailer-http
     features=(--features thumbnailer-http)
     shift
+elif [ "${1:-}" = --sqlite-ext2 ]; then
+    service=sqlite-elf-ext2
+    features=(--features sqlite-ext2)
+    shift
+    while [[ "${1:-}" == --kcmd-args=* ]]; do
+        kernel_args+=("$1")
+        shift
+    done
 elif [ "${1:-}" = --sqlite ]; then
     service=sqlite-elf
     features=(--features sqlite)
@@ -86,5 +95,5 @@ if grep -q '^aster-core ' "$out/guest-deps.txt"; then
     echo "The $service image cannot depend on aster-core" >&2
     exit 1
 fi
-cargo osdk build --release --output "$out/image" "${features[@]}" >"$out/build.log" 2>&1
+cargo osdk build --release --output "$out/image" "${features[@]}" "${kernel_args[@]}" >"$out/build.log" 2>&1
 printf '%s\n' "$out/image/aster-libos-$service-osdk-bin.iso"

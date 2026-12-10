@@ -14,6 +14,7 @@ wasmi = { version = "=0.40.0", default-features = false }
 [features]
 ramfs = ["aster-libos/ramfs"]
 ext2 = ["aster-libos/ext2"]
+ext2-io-diagnostics = ["ext2", "aster-libos/ext2-io-diagnostics"]
 recovery-probe = ["ext2"]
 speedtest = []
 

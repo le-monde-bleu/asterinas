@@ -11,6 +11,7 @@ const MAX_HANDLES: usize = 8;
 const MAX_TRANSFER: usize = 64 * 1024;
 const DATABASE_ID: i32 = 1;
 const JOURNAL_ID: i32 = 2;
+const MAX_JOURNAL_BATCH: usize = 64 * 1024;
 
 pub(super) struct Host<'a, F: FileSystem + 'a> {
     filesystem: &'a F,
@@ -26,6 +27,104 @@ pub(super) struct Host<'a, F: FileSystem + 'a> {
 struct Handle<F> {
     path: i32,
     file: F,
+    journal: Option<JournalBatch>,
+}
+
+#[derive(Default)]
+struct JournalBatch {
+    offset: usize,
+    bytes: Vec<u8>,
+}
+
+impl JournalBatch {
+    // The import bounds and checks the end offset before accepting a write.
+    fn stage(&mut self, offset: usize, data: &[u8]) -> Result<bool, Error> {
+        let end = offset + data.len();
+        let old_end = self.offset + self.bytes.len();
+        let (start, stop) = if self.bytes.is_empty() {
+            (offset, end)
+        } else {
+            if end < self.offset || offset > old_end {
+                return Ok(false);
+            }
+            (offset.min(self.offset), end.max(old_end))
+        };
+        let len = stop - start;
+        if len > MAX_JOURNAL_BATCH {
+            return Ok(false);
+        }
+        let old_len = self.bytes.len();
+        self.bytes
+            .try_reserve_exact(len - old_len)
+            .map_err(|_| Error::Io)?;
+        self.bytes.resize(len, 0);
+        if old_len != 0 && start < self.offset {
+            self.bytes.copy_within(..old_len, self.offset - start);
+        }
+        self.bytes[offset - start..end - start].copy_from_slice(data);
+        self.offset = start;
+        Ok(true)
+    }
+
+    fn end(&self) -> usize {
+        if self.bytes.is_empty() {
+            0
+        } else {
+            self.offset + self.bytes.len()
+        }
+    }
+}
+
+impl<F: File> Handle<F> {
+    fn flush_journal(&mut self) -> Result<(), Error> {
+        if let Some(batch) = &mut self.journal
+            && !batch.bytes.is_empty()
+        {
+            self.file.write_at(batch.offset, &batch.bytes)?;
+            batch.bytes.clear();
+        }
+        Ok(())
+    }
+
+    fn size(&mut self) -> Result<usize, Error> {
+        let size = self.file.size()?;
+        Ok(size.max(self.journal.as_ref().map_or(0, JournalBatch::end)))
+    }
+
+    fn read_at(&mut self, offset: usize, buffer: &mut [u8]) -> Result<usize, Error> {
+        let count = self.file.read_at(offset, buffer)?;
+        let Some(batch) = &self.journal else {
+            return Ok(count);
+        };
+        let end = batch.end();
+        let visible = count.max(end.saturating_sub(offset).min(buffer.len()));
+        buffer[count..visible].fill(0);
+        let start = offset.max(batch.offset);
+        let stop = (offset + visible).min(end);
+        if start < stop {
+            buffer[start - offset..stop - offset]
+                .copy_from_slice(&batch.bytes[start - batch.offset..stop - batch.offset]);
+        }
+        Ok(visible)
+    }
+
+    fn write_at(&mut self, offset: usize, data: &[u8]) -> Result<(), Error> {
+        if data.is_empty() {
+            return Ok(());
+        }
+        if let Some(batch) = &mut self.journal {
+            if batch.stage(offset, data)? {
+                return Ok(());
+            }
+            self.flush_journal()?;
+            if let Some(batch) = &mut self.journal
+                && batch.stage(offset, data)?
+            {
+                return Ok(());
+            }
+        }
+        self.file.write_at(offset, data)
+    }
 }
 
 impl<'a, F: FileSystem> Host<'a, F> {
@@ -82,7 +181,20 @@ impl<'a, F: FileSystem> Host<'a, F> {
             result => result,
         }
         .map_err(encode_error)?;
-        let handle = Some(Handle { path: id, file });
+        let mut batch_journal = cfg!(feature = "ext2") && id == JOURNAL_ID;
+        if batch_journal {
+            // With multiple journal handles, use the backing file for visibility.
+            for handle in self.files.iter_mut().flatten().filter(|h| h.path == id) {
+                handle.flush_journal().map_err(encode_error)?;
+                handle.journal = None;
+                batch_journal = false;
+            }
+        }
+        let handle = Some(Handle {
+            path: id,
+            file,
+            journal: batch_journal.then(JournalBatch::default),
+        });
         if index == self.files.len() {
             self.files.push(handle);
         } else {
@@ -100,7 +212,8 @@ impl<'a, F: FileSystem> Host<'a, F> {
 
     fn close(&mut self, handle: i32) -> Result<i32, i32> {
         let slot = self.files.get_mut(handle as usize).ok_or(FAILED)?;
-        slot.take().ok_or(FAILED)?;
+        let mut handle = slot.take().ok_or(FAILED)?;
+        handle.flush_journal().map_err(encode_error)?;
         Ok(0)
     }
 
@@ -174,12 +287,7 @@ pub(super) fn add_imports<'a, F: FileSystem + 'static>(
         "file_size",
         |mut caller: Caller<'_, Host<'a, F>>, id: i32| {
             code((|| {
-                let size = caller
-                    .data_mut()
-                    .handle(id)?
-                    .file
-                    .size()
-                    .map_err(encode_error)?;
+                let size = caller.data_mut().handle(id)?.size().map_err(encode_error)?;
                 i32::try_from(size).map_err(|_| FAILED)
             })())
         },
@@ -191,6 +299,7 @@ pub(super) fn add_imports<'a, F: FileSystem + 'static>(
             code((|| {
                 let host = caller.data_mut();
                 let handle = host.handle(id)?;
+                handle.flush_journal().map_err(encode_error)?;
                 handle.file.sync().map_err(encode_error)?;
                 if handle.path == JOURNAL_ID {
                     host.journal_synced = true;
@@ -210,12 +319,9 @@ pub(super) fn add_imports<'a, F: FileSystem + 'static>(
                     .ok()
                     .filter(|&size| size <= caller.data().file_limit)
                     .ok_or(FAILED)?;
-                caller
-                    .data_mut()
-                    .handle(id)?
-                    .file
-                    .set_len(size)
-                    .map_err(encode_error)?;
+                let handle = caller.data_mut().handle(id)?;
+                handle.flush_journal().map_err(encode_error)?;
+                handle.file.set_len(size).map_err(encode_error)?;
                 Ok(0)
             })())
         },
@@ -237,7 +343,6 @@ fn read<F: FileSystem>(
         let count = caller
             .data_mut()
             .handle(handle)?
-            .file
             .read_at(offset, &mut buffer)
             .map_err(encode_error)?;
         memory
@@ -273,7 +378,7 @@ fn write<F: FileSystem>(
             .map_err(|_| FAILED)?;
         let host = caller.data_mut();
         let file = host.handle(handle)?;
-        if let Err(error) = file.file.write_at(offset, &buffer) {
+        if let Err(error) = file.write_at(offset, &buffer) {
             if cfg!(feature = "speedtest") {
                 ostd::early_println!("LibOS SQLite file write end {}: {:?}", end, error);
             }

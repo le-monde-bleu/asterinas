@@ -48,10 +48,7 @@ fn run() -> AppExitCode {
     #[cfg(feature = "ramfs")]
     let result = run_probe(&aster_libos::files::ramfs::SharedRamFs::new());
     #[cfg(feature = "ext2")]
-    let result = match mount_ext2() {
-        Ok(fs) => run_probe(&fs),
-        Err(error) => Err(wasmi::Error::new(alloc::format!("mount ext2: {error:?}"))),
-    };
+    let result = run_ext2_probe();
     match result {
         Ok(outcome) => {
             let marker: &[u8] = match outcome {
@@ -78,10 +75,73 @@ fn run() -> AppExitCode {
 }
 
 #[cfg(feature = "ext2")]
-fn mount_ext2() -> aster_libos::files::writable::Result<aster_libos::files::writable::Ext2> {
+fn run_ext2_probe() -> Result<ProbeOutcome, wasmi::Error> {
+    let fs = mount_ext2()?;
+    let result = run_probe(&fs);
+    // A simulated crash must leave the volume in its pre-unmount state.
+    if !matches!(result, Ok(ProbeOutcome::Interrupted)) {
+        fs.unmount()
+            .map_err(|error| wasmi::Error::new(alloc::format!("unmount ext2: {error:?}")))?;
+    }
+    result
+}
+
+#[cfg(feature = "ext2-io-diagnostics")]
+fn diagnostic_switch(name: &str, value: &str) -> Result<bool, wasmi::Error> {
+    match value {
+        "0" => Ok(false),
+        "1" => Ok(true),
+        _ => Err(wasmi::Error::new(alloc::format!("{name} must be 0 or 1"))),
+    }
+}
+
+#[cfg(feature = "ext2")]
+fn mount_ext2() -> Result<aster_libos::files::writable::Ext2, wasmi::Error> {
     use aster_libos::{block, ext2, files::writable};
-    let disk = block::lookup_by_name("vda").ok_or(Error::NotFound)?;
-    let mounted = ext2::Ext2::mount(disk, ext2::Access::ReadWrite)?;
+
+    let mut options = ext2::MountOptions::default();
+    for arg in ostd::boot::boot_info()
+        .kernel_cmdline
+        .split_ascii_whitespace()
+        .take_while(|arg| *arg != "--")
+    {
+        let (name, value) = arg.split_once('=').unwrap_or((arg, ""));
+        match name {
+            "libos.ext2_clean_policy" => {
+                options.clean_policy = match value {
+                    "per-commit" => ext2::CleanPolicy::PerCommit,
+                    "until-unmount" => ext2::CleanPolicy::UntilUnmount,
+                    _ => {
+                        return Err(wasmi::Error::new(
+                            "libos.ext2_clean_policy must be per-commit or until-unmount",
+                        ));
+                    }
+                };
+            }
+            #[cfg(feature = "ext2-io-diagnostics")]
+            "libos.ext2_directory_cache" => {
+                options.set_directory_cache(diagnostic_switch(name, value)?)
+            }
+            #[cfg(feature = "ext2-io-diagnostics")]
+            "libos.ext2_merge_allocation_writes" => {
+                options.set_allocation_write_merging(diagnostic_switch(name, value)?)
+            }
+            #[cfg(not(feature = "ext2-io-diagnostics"))]
+            "libos.ext2_directory_cache" | "libos.ext2_merge_allocation_writes" => {
+                return Err(wasmi::Error::new(alloc::format!(
+                    "{name} requires the ext2-io-diagnostics feature"
+                )));
+            }
+            _ => {}
+        }
+    }
+    let disk = block::lookup_by_name("vda").ok_or_else(|| wasmi::Error::new("vda not found"))?;
+    let mounted = ext2::Ext2::mount_with_options(disk, ext2::Access::ReadWrite, options)
+        .map_err(|error| wasmi::Error::new(alloc::format!("mount ext2: {error:?}")))?;
+    #[cfg(feature = "ext2-io-diagnostics")]
+    ostd::early_println!("SQLite ext2 mount: {:?}", options);
+    #[cfg(not(feature = "ext2-io-diagnostics"))]
+    ostd::early_println!("SQLite ext2 clean policy: {:?}", options.clean_policy);
     Ok(writable::Ext2::new(mounted, || 1_700_000_000))
 }
 

@@ -27,6 +27,58 @@ rollback after a write, and integrity after close and reopen. The ELF file
 adapter serves regular files directly under `/volume`. It supports the
 single-process rollback journal workload.
 
+For a persistent ELF probe use
+`bash ../memcached/build-image.sh --sqlite-ext2 STATIC_ELF NEW_OUTPUT`
+and attach the ext2 volume as VirtIO block device `vda`. The adapter looks
+up regular files on that volume, including rollback journals left by a
+previous process. File creation reserves its inode before returning.
+By default, successful writes are synchronized and the volume uses the
+per-commit clean policy. To opt into write coalescing for this workload:
+
+```sh
+bash ../memcached/build-image.sh --sqlite-ext2 \
+    --kcmd-args=libos.ext2_clean_policy=until-unmount \
+    --kcmd-args=libos.sqlite_ext2_writes=buffered STATIC_ELF NEW_OUTPUT
+```
+
+The clean policy accepts `per-commit` or `until-unmount`. A successful
+guest shutdown drains pending writes, closes the files and marks the volume
+clean. Check and repair an unclean volume offline before native read-write
+recovery after an interrupted guest. The write mode accepts `synchronous`
+(default), `journal` (buffer rollback journal files) or `buffered` (buffer
+both journal and database writes). Each buffered inode coalesces up to
+64 KiB of contiguous writes. Reads and sizes see pending changes across
+file descriptors. A successful file or volume sync persists pending data.
+Errors allocating data blocks may surface when the pending writes are
+flushed. File creation still reports inode exhaustion at open.
+
+With either buffered write mode, add
+`--kcmd-args=libos.sqlite_ext2_journal_create=deferred` to combine a new
+rollback journal's directory entry and inode with its first data writeback.
+Opening the journal still reserves its inode and directory space, and
+other descriptors can immediately find the empty file. The first successful
+journal sync persists both creation and data. A conflicting ext2 mutation,
+sync or orderly shutdown can publish an empty journal earlier. The default
+`libos.sqlite_ext2_journal_create=synchronous` persists creation before
+returning from open.
+
+To reproduce hot-journal recovery, build `elf-recovery.c` with the same
+SQLite amalgamation and flags as `elf-probe.c`. On Linux run
+`elf-recovery /absolute/path/probe.db --prepare` in a fresh directory.
+It exits at journal deletion after the database write. Copy both files to
+the root of a clean ext2 fixture and boot the same ELF with `--sqlite-ext2`.
+Success requires `SQLITE_ELF_RECOVERY_OK value=42` and removal of the journal.
+
+Build `elf-file-errors.c` as a static ELF to exercise the descriptor error
+paths. Boot it twice on the same writable ext2 fixture: expect
+`FCHMOD_VISIBLE_OK`, then `PERSISTED_MODE_OK`. On a valid ext2 fixture with
+no free inodes expect `NOSPACE_AT_OPEN_OK`.
+
+Build `elf-deferred-create.c` as a static ELF and boot it with deferred
+journal creation. Two boots on the same writable fixture check reservation
+conflicts, visibility across descriptors, and persistence. On a fixture
+with no free inodes, expect `DEFERRED_OPEN_ENOSPC_OK`.
+
 ## WebAssembly transaction probe
 
 This probe runs SQLite 3.45.1 with a custom VFS. Its eight file imports use
@@ -58,6 +110,17 @@ cargo osdk run --features ext2 --qemu-args="$disk_args"
 e2fsck -fn "$disk"
 ```
 
+The SQLite ext2 port defaults to `libos.ext2_clean_policy=per-commit`.
+Use `--kcmd-args=libos.ext2_clean_policy=until-unmount` to keep the volume
+marked unclean until an orderly unmount. Successful file mutations still
+flush their writes. After an interruption in this mode, check the volume
+with e2fsck before mounting it again. The serial console reports the policy.
+
+Native ext2 callers choose persistence per operation. Ordinary `File::write_at`
+commits each write. For an allocated, aligned range, `begin_overwrite`
+stages a batch of whole blocks until its caller invokes `sync` successfully.
+Dropping the batch discards its staged writes.
+
 The second ext2 boot verifies the committed value without creating a new
 database. The module is limited to one connection on a dedicated mount and to
 the paths `/probe.db` and `/probe.db-journal`. This probe uses fixed fixture time
@@ -72,6 +135,14 @@ boot reports the journal size before opening the database, checks that the
 original row survived and runs `PRAGMA integrity_check`. An interruption
 during an ext2 metadata edit and concurrent connections are outside the
 coverage of this probe, as is the complete `speedtest1` workload.
+
+### I/O diagnostics
+
+For a controlled comparison, build with `--features ext2-io-diagnostics`
+and pass `--kcmd-args=libos.ext2_directory_cache=0` or
+`--kcmd-args=libos.ext2_merge_allocation_writes=0`. Each switch accepts
+`0` or `1` independently. Both optimizations default to enabled.
+Diagnostic builds print both settings on the serial console.
 
 ## SQLite 3.48.0 benchmark
 

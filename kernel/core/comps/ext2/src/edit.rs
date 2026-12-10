@@ -81,6 +81,17 @@ pub(super) struct Edit<'a> {
     updates: BTreeMap<usize, (WriteOrder, Vec<u8>)>,
 }
 
+#[derive(Clone)]
+pub(super) struct PreparedEdit(BTreeMap<usize, (WriteOrder, Vec<u8>)>);
+
+impl PreparedEdit {
+    pub(super) fn resume(self, fs: &mut Ext2) -> Result<Edit<'_>> {
+        let mut edit = Edit::new(fs)?;
+        edit.updates = self.0;
+        Ok(edit)
+    }
+}
+
 impl<'a> Edit<'a> {
     pub(super) fn new(fs: &'a mut Ext2) -> Result<Self> {
         if fs.poisoned {
@@ -90,6 +101,10 @@ impl<'a> Edit<'a> {
             fs,
             updates: BTreeMap::new(),
         })
+    }
+
+    pub(super) fn prepare(self) -> PreparedEdit {
+        PreparedEdit(self.updates)
     }
 
     pub(super) fn read(&self, block: usize) -> Result<Vec<u8>> {
@@ -108,7 +123,12 @@ impl<'a> Edit<'a> {
         }
         let (_, buf) = match self.updates.entry(block) {
             alloc::collections::btree_map::Entry::Vacant(entry) => {
-                entry.insert((order, self.fs.read_block(block)?))
+                let data = if order == WriteOrder::Directory {
+                    self.fs.read_directory_block(block)?
+                } else {
+                    self.fs.read_block(block)?
+                };
+                entry.insert((order, data))
             }
             alloc::collections::btree_map::Entry::Occupied(entry) => {
                 if entry.get().0 != order {
@@ -223,10 +243,18 @@ impl<'a> Edit<'a> {
         Ok(self.find_entry(dir, name)?.map(|found| found.entry.ino))
     }
 
+    fn read_directory(&self, block: usize) -> Result<Vec<u8>> {
+        match self.updates.get(&block) {
+            Some((WriteOrder::Directory, data)) => Ok(data.clone()),
+            Some(_) => Err(Error::InvalidVolume),
+            None => self.fs.read_directory_block(block),
+        }
+    }
+
     fn find_entry(&self, dir: &Inode, name: &[u8]) -> Result<Option<LocatedEntry>> {
         for index in 0..dir.size() / layout::BLOCK {
             let pointer = dir.pointer(index);
-            let block = self.read(pointer)?;
+            let block = self.read_directory(pointer)?;
             let mut pos = 0;
             let mut previous = None;
             while pos < layout::BLOCK {
@@ -254,7 +282,7 @@ impl<'a> Edit<'a> {
         let needed = Entry::minimum_len(name.len());
         for index in 0..count {
             let ptr = dir.pointer(index);
-            let block = self.read(ptr)?;
+            let block = self.read_directory(ptr)?;
             let mut pos = 0;
             while pos < layout::BLOCK {
                 let entry = Entry::parse(&block, pos)?;
@@ -547,37 +575,38 @@ impl<'a> Edit<'a> {
         self.commit_ordered(unix_time_secs, CommitOrder::ReplaceExisting)
     }
 
-    fn write_data_blocks(&self) -> Result<()> {
+    fn write_block_runs(&self, order: WriteOrder) -> Result<()> {
         // Limit temporary DMA usage even when the device accepts more segments.
-        const MAX_DATA_BLOCKS_PER_BIO: usize = 16;
+        const MAX_BLOCKS_PER_BIO: usize = 16;
         let device = &self.fs.device;
         let max_blocks = device
             .0
             .metadata()
             .max_nr_segments_per_bio
-            .clamp(1, MAX_DATA_BLOCKS_PER_BIO);
-        let mut data_blocks = self
+            .clamp(1, MAX_BLOCKS_PER_BIO);
+        // Allocation runs finish in ascending order before inode or directory writes.
+        let max_pending = if order == WriteOrder::Data { 2 } else { 1 };
+        let mut blocks = self
             .updates
             .iter()
-            .filter(|(_, (order, _))| *order == WriteOrder::Data)
+            .filter(|(_, (pending_order, _))| *pending_order == order)
             .peekable();
         let mut run = Vec::new();
         let mut batch = IoBatch::new();
-        while let Some((&first, (_, data))) = data_blocks.next() {
+        while let Some((&first, (_, data))) = blocks.next() {
             run.push(data.as_slice());
             while run.len() < max_blocks {
                 let Some((_, (_, data))) =
-                    data_blocks.next_if(|(index, _)| **index == first + run.len())
+                    blocks.next_if(|(index, _)| **index == first + run.len())
                 else {
                     break;
                 };
                 run.push(data.as_slice());
             }
-            let submitted = device.submit_data(first, &run, &mut batch);
+            let submitted = device.submit_blocks(first, &run, &mut batch);
             run.clear();
             // Drain older requests even if allocating or queuing this run failed.
-            // At most two data BIOs are live before the metadata phase.
-            if submitted.is_err() || batch.len() >= 2 || data_blocks.peek().is_none() {
+            if submitted.is_err() || batch.len() >= max_pending || blocks.peek().is_none() {
                 let completed = batch.wait_all().map_err(|_| Error::Io);
                 submitted?;
                 completed?;
@@ -589,7 +618,7 @@ impl<'a> Edit<'a> {
 
     fn commit_ordered(mut self, unix_time_secs: u32, sequence: CommitOrder) -> Result<()> {
         let device = &self.fs.device;
-        let per_commit = self.fs.clean_policy == super::CleanPolicy::PerCommit;
+        let per_commit = self.fs.options.clean_policy == super::CleanPolicy::PerCommit;
         let mut sb_update = self.updates.remove(&0).map(|(_, block)| block);
         if per_commit {
             let mut sb = self.fs.read_block(0)?;
@@ -613,8 +642,10 @@ impl<'a> Edit<'a> {
             device.flush()?;
         }
         for order in WriteOrder::COMMIT_SEQUENCE {
-            if order == WriteOrder::Data {
-                self.write_data_blocks()?;
+            if order == WriteOrder::Data
+                || (order == WriteOrder::Allocation && self.fs.options.merge_allocation_writes)
+            {
+                self.write_block_runs(order)?;
                 continue;
             }
             if sequence == CommitOrder::ReplaceExisting && order == WriteOrder::Directory {
@@ -637,9 +668,17 @@ impl<'a> Edit<'a> {
         device.flush()?;
         // Publish only the final, durable metadata. Failed commits fence the mount.
         let metadata = self.fs.metadata.get_mut();
+        let directory = self.fs.directory_block.get_mut();
         for (index, (order, data)) in self.updates {
-            if matches!(order, WriteOrder::InodeTable | WriteOrder::Allocation) {
-                metadata.insert(index, data);
+            if directory.as_ref().is_some_and(|(block, _)| *block == index) {
+                *directory = None;
+            }
+            match order {
+                WriteOrder::Directory if self.fs.options.cache_directory_block => {
+                    *directory = Some((index, data));
+                }
+                WriteOrder::InodeTable | WriteOrder::Allocation => metadata.insert(index, data),
+                _ => {}
             }
         }
         if let Some(sb) = sb_update {

@@ -40,7 +40,7 @@ use ostd::{
     mm::{VmIo, VmReader},
     sync::Mutex,
 };
-pub use shared::{SharedExt2, SharedFile};
+pub use shared::{FileMetadata, SharedExt2, SharedFile};
 
 use self::{
     edit::{Edit, WriteOrder},
@@ -82,6 +82,37 @@ pub enum CleanPolicy {
     UntilUnmount,
 }
 
+/// Policies selected for the lifetime of one mount.
+#[derive(Clone, Copy, Debug)]
+pub struct MountOptions {
+    pub clean_policy: CleanPolicy,
+    cache_directory_block: bool,
+    merge_allocation_writes: bool,
+}
+
+#[cfg(feature = "io-diagnostics")]
+impl MountOptions {
+    /// Overrides the directory cache for an I/O comparison.
+    pub fn set_directory_cache(&mut self, enabled: bool) {
+        self.cache_directory_block = enabled;
+    }
+
+    /// Overrides allocation write merging for an I/O comparison.
+    pub fn set_allocation_write_merging(&mut self, enabled: bool) {
+        self.merge_allocation_writes = enabled;
+    }
+}
+
+impl Default for MountOptions {
+    fn default() -> Self {
+        Self {
+            clean_policy: CleanPolicy::PerCommit,
+            cache_directory_block: true,
+            merge_allocation_writes: true,
+        }
+    }
+}
+
 // Reserve a registered device before reading its metadata. The guard holds
 // the registry lock only while adding/removing an entry, never during I/O.
 static DEVICES: Mutex<Vec<Arc<dyn BlockDevice>>> = Mutex::new(Vec::new());
@@ -112,7 +143,7 @@ impl Device {
             .map_err(|_| Error::Io)
     }
 
-    fn submit_data(&self, first: usize, blocks: &[&[u8]], batch: &mut IoBatch) -> Result<()> {
+    fn submit_blocks(&self, first: usize, blocks: &[&[u8]], batch: &mut IoBatch) -> Result<()> {
         const { assert!(BLOCK == aster_block::BLOCK_SIZE) };
         debug_assert!(!blocks.is_empty());
         let mut segments = Vec::with_capacity(blocks.len());
@@ -151,10 +182,12 @@ pub struct Ext2 {
     device: Device,
     layout: Layout,
     access: Access,
-    clean_policy: CleanPolicy,
+    options: MountOptions,
     last_write_time: Option<u32>,
     poisoned: bool,
     metadata: Mutex<MetadataCache>,
+    // A separate slot keeps directory scans from evicting fixed metadata.
+    directory_block: Mutex<Option<(usize, Vec<u8>)>>,
 }
 
 // Only fixed metadata blocks may enter this mount-local, direct-mapped cache.
@@ -177,7 +210,7 @@ impl MetadataCache {
 
 impl Ext2 {
     pub fn mount(device: Arc<dyn BlockDevice>, access: Access) -> Result<Self> {
-        Self::mount_with_policy(device, access, CleanPolicy::PerCommit)
+        Self::mount_with_options(device, access, MountOptions::default())
     }
 
     /// Mounts a clean volume. With `UntilUnmount`, dropping the mount or
@@ -187,14 +220,30 @@ impl Ext2 {
         access: Access,
         clean_policy: CleanPolicy,
     ) -> Result<Self> {
-        if access == Access::ReadOnly && clean_policy == CleanPolicy::UntilUnmount {
+        Self::mount_with_options(
+            device,
+            access,
+            MountOptions {
+                clean_policy,
+                ..MountOptions::default()
+            },
+        )
+    }
+
+    pub fn mount_with_options(
+        device: Arc<dyn BlockDevice>,
+        access: Access,
+        options: MountOptions,
+    ) -> Result<Self> {
+        if access == Access::ReadOnly && options.clean_policy == CleanPolicy::UntilUnmount {
             return Err(Error::ReadOnly);
         }
         let device = Device::acquire(device)?;
         let superblock = device.read(0)?;
+        let group_descriptors = device.read(layout::GROUP_DESC_BLOCK)?;
         let layout = Layout::parse(
             &superblock,
-            &device.read(layout::GROUP_DESC_BLOCK)?,
+            &group_descriptors,
             device.0.metadata().nr_sectors,
         )?;
         let mut metadata = MetadataCache::default();
@@ -206,20 +255,22 @@ impl Ext2 {
             }
         }
         metadata.insert(0, superblock);
+        metadata.insert(layout::GROUP_DESC_BLOCK, group_descriptors);
         let mut volume = Self {
             device,
             layout,
             access,
-            clean_policy,
+            options,
             last_write_time: None,
             poisoned: false,
             metadata: Mutex::new(metadata),
+            directory_block: Mutex::new(None),
         };
         let edit = Edit::new(&mut volume)?;
         if edit.inode(ROOT)?.kind() != DIRECTORY {
             return Err(Error::InvalidVolume);
         }
-        if clean_policy == CleanPolicy::UntilUnmount {
+        if options.clean_policy == CleanPolicy::UntilUnmount {
             let mut sb = volume.read_block(0)?;
             layout::put16(&mut sb, layout::STATE, 0);
             volume.device.write(0, &sb)?;
@@ -241,7 +292,7 @@ impl Ext2 {
         if self.poisoned {
             return Err(Error::Io);
         }
-        if self.clean_policy == CleanPolicy::UntilUnmount {
+        if self.options.clean_policy == CleanPolicy::UntilUnmount {
             // Every successful edit has already flushed its data and metadata.
             let mut sb = self.read_block(0)?;
             if let Some(time) = self.last_write_time {
@@ -266,6 +317,23 @@ impl Ext2 {
         Ok(data)
     }
 
+    fn read_directory_block(&self, index: usize) -> Result<Vec<u8>> {
+        if !self.layout.data_block(index) {
+            return Err(Error::InvalidVolume);
+        }
+        if !self.options.cache_directory_block {
+            return self.device.read(index);
+        }
+        if let Some((block, data)) = &*self.directory_block.lock()
+            && *block == index
+        {
+            return Ok(data.clone());
+        }
+        let data = self.device.read(index)?;
+        *self.directory_block.lock() = Some((index, data.clone()));
+        Ok(data)
+    }
+
     pub fn open(&mut self, path: &str) -> Result<File<'_>> {
         let ino = self.lookup_regular_file(path)?;
         Ok(File { volume: self, ino })
@@ -284,11 +352,27 @@ impl Ext2 {
 
     /// Exclusively creates a regular file. Time is supplied in Unix seconds.
     pub fn create(&mut self, path: &str, unix_time_secs: u32) -> Result<File<'_>> {
-        let ino = self.create_regular_file(path, unix_time_secs)?;
+        let ino = self.create_regular_file(path, 0o600, unix_time_secs)?;
         Ok(File { volume: self, ino })
     }
 
-    fn create_regular_file(&mut self, path: &str, unix_time_secs: u32) -> Result<usize> {
+    fn create_regular_file(
+        &mut self,
+        path: &str,
+        permissions: u16,
+        unix_time_secs: u32,
+    ) -> Result<usize> {
+        let (edit, ino) = self.edit_create_regular_file(path, permissions, unix_time_secs)?;
+        edit.commit(unix_time_secs)?;
+        Ok(ino)
+    }
+
+    fn edit_create_regular_file(
+        &mut self,
+        path: &str,
+        permissions: u16,
+        unix_time_secs: u32,
+    ) -> Result<(Edit<'_>, usize)> {
         let (parent, name) = split_path(path)?;
         self.writable()?;
         let mut edit = Edit::new(self)?;
@@ -297,13 +381,12 @@ impl Ext2 {
             return Err(Error::AlreadyExists);
         }
         let ino = edit.allocate_inode()?;
-        let inode = layout::Inode::regular(edit.fs.layout.inode_size, unix_time_secs);
+        let inode = layout::Inode::regular(edit.fs.layout.inode_size, permissions, unix_time_secs);
         edit.save_inode(ino, &inode)?;
         edit.insert(&mut dir, name, ino)?;
         dir.touch(unix_time_secs);
         edit.save_inode(dir_ino, &dir)?;
-        edit.commit(unix_time_secs)?;
-        Ok(ino)
+        Ok((edit, ino))
     }
 
     /// Removes a regular file with one link and flushes the change to disk.
@@ -551,46 +634,60 @@ impl File<'_> {
         if buf.is_empty() {
             return Ok(());
         }
-        let end = offset
-            .checked_add(buf.len())
-            .filter(|&n| n <= MAX_FILE_SIZE)
-            .ok_or(Error::TooLarge)?;
         let mut edit = Edit::new(self.volume)?;
-        let mut inode = edit.load_inode_for_update(self.ino)?;
-        let old_size = inode.size();
-        let clear_old_tail = offset > old_size && !old_size.is_multiple_of(BLOCK);
-        let map_start = if clear_old_tail { old_size } else { offset };
-        let mut map = edit.block_map(&inode, Some(map_start / BLOCK..end.div_ceil(BLOCK)))?;
-        if clear_old_tail {
-            let ptr = map.data_pointer(&inode, old_size / BLOCK);
-            if ptr != 0 {
-                let start = old_size % BLOCK;
-                let n = (offset - old_size).min(BLOCK - start);
-                edit.block_mut(ptr, WriteOrder::Data)?[start..start + n].fill(0);
-            }
-        }
-        let mut pos = offset;
-        while pos < end {
-            let index = pos / BLOCK;
-            let mut ptr = map.data_pointer(&inode, index);
-            if ptr == 0 {
-                ptr = edit.allocate_file_block(&mut inode, &mut map, index)?;
-            }
-            let start = pos % BLOCK;
-            let n = (end - pos).min(BLOCK - start);
-            let data = &buf[pos - offset..pos - offset + n];
-            if n == BLOCK {
-                edit.overwrite_data_block(ptr, data)?;
-            } else {
-                edit.block_mut(ptr, WriteOrder::Data)?[start..start + n].copy_from_slice(data);
-            }
-            pos += n;
-        }
-        inode.set_size(old_size.max(end));
-        inode.touch(unix_time_secs);
-        edit.save_inode(self.ino, &inode)?;
+        edit_file_write(&mut edit, self.ino, offset, buf, unix_time_secs)?;
         edit.commit(unix_time_secs)
     }
+}
+
+fn edit_file_write(
+    edit: &mut Edit<'_>,
+    ino: usize,
+    offset: usize,
+    buf: &[u8],
+    unix_time_secs: u32,
+) -> Result<()> {
+    let end = offset
+        .checked_add(buf.len())
+        .filter(|&n| n <= MAX_FILE_SIZE)
+        .ok_or(Error::TooLarge)?;
+    let mut inode = edit.load_inode(ino)?;
+    let original_inode = inode.bytes().to_vec();
+    let old_size = inode.size();
+    let clear_old_tail = offset > old_size && !old_size.is_multiple_of(BLOCK);
+    let map_start = if clear_old_tail { old_size } else { offset };
+    let mut map = edit.block_map(&inode, Some(map_start / BLOCK..end.div_ceil(BLOCK)))?;
+    if clear_old_tail {
+        let ptr = map.data_pointer(&inode, old_size / BLOCK);
+        if ptr != 0 {
+            let start = old_size % BLOCK;
+            let n = (offset - old_size).min(BLOCK - start);
+            edit.block_mut(ptr, WriteOrder::Data)?[start..start + n].fill(0);
+        }
+    }
+    let mut pos = offset;
+    while pos < end {
+        let index = pos / BLOCK;
+        let mut ptr = map.data_pointer(&inode, index);
+        if ptr == 0 {
+            ptr = edit.allocate_file_block(&mut inode, &mut map, index)?;
+        }
+        let start = pos % BLOCK;
+        let n = (end - pos).min(BLOCK - start);
+        let data = &buf[pos - offset..pos - offset + n];
+        if n == BLOCK {
+            edit.overwrite_data_block(ptr, data)?;
+        } else {
+            edit.block_mut(ptr, WriteOrder::Data)?[start..start + n].copy_from_slice(data);
+        }
+        pos += n;
+    }
+    inode.set_size(old_size.max(end));
+    inode.touch(unix_time_secs);
+    if inode.bytes() != original_inode.as_slice() {
+        edit.save_inode(ino, &inode)?;
+    }
+    Ok(())
 }
 
 fn split_path(path: &str) -> Result<(&str, &[u8])> {
