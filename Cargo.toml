@@ -33,6 +33,7 @@ members = [
     "kernel/comps/uart",
     "kernel/core",
     "kernel/libos",
+    "kernel/libos/apps/action-arbiter",
     "kernel/libos/apps/hello",
     "kernel/libos/apps/http",
     "kernel/libos/apps/storage",
@@ -54,6 +55,7 @@ members = [
     "kernel/core/comps/time",
     "kernel/core/comps/virtio",
     "kernel/core/comps/virtio-net-iface",
+    "kernel/libs/action-arbiter",
     "kernel/libs/aster-bigtcp",
     "kernel/libs/deadline-queue",
     "kernel/libs/event-wait",
@@ -139,6 +141,7 @@ default-members = [
 # Their crate-level `Cargo.toml` files are not affected
 # by the shared in-kernel workspace configuration.
 exclude = [
+    "kernel/libos/apps/action-arbiter/host",
     "kernel/libs/comp-sys/cargo-component",
     "kernel/libs/comp-sys/component",
     "kernel/libs/comp-sys/component-macro",
@@ -218,6 +221,7 @@ aster-event-wait = { path = "kernel/libs/event-wait" }
 aster-work-state = { path = "kernel/libs/work-state" }
 aster-ramfs = { path = "kernel/libs/ramfs" }
 aster-readonly-files = { path = "kernel/libs/readonly-files" }
+aster-action-arbiter = { path = "kernel/libs/action-arbiter" }
 aster-bigtcp = { path = "kernel/libs/aster-bigtcp", default-features = false }
 aster-fuse = { path = "kernel/libs/aster-fuse" }
 aster-rights = { path = "kernel/libs/aster-rights" }

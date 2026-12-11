@@ -1,0 +1,123 @@
+// SPDX-License-Identifier: MPL-2.0
+
+use crate::{Arbiter, Authority, Candidate, Cycle, Execution, Mode, Output, Rejection, wire};
+
+fn fixture() -> (Execution, Arbiter) {
+    let mut execution = Execution::new(Authority {
+        epoch: 20,
+        policy_session: 1,
+    });
+    execution.arm(1).unwrap();
+    let mut arbiter = Arbiter::default();
+    arbiter.observe(execution.cycle());
+    (execution, arbiter)
+}
+
+fn candidate(cycle: Cycle, sequence: u64) -> Candidate {
+    Candidate::new(
+        cycle.authority,
+        cycle.tick,
+        sequence,
+        cycle.tick + 1,
+        &[5, 10],
+    )
+    .unwrap()
+}
+
+#[test]
+fn applies_at_most_one_command_for_each_tick() {
+    let (mut execution, mut arbiter) = fixture();
+    let cycle = execution.cycle();
+    arbiter.propose(candidate(cycle, 1)).unwrap();
+    let command = arbiter.take_command().unwrap();
+    assert!(arbiter.take_command().is_none());
+    execution.submit(command).unwrap();
+    assert_eq!(execution.submit(command), Err(Rejection::AlreadyQueued));
+    assert_eq!(execution.advance(1), Ok(Output::Apply(command)));
+    assert_eq!(execution.submit(command), Err(Rejection::WrongTick));
+}
+
+#[test]
+fn fences_queued_and_late_commands_across_rearming() {
+    let (mut execution, mut arbiter) = fixture();
+    let old_cycle = execution.cycle();
+    let old_candidate = candidate(old_cycle, 1);
+    arbiter.propose(old_candidate).unwrap();
+    let old_command = arbiter.take_command().unwrap();
+    execution.submit(old_command).unwrap();
+    execution.revoke().unwrap();
+    execution.arm(2).unwrap();
+    assert!(arbiter.observe(execution.cycle()));
+    assert!(!arbiter.observe(old_cycle));
+    assert_eq!(
+        arbiter.propose(old_candidate),
+        Err(Rejection::WrongAuthority)
+    );
+    assert_eq!(
+        execution.submit(old_command),
+        Err(Rejection::WrongAuthority)
+    );
+    assert_eq!(execution.advance(1), Ok(Output::Hold));
+}
+
+#[test]
+fn independent_watchdog_revokes_after_three_missed_slots() {
+    let (mut execution, _) = fixture();
+    assert_eq!(execution.advance(3), Ok(Output::Watchdog));
+    assert_eq!(execution.cycle().mode, Mode::Backup);
+}
+
+#[test]
+fn skips_missed_ticks_without_reapplying_pending_commands() {
+    let (mut execution, mut arbiter) = fixture();
+    arbiter.propose(candidate(execution.cycle(), 1)).unwrap();
+    execution.submit(arbiter.take_command().unwrap()).unwrap();
+    assert_eq!(execution.advance(2), Ok(Output::Hold));
+    assert_eq!(execution.advance(3), Ok(Output::Watchdog));
+}
+
+#[test]
+fn ignores_out_of_order_sequences_and_unknown_observations() {
+    let (execution, mut arbiter) = fixture();
+    let cycle = execution.cycle();
+    let later = Cycle { tick: 2, ..cycle };
+    arbiter.observe(later);
+    let unknown = candidate(Cycle { tick: 1, ..cycle }, 1);
+    assert_eq!(arbiter.propose(unknown), Err(Rejection::UnknownObservation));
+    arbiter.propose(candidate(later, 2)).unwrap();
+    assert_eq!(
+        arbiter.propose(candidate(later, 1)),
+        Err(Rejection::StaleSequence)
+    );
+}
+
+#[test]
+fn wire_round_trips_and_rejects_truncated_or_extended_packets() {
+    let (execution, mut arbiter) = fixture();
+    let cycle = execution.cycle();
+    let candidate = Candidate::new(
+        cycle.authority,
+        cycle.tick,
+        1,
+        cycle.tick + 1,
+        &[5; crate::MAX_ACTIONS],
+    )
+    .unwrap();
+    arbiter.propose(candidate).unwrap();
+    let command = arbiter.take_command().unwrap();
+    for message in [
+        wire::Message::Cycle(cycle),
+        wire::Message::Candidate(candidate),
+        wire::Message::Command(command),
+    ] {
+        let packet = wire::encode(message);
+        let bytes = packet.as_bytes();
+        assert_eq!(wire::decode(bytes), Some(message));
+        for len in 0..bytes.len() {
+            assert_eq!(wire::decode(&bytes[..len]), None);
+        }
+        let mut extended = [0; wire::MAX_PACKET_BYTES + 1];
+        extended[..bytes.len()].copy_from_slice(bytes);
+        assert_eq!(wire::decode(&extended[..=bytes.len()]), None);
+    }
+}
