@@ -15,7 +15,7 @@ use aster_action_arbiter::{
     TransitionError, Validation, wire::Message,
 };
 
-use crate::{POLL_INTERVAL, bind, receive, send};
+use crate::{POLL_INTERVAL, bind, plant::Plant, receive, send};
 
 const PERIOD_MS: u128 = 20;
 const LOG_CAPACITY: usize = 256;
@@ -68,6 +68,7 @@ fn run_controller(
         validation,
     );
     let mut controller = Controller {
+        plant: Plant::from_env()?,
         progress: ProgressWatchdog::new(execution.cycle()),
         execution,
         cancel_pending: None,
@@ -80,7 +81,7 @@ fn run_controller(
         },
     };
     eprintln!("controller at {}, starts in backup", socket.local_addr()?);
-    eprintln!("commands: arm <session-id>, invalidate, revoke, quit");
+    eprintln!("commands: arm <session-id>, invalidate, disturb, revoke, mark <number>, quit");
 
     loop {
         let elapsed = controller.trace.origin.elapsed();
@@ -90,25 +91,38 @@ fn run_controller(
         if let Ok(input) = input.try_recv() {
             match input {
                 Input::Quit => break,
+                Input::Mark(marker) => {
+                    let mut event = Event::new("marker");
+                    event.marker = Some(marker);
+                    controller.log(event);
+                }
                 Input::Arm(session) => {
                     publish = controller.arm(session).map_err(transition_error)?;
                 }
-                Input::Invalidate | Input::Revoke
+                Input::Invalidate | Input::Disturb | Input::Revoke
                     if controller.execution.cycle().mode == Mode::Nominal =>
                 {
                     let reason = match input {
                         Input::Invalidate => "observation_invalidated",
+                        Input::Disturb => {
+                            let plant = controller.plant.as_mut().ok_or_else(|| {
+                                io::Error::other("disturb needs the MuJoCo plant")
+                            })?;
+                            plant.disturb()?;
+                            controller.log(Event::new("physics_disturbance"));
+                            "observation_invalidated"
+                        }
                         _ => "operator_revoked",
                     };
                     controller.cancel(reason).map_err(transition_error)?;
                     publish = true;
                 }
-                Input::Invalidate | Input::Revoke => {}
+                Input::Invalidate | Input::Disturb | Input::Revoke => {}
             }
         }
 
         if tick > controller.execution.cycle().tick {
-            controller.advance(tick).map_err(transition_error)?;
+            controller.advance(tick)?;
             publish = true;
         }
         if publish {
@@ -135,6 +149,7 @@ fn run_controller(
 }
 
 struct Controller {
+    plant: Option<Plant>,
     execution: Execution,
     progress: ProgressWatchdog,
     cancel_pending: Option<Authority>,
@@ -207,19 +222,29 @@ impl Controller {
         self.log(event);
     }
 
-    fn advance(&mut self, tick: u64) -> Result<(), TransitionError> {
+    fn advance(&mut self, tick: u64) -> io::Result<()> {
         let pending = self.execution.pending();
         let inference_expired =
             self.execution.cycle().mode == Mode::Nominal && self.progress.expired(tick);
         let output = if inference_expired {
             // Advance this tick in backup so a queued action cannot win the deadline boundary.
-            self.execution.revoke()?;
-            self.execution.advance(tick)?;
+            self.execution.revoke().map_err(transition_error)?;
+            self.execution.advance(tick).map_err(transition_error)?;
             self.begin_confirmation("inference_progress_timeout", pending);
             Output::Hold
         } else {
-            self.execution.advance(tick)?
+            self.execution.advance(tick).map_err(transition_error)?
         };
+        if output == Output::Watchdog {
+            self.begin_confirmation("command_timeout", pending);
+        }
+        if let Some(plant) = self.plant.as_mut() {
+            let phase = match output {
+                Output::Apply(command) => Some(command.position_mm()),
+                _ => None,
+            };
+            plant.step(tick, self.execution.cycle().mode == Mode::Backup, phase)?;
+        }
         match output {
             Output::Apply(command) => {
                 self.position_mm = command.position_mm();
@@ -228,7 +253,7 @@ impl Controller {
                 self.log(event);
             }
             Output::Hold => self.log(Event::new("hold")),
-            Output::Watchdog => self.begin_confirmation("command_timeout", pending),
+            Output::Watchdog => {}
         }
         Ok(())
     }
@@ -246,6 +271,8 @@ fn transition_error(error: TransitionError) -> io::Error {
 enum Input {
     Arm(u64),
     Invalidate,
+    Disturb,
+    Mark(u64),
     Revoke,
     Quit,
 }
@@ -258,6 +285,8 @@ fn read_input() -> mpsc::Receiver<Input> {
             let input = match words.as_slice() {
                 ["arm", session] => session.parse::<u64>().ok().map(Input::Arm),
                 ["invalidate"] => Some(Input::Invalidate),
+                ["disturb"] => Some(Input::Disturb),
+                ["mark", number] => number.parse::<u64>().ok().map(Input::Mark),
                 ["revoke"] => Some(Input::Revoke),
                 ["quit"] => Some(Input::Quit),
                 _ => None,
@@ -267,7 +296,9 @@ fn read_input() -> mpsc::Receiver<Input> {
                     return;
                 }
             } else {
-                eprintln!("commands: arm <session-id>, invalidate, revoke, quit");
+                eprintln!(
+                    "commands: arm <session-id>, invalidate, disturb, revoke, mark <number>, quit"
+                );
             }
         }
     });
@@ -282,6 +313,7 @@ struct Event {
     progress: Option<Progress>,
     rejection: Option<aster_action_arbiter::Rejection>,
     cleared_slots: Option<u8>,
+    marker: Option<u64>,
 }
 
 impl Event {
@@ -294,6 +326,7 @@ impl Event {
             progress: None,
             rejection: None,
             cleared_slots: None,
+            marker: None,
         }
     }
 
@@ -374,6 +407,9 @@ fn write_log(group: &str, records: mpsc::Receiver<Record>) -> io::Result<()> {
         if let Some(count) = event.cleared_slots {
             write!(output, ",\"cleared_slots\":{count}")?;
         }
+        if let Some(marker) = event.marker {
+            write!(output, ",\"marker\":{marker}")?;
+        }
         if let Some(command) = event.command {
             write!(
                 output,
@@ -420,6 +456,7 @@ mod tests {
                 validation,
             );
             let mut controller = Controller {
+                plant: None,
                 progress: ProgressWatchdog::new(execution.cycle()),
                 execution,
                 cancel_pending: None,

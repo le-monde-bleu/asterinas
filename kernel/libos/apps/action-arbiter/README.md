@@ -91,4 +91,104 @@ Epochs, policy sessions and cancellation IDs are decimal strings so a JSON reade
 The event index increases even when the trace channel drops a record.
 Treat controller runs with dropped trace records as incomplete when counting applied commands.
 The host polling adapter is a functional baseline.
-A tuned real-time comparison and MuJoCo integration belong to the experiment stage.
+A tuned real-time comparison needs a separate CPU and I/O budget configuration.
+
+## Prepare the conventional Linux guest (G1)
+
+Use a trusted, checksum-verified Debian amd64 generic cloud qcow2 image that supports
+OVMF and cloud-init NoCloud. The G1 launcher creates a copy-on-write overlay and
+a NoCloud seed in a new directory. It provisions the unmodified host arbiter
+binary as a systemd service and exposes only the two loopback UDP forwards.
+The host needs QEMU, OVMF, qemu-img, readelf and cloud-localds.
+The commands below assume the matching Rust toolchain and Linux musl target.
+
+```sh
+app="$PWD/kernel/libos/apps/action-arbiter"
+rustup target add x86_64-unknown-linux-musl
+cargo build --locked --release --manifest-path "$app/host/Cargo.toml" \
+  --target x86_64-unknown-linux-musl --target-dir "$PWD/target/arbiter-host"
+binary="$PWD/target/arbiter-host/x86_64-unknown-linux-musl/release/aster-action-arbiter-host"
+python3 "$app/harness/g1.py" prepare --image /path/to/debian-genericcloud-amd64.qcow2 \
+  --arbiter "$binary" --work-dir "$PWD/target/g1"
+python3 "$app/harness/g1.py" run --work-dir "$PWD/target/g1" --ovmf /path/to/OVMF.fd
+```
+
+Use the same binary for the L0+/L1 host runs. KVM is the G1 default.
+`--accel tcg` is available for functional checks. G1 and the current U1
+configuration use q35, one vCPU, 512 MiB and the same VirtIO/UDP port layout.
+Use one QEMU version and matching host resource controls for timing comparisons.
+Keep G1's first cloud-init boot and subsequent boots distinct in results.
+First boot includes provisioning work.
+After preparation, keep the base image at its recorded path for the overlay.
+
+## Automated fault replay
+
+The harness launches the controller, scripted policy and optionally the
+arbiter. A loopback UDP proxy handles the prescribed fault. It writes a
+fresh trial directory containing `config.json`, `driver.jsonl`,
+`controller.jsonl`, child process output and `summary.json`.
+Use distinct output directories and free UDP ports for concurrent trials.
+Stop the standalone G1 launcher before starting a host trial on the default ports.
+
+```sh
+python3 "$app/harness/replay.py" --binary "$binary" --out /tmp/arbiter-l0plus-check \
+  --group l0+ --scenario lost_cancel_ack --duration-ms 2000 \
+  --fault-after-ms 500 --fault-ms 150
+```
+
+Scenarios include normal execution, withholding observations from the scripted
+policy to stall inference progress, delaying candidates while allowing progress,
+policy restart, observation invalidation, a lost cancellation acknowledgement,
+late delivery of a captured command, arbiter restart, and bounded CPU pressure.
+Use `--help` for names and duration controls. The fault trigger is relative to
+the first observed action. Driver marker send and receive events give a bracket
+for aligning the controller's elapsed clock with the driver clock. Inspect the
+captured command's scheduled tick in the late-action case to tell epoch rejection
+from natural expiry; the driver cannot guarantee that a wall-clock rearm fits in
+the original command's tick.
+The default added inference delay is zero for bring-up. Set `--inference-ms`
+explicitly for measured runs. The startup check reports a failure if the
+command watchdog trips before any action can apply.
+
+With an already booted guest, use `--deployment external --group l1`.
+For a managed G1 or U1, use `--deployment g1` or `--deployment u1`
+and pass the guest launcher and arguments as a JSON array via `--guest-command`.
+`--guest-cwd` sets the launcher directory, useful for U1's `cargo osdk run`.
+For U1, pass `--qemu-args=-accel kvm` from the application directory.
+Restarting an arbiter requires a driver-managed process.
+For CPU pressure, use `--pressure-cpu` to select an allowed Linux CPU and
+configure the arbiter's affinity explicitly so the intended resource is shared.
+
+## MuJoCo pick-and-place plant
+
+Install the pinned dependency in the environment that launches the replay driver:
+
+```sh
+python3 -m venv /tmp/arbiter-venv
+/tmp/arbiter-venv/bin/pip install -r "$app/harness/requirements.txt"
+/tmp/arbiter-venv/bin/python "$app/harness/replay.py" --binary "$binary" \
+  --out /tmp/arbiter-mujoco-check --group l1 --plant mujoco \
+  --scenario normal --duration-ms 4000
+```
+
+The headless fixture is a simulated SCARA arm with a parallel gripper.
+The existing scalar wire field encodes the phase of a scripted transfer.
+Joint actuators track the arm trajectory, fingers grasp through contact, and
+the free block is transported between two table locations. There is no weld
+or scripted pose update during ordinary grasp and transport. The observation
+invalidation scenario can explicitly perturb the block and trigger cancellation.
+This plant uses a scripted task policy. Real VLA integration and camera-based
+policy adaptation require a model and an action adapter.
+
+Each execution tick drives ten 2 ms physics steps. A missed wall-clock tick is
+reported and does not cause catch-up application of a stale command. The
+controller records `action_applied` after a successful plant step. The
+`takeover` event records the controller transition, and `physics.jsonl`
+records the first backup-mode step, measured state, settling, placements and
+out-of-zone drops. Join them by control tick and keep simulation time separate
+from wall-clock time. This adapter uses synchronous local IPC, included in the
+control path for all groups using the plant. To attribute scheduling overhead
+without that adapter, run the scalar fixture as a separate set of trials.
+
+The functional unit checks can be run with
+`python3 -m unittest discover -s "$app/harness" -p 'test_*.py' -v`.

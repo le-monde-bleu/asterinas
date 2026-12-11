@@ -1,0 +1,56 @@
+<mujoco model="action arbiter pick and place">
+  <compiler angle="radian"/>
+  <option timestep="0.002" integrator="implicitfast"/>
+  <default>
+    <joint damping="2" armature=".02"/>
+    <geom friction="1.5 .02 .002"/>
+    <position kp="160" kv="12"/>
+  </default>
+  <worldbody>
+    <geom name="table" type="plane" size=".8 .8 .02" rgba=".5 .5 .5 1"/>
+    <geom name="source" type="cylinder" pos=".30 -.10 .0005" size=".045 .0005"
+          contype="0" conaffinity="0" rgba=".2 .7 .4 1"/>
+    <geom name="destination" type="cylinder" pos=".30 .12 .0005" size=".045 .0005"
+          contype="0" conaffinity="0" rgba=".2 .4 .8 1"/>
+    <body name="block" pos=".30 -.10 .021">
+      <freejoint name="block_pose"/>
+      <geom name="block_geom" type="box" size=".02 .02 .02" mass=".055" rgba=".8 .4 .2 1"/>
+    </body>
+    <body name="upper_arm" pos="0 0 .24">
+      <joint name="shoulder" type="hinge" axis="0 0 1"/>
+      <geom type="capsule" fromto="0 0 0 .25 0 0" size=".018" mass=".35"
+            contype="0" conaffinity="0"/>
+      <body name="forearm" pos=".25 0 0">
+        <joint name="elbow" type="hinge" axis="0 0 1"/>
+        <geom type="capsule" fromto="0 0 0 .22 0 0" size=".015" mass=".25"
+              contype="0" conaffinity="0"/>
+        <body name="slide" pos=".22 0 0">
+          <joint name="lift" type="slide" axis="0 0 1" range="-.19 .03"/>
+          <geom type="sphere" size=".018" mass=".10" contype="0" conaffinity="0"/>
+          <body name="hand">
+            <joint name="wrist" type="hinge" axis="0 0 1"/>
+            <geom name="palm" type="box" size=".023 .039 .009" mass=".10"/>
+            <body name="left" pos="0 .024 -.032">
+              <joint name="left_slide" type="slide" axis="0 1 0" range="-.001 .026"
+                     damping=".3" armature=".002"/>
+              <geom name="left_pad" type="box" size=".018 .006 .017" mass=".018"/>
+            </body>
+            <body name="right" pos="0 -.024 -.032">
+              <joint name="right_slide" type="slide" axis="0 -1 0" range="-.001 .026"
+                     damping=".3" armature=".002"/>
+              <geom name="right_pad" type="box" size=".018 .006 .017" mass=".018"/>
+            </body>
+          </body>
+        </body>
+      </body>
+    </body>
+  </worldbody>
+  <actuator>
+    <position joint="shoulder"/>
+    <position joint="elbow"/>
+    <position joint="lift" kp="750" kv="30"/>
+    <position joint="wrist"/>
+    <position joint="left_slide" kp="400" kv="3" ctrlrange="0 .025" forcerange="-10 10"/>
+    <position joint="right_slide" kp="400" kv="3" ctrlrange="0 .025" forcerange="-10 10"/>
+  </actuator>
+</mujoco>

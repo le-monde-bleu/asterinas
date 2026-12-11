@@ -5,6 +5,7 @@
 #![deny(unsafe_code)]
 
 mod controller;
+mod plant;
 
 use std::{
     env, io,
@@ -116,6 +117,8 @@ fn policy(session: u64, observation_addr: SocketAddr, arbiter_addr: SocketAddr) 
     let proposals = bind(SocketAddr::from(([127, 0, 0, 1], 0)))?;
     let mut sequence = 0_u64;
     let mut last_observation = None;
+    let mut task_start = 0;
+    let pick_place = env::var("ASTER_ARBITER_TASK").as_deref() == Ok("pick-place");
     eprintln!("scripted policy session {session} listening on {observation_addr}");
     loop {
         receive(&observations, |message, execution_peer| {
@@ -138,8 +141,17 @@ fn policy(session: u64, observation_addr: SocketAddr, arbiter_addr: SocketAddr) 
             let Some(next_sequence) = sequence.checked_add(1) else {
                 return;
             };
+            if last_observation.is_none_or(|(epoch, _)| epoch != cycle.authority.epoch) {
+                task_start = cycle.tick;
+            }
             let positions = core::array::from_fn::<_, MAX_ACTIONS, _>(|offset| {
-                scripted_position_mm(first_tick.saturating_add(offset as u64))
+                let tick = first_tick.saturating_add(offset as u64);
+                if pick_place {
+                    // Ten seconds for a round trip, at the existing 50 Hz rate.
+                    (2 * ((tick - task_start) % 500)) as i16
+                } else {
+                    scripted_position_mm(tick)
+                }
             });
             let Some(candidate) = Candidate::new(
                 cycle.authority,
