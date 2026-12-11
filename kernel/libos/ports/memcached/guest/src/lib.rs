@@ -245,6 +245,9 @@ fn run() -> AppExitCode {
         ostd::early_println!("cannot map the embedded static ELF");
         return AppExitCode::Failure;
     };
+    // User mappings have no demand paging. Let OSTD recover faulting copies
+    // through its exception table and report an error to the syscall adapter.
+    ostd::mm::fault::inject_user_page_fault_handler(|_| Err(()));
     #[cfg(not(any(feature = "graph-bfs", feature = "sqlite")))]
     let args = APP_ARGS;
     #[cfg(feature = "sqlite")]
