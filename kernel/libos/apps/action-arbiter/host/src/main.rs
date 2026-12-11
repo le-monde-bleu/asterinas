@@ -15,7 +15,7 @@ use std::{
 };
 
 use aster_action_arbiter::{
-    Arbiter, Candidate, MAX_ACTIONS, Mode,
+    Arbiter, Candidate, MAX_ACTIONS, Mode, Progress, Validation,
     wire::{self, Message},
 };
 
@@ -25,9 +25,9 @@ const OBSERVATION_ADDR: &str = "127.0.0.1:18092";
 const RECEIVE_BUDGET: usize = 8;
 const POLL_INTERVAL: Duration = Duration::from_millis(1);
 const REQUEST_INTERVAL_TICKS: u64 = 5;
-const USAGE: &str = "+usage: aster-action-arbiter-host <command>
+const USAGE: &str = "usage: aster-action-arbiter-host <command>
   arbiter    [execution-bind] [proposal-bind]
-  controller [arbiter-address] [policy-address]
+  controller [l0+|l1] [arbiter-address] [policy-address]
   policy     <session-id> [observation-bind] [arbiter-address]
 all endpoints default to IPv4 loopback";
 
@@ -51,10 +51,19 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 arg(2, PROPOSAL_ADDR).parse()?,
             )?;
         }
-        "controller" if args.len() <= 3 => {
+        "controller" => {
+            let (validation, offset) = match arg(1, "") {
+                "l0+" => (Validation::CancelAndFlush, 2),
+                "l1" => (Validation::AuthorityFence, 2),
+                _ => (Validation::AuthorityFence, 1),
+            };
+            if args.len() > offset + 2 {
+                return Err(USAGE.into());
+            }
             controller::run(
-                arg(1, EXECUTION_ADDR).parse()?,
-                arg(2, OBSERVATION_ADDR).parse()?,
+                validation,
+                arg(offset, EXECUTION_ADDR).parse()?,
+                arg(offset + 1, OBSERVATION_ADDR).parse()?,
             )?;
         }
         "policy" if (2..=4).contains(&args.len()) => policy(
@@ -76,11 +85,18 @@ fn relay(execution_addr: SocketAddr, proposal_addr: SocketAddr) -> io::Result<()
     eprintln!("arbiter listening on {execution_addr} and {proposal_addr}");
     loop {
         receive(&execution, |message, peer| {
-            if let Message::Cycle(cycle) = message
-                && execution_peer.is_none_or(|expected| expected == peer)
-                && arbiter.observe(cycle)
-            {
-                execution_peer = Some(peer);
+            if execution_peer.is_some_and(|expected| expected != peer) {
+                return;
+            }
+            match message {
+                Message::Cycle(cycle) if arbiter.observe(cycle) => execution_peer = Some(peer),
+                Message::Cancel(cycle) => {
+                    if let Some(authority) = arbiter.cancel(cycle) {
+                        execution_peer = Some(peer);
+                        send(&execution, peer, Message::CancelAck(authority));
+                    }
+                }
+                _ => {}
             }
         })?;
         receive(&proposals, |message, _| {
@@ -102,7 +118,7 @@ fn policy(session: u64, observation_addr: SocketAddr, arbiter_addr: SocketAddr) 
     let mut last_observation = None;
     eprintln!("scripted policy session {session} listening on {observation_addr}");
     loop {
-        receive(&observations, |message, _| {
+        receive(&observations, |message, execution_peer| {
             let Message::Cycle(cycle) = message else {
                 return;
             };
@@ -136,6 +152,15 @@ fn policy(session: u64, observation_addr: SocketAddr, arbiter_addr: SocketAddr) 
             };
             sequence = next_sequence;
             last_observation = Some((cycle.authority.epoch, cycle.tick));
+            send(
+                &observations,
+                execution_peer,
+                Message::Progress(Progress {
+                    authority: cycle.authority,
+                    observation_tick: cycle.tick,
+                    sequence,
+                }),
+            );
             send(&proposals, arbiter_addr, Message::Candidate(candidate));
         })?;
         thread::sleep(POLL_INTERVAL);

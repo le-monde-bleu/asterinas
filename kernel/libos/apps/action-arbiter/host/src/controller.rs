@@ -1,29 +1,46 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! Single-axis simulated execution endpoint with local fencing and a trace.
+//! Shared simulated execution loop and trace for L0+ and L1.
 
 use std::{
     io::{self, BufRead, Write},
-    net::SocketAddr,
+    net::{SocketAddr, UdpSocket},
     sync::mpsc::{self, SyncSender},
     thread,
     time::{Instant, SystemTime, UNIX_EPOCH},
 };
 
-use aster_action_arbiter::{Authority, Cycle, Execution, Mode, Output, wire::Message};
+use aster_action_arbiter::{
+    Authority, Command, Cycle, Execution, Mode, Output, Progress, ProgressWatchdog,
+    TransitionError, Validation, wire::Message,
+};
 
 use crate::{POLL_INTERVAL, bind, receive, send};
 
 const PERIOD_MS: u128 = 20;
 const LOG_CAPACITY: usize = 256;
 
-pub(super) fn run(arbiter_addr: SocketAddr, policy_addr: SocketAddr) -> io::Result<()> {
+pub(super) fn run(
+    validation: Validation,
+    arbiter_addr: SocketAddr,
+    policy_addr: SocketAddr,
+) -> io::Result<()> {
     let socket = bind(SocketAddr::from(([127, 0, 0, 1], 0)))?;
     let input = read_input();
     let (records, log) = mpsc::sync_channel::<Record>(LOG_CAPACITY);
-    let logger = thread::spawn(move || write_log(log));
-    let result = run_controller(&socket, arbiter_addr, policy_addr, &input, &records);
-    drop(records);
+    let group = match validation {
+        Validation::CancelAndFlush => "l0+",
+        Validation::AuthorityFence => "l1",
+    };
+    let logger = thread::spawn(move || write_log(group, log));
+    let result = run_controller(
+        &socket,
+        arbiter_addr,
+        policy_addr,
+        validation,
+        &input,
+        records,
+    );
     let written = logger
         .join()
         .map_err(|_| io::Error::other("trace writer panicked"))?;
@@ -31,97 +48,199 @@ pub(super) fn run(arbiter_addr: SocketAddr, policy_addr: SocketAddr) -> io::Resu
 }
 
 fn run_controller(
-    socket: &std::net::UdpSocket,
+    socket: &UdpSocket,
     arbiter_addr: SocketAddr,
     policy_addr: SocketAddr,
+    validation: Validation,
     input: &mpsc::Receiver<Input>,
-    records: &SyncSender<Record>,
+    records: SyncSender<Record>,
 ) -> io::Result<()> {
     let epoch = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .ok()
         .and_then(|time| u64::try_from(time.as_nanos()).ok())
         .ok_or_else(|| io::Error::other("cannot assign an execution epoch"))?;
-    let mut execution = Execution::new(Authority {
-        epoch,
-        policy_session: 0,
-    });
-    let origin = Instant::now();
-    let mut position_mm = 0;
-    let mut dropped_records = 0_u64;
+    let execution = Execution::new(
+        Authority {
+            epoch,
+            policy_session: 0,
+        },
+        validation,
+    );
+    let mut controller = Controller {
+        progress: ProgressWatchdog::new(execution.cycle()),
+        execution,
+        cancel_pending: None,
+        position_mm: 0,
+        trace: Trace {
+            origin: Instant::now(),
+            records,
+            dropped: 0,
+            event_index: 0,
+        },
+    };
     eprintln!("controller at {}, starts in backup", socket.local_addr()?);
     eprintln!("commands: arm <session-id>, invalidate, revoke, quit");
 
     loop {
-        let elapsed = origin.elapsed();
+        let elapsed = controller.trace.origin.elapsed();
         let tick = u64::try_from(elapsed.as_millis() / PERIOD_MS)
             .map_err(|_| io::Error::other("execution tick overflowed"))?;
-        let mut event = None;
-        let mut applied = None;
-        // Apply input before consuming the slot, including on a tick boundary.
+        let mut publish = false;
         if let Ok(input) = input.try_recv() {
-            let transition = match input {
+            match input {
                 Input::Quit => break,
                 Input::Arm(session) => {
-                    event = Some("arm");
-                    execution.arm(session)
+                    publish = controller.arm(session).map_err(transition_error)?;
                 }
-                Input::Invalidate if execution.cycle().mode == Mode::Nominal => {
-                    event = Some("invalidate");
-                    execution.arm(execution.cycle().authority.policy_session)
+                Input::Invalidate | Input::Revoke
+                    if controller.execution.cycle().mode == Mode::Nominal =>
+                {
+                    let reason = match input {
+                        Input::Invalidate => "observation_invalidated",
+                        _ => "operator_revoked",
+                    };
+                    controller.cancel(reason).map_err(transition_error)?;
+                    publish = true;
                 }
-                Input::Invalidate => Ok(()),
-                Input::Revoke => {
-                    event = Some("revoke");
-                    execution.revoke()
-                }
-            };
-            transition.map_err(|error| io::Error::other(format!("{error:?}")))?;
-        }
-
-        if tick > execution.cycle().tick {
-            let output = execution
-                .advance(tick)
-                .map_err(|error| io::Error::other(format!("{error:?}")))?;
-            match output {
-                Output::Apply(command) => {
-                    position_mm = command.position_mm();
-                    applied = Some((command.observation_tick(), command.sequence()));
-                    event = Some("apply");
-                }
-                Output::Hold => {
-                    event.get_or_insert("hold");
-                }
-                Output::Watchdog => event = Some("watchdog"),
+                Input::Invalidate | Input::Revoke => {}
             }
         }
-        if let Some(event) = event {
-            let cycle = execution.cycle();
-            send(socket, arbiter_addr, Message::Cycle(cycle));
+
+        if tick > controller.execution.cycle().tick {
+            controller.advance(tick).map_err(transition_error)?;
+            publish = true;
+        }
+        if publish {
+            let cycle = controller.execution.cycle();
+            let control = if controller.cancel_pending.is_some() {
+                Message::Cancel(cycle)
+            } else {
+                Message::Cycle(cycle)
+            };
+            send(socket, arbiter_addr, control);
             send(socket, policy_addr, Message::Cycle(cycle));
-            let record = Record {
-                event,
-                host_elapsed_us: origin.elapsed().as_micros(),
-                cycle,
-                position_mm,
-                applied,
-            };
-            if records.try_send(record).is_err() {
-                dropped_records = dropped_records.saturating_add(1);
-            }
         }
 
-        receive(socket, |message, peer| {
-            if peer == arbiter_addr
-                && let Message::Command(command) = message
-            {
-                let _ = execution.submit(command);
-            }
+        receive(socket, |message, peer| match message {
+            Message::Command(command) if peer == arbiter_addr => controller.submit(command),
+            Message::CancelAck(authority) if peer == arbiter_addr => controller.confirm(authority),
+            Message::Progress(progress) if peer == policy_addr => controller.progress(progress),
+            _ => {}
         })?;
         thread::sleep(POLL_INTERVAL);
     }
-    eprintln!("trace records dropped: {dropped_records}");
+    eprintln!("trace records dropped: {}", controller.trace.dropped);
     Ok(())
+}
+
+struct Controller {
+    execution: Execution,
+    progress: ProgressWatchdog,
+    cancel_pending: Option<Authority>,
+    position_mm: i16,
+    trace: Trace,
+}
+
+impl Controller {
+    fn arm(&mut self, policy_session: u64) -> Result<bool, TransitionError> {
+        if self.cancel_pending.is_some() || self.execution.cycle().mode != Mode::Backup {
+            self.log(Event::new("arm_denied").reason("cancel_unconfirmed_or_already_nominal"));
+            return Ok(false);
+        }
+        self.execution.arm(policy_session)?;
+        self.progress = ProgressWatchdog::new(self.execution.cycle());
+        self.log(Event::new("arm"));
+        Ok(true)
+    }
+
+    fn cancel(&mut self, reason: &'static str) -> Result<(), TransitionError> {
+        let pending = self.execution.pending();
+        self.execution.revoke()?;
+        self.begin_confirmation(reason, pending);
+        Ok(())
+    }
+
+    fn begin_confirmation(&mut self, reason: &'static str, pending: Option<Command>) {
+        let authority = self.execution.cycle().authority;
+        self.cancel_pending = Some(authority);
+        self.log(
+            Event::new("cancel_requested")
+                .reason(reason)
+                .cancel(authority),
+        );
+        let mut cleared = Event::new("execution_queue_cleared")
+            .reason(reason)
+            .cancel(authority);
+        cleared.command = pending;
+        cleared.cleared_slots = Some(u8::from(pending.is_some()));
+        self.log(cleared);
+        // The local takeover completes before the peer's acknowledgement can arrive.
+        self.log(Event::new("takeover").reason(reason).cancel(authority));
+    }
+
+    fn confirm(&mut self, authority: Authority) {
+        if self.cancel_pending == Some(authority) {
+            self.cancel_pending = None;
+            self.log(Event::new("cancel_confirmed").cancel(authority));
+        }
+    }
+
+    fn progress(&mut self, progress: Progress) {
+        if self.progress.report(self.execution.cycle(), progress) {
+            let mut event = Event::new("inference_progress");
+            event.progress = Some(progress);
+            self.log(event);
+        }
+    }
+
+    fn submit(&mut self, command: Command) {
+        let mut event = match self.execution.submit(command) {
+            Ok(()) => Event::new("command_queued"),
+            Err(rejection) => {
+                let mut event = Event::new("command_rejected");
+                event.rejection = Some(rejection);
+                event
+            }
+        };
+        event.command = Some(command);
+        self.log(event);
+    }
+
+    fn advance(&mut self, tick: u64) -> Result<(), TransitionError> {
+        let pending = self.execution.pending();
+        let inference_expired =
+            self.execution.cycle().mode == Mode::Nominal && self.progress.expired(tick);
+        let output = if inference_expired {
+            // Advance this tick in backup so a queued action cannot win the deadline boundary.
+            self.execution.revoke()?;
+            self.execution.advance(tick)?;
+            self.begin_confirmation("inference_progress_timeout", pending);
+            Output::Hold
+        } else {
+            self.execution.advance(tick)?
+        };
+        match output {
+            Output::Apply(command) => {
+                self.position_mm = command.position_mm();
+                let mut event = Event::new("action_applied");
+                event.command = Some(command);
+                self.log(event);
+            }
+            Output::Hold => self.log(Event::new("hold")),
+            Output::Watchdog => self.begin_confirmation("command_timeout", pending),
+        }
+        Ok(())
+    }
+
+    fn log(&mut self, event: Event) {
+        self.trace
+            .record(self.execution.cycle(), self.position_mm, event);
+    }
+}
+
+fn transition_error(error: TransitionError) -> io::Error {
+    io::Error::other(format!("{error:?}"))
 }
 
 enum Input {
@@ -155,23 +274,80 @@ fn read_input() -> mpsc::Receiver<Input> {
     rx
 }
 
+struct Event {
+    name: &'static str,
+    reason: Option<&'static str>,
+    cancel: Option<Authority>,
+    command: Option<Command>,
+    progress: Option<Progress>,
+    rejection: Option<aster_action_arbiter::Rejection>,
+    cleared_slots: Option<u8>,
+}
+
+impl Event {
+    fn new(name: &'static str) -> Self {
+        Self {
+            name,
+            reason: None,
+            cancel: None,
+            command: None,
+            progress: None,
+            rejection: None,
+            cleared_slots: None,
+        }
+    }
+
+    fn reason(mut self, reason: &'static str) -> Self {
+        self.reason = Some(reason);
+        self
+    }
+
+    fn cancel(mut self, authority: Authority) -> Self {
+        self.cancel = Some(authority);
+        self
+    }
+}
+
+struct Trace {
+    origin: Instant,
+    records: SyncSender<Record>,
+    dropped: u64,
+    event_index: u64,
+}
+
+impl Trace {
+    fn record(&mut self, cycle: Cycle, position_mm: i16, event: Event) {
+        let record = Record {
+            event_index: self.event_index,
+            host_elapsed_us: self.origin.elapsed().as_micros(),
+            cycle,
+            position_mm,
+            event,
+        };
+        self.event_index = self.event_index.saturating_add(1);
+        if self.records.try_send(record).is_err() {
+            self.dropped = self.dropped.saturating_add(1);
+        }
+    }
+}
+
 struct Record {
-    event: &'static str,
+    event_index: u64,
     host_elapsed_us: u128,
     cycle: Cycle,
     position_mm: i16,
-    applied: Option<(u64, u64)>,
+    event: Event,
 }
 
-fn write_log(records: mpsc::Receiver<Record>) -> io::Result<()> {
+fn write_log(group: &str, records: mpsc::Receiver<Record>) -> io::Result<()> {
     let mut output = io::stdout().lock();
     for record in records {
         let Record {
-            event,
+            event_index,
             host_elapsed_us,
             cycle,
             position_mm,
-            applied,
+            event,
         } = record;
         let Authority {
             epoch,
@@ -179,13 +355,43 @@ fn write_log(records: mpsc::Receiver<Record>) -> io::Result<()> {
         } = cycle.authority;
         let tick = cycle.tick;
         let mode = cycle.mode;
+        let name = event.name;
         write!(
             output,
-            "{{\"event\":\"{event}\",\"host_elapsed_us\":{host_elapsed_us},\"tick\":{tick},\
-             \"epoch\":{epoch},\"policy_session\":{policy_session},\"mode\":\"{mode:?}\",\
-             \"position_mm\":{position_mm}"
+            "{{\"group\":\"{group}\",\"event\":\"{name}\",\"event_index\":{event_index},\
+             \"host_elapsed_us\":{host_elapsed_us},\"tick\":{tick},\"epoch\":\"{epoch}\",\"policy_session\":\"{policy_session}\",\
+             \"mode\":\"{mode:?}\",\"position_mm\":{position_mm}"
         )?;
-        if let Some((observation_tick, sequence)) = applied {
+        if let Some(reason) = event.reason {
+            write!(output, ",\"reason\":\"{reason}\"")?;
+        }
+        if let Some(rejection) = event.rejection {
+            write!(output, ",\"rejection\":\"{rejection:?}\"")?;
+        }
+        if let Some(cancel) = event.cancel {
+            write!(output, ",\"cancel_id\":\"{}\"", cancel.epoch)?;
+        }
+        if let Some(count) = event.cleared_slots {
+            write!(output, ",\"cleared_slots\":{count}")?;
+        }
+        if let Some(command) = event.command {
+            write!(
+                output,
+                ",\"command_epoch\":\"{}\",\"command_policy_session\":\"{}\",\"observation_tick\":{},\
+                 \"sequence\":{},\"scheduled_tick\":{}",
+                command.authority().epoch,
+                command.authority().policy_session,
+                command.observation_tick(),
+                command.sequence(),
+                command.tick(),
+            )?;
+        }
+        if let Some(Progress {
+            observation_tick,
+            sequence,
+            ..
+        }) = event.progress
+        {
             write!(
                 output,
                 ",\"observation_tick\":{observation_tick},\"sequence\":{sequence}"
@@ -194,4 +400,87 @@ fn write_log(records: mpsc::Receiver<Record>) -> io::Result<()> {
         writeln!(output, "}}")?;
     }
     output.flush()
+}
+
+#[cfg(test)]
+mod tests {
+    use aster_action_arbiter::{Arbiter, Candidate};
+
+    use super::*;
+
+    #[test]
+    fn both_groups_stop_queued_commands_when_inference_progress_stalls() {
+        for validation in [Validation::CancelAndFlush, Validation::AuthorityFence] {
+            let (records, log) = mpsc::sync_channel(LOG_CAPACITY);
+            let execution = Execution::new(
+                Authority {
+                    epoch: 20,
+                    policy_session: 1,
+                },
+                validation,
+            );
+            let mut controller = Controller {
+                progress: ProgressWatchdog::new(execution.cycle()),
+                execution,
+                cancel_pending: None,
+                position_mm: 0,
+                trace: Trace {
+                    origin: Instant::now(),
+                    records,
+                    dropped: 0,
+                    event_index: 0,
+                },
+            };
+            assert!(controller.arm(1).unwrap());
+            let mut arbiter = Arbiter::default();
+            for tick in 1..=ProgressWatchdog::TIMEOUT_TICKS {
+                let cycle = controller.execution.cycle();
+                arbiter.observe(cycle);
+                arbiter
+                    .propose(Candidate::new(cycle.authority, cycle.tick, tick, tick, &[5]).unwrap())
+                    .unwrap();
+                controller.submit(arbiter.take_command().unwrap());
+                controller.advance(tick).unwrap();
+            }
+
+            let authority = controller.execution.cycle().authority;
+            assert!(!controller.arm(1).unwrap());
+            controller.confirm(Authority {
+                epoch: authority.epoch - 1,
+                ..authority
+            });
+            assert!(!controller.arm(1).unwrap());
+            controller.confirm(arbiter.cancel(controller.execution.cycle()).unwrap());
+            assert!(controller.arm(1).unwrap());
+
+            let events: Vec<_> = log.try_iter().collect();
+            assert_eq!(
+                events
+                    .iter()
+                    .filter(|record| record.event.name == "action_applied")
+                    .count(),
+                ProgressWatchdog::TIMEOUT_TICKS as usize - 1
+            );
+            let cancellation: Vec<_> = events
+                .iter()
+                .filter(|record| record.event.cancel == Some(authority))
+                .map(|record| record.event.name)
+                .collect();
+            assert_eq!(
+                cancellation,
+                [
+                    "cancel_requested",
+                    "execution_queue_cleared",
+                    "takeover",
+                    "cancel_confirmed"
+                ]
+            );
+            let cleared = events
+                .iter()
+                .find(|record| record.event.name == "execution_queue_cleared")
+                .unwrap();
+            assert_eq!(cleared.event.cleared_slots, Some(1));
+            assert_eq!(cleared.event.reason, Some("inference_progress_timeout"));
+        }
+    }
 }

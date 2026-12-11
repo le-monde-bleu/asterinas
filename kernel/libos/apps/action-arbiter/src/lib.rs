@@ -45,14 +45,26 @@ fn run() -> AppExitCode {
         let wait_until = time::monotonic() + Duration::from_millis(20);
         UdpIpv4::wait_readable_until([&execution, &policy], wait_until);
 
+        let mut reply = None;
         receive(&execution, |message, peer| {
-            if let Message::Cycle(cycle) = message
-                && execution_peer.is_none_or(|expected| expected == peer)
-                && arbiter.observe(cycle)
-            {
-                execution_peer = Some(peer);
+            if execution_peer.is_some_and(|expected| expected != peer) {
+                return;
+            }
+            match message {
+                Message::Cycle(cycle) if arbiter.observe(cycle) => execution_peer = Some(peer),
+                Message::Cancel(cycle) => {
+                    if let Some(authority) = arbiter.cancel(cycle) {
+                        execution_peer = Some(peer);
+                        reply = Some((peer, authority));
+                    }
+                }
+                _ => {}
             }
         });
+        if let Some((peer, authority)) = reply {
+            let packet = wire::encode(Message::CancelAck(authority));
+            let _ = execution.send_to(packet.as_bytes(), peer);
+        }
         receive(&policy, |message, _| {
             if let Message::Candidate(candidate) = message {
                 let _ = arbiter.propose(candidate);

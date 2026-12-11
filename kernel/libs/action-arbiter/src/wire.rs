@@ -2,12 +2,15 @@
 
 //! Versioned datagrams shared by the host and LibOS adapters.
 
-use crate::{Authority, Candidate, Command, Cycle, MAX_ACTIONS, Mode, position_in_range};
+use crate::{Authority, Candidate, Command, Cycle, MAX_ACTIONS, Mode, Progress, position_in_range};
 
 const VERSION: u8 = 1;
 const CYCLE: u8 = 1;
 const CANDIDATE: u8 = 2;
 const COMMAND: u8 = 3;
+const PROGRESS: u8 = 4;
+const CANCEL: u8 = 5;
+const CANCEL_ACK: u8 = 6;
 pub const MAX_PACKET_BYTES: usize =
     2 + 2 * size_of::<u64>() + 3 * size_of::<u64>() + 1 + MAX_ACTIONS * size_of::<i16>();
 
@@ -16,6 +19,9 @@ pub enum Message {
     Cycle(Cycle),
     Candidate(Candidate),
     Command(Command),
+    Progress(Progress),
+    Cancel(Cycle),
+    CancelAck(Authority),
 }
 
 pub struct Packet {
@@ -70,6 +76,21 @@ pub fn encode(message: Message) -> Packet {
             packet.push(&command.sequence.to_le_bytes());
             packet.push(&command.tick.to_le_bytes());
             packet.push(&command.position_mm.to_le_bytes());
+        }
+        Message::Progress(progress) => {
+            packet.push(&[VERSION, PROGRESS]);
+            packet.push_authority(progress.authority);
+            packet.push(&progress.observation_tick.to_le_bytes());
+            packet.push(&progress.sequence.to_le_bytes());
+        }
+        Message::Cancel(cycle) => {
+            packet.push(&[VERSION, CANCEL]);
+            packet.push_authority(cycle.authority);
+            packet.push(&cycle.tick.to_le_bytes());
+        }
+        Message::CancelAck(authority) => {
+            packet.push(&[VERSION, CANCEL_ACK]);
+            packet.push_authority(authority);
         }
     }
     packet
@@ -132,6 +153,17 @@ pub fn decode(mut bytes: &[u8]) -> Option<Message> {
                 position_mm,
             })
         }
+        PROGRESS => Message::Progress(Progress {
+            authority,
+            observation_tick: u64::from_le_bytes(take(&mut bytes)?),
+            sequence: u64::from_le_bytes(take(&mut bytes)?),
+        }),
+        CANCEL => Message::Cancel(Cycle {
+            authority,
+            tick: u64::from_le_bytes(take(&mut bytes)?),
+            mode: Mode::Backup,
+        }),
+        CANCEL_ACK => Message::CancelAck(authority),
         _ => return None,
     };
     bytes.is_empty().then_some(message)

@@ -17,8 +17,71 @@ pub enum TransitionError {
     NonMonotonicTick,
 }
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Validation {
+    CancelAndFlush,
+    AuthorityFence,
+}
+
+/// Reports a completed inference observation on a path independent of action delivery.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct Progress {
+    pub authority: Authority,
+    pub observation_tick: u64,
+    pub sequence: u64,
+}
+
+/// Times inference progress independently of commands applied from the action queue.
+pub struct ProgressWatchdog {
+    authority: Authority,
+    last_progress_tick: u64,
+    last_report: Option<Progress>,
+}
+
+impl ProgressWatchdog {
+    pub const TIMEOUT_TICKS: u64 = 10;
+
+    pub fn new(cycle: Cycle) -> Self {
+        Self {
+            authority: cycle.authority,
+            last_progress_tick: cycle.tick,
+            last_report: None,
+        }
+    }
+
+    pub fn report(&mut self, cycle: Cycle, progress: Progress) -> bool {
+        if cycle.mode != Mode::Nominal
+            || progress.authority != self.authority
+            || cycle.authority != self.authority
+            || self.expired(cycle.tick)
+            || progress.observation_tick
+                < self
+                    .last_report
+                    .map_or(self.last_progress_tick, |last| last.observation_tick)
+            || self.last_report.is_some_and(|last| {
+                progress.observation_tick == last.observation_tick
+                    || progress.sequence <= last.sequence
+            })
+            || cycle
+                .tick
+                .checked_sub(progress.observation_tick)
+                .is_none_or(|age| age >= Self::TIMEOUT_TICKS)
+        {
+            return false;
+        }
+        self.last_progress_tick = cycle.tick;
+        self.last_report = Some(progress);
+        true
+    }
+
+    pub fn expired(&self, tick: u64) -> bool {
+        tick.saturating_sub(self.last_progress_tick) >= Self::TIMEOUT_TICKS
+    }
+}
+
 /// Tracks the single command slot owned by the next execution tick.
 pub struct Execution {
+    validation: Validation,
     cycle: Cycle,
     authorized_since: u64,
     last_activity: u64,
@@ -26,8 +89,9 @@ pub struct Execution {
 }
 
 impl Execution {
-    pub fn new(authority: Authority) -> Self {
+    pub fn new(authority: Authority, validation: Validation) -> Self {
         Self {
+            validation,
             cycle: Cycle {
                 authority,
                 tick: 0,
@@ -43,6 +107,10 @@ impl Execution {
         self.cycle
     }
 
+    pub fn pending(&self) -> Option<Command> {
+        self.pending
+    }
+
     pub fn arm(&mut self, policy_session: u64) -> Result<(), TransitionError> {
         self.transition(Mode::Nominal, policy_session)
     }
@@ -56,13 +124,16 @@ impl Execution {
         if self.cycle.mode != Mode::Nominal {
             return Err(Rejection::Inactive);
         }
-        if command.authority != self.cycle.authority {
+        let checks_fence = self.validation == Validation::AuthorityFence;
+        if command.authority.policy_session != self.cycle.authority.policy_session
+            || (checks_fence && command.authority.epoch != self.cycle.authority.epoch)
+        {
             return Err(Rejection::WrongAuthority);
         }
         if Some(command.tick) != self.cycle.tick.checked_add(1) {
             return Err(Rejection::WrongTick);
         }
-        if command.observation_tick < self.authorized_since
+        if (checks_fence && command.observation_tick < self.authorized_since)
             || !observation_allows(command.observation_tick, command.tick)
         {
             return Err(Rejection::UnknownObservation);

@@ -1,12 +1,18 @@
 // SPDX-License-Identifier: MPL-2.0
 
-use crate::{Arbiter, Authority, Candidate, Cycle, Execution, Mode, Output, Rejection, wire};
+use crate::{
+    Arbiter, Authority, Candidate, Cycle, Execution, Mode, Output, Progress, ProgressWatchdog,
+    Rejection, Validation, wire,
+};
 
 fn fixture() -> (Execution, Arbiter) {
-    let mut execution = Execution::new(Authority {
-        epoch: 20,
-        policy_session: 1,
-    });
+    let mut execution = Execution::new(
+        Authority {
+            epoch: 20,
+            policy_session: 1,
+        },
+        Validation::AuthorityFence,
+    );
     execution.arm(1).unwrap();
     let mut arbiter = Arbiter::default();
     arbiter.observe(execution.cycle());
@@ -77,6 +83,77 @@ fn skips_missed_ticks_without_reapplying_pending_commands() {
 }
 
 #[test]
+fn cancellation_flushes_both_queues_and_confirmation_is_idempotent() {
+    let (mut execution, mut arbiter) = fixture();
+    let old_cycle = execution.cycle();
+    let old_candidate = candidate(old_cycle, 1);
+    arbiter.propose(old_candidate).unwrap();
+    execution.submit(arbiter.take_command().unwrap()).unwrap();
+    execution.revoke().unwrap();
+    let cancel = execution.cycle();
+    assert!(execution.pending().is_none());
+    assert_eq!(arbiter.cancel(cancel), Some(cancel.authority));
+    assert_eq!(arbiter.cancel(cancel), Some(cancel.authority));
+    assert_eq!(arbiter.propose(old_candidate), Err(Rejection::Inactive));
+    assert!(arbiter.take_command().is_none());
+    execution.arm(1).unwrap();
+    arbiter.observe(execution.cycle());
+    assert_eq!(arbiter.cancel(cancel), None);
+}
+
+#[test]
+fn only_final_authority_fence_rejects_an_in_flight_command_for_a_still_valid_tick() {
+    for validation in [Validation::CancelAndFlush, Validation::AuthorityFence] {
+        let mut execution = Execution::new(
+            Authority {
+                epoch: 20,
+                policy_session: 1,
+            },
+            validation,
+        );
+        let mut arbiter = Arbiter::default();
+        execution.arm(1).unwrap();
+        let cycle = execution.cycle();
+        arbiter.observe(cycle);
+        arbiter.propose(candidate(cycle, 1)).unwrap();
+        let in_flight = arbiter.take_command().unwrap();
+        execution.revoke().unwrap();
+        arbiter.cancel(execution.cycle()).unwrap();
+        execution.arm(1).unwrap();
+        let result = execution.submit(in_flight);
+        match validation {
+            Validation::CancelAndFlush => assert_eq!(result, Ok(())),
+            Validation::AuthorityFence => assert_eq!(result, Err(Rejection::WrongAuthority)),
+        }
+    }
+}
+
+#[test]
+fn progress_watchdog_is_not_refreshed_by_duplicate_or_old_session_reports() {
+    let (execution, _) = fixture();
+    let cycle = execution.cycle();
+    let mut watchdog = ProgressWatchdog::new(cycle);
+    let progress = Progress {
+        authority: cycle.authority,
+        observation_tick: 1,
+        sequence: 1,
+    };
+    assert!(watchdog.report(Cycle { tick: 2, ..cycle }, progress));
+    assert!(!watchdog.report(Cycle { tick: 5, ..cycle }, progress));
+    let old = Progress {
+        authority: Authority {
+            epoch: cycle.authority.epoch - 1,
+            ..cycle.authority
+        },
+        observation_tick: 6,
+        sequence: 2,
+    };
+    assert!(!watchdog.report(Cycle { tick: 6, ..cycle }, old));
+    assert!(!watchdog.expired(11));
+    assert!(watchdog.expired(12));
+}
+
+#[test]
 fn ignores_out_of_order_sequences_and_unknown_observations() {
     let (execution, mut arbiter) = fixture();
     let cycle = execution.cycle();
@@ -109,6 +186,16 @@ fn wire_round_trips_and_rejects_truncated_or_extended_packets() {
         wire::Message::Cycle(cycle),
         wire::Message::Candidate(candidate),
         wire::Message::Command(command),
+        wire::Message::Progress(Progress {
+            authority: cycle.authority,
+            observation_tick: cycle.tick,
+            sequence: 1,
+        }),
+        wire::Message::Cancel(Cycle {
+            mode: Mode::Backup,
+            ..cycle
+        }),
+        wire::Message::CancelAck(cycle.authority),
     ] {
         let packet = wire::encode(message);
         let bytes = packet.as_bytes();

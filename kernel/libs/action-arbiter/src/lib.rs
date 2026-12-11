@@ -8,7 +8,7 @@
 mod execution;
 pub mod wire;
 
-pub use execution::{Execution, Output, TransitionError};
+pub use execution::{Execution, Output, Progress, ProgressWatchdog, TransitionError, Validation};
 
 pub const MAX_ACTIONS: usize = 8;
 pub const OBSERVATION_TICKS: u64 = 9;
@@ -143,6 +143,20 @@ pub struct Arbiter {
 }
 
 impl Arbiter {
+    /// Confirms a cancellation only once the candidate queue for that epoch is gone.
+    pub fn cancel(&mut self, cycle: Cycle) -> Option<Authority> {
+        if cycle.mode != Mode::Backup {
+            return None;
+        }
+        if self.cycle.is_some_and(|current| {
+            current.authority == cycle.authority && current.mode == Mode::Backup
+        }) || self.observe(cycle)
+        {
+            return Some(cycle.authority);
+        }
+        None
+    }
+
     /// Records the execution side's clock and discards state at authority changes.
     pub fn observe(&mut self, cycle: Cycle) -> bool {
         if let Some(previous) = self.cycle {

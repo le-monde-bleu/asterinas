@@ -18,11 +18,17 @@ Arming allocates a new control epoch for the selected policy session.
 The controller sends its cycle tick as the observation ID to the policy and to the arbiter.
 The arbiter requires an observation it received in the current epoch.
 It keeps the newest eligible proposal and issues at most one command for the next tick.
-The execution endpoint accepts only that tick, checks the control epoch and policy session, and retains one command slot.
+The execution endpoint accepts only that tick, checks the policy session and fixed observation age, and retains one command slot.
+L1 also checks the control epoch and the start of the current authorization.
+L0+ uses cancellation and queue flush with the same upstream arbiter, without the additional execution-side authority fence.
 Backup holds the last simulated position.
-A skipped tick drops its command, and three missed slots cause the local watchdog to revoke authority.
-`invalidate` clears outstanding authority and issues a fresh observation under the existing policy session.
-`revoke` enters backup until the operator arms a session.
+A skipped tick drops its command, and three missed slots cause the local command watchdog to revoke authority.
+Both groups also watch inference completions reported directly by the policy.
+The progress watchdog expires after ten control ticks without a new accepted completion, even if buffered commands still arrive.
+An action, repeated progress report or expired report cannot refresh it.
+`invalidate` and `revoke` clear the execution slot synchronously and enter backup.
+The controller retries cancellation on subsequent cycles until the arbiter acknowledges clearing its cached proposal.
+Rearming requires the acknowledgement for the current cancellation.
 
 ## Build
 
@@ -54,12 +60,16 @@ Start the two host-side endpoints:
 
 ```sh
 (cd kernel/libos/apps/action-arbiter/host && cargo run --locked -- policy 1)
-(cd kernel/libos/apps/action-arbiter/host && cargo run --locked -- controller)
+(cd kernel/libos/apps/action-arbiter/host && cargo run --locked -- controller l0+)
 ```
+
+Use `controller l1` to select the execution-side authority fence.
+L1 is the default when the group is omitted.
 
 Type `arm 1` on the controller's input once the three processes are ready.
 The controller writes JSON Lines to stdout and status to stderr.
-Use `invalidate` to exercise a fresh control epoch, `revoke` to select backup, and `quit` to flush and close the trace.
+Use `invalidate` for observation loss, `revoke` to select backup, and `quit` to flush and close the trace.
+After `cancel_confirmed`, explicitly arm again when the test calls for resuming.
 After restarting the scripted policy, start it with a new session ID and arm that ID.
 Start a fresh arbiter when restarting the controller, because the arbiter binds the execution peer for the lifetime of the instance.
 
@@ -71,7 +81,14 @@ The UDP transport assumes an isolated local lab network and statically provision
 For the guest topology, confirm the attached host forwarding preserves the reply endpoint expected by the controller.
 
 The protocol-only prototype supplies the shared arbiter core and trace boundary for later physics and timing work.
-The trace uses one controller clock and includes applied command sequence, source observation, control epoch and mode.
+Both modes use one trace schema and controller clock.
+`action_applied` records sequence, observation tick, command epoch and application tick.
+`command_queued` and `command_rejected` record the same command identifiers for arriving commands.
+`cancel_requested`, `execution_queue_cleared`, `takeover` and `cancel_confirmed` share the new epoch as `cancel_id`.
+Queue flush reports the cleared slot count and includes the affected command if one was present.
+The takeover record describes entry into simulated backup, independent of the subsequent peer confirmation.
+Epochs, policy sessions and cancellation IDs are decimal strings so a JSON reader preserves all bits.
+The event index increases even when the trace channel drops a record.
 Treat controller runs with dropped trace records as incomplete when counting applied commands.
 The host polling adapter is a functional baseline.
 A tuned real-time comparison and MuJoCo integration belong to the experiment stage.
