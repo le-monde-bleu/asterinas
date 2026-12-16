@@ -7,14 +7,14 @@ extern crate alloc;
 
 mod cpu;
 mod deadlines;
+mod descriptor;
 #[cfg(feature = "dma-check")]
 mod dma_check;
-mod descriptor;
+#[cfg(feature = "rollback-check")]
+mod fault_check;
 #[cfg(feature = "graph-bfs-http")]
 mod graph_http;
 mod image;
-#[cfg(feature = "rollback-check")]
-mod fault_check;
 #[cfg(feature = "multi-read-check")]
 mod multi_read;
 mod runtime;
@@ -139,7 +139,9 @@ fn map_page(
     flags: PageFlags,
 ) -> Result<(), ()> {
     #[cfg(feature = "rollback-check")]
-    if fault_check::reject_map() { return Err(()); }
+    if fault_check::reject_map() {
+        return Err(());
+    }
     let frame: UFrame = FrameAllocOptions::new()
         .alloc_frame()
         .map_err(|_| ())?
@@ -237,7 +239,6 @@ fn run() -> AppExitCode {
     ostd::mm::fault::inject_user_page_fault_handler(|_| Err(()));
     #[cfg(feature = "worker-http")]
     let worker = Arc::new(worker::Worker::new());
-    #[cfg(feature = "smp-check")]
     let worker_failed = Arc::new(core::sync::atomic::AtomicBool::new(false));
     #[cfg(feature = "exit-read-check")]
     let orphan = Arc::new(Mutex::new(None));
@@ -246,8 +247,8 @@ fn run() -> AppExitCode {
         withdrawn: Mutex::new(None),
         #[cfg(feature = "exit-read-check")]
         orphan: orphan.clone(),
-        #[cfg(feature = "smp-check")]
         worker_failed: worker_failed.clone(),
+        group_exit: AtomicU32::new(0),
         next_id: AtomicU32::new(0),
         live_workers: AtomicU32::new(0),
         futexes: Mutex::new(BTreeMap::new()),
@@ -270,7 +271,7 @@ fn run() -> AppExitCode {
     let user_exit = exit.clone();
     #[cfg(feature = "worker-http")]
     let user_worker = worker.clone();
-    #[cfg(feature = "smp-check")]
+    #[cfg(not(feature = "worker-http"))]
     let observed = (Arc::downgrade(&space), Arc::downgrade(&threads));
     let task = TaskOptions::new(move || {
         let status = execute(space, threads, context, FsBase::default(), 1, None, 0);
@@ -293,11 +294,11 @@ fn run() -> AppExitCode {
     #[cfg(not(feature = "worker-http"))]
     {
         let result = exit.1.wait_until(|| exit.0.lock().take());
-        #[cfg(feature = "smp-check")]
         {
             // pthread_join may return as soon as clear_child_tid is stored.
             // Allow quiescing tasks to drop their last strong references.
-            for _ in 0..5000 {
+            let deadlines = deadlines::Deadlines::new();
+            loop {
                 if observed.0.upgrade().is_none() && observed.1.upgrade().is_none() {
                     ostd::early_println!("SMP released space=true threads=true");
                     #[cfg(feature = "exit-read-check")]
@@ -332,14 +333,13 @@ fn run() -> AppExitCode {
                 }
                 let (waiter, waker) = Waiter::new_pair();
                 let _keep_waker = waker;
-                let deadlines = deadlines::Deadlines::new();
-                deadlines.wait(&waiter, &_keep_waker, aster_libos::time::monotonic().checked_add(Duration::from_millis(1)));
+                deadlines.wait(
+                    &waiter,
+                    &_keep_waker,
+                    aster_libos::time::monotonic().checked_add(Duration::from_millis(1)),
+                );
             }
-            ostd::early_println!("SMP incomplete teardown");
-            return AppExitCode::Failure;
         }
-        #[cfg(not(feature = "smp-check"))]
-        return result;
     }
     #[cfg(feature = "thumbnailer-http")]
     return thumbnail_http::serve(&worker);
@@ -352,8 +352,8 @@ struct Threads {
     withdrawn: Mutex<Option<multi_read::Pair>>,
     #[cfg(feature = "exit-read-check")]
     orphan: Arc<Mutex<Option<aster_libos::block::ExitRead>>>,
-    #[cfg(feature = "smp-check")]
     worker_failed: Arc<core::sync::atomic::AtomicBool>,
+    group_exit: AtomicU32,
     next_id: AtomicU32,
     live_workers: AtomicU32,
     futexes: Mutex<BTreeMap<usize, VecDeque<Arc<Waker>>>>,
@@ -459,6 +459,9 @@ impl Threads {
         let (waiter, waker) = Waiter::new_pair();
         loop {
             let _changes = self.changes.register(&waker);
+            if self.group_exit.load(Ordering::Acquire) != 0 {
+                return -4;
+            }
             let _socket = source.register(&waker);
             let mut files = self.files.lock();
             if !files
@@ -489,6 +492,9 @@ impl Threads {
         let (waiter, waker) = Waiter::new_pair();
         loop {
             let _changes = self.changes.register(&waker);
+            if self.group_exit.load(Ordering::Acquire) != 0 {
+                return -4;
+            }
             let notifiers = self.files.lock().notifiers(epoll);
             let _sockets: Vec<_> = notifiers
                 .iter()
@@ -593,6 +599,9 @@ impl Threads {
             if word != expected {
                 return -11;
             }
+            if self.group_exit.load(Ordering::Acquire) != 0 {
+                return -4;
+            }
             table.entry(address).or_default().push_back(waker.clone());
         }
 
@@ -646,11 +655,9 @@ fn execute(
 ) -> AppExitCode {
     #[cfg(feature = "clock")]
     ostd::early_println!("TASK begin {}", thread_id);
+    cpu::UserCpu::bind(&space);
     #[cfg(feature = "smp-check")]
-    {
-        smp_check::record(thread_id, "enter");
-        cpu::UserCpu::bind(&space);
-    }
+    smp_check::record(thread_id, "enter");
     #[cfg(feature = "exit-read-check")]
     let mut owned_read = None;
     #[cfg(feature = "multi-read-check")]
@@ -661,7 +668,21 @@ fn execute(
     let mut udp_writes = 0;
     let status = (|| {
         'dispatch: loop {
-            if delivery.deliver(&threads, &space, user.context_mut(), fs_base, &mut signal_mask).is_err() {
+            match threads.group_exit.load(Ordering::Acquire) {
+                1 => return AppExitCode::Success,
+                2 => return AppExitCode::Failure,
+                _ => {}
+            }
+            if delivery
+                .deliver(
+                    &threads,
+                    &space,
+                    user.context_mut(),
+                    fs_base,
+                    &mut signal_mask,
+                )
+                .is_err()
+            {
                 return AppExitCode::Failure;
             }
             let reason = runtime::next(&mut user, &space, fs_base);
@@ -670,7 +691,10 @@ fn execute(
                 return AppExitCode::Failure;
             }
             if user.context().general_regs().rax == 15 {
-                if delivery.restore(user.context_mut(), &mut fs_base, &mut signal_mask).is_err() {
+                if delivery
+                    .restore(user.context_mut(), &mut fs_base, &mut signal_mask)
+                    .is_err()
+                {
                     return AppExitCode::Failure;
                 }
                 continue;
@@ -756,7 +780,6 @@ fn execute(
                     ostd::early_println!("JOINT published tid=2 segment=live");
                     regs.rax = 0;
                 }
-                #[cfg(feature = "smp-check")]
                 (24, _) => {
                     ostd::task::Task::yield_now();
                     regs.rax = 0;
@@ -857,11 +880,15 @@ fn execute(
                     let updated = if regs.rsi != 0 {
                         let mut reader = user_access!(space.reader(regs.rsi, 32));
                         Some(user_access!(reader.read_val::<[u64; 4]>()))
-                    } else { None };
+                    } else {
+                        None
+                    };
                     let old_action = {
                         let mut actions = threads.signal_actions.lock();
                         let old = actions[signal];
-                        if let Some(action) = updated { actions[signal] = action; }
+                        if let Some(action) = updated {
+                            actions[signal] = action;
+                        }
                         old
                     };
                     if regs.rdx != 0 {
@@ -1283,7 +1310,12 @@ fn execute(
                             match aster_libos::time::monotonic().checked_add(duration) {
                                 Some(deadline) => {
                                     let (waiter, waker) = Waiter::new_pair();
-                                    threads.deadlines.wait(&waiter, &waker, Some(deadline));
+                                    {
+                                        let _changes = threads.changes.register(&waker);
+                                        if threads.group_exit.load(Ordering::Acquire) == 0 {
+                                            threads.deadlines.wait(&waiter, &waker, Some(deadline));
+                                        }
+                                    }
                                     0
                                 }
                                 None => (-22isize) as usize,
@@ -1329,7 +1361,12 @@ fn execute(
                     regs.rax = match deadline {
                         Ok(deadline) => {
                             let (waiter, waker) = Waiter::new_pair();
-                            threads.deadlines.wait(&waiter, &waker, Some(deadline));
+                            {
+                                let _changes = threads.changes.register(&waker);
+                                if threads.group_exit.load(Ordering::Acquire) == 0 {
+                                    threads.deadlines.wait(&waiter, &waker, Some(deadline));
+                                }
+                            }
                             0
                         }
                         Err(errno) => errno as usize,
@@ -1346,7 +1383,10 @@ fn execute(
                 (228, _) => regs.rax = (-22isize) as usize,
                 (102 | 104 | 107 | 108, _) => regs.rax = 1000,
                 (186, _) => regs.rax = thread_id as usize,
-                (200, tid) => regs.rax = delivery.send(&threads,thread_id,tid as u32,regs.rsi as i32) as usize,
+                (200, tid) => {
+                    regs.rax =
+                        delivery.send(&threads, thread_id, tid as u32, regs.rsi as i32) as usize
+                }
                 (39, _) => regs.rax = 1,
                 (98, 0) => {
                     let [user, kernel] = cpu::UserCpu::process_cpu_micros();
@@ -1418,6 +1458,21 @@ fn execute(
                     regs.rax = total;
                 }
                 (60 | 231, status) => {
+                    if regs.rax == 231 {
+                        let _ = threads.group_exit.compare_exchange(
+                            0,
+                            if status == 0 { 1 } else { 2 },
+                            Ordering::AcqRel,
+                            Ordering::Acquire,
+                        );
+                        let table = threads.futexes.lock();
+                        for queue in table.values() {
+                            for waker in queue {
+                                waker.wake_up();
+                            }
+                        }
+                        threads.changes.notify();
+                    }
                     #[cfg(feature = "sqlite-ext2")]
                     if status == 0
                         && thread_id == 1
@@ -1449,7 +1504,9 @@ fn execute(
         }
     }
     #[cfg(feature = "multi-read-check")]
-    if thread_id == 2 && let Some(reads) = pair {
+    if thread_id == 2
+        && let Some(reads) = pair
+    {
         let receipts = reads.withdraw();
         if receipts.pending() {
             *threads.withdrawn.lock() = Some(receipts);
@@ -1458,7 +1515,6 @@ fn execute(
     }
     // A joiner may run immediately after the clear. Publish failure first.
     // The observer holds only the flag, never a strong reference to Threads.
-    #[cfg(feature = "smp-check")]
     if thread_id != 1 && matches!(status, AppExitCode::Failure) {
         threads.worker_failed.store(true, Ordering::Release);
     }
@@ -1472,12 +1528,10 @@ fn execute(
     // guest, detach a quiescent application before reporting its exit.
     // Keep the old Arc alive until after the IRQ-disabled switch. A live
     // worker may still need its current mappings for a fallible user copy.
+    cpu::UserCpu::unbind();
     #[cfg(feature = "smp-check")]
+    smp_check::record(thread_id, "leave");
     {
-        cpu::UserCpu::unbind();
-        smp_check::record(thread_id, "leave");
-    }
-    if cfg!(feature = "smp-check") || (thread_id == 1 && threads.live_workers.load(Ordering::Acquire) == 0) {
         let empty = Arc::new(VmSpace::new());
         empty.activate(&ostd::irq::disable_local());
     }

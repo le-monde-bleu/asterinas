@@ -68,6 +68,13 @@ fn select(
     let (waiter, waker) = Waiter::new_pair();
     let (count, ready) = loop {
         let _changes = threads.changes.register(&waker);
+        if threads
+            .group_exit
+            .load(core::sync::atomic::Ordering::Acquire)
+            != 0
+        {
+            return Err(-4);
+        }
         let sources: Vec<_> = {
             let files = threads.files.lock();
             monitored
