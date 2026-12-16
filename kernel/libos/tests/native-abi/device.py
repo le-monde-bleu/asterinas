@@ -9,7 +9,7 @@ import hashlib
 
 p = argparse.ArgumentParser()
 p.add_argument("iso", type=pathlib.Path)
-p.add_argument("mode", choices=["disk", "full", "speed", "lifetime", "withdraw", "reopen", "network", "shutdown", "graceful", "ram"])
+p.add_argument("mode", choices=["disk", "race", "crash", "recover", "fault", "full", "speed", "lifetime", "withdraw", "reopen", "network", "shutdown", "graceful", "ram"])
 p.add_argument("out", type=pathlib.Path)
 p.add_argument("--reuse-disk", type=pathlib.Path)
 p.add_argument("--cpus", type=int, default=1)
@@ -25,7 +25,7 @@ cmd = ["qemu-system-x86_64", "-machine", "q35,accel=kvm,kernel-irqchip=split",
        "-device","ioh3420,id=pcie.0,chassis=1","-display","none",
        "-monitor","none","-no-reboot","-serial","file:"+str(serial),
        "-device","isa-debug-exit,iobase=0xf4,iosize=0x04","-cdrom",str(a.iso)]
-disk = a.mode in ("disk", "full", "speed", "lifetime", "withdraw", "reopen")
+disk = a.mode in ("disk", "race", "crash", "recover", "fault", "full", "speed", "lifetime", "withdraw", "reopen")
 net = not disk and a.mode != "ram"
 if net:
     with socket.socket() as r:
@@ -37,15 +37,24 @@ else:
     cmd += ["-nic","none"]
 if disk:
     raw = d/"test.raw"
-    if a.mode == "reopen":
+    if a.mode in ("reopen","recover"):
         assert a.reuse_disk is not None
         raw.write_bytes(a.reuse_disk.read_bytes())
     else:
         with raw.open("xb") as f:
             f.truncate((2 if a.mode=="full" else 24)*1024*1024)
         sp.run(["mke2fs","-q","-t","ext2","-b","4096","-I","128","-O","none,filetype",str(raw)],check=True)
+    backend=str(raw)
+    if a.mode=="fault":
+        seed=d/"seed"
+        seed.write_bytes(b"A"*4096)
+        sp.run(["debugfs","-w","-R",f"write {seed} /check-journal",str(raw)],check=True)
+        block=int(sp.check_output(["debugfs","-R","blocks /check-journal",str(raw)]))
+        config=d/"failure.conf"
+        config.write_text(f'[inject-error]\nevent = "write_aio"\nsector = "{block*8}"\nerrno = "5"\nonce = "on"\n')
+        backend=f"blkdebug:{config}:{raw}"
     print("initial",hashlib.sha256(raw.read_bytes()).hexdigest())
-    cmd += ["-drive",f"file={raw},format=raw,if=none,id=data,cache=none,aio=threads",
+    cmd += ["-drive",f"file={backend},format=raw,if=none,id=data,cache=none,aio=threads",
             "-device","virtio-blk-pci,drive=data,disable-legacy=on,iommu_platform=on,ats=on"]
 print(cmd,flush=True)
 with sp.Popen(cmd) as vm:
@@ -75,10 +84,21 @@ with sp.Popen(cmd) as vm:
                 s.sendall(b"shutdown graceful\r\n" if a.mode=="graceful" else b"shutdown\r\n")
             reply.close()
             s.close()
-        if a.mode!="network":
+        if a.mode=="crash":
+            for _ in range(1800):
+                if vm.poll() is not None:
+                    raise RuntimeError("early exit")
+                if serial.exists() and b"CUT HERE" in serial.read_bytes():
+                    vm.kill()
+                    assert vm.wait(timeout=10)==-9
+                    break
+                time.sleep(.05)
+            else:
+                raise TimeoutError("no cut point")
+        elif a.mode!="network":
             code=vm.wait(timeout=230 if disk else 45)
             print("exit",code)
-            assert code==33
+            assert code==(65 if a.mode=="fault" else 33)
     finally:
         if vm.poll() is None:
             vm.terminate()
@@ -91,7 +111,22 @@ assert "panic" not in log.lower()
 for marker in ("DMA remapping enabled","Interrupt remapping enabled"):
     assert marker in log, marker
 if disk:
-    if a.mode in ("full", "speed"):
+    if a.mode=="crash":
+        assert "EXT2 final owner" not in log
+        print("cut", hashlib.sha256(raw.read_bytes()).hexdigest())
+        print("PASS crash")
+        raise SystemExit(0)
+    if a.mode=="fault":
+        assert "IoError" in log and "RETRY result=-1 errno=5" in log
+        assert log.index("WRITEBACK error OK") < log.index("SQLite ext2 shutdown failed: -5")
+        assert "EXT2 final owner finished" not in log
+        state=sp.check_output(["dumpe2fs","-h",str(raw)],text=True)
+        assert any(line.startswith("Filesystem state:") and "not clean" in line for line in state.splitlines())
+        print("unclean after EIO")
+    elif a.mode in ("race","recover"):
+        marker={"race":"RACE identity OK","recover":"RECOVER integrity OK"}[a.mode]
+        assert log.index(marker)<log.index("EXT2 final owner finished")
+    elif a.mode in ("full", "speed"):
         marker = "EXT2 ENOSPC recovered" if a.mode == "full" else "H44 integrity ok"
         assert log.index(marker) < log.index("EXT2 final owner finished")
     elif a.mode == "lifetime":
