@@ -88,6 +88,14 @@ impl UserCpu {
         child
     }
 
+    pub(super) fn restore_signal_fpu(&self) {
+        let _guard = irq::disable_local();
+        let task = Task::current().expect("signal return outside a task");
+        let current = task.local_data().downcast_ref::<Self>().expect("missing user CPU");
+        current.fpu.borrow_mut().as_bytes_mut().copy_from_slice(self.fpu.borrow().as_bytes());
+        current.fpu_active.set(false);
+    }
+
     fn before_schedule(_guard: &DisabledLocalIrqGuard) {
         if let Some(task) = Task::current()
             && let Some(cpu) = task.local_data().downcast_ref::<Self>()

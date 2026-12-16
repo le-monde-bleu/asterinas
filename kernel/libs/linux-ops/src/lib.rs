@@ -8,6 +8,11 @@
 
 use core::time::Duration;
 
+/// Common Linux tkill/tgkill target check, before namespace/permission lookup.
+pub fn valid_thread_target(tgid: Option<u32>, tid: u32) -> bool {
+    tid.cast_signed() > 0 && tgid.is_none_or(|id| id.cast_signed() > 0)
+}
+
 /// Linux CLOCK_MONOTONIC.
 pub const MONOTONIC: i32 = 1;
 

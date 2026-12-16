@@ -17,6 +17,7 @@ compile_error!("clock must be assembled without storage and network");
 #[cfg(all(feature = "sqlite", feature = "sqlite-ext2"))]
 compile_error!("select a single SQLite backend");
 mod select;
+mod signals;
 mod stream_file;
 #[cfg(feature = "thumbnailer-http")]
 mod thumbnail_http;
@@ -553,15 +554,25 @@ fn execute(
 ) -> AppExitCode {
     #[cfg(feature = "clock")]
     ostd::early_println!("TASK begin {}", thread_id);
+    let mut delivery = signals::Delivery::default();
     let mut user = UserMode::new(context);
     #[cfg(feature = "network")]
     let mut udp_writes = 0;
     let status = (|| {
         'dispatch: loop {
+            if delivery.deliver(&threads, &space, user.context_mut(), fs_base, &mut signal_mask).is_err() {
+                return AppExitCode::Failure;
+            }
             let reason = runtime::next(&mut user, &space, fs_base);
             if reason != ReturnReason::UserSyscall {
                 ostd::early_println!("user task {} stopped with {:?}", thread_id, reason);
                 return AppExitCode::Failure;
+            }
+            if user.context().general_regs().rax == 15 {
+                if delivery.restore(user.context_mut(), &mut fs_base, &mut signal_mask).is_err() {
+                    return AppExitCode::Failure;
+                }
+                continue;
             }
             let parent_context =
                 (user.context().general_regs().rax == 56).then(|| user.context().clone());
@@ -701,14 +712,16 @@ fn execute(
                         && signal != 19
                         && regs.r10 == 8 =>
                 {
-                    let mut signal_actions = threads.signal_actions.lock();
-                    let old_action = signal_actions[signal];
-                    if regs.rsi != 0 {
+                    let updated = if regs.rsi != 0 {
                         let mut reader = user_access!(space.reader(regs.rsi, 32));
-                        for cell in &mut signal_actions[signal] {
-                            *cell = user_access!(reader.read_val::<u64>());
-                        }
-                    }
+                        Some(user_access!(reader.read_val::<[u64; 4]>()))
+                    } else { None };
+                    let old_action = {
+                        let mut actions = threads.signal_actions.lock();
+                        let old = actions[signal];
+                        if let Some(action) = updated { actions[signal] = action; }
+                        old
+                    };
                     if regs.rdx != 0 {
                         let mut writer = user_access!(space.writer(regs.rdx, 32));
                         for cell in old_action {
@@ -1176,6 +1189,8 @@ fn execute(
                 }
                 (228, _) => regs.rax = (-22isize) as usize,
                 (102 | 104 | 107 | 108, _) => regs.rax = 1000,
+                (186, _) => regs.rax = thread_id as usize,
+                (200, tid) => regs.rax = delivery.send(&threads,thread_id,tid as u32,regs.rsi as i32) as usize,
                 (39, _) => regs.rax = 1,
                 (98, 0) => {
                     let [user, kernel] = cpu::UserCpu::process_cpu_micros();
