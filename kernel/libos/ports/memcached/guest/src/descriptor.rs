@@ -25,7 +25,9 @@ mod sqlite_file;
 #[cfg(feature = "sqlite-ext2")]
 pub(crate) use sqlite_file::check_storage;
 #[cfg(feature = "sqlite-common")]
-pub(crate) use sqlite_file::{handles_syscall as handles_sqlite_syscall, pread_sqlite, read_sqlite};
+pub(crate) use sqlite_file::{
+    handles_syscall as handles_sqlite_syscall, pread_sqlite, read_sqlite,
+};
 
 pub const NONBLOCK: usize = 0x800;
 pub const CLOEXEC: usize = 0x8_0000;

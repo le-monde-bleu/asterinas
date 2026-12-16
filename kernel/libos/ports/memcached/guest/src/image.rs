@@ -11,9 +11,11 @@ use super::{HEAP, PAGE, map_page};
 pub(super) fn load(space: &VmSpace, image: &[u8]) -> Result<(usize, usize, usize, usize), ()> {
     // x86-64 little-endian ET_EXEC only. Check the complete header before
     // handing any offsets to the parser, including the ELF64 header size.
-    if image.len() < 64 || &image[..7] != b"\x7fELF\x02\x01\x01"
+    if image.len() < 64
+        || &image[..7] != b"\x7fELF\x02\x01\x01"
         || image[16..24] != [2, 0, 62, 0, 1, 0, 0, 0]
-        || image[52..54] != [64, 0] {
+        || image[52..54] != [64, 0]
+    {
         return Err(());
     }
     let elf = ElfFile::new(image).map_err(|_| ())?;

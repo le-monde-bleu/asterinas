@@ -41,7 +41,11 @@ pub(super) struct Stat {
 
 pub(super) enum Handle {
     Directory(Metadata),
-    Regular { data: File, access: usize, position: usize },
+    Regular {
+        data: File,
+        access: usize,
+        position: usize,
+    },
 }
 
 impl Volume {
@@ -78,7 +82,11 @@ impl Volume {
         if flags & TRUNCATE != 0 {
             data.set_len(0)?;
         }
-        Ok(Handle::Regular { data, access, position: 0 })
+        Ok(Handle::Regular {
+            data,
+            access,
+            position: 0,
+        })
     }
 
     fn unlink(&mut self, path: &str) -> Result<usize, isize> {
@@ -152,27 +160,45 @@ pub(crate) fn pread_sqlite(
 // the fallible copy, so a failed read never advances a shared position.
 // The descriptor table is released before touching storage or user pages.
 pub(crate) fn read_sqlite(
-    files: &Mutex<Files>, space: &VmSpace, fd: i32, address: usize, count: usize,
+    files: &Mutex<Files>,
+    space: &VmSpace,
+    fd: i32,
+    address: usize,
+    count: usize,
 ) -> Option<Result<usize, isize>> {
     let handle = {
         let table = files.lock();
-        let Kind::Sqlite(file) = &table.entries.get(&fd)?.kind else { return None; };
+        let Kind::Sqlite(file) = &table.entries.get(&fd)?.kind else {
+            return None;
+        };
         file.clone()
     };
     Some((|| {
         let mut guard = handle.lock();
-        let Handle::Regular { data, access, position } = &mut *guard else {
+        let Handle::Regular {
+            data,
+            access,
+            position,
+        } = &mut *guard
+        else {
             return Err(-21);
         };
-        if *access == 1 { return Err(-9); }
-        if count == 0 { return Ok(0); }
-        let mut buf = [0u8;4096];
+        if *access == 1 {
+            return Err(-9);
+        }
+        if count == 0 {
+            return Ok(0);
+        }
+        let mut buf = [0u8; 4096];
         let limit = count.min(buf.len());
         let n = data.read_at(*position, &mut buf[..limit])?;
         if n > 0 {
             let next = position.checked_add(n).ok_or(-75isize)?;
-            space.writer(address, n).map_err(|_| -14isize)?
-                .write_fallible(&mut VmReader::from(&buf[..n])).map_err(|_| -14isize)?;
+            space
+                .writer(address, n)
+                .map_err(|_| -14isize)?
+                .write_fallible(&mut VmReader::from(&buf[..n]))
+                .map_err(|_| -14isize)?;
             *position = next;
         }
         Ok(n)

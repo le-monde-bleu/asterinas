@@ -12,8 +12,15 @@ impl UserModeHooks for Activate<'_> {
     }
 }
 
-pub(super) fn context(space: &VmSpace, args: &[&[u8]], (entry, phdr, phent, phnum): (usize, usize, usize, usize)) -> Result<UserContext, ()> {
-    let args_offset = args.iter().try_fold(PAGE, |left, arg| left.checked_sub(arg.len())).ok_or(())?;
+pub(super) fn context(
+    space: &VmSpace,
+    args: &[&[u8]],
+    (entry, phdr, phent, phnum): (usize, usize, usize, usize),
+) -> Result<UserContext, ()> {
+    let args_offset = args
+        .iter()
+        .try_fold(PAGE, |left, arg| left.checked_sub(arg.len()))
+        .ok_or(())?;
     let mut words = alloc::vec![args.len()];
     let mut offset = STACK + args_offset;
     for arg in args {
@@ -25,7 +32,9 @@ pub(super) fn context(space: &VmSpace, args: &[&[u8]], (entry, phdr, phent, phnu
         1000, 0, 0,
     ]);
     let mut stack: Vec<u8> = words.into_iter().flat_map(usize::to_ne_bytes).collect();
-    if stack.len() > args_offset { return Err(()); }
+    if stack.len() > args_offset {
+        return Err(());
+    }
     stack.resize(args_offset, 0);
     stack.extend(args.iter().flat_map(|arg| arg.iter().copied()));
     if map_page(space, STACK, &stack, 0, PageFlags::RW).is_err()

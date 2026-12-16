@@ -552,7 +552,7 @@ fn execute(
     mut signal_mask: u64,
 ) -> AppExitCode {
     #[cfg(feature = "clock")]
-    ostd::early_println!("TASK begin {}",thread_id);
+    ostd::early_println!("TASK begin {}", thread_id);
     let mut user = UserMode::new(context);
     #[cfg(feature = "network")]
     let mut udp_writes = 0;
@@ -602,7 +602,11 @@ fn execute(
                 continue;
             }
             // clockid_t is a signed 32-bit ABI argument for every clock.
-            let arg0 = if regs.rax == 228 { regs.rdi as u32 as usize } else { regs.rdi };
+            let arg0 = if regs.rax == 228 {
+                regs.rdi as u32 as usize
+            } else {
+                regs.rdi
+            };
             match (regs.rax, arg0) {
                 (23, nfds) => {
                     regs.rax = select::wait(
@@ -1063,7 +1067,13 @@ fn execute(
                 }
                 (0, fd) if fd >= 3 => {
                     #[cfg(feature = "sqlite-common")]
-                    if let Some(result) = descriptor::read_sqlite(&threads.files, &space, fd as i32, regs.rsi, regs.rdx) {
+                    if let Some(result) = descriptor::read_sqlite(
+                        &threads.files,
+                        &space,
+                        fd as i32,
+                        regs.rsi,
+                        regs.rdx,
+                    ) {
                         regs.rax = result.unwrap_or_else(|error| error as usize);
                         continue;
                     }
@@ -1264,8 +1274,16 @@ fn execute(
             .and_then(|mut writer| writer.write_val(&0u32));
         threads.wake(address, 1);
     }
+    // The current CPU pins the last activated VmSpace. In the single-CPU
+    // guest, detach a quiescent application before reporting its exit.
+    // Keep the old Arc alive until after the IRQ-disabled switch. A live
+    // worker may still need its current mappings for a fallible user copy.
+    if thread_id == 1 && threads.live_workers.load(Ordering::Acquire) == 0 {
+        let empty = Arc::new(VmSpace::new());
+        empty.activate(&ostd::irq::disable_local());
+    }
     #[cfg(feature = "clock")]
-    ostd::early_println!("TASK end {}",thread_id);
+    ostd::early_println!("TASK end {}", thread_id);
     status
 }
 
