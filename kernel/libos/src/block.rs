@@ -10,7 +10,7 @@ use aster_virtio::device::block::device::BlockDevice as VirtioBlockDevice;
 use ostd::task::TaskOptions;
 
 #[cfg(feature = "withdraw-check")]
-pub use aster_block::bio::ExitRead;
+pub use aster_block::bio::{BioSegment, ExitRead};
 
 /// Acceptance only. Run before mounting the disposable Ext2 disk.
 #[cfg(feature = "withdraw-check")]

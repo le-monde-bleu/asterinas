@@ -399,7 +399,7 @@ pub struct ExitRead {
     batch: IoBatch,
     published: Arc<AtomicU32>,
     segment: alloc::sync::Weak<BioSegmentInner>,
-    discarded: Arc<AtomicU32>,
+    outcome: Arc<AtomicU32>,
 }
 
 #[cfg(feature = "withdraw-check")]
@@ -407,36 +407,55 @@ impl ExitRead {
     /// Use a known sector of the isolated acceptance disk. Only the worker
     /// keeps the consumer alive. The completion path must not retain it.
     pub fn submit(device: &dyn BlockDevice, consumer: &Arc<()>) -> Option<Self> {
+        Self::submit_at(device, consumer, 8).map(|(read, _)| read)
+    }
+
+    /// Submit a tagged acceptance read. Only the caller keeps the extra
+    /// segment handle, and must drop it when withdrawing the consumer.
+    pub fn submit_at(
+        device: &dyn BlockDevice,
+        consumer: &Arc<()>,
+        mib: usize,
+    ) -> Option<(Self, BioSegment)> {
+        if !(8..=11).contains(&mib) {
+            return None;
+        }
         let segment = BioSegment::try_alloc(1, BioDirection::FromDevice).ok()?;
+        let buffer = segment.clone();
         let storage = Arc::downgrade(&segment.inner);
         let observed = storage.clone();
         let owner = Arc::downgrade(consumer);
         let published = Arc::new(AtomicU32::new(delivery::PENDING));
-        let discarded = Arc::new(AtomicU32::new(0));
-        let count = discarded.clone();
+        let outcome = Arc::new(AtomicU32::new(delivery::PENDING));
+        let result = outcome.clone();
         let completion = Box::new(move |status| {
-            if status == BioStatus::Complete
-                && owner.upgrade().is_none()
-                && observed.upgrade().is_none()
-            {
-                count.fetch_add(1, Ordering::Release);
+            if status == BioStatus::Complete {
+                let state = match (owner.upgrade(), observed.upgrade()) {
+                    (None, None) => delivery::DISCARDED,
+                    (Some(_), Some(_)) => delivery::DELIVERED,
+                    _ => return,
+                };
+                result.store(state, Ordering::Release);
             }
         });
         let mut bio = Bio::new(
             BioType::Read,
-            Sid::from_offset(8 * 1024 * 1024),
+            Sid::from_offset(mib * 1024 * 1024),
             vec![segment],
             Some(completion),
         );
         Arc::get_mut(&mut bio.metadata)?.publication = Some(published.clone());
         let mut batch = IoBatch::with_capacity(1);
         bio.submit(device, &mut batch).ok()?;
-        Some(Self {
-            batch,
-            published,
-            segment: storage,
-            discarded,
-        })
+        Some((
+            Self {
+                batch,
+                published,
+                segment: storage,
+                outcome,
+            },
+            buffer,
+        ))
     }
 
     /// Publication is recorded under the virtqueue lock, after add_dma_bufs.
@@ -449,13 +468,32 @@ impl ExitRead {
         self.published()
             && self.batch[0].downcast_ref::<BioMetadata>().unwrap().status() == BioStatus::Submit
             && self.segment.upgrade().is_some()
-            && self.discarded.load(Ordering::Acquire) == 0
+            && self.outcome.load(Ordering::Acquire) == delivery::PENDING
+    }
+
+    /// Poll final status, which is published after the FnOnce callback.
+    pub fn finished(&self) -> bool {
+        self.batch[0].downcast_ref::<BioMetadata>().unwrap().status() != BioStatus::Submit
+    }
+
+    /// Check request identity and every byte before dropping the live handle.
+    pub fn receive(self, buffer: BioSegment, expected: u8) -> bool {
+        use ostd::mm::VmIo;
+
+        let mut page = [0; BLOCK_SIZE];
+        let correct = self.batch.wait_all().is_ok()
+            && self.outcome.load(Ordering::Acquire) == delivery::DELIVERED
+            && self.segment.ptr_eq(&Arc::downgrade(&buffer.inner))
+            && buffer.read_bytes(0, &mut page).is_ok()
+            && page.iter().all(|&byte| byte == expected);
+        drop(buffer);
+        correct && self.segment.upgrade().is_none()
     }
 
     /// Only call from task context, without holding any guest or driver lock.
     pub fn drain(self) -> bool {
         self.batch.wait_all().is_ok()
-            && self.discarded.load(Ordering::Acquire) == 1
+            && self.outcome.load(Ordering::Acquire) == delivery::DISCARDED
             && self.segment.upgrade().is_none()
     }
 }
