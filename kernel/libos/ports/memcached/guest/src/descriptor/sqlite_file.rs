@@ -106,7 +106,8 @@ impl Volume {
 
 /// Pin the open file under the table lock. Neither the table nor the file
 /// stays locked while copying the result to the current user address space.
-pub(crate) fn pread_sqlite(
+pub(crate) fn positioned_sqlite(
+    write: bool,
     files: &Mutex<Files>,
     space: &VmSpace,
     fd: i32,
@@ -114,7 +115,7 @@ pub(crate) fn pread_sqlite(
     count: usize,
     offset: i64,
 ) -> Result<usize, isize> {
-    aster_linux_ops::pread64(
+    aster_linux_ops::positioned_io(
         offset,
         count,
         || -22isize,
@@ -127,6 +128,9 @@ pub(crate) fn pread_sqlite(
             }
         },
         |handle, start, length| {
+            if write {
+                return handle.lock().write_at(space, address, length, start);
+            }
             let mut bytes = [0u8; 4096];
             let len = {
                 let mut guard = handle.lock();
@@ -208,7 +212,7 @@ pub(crate) fn read_sqlite(
 pub(crate) fn handles_syscall(number: usize) -> bool {
     matches!(
         number,
-        2 | 4..=6 | 18 | 72 | 74 | 75 | 77 | 87 | 91 | 93 | 257 | 262 | 263 | 306
+        2 | 4..=6 | 72 | 74 | 75 | 77 | 87 | 91 | 93 | 257 | 262 | 263 | 306
     )
 }
 
@@ -263,7 +267,7 @@ impl Files {
             {
                 self.sync_sqlite().map(|()| 0)
             }
-            5 | 18 | 72 | 74 | 75 | 77 | 91 | 93 | 306 => {
+            5 | 72 | 74 | 75 | 77 | 91 | 93 | 306 => {
                 let Some(entry) = self.entries.get_mut(&(a as i32)) else {
                     return if number == 72 { None } else { Some(-9) };
                 };
@@ -280,7 +284,6 @@ impl Files {
                             write_stat(space, b, stat.metadata, stat.size, stat.links)
                         }),
                     },
-                    18 => handle.write_at(space, b, c, d),
                     72 if (5..=7).contains(&b) => handle.lock(space, b, c),
                     72 if b == 3 => Ok(handle.access()),
                     72 if b == 1 || b == 2 => return None,

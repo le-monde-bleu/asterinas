@@ -716,8 +716,9 @@ fn execute(
                 };
             }
             #[cfg(feature = "sqlite-common")]
-            if regs.rax == 17 {
-                let result = descriptor::pread_sqlite(
+            if matches!(regs.rax, 17 | 18) {
+                let result = descriptor::positioned_sqlite(
+                    regs.rax == 18,
                     &threads.files,
                     &space,
                     regs.rdi as i32,
