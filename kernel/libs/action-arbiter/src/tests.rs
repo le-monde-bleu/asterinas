@@ -31,6 +31,61 @@ fn candidate(cycle: Cycle, sequence: u64) -> Candidate {
 }
 
 #[test]
+fn restores_the_latest_accepted_segment_at_every_cadence_cut() {
+    for cut in 6..=12 {
+        let (execution, mut a) = fixture();
+        let start = execution.cycle();
+        let segment =
+            |tick, seq| Candidate::new(start.authority, tick, seq, tick + 1, &[7; 8]).unwrap();
+        a.propose(segment(0, 1)).unwrap();
+        for tick in 1..=cut {
+            assert!(a.observe(Cycle { tick, ..start }));
+            if tick == 10 {
+                a.propose(segment(10, 3)).unwrap();
+            }
+            if tick < cut {
+                let _ = a.take_command();
+            }
+        }
+        let current = Cycle { tick: cut, ..start };
+        let mut restored = Arbiter::restore(a.checkpoint().unwrap(), current).unwrap();
+        let delayed = segment(5, 2);
+        assert_eq!(restored.propose(delayed), a.propose(delayed));
+        let command = restored.take_command().unwrap();
+        assert_eq!(command.sequence(), if cut < 10 { 2 } else { 3 });
+        assert_eq!(Some(command), a.take_command());
+        let mut again = Arbiter::restore(restored.checkpoint().unwrap(), current).unwrap();
+        assert!(again.take_command().is_none());
+    }
+}
+
+#[test]
+fn recovery_preserves_holes_and_sequence_after_expiration() {
+    let (mut e, mut a) = fixture();
+    let start = e.cycle();
+    a.propose(candidate(start, 9)).unwrap();
+    let current = Cycle { tick: 3, ..start };
+    let mut b = Arbiter::restore(a.checkpoint().unwrap(), current).unwrap();
+    assert!(b.take_command().is_none());
+    assert_eq!(
+        b.propose(candidate(Cycle { tick: 2, ..start }, 10)),
+        Err(Rejection::UnknownObservation)
+    );
+    assert_eq!(
+        b.propose(candidate(current, 8)),
+        Err(Rejection::StaleSequence)
+    );
+    assert!(b.propose(candidate(current, 10)).is_ok());
+    assert!(Arbiter::restore(b.checkpoint().unwrap(), start).is_err());
+    e.revoke().unwrap();
+    assert!(Arbiter::restore(a.checkpoint().unwrap(), e.cycle()).is_err());
+    e.arm(1).unwrap();
+    assert!(Arbiter::restore(a.checkpoint().unwrap(), e.cycle()).is_err());
+    assert!(b.observe(e.cycle()));
+    b.propose(candidate(e.cycle(), 1)).unwrap();
+}
+
+#[test]
 fn applies_at_most_one_command_for_each_tick() {
     let (mut execution, mut arbiter) = fixture();
     let cycle = execution.cycle();

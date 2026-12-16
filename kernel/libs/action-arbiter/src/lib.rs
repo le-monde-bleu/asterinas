@@ -6,9 +6,11 @@
 #![deny(unsafe_code)]
 
 mod execution;
+mod recovery;
 pub mod wire;
 
 pub use execution::{Execution, Output, Progress, ProgressWatchdog, TransitionError, Validation};
+pub use recovery::RecoveryRecord;
 
 pub const MAX_ACTIONS: usize = 8;
 pub const OBSERVATION_TICKS: u64 = 9;
@@ -138,6 +140,7 @@ pub enum Rejection {
 pub struct Arbiter {
     cycle: Option<Cycle>,
     observations: [Option<u64>; HISTORY_LEN],
+    accepted: Option<u64>,
     candidate: Option<Candidate>,
     emitted: bool,
 }
@@ -174,6 +177,7 @@ impl Arbiter {
             .is_none_or(|previous| previous.authority != cycle.authority)
         {
             self.observations.fill(None);
+            self.accepted = None;
             self.candidate = None;
         }
         self.cycle = Some(cycle);
@@ -200,14 +204,15 @@ impl Arbiter {
             return Err(Rejection::UnknownObservation);
         }
         if self
-            .candidate
-            .is_some_and(|old| candidate.sequence <= old.sequence)
+            .accepted
+            .is_some_and(|sequence| candidate.sequence <= sequence)
         {
             return Err(Rejection::StaleSequence);
         }
         if candidate.at(next_tick).is_none() {
             return Err(Rejection::WrongTick);
         }
+        self.accepted = Some(candidate.sequence);
         self.candidate = Some(candidate);
         Ok(())
     }
