@@ -34,7 +34,7 @@ def wait_marker(vm, serial, deadline, marker):
         time.sleep(0.005)
 
 
-def serve(conn, vm, serial, deadline, wrong_followup, order):
+def serve(conn, vm, serial, deadline, wrong_followup, order, serial_ack):
     pending = {}
     # Old-style handshake: 24 MiB, HAS_FLAGS | READ_ONLY. No host backing file.
     conn.sendall(struct.pack(">8sQQI124x", b"NBDMAGIC", 0x420281861253,
@@ -68,6 +68,8 @@ def serve(conn, vm, serial, deadline, wrong_followup, order):
                     print("REPLY", request, hex(byte), flush=True)
                     conn.sendall(struct.pack(">IIQ", 0x67446698, 0, pending[request])
                                  + bytes([byte]) * 4096)
+                    if serial_ack:
+                        wait_marker(vm, serial, deadline, ack(request))
                 for request in map(int, order):
                     wait_marker(vm, serial, deadline, ack(request))
             continue
@@ -92,7 +94,7 @@ def serve(conn, vm, serial, deadline, wrong_followup, order):
         check((gated, followup) == (1, 1), "missing or duplicate device reads")
 
 
-def verify_multi(log, case, order, code):
+def verify_multi(log, case, order, code, serial_ack):
     trap = case == "trap"
     check(code == (65 if trap else 33), f"exit {code}")
     for bad in ("panic", "incomplete teardown", "unsupported syscall", "MULTI bad", "MULTI rejected"):
@@ -103,6 +105,14 @@ def verify_multi(log, case, order, code):
         check(log.count(ack(i)) == 1, ack(i))
         check(log.index("MULTI gate tid=2 cleared") < log.index(ack(i))
               < log.index("MULTI survivor"), ack(i))
+    for phase in ("irq", "complete"):
+        markers = [f"ORDER {phase} byte={(8+i)*MIB}" for i in range(4)]
+        for marker in markers:
+            check(log.count(marker) == 1, marker)
+        actual = sorted(range(4), key=lambda i: log.index(markers[i]))
+        print(phase.upper(), actual, flush=True)
+        if serial_ack:
+            check(actual == list(map(int, order)), phase + " order")
     print("OBSERVED", sorted(range(4), key=lambda i: log.index(ack(i))), flush=True)
     events.extend(["MULTI survivor clock=ok masks=3,3 tids=clear",
                    "SMP released space=true threads=true"])
@@ -152,6 +162,8 @@ def main():
     parser.add_argument("--wrong-followup", action="store_true",
                         help="negative control: send stale bytes, verification must fail")
     parser.add_argument("--order", help="multi-read response order, permutation of 0123")
+    parser.add_argument("--serial-ack", action="store_true")
+    parser.add_argument("--iothread", action="store_true")
     args = parser.parse_args()
     if args.order is not None and sorted(args.order) != list("0123"):
         parser.error("expected a permutation of 0123")
@@ -172,18 +184,24 @@ def main():
                "-drive", f"file=nbd+unix:///?socket={path},format=raw,if=none,id=d,readonly=on",
                "-device", "virtio-blk-pci,drive=d,disable-legacy=on,iommu_platform=on,ats=on"]
         print(cmd, flush=True)
+        if args.iothread:
+            cmd += ["-object", "iothread,id=acceptio"]
+            cmd[-3] += ",iothread=acceptio"
+        events = args.out / "trace.events"
+        events.write_text("nbd*\nvirtio_blk*\n")
+        cmd += ["-trace", "events=" + str(events) + ",file=" + str(args.out / "qemu.trace")]
         deadline = time.monotonic() + 60
         with sp.Popen(cmd) as vm:
             try:
                 with server.accept()[0] as conn:
-                    serve(conn, vm, serial, deadline, args.wrong_followup, args.order)
+                    serve(conn, vm, serial, deadline, args.wrong_followup, args.order, args.serial_ack)
                 code = vm.wait(timeout=max(0.01, deadline - time.monotonic()))
                 print("exit", code, flush=True)
             finally:
                 if vm.poll() is None:
                     vm.kill()
     if args.order:
-        verify_multi(serial.read_text(errors="replace"), args.case, args.order, code)
+        verify_multi(serial.read_text(errors="replace"), args.case, args.order, code, args.serial_ack)
         print("PASS multi", args.case, args.order)
         return
     verify(serial.read_text(errors="replace"), args.case)
