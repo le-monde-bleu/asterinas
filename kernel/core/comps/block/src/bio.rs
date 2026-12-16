@@ -70,6 +70,8 @@ impl Bio {
             sid_range: start_sid..start_sid + nsectors,
             status: AtomicU32::new(BioStatus::Init as u32),
             wait_queue: WaitQueue::new(),
+            #[cfg(feature = "withdraw-check")]
+            withdraw: None,
         });
         Self {
             metadata,
@@ -226,6 +228,14 @@ intrusive_adapter!(pub(super) BioCompletionAdapter = Box<SubmittedBioInner>: Sub
 });
 
 impl SubmittedBio {
+    /// Acceptance only. No callback, allocation or waiting under the queue lock.
+    #[cfg(feature = "withdraw-check")]
+    pub fn withdraw_test_consumer(&self) {
+        if let Some(state) = &self.inner.metadata.withdraw {
+            state.store(delivery::WITHDRAWN, Ordering::Release);
+        }
+    }
+
     /// Returns the type.
     pub fn type_(&self) -> BioType {
         self.inner.metadata.type_()
@@ -334,6 +344,52 @@ struct BioMetadata {
     status: AtomicU32,
     /// The wait queue for I/O completion
     wait_queue: WaitQueue,
+    #[cfg(feature = "withdraw-check")]
+    withdraw: Option<Arc<AtomicU32>>,
+}
+
+#[cfg(feature = "withdraw-check")]
+mod delivery {
+    pub(super) const PENDING: u32 = 0;
+    pub(super) const WITHDRAWN: u32 = 1;
+    pub(super) const DELIVERED: u32 = 2;
+    pub(super) const DISCARDED: u32 = 3;
+}
+
+/// Exercise result withdrawal with a real read. The device still owns the
+/// segments until completion. The probe only keeps a weak reference to them.
+#[cfg(feature = "withdraw-check")]
+pub fn check_read_delivery(device: &dyn BlockDevice, withdraw: bool) -> bool {
+    use delivery::*;
+
+    let Ok(segment) = BioSegment::try_alloc(1, BioDirection::FromDevice) else {
+        return false;
+    };
+    let storage = Arc::downgrade(&segment.inner);
+    let state = Arc::new(AtomicU32::new(PENDING));
+    let result = state.clone();
+    let completion = Box::new(move |status| {
+        // complete_now drops the segments before invoking this callback.
+        if status == BioStatus::Complete && storage.upgrade().is_none() {
+            let next = match result.load(Ordering::Acquire) {
+                PENDING => DELIVERED,
+                WITHDRAWN => DISCARDED,
+                _ => return,
+            };
+            result.store(next, Ordering::Release);
+        }
+    });
+    let mut bio = Bio::new(
+        BioType::Read,
+        Sid::from_offset(0),
+        vec![segment],
+        Some(completion),
+    );
+    if withdraw {
+        Arc::get_mut(&mut bio.metadata).unwrap().withdraw = Some(state.clone());
+    }
+    matches!(bio.submit_and_wait(device), Ok(BioStatus::Complete))
+        && state.load(Ordering::Acquire) == if withdraw { DISCARDED } else { DELIVERED }
 }
 
 impl BioMetadata {

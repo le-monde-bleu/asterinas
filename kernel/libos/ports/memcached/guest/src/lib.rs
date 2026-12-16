@@ -175,6 +175,11 @@ fn unmap(space: &VmSpace, start: usize, end: usize) {
 }
 
 fn run() -> AppExitCode {
+    #[cfg(feature = "withdraw-check")]
+    if !aster_libos::block::check_withdrawal() {
+        ostd::early_println!("BIO withdrawal failed");
+        return AppExitCode::Failure;
+    }
     #[cfg(feature = "dma-check")]
     if dma_check::check().is_err() {
         ostd::early_println!("DMA check failed");

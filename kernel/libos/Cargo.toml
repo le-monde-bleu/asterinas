@@ -22,6 +22,7 @@ ostd.workspace = true
 spin = { workspace = true, optional = true }
 
 [features]
+withdraw-check = ["block", "aster-virtio/withdraw-check"]
 block = ["dep:aster-block", "aster-virtio/block"]
 ext2 = ["block", "dep:aster-ext2"]
 ext2-io-diagnostics = ["ext2", "aster-ext2/io-diagnostics"]

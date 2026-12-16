@@ -362,6 +362,12 @@ impl DeviceInner {
             if queue.should_notify() {
                 queue.notify();
             }
+            // Descriptors are published. The queue lock excludes IRQ reclaim.
+            // Only change the test consumer's state, never the device request.
+            #[cfg(feature = "withdraw-check")]
+            for bio in bio_request.bios() {
+                bio.withdraw_test_consumer();
+            }
 
             // Records the submitted request
             let submitted_request = SubmittedRequest::new(id as u16, bio_request);

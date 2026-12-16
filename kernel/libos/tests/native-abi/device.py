@@ -9,7 +9,7 @@ import hashlib
 
 p = argparse.ArgumentParser()
 p.add_argument("iso", type=pathlib.Path)
-p.add_argument("mode", choices=["disk", "network", "shutdown", "graceful", "ram"])
+p.add_argument("mode", choices=["disk", "withdraw", "network", "shutdown", "graceful", "ram"])
 p.add_argument("out", type=pathlib.Path)
 p.add_argument("--cpus", type=int, default=1)
 p.add_argument("--firmware", default="/root/ovmf/release/OVMF.fd")
@@ -24,7 +24,8 @@ cmd = ["qemu-system-x86_64", "-machine", "q35,accel=kvm,kernel-irqchip=split",
        "-device","ioh3420,id=pcie.0,chassis=1","-display","none",
        "-monitor","none","-no-reboot","-serial","file:"+str(serial),
        "-device","isa-debug-exit,iobase=0xf4,iosize=0x04","-cdrom",str(a.iso)]
-net = a.mode not in ("disk","ram")
+disk = a.mode in ("disk", "withdraw")
+net = not disk and a.mode != "ram"
 if net:
     with socket.socket() as r:
         r.bind(("127.0.0.1",0))
@@ -33,7 +34,7 @@ if net:
             "-device","virtio-net-pci,netdev=n0,disable-legacy=on,iommu_platform=on,ats=on"]
 else:
     cmd += ["-nic","none"]
-if a.mode == "disk":
+if disk:
     raw = d/"test.raw"
     with raw.open("xb") as f:
         f.truncate(24*1024*1024)
@@ -70,7 +71,7 @@ with sp.Popen(cmd) as vm:
             reply.close()
             s.close()
         if a.mode!="network":
-            code=vm.wait(timeout=230 if a.mode=="disk" else 45)
+            code=vm.wait(timeout=230 if disk else 45)
             print("exit",code)
             assert code==33
     finally:
@@ -84,8 +85,11 @@ log=serial.read_text(errors="replace")
 assert "panic" not in log.lower()
 for marker in ("DMA remapping enabled","Interrupt remapping enabled"):
     assert marker in log, marker
-if a.mode=="disk":
+if disk:
     assert "SQLITE_ELF_OK" in log
+    if a.mode == "withdraw":
+        assert log.count("BIO drained withdrawn=32 delivered=32 segments_released=64") == 1
+        assert log.count("PROBE commit us=") == 21
     sp.run(["e2fsck","-fn",str(raw)],check=True)
 if a.mode=="ram":
     assert "SUITE OK" in log or "FD IDENTITY OK" in log

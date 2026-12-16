@@ -26,6 +26,10 @@ elif [ "${1:-}" = --thumbnailer-http ]; then
     service=thumbnailer-http
     features=(--features thumbnailer-http)
     shift
+elif [ "${1:-}" = --withdraw-check ]; then
+    service=withdraw-check
+    features=(--no-default-features --features withdraw-check)
+    shift
 elif [ "${1:-}" = --sqlite-ext2 ]; then
     service=sqlite-elf-ext2
     features=(--no-default-features --features sqlite-ext2)
@@ -93,6 +97,11 @@ for dependency in ("kernel/libos", "kernel/libs/deadline-queue", "kernel/libs/li
     encoded = json.dumps(str(Path(sys.argv[2]) / dependency))
     source = source.replace(f'"@ASTERINAS@/{dependency}"', encoded)
 service = sys.argv[3]
+if service == "withdraw-check":
+    # Preserve VT-d initialization evidence for device.py without repacking the ISO.
+    config = guest / "OSDK.toml"
+    config.write_text(config.read_text(encoding="utf-8").replace("loglevel=warn", "loglevel=info"),
+                      encoding="utf-8")
 manifest.write_text(source.replace("aster-libos-memcached", f"aster-libos-{service}"), encoding="utf-8")
 lock = guest / "Cargo.lock"
 lock.write_text(

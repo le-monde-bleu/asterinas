@@ -43,6 +43,7 @@ fdt-util.workspace = true
 fdt-util.workspace = true
 
 [features]
+withdraw-check = ["block", "aster-block/withdraw-check"]
 default = ["full"]
 all = ["full", "cvm_guest"]
 block = ["dep:aster-block", "dep:device-id", "dep:dma-pool", "dep:id-alloc"]
