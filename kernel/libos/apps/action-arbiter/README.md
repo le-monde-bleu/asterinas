@@ -1,5 +1,8 @@
 # Simulated action arbiter
 
+See [M3 host recovery experiments](M3.md) for deterministic replacement and
+logical-time availability tests.
+
 This prototype isolates action proposals from execution authorization.
 The script policy produces one segment per five observations.
 The execution endpoint publishes a cycle every 20 ms and owns the applied setpoint.
