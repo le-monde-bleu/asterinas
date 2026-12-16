@@ -163,6 +163,9 @@ def main():
                         help="negative control: send stale bytes, verification must fail")
     parser.add_argument("--order", help="multi-read response order, permutation of 0123")
     parser.add_argument("--serial-ack", action="store_true")
+    parser.add_argument("--qemu", default="qemu-system-x86_64",
+                        help="explicit emulator path for paired host comparisons")
+    parser.add_argument("--timeout", type=float, default=60)
     parser.add_argument("--iothread", action="store_true")
     args = parser.parse_args()
     if args.order is not None and sorted(args.order) != list("0123"):
@@ -175,7 +178,7 @@ def main():
         server.bind(path)
         server.listen(1)
         server.settimeout(10)
-        cmd = ["qemu-system-x86_64", "-machine", "q35,accel=kvm,kernel-irqchip=split",
+        cmd = [args.qemu, "-machine", "q35,accel=kvm,kernel-irqchip=split",
                "-cpu", "host", "-m", "4G", "-smp", "4", "-bios", "/root/ovmf/release/OVMF.fd",
                "-device", "intel-iommu,intremap=on,device-iotlb=on",
                "-display", "none", "-nic", "none", "-monitor", "none", "-no-reboot",
@@ -190,8 +193,9 @@ def main():
         events = args.out / "trace.events"
         events.write_text("nbd*\nvirtio_blk*\n")
         cmd += ["-trace", "events=" + str(events) + ",file=" + str(args.out / "qemu.trace")]
-        deadline = time.monotonic() + 60
+        deadline = time.monotonic() + args.timeout
         with sp.Popen(cmd) as vm:
+            (args.out / "qemu.pid").write_text(str(vm.pid))
             try:
                 with server.accept()[0] as conn:
                     serve(conn, vm, serial, deadline, args.wrong_followup, args.order, args.serial_ack)
