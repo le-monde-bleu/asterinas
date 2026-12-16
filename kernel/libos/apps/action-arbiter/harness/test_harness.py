@@ -31,8 +31,8 @@ class HarnessTest(unittest.TestCase):
         self.assertEqual(command_list('["qemu", "-S"]'), ["qemu", "-S"])
         with self.assertRaises(argparse.ArgumentTypeError):
             command_list('"qemu -S"')
-        self.assertEqual(packet_kind(bytes((1, CANCEL))), CANCEL)
-        self.assertIsNone(packet_kind(bytes((2, CANCEL))))
+        self.assertEqual(packet_kind(bytes((2, CANCEL))), CANCEL)
+        self.assertIsNone(packet_kind(bytes((1, CANCEL))))
 
     def test_mujoco_grips_transports_releases_and_holds(self):
         try:

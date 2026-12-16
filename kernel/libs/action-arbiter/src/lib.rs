@@ -6,10 +6,12 @@
 #![deny(unsafe_code)]
 
 mod execution;
+mod receipt;
 mod recovery;
 pub mod wire;
 
 pub use execution::{Execution, Output, Progress, ProgressWatchdog, TransitionError, Validation};
+pub use receipt::{ExecutionReceipt, ReceiptTracker};
 pub use recovery::RecoveryRecord;
 
 pub const MAX_ACTIONS: usize = 8;
@@ -101,9 +103,15 @@ pub struct Command {
     sequence: u64,
     tick: u64,
     position_mm: i16,
+    index: u8,
 }
 
 impl Command {
+    /// Zero-based offset in the originating proposal, including after recovery.
+    pub fn index(&self) -> u8 {
+        self.index
+    }
+
     pub fn authority(&self) -> Authority {
         self.authority
     }
@@ -232,6 +240,7 @@ impl Arbiter {
             sequence: candidate.sequence,
             tick,
             position_mm,
+            index: (tick - candidate.first_tick) as u8,
         })
     }
 }

@@ -22,7 +22,7 @@ import time
 
 
 LOOPBACK = "127.0.0.1"
-CYCLE, CANDIDATE, COMMAND, PROGRESS, CANCEL, CANCEL_ACK = range(1, 7)
+CYCLE, CANDIDATE, COMMAND, PROGRESS, CANCEL, CANCEL_ACK, APPLIED, QUERY = range(1, 9)
 SCENARIOS = (
     "normal", "inference_stall", "candidate_delay", "policy_restart", "invalidation",
     "lost_cancel_ack", "late_action", "arbiter_restart", "cpu_pressure",
@@ -31,7 +31,7 @@ HERE = Path(__file__).resolve().parent
 
 
 def packet_kind(packet):
-    return packet[1] if len(packet) >= 2 and packet[0] == 1 else None
+    return packet[1] if len(packet) >= 2 and packet[0] == 2 else None
 
 
 def local_socket():

@@ -86,6 +86,8 @@ pub struct Execution {
     authorized_since: u64,
     last_activity: u64,
     pending: Option<Command>,
+    selected: Option<Command>,
+    receipts: [Option<crate::ExecutionReceipt>; crate::HISTORY_LEN],
 }
 
 impl Execution {
@@ -100,6 +102,8 @@ impl Execution {
             authorized_since: 0,
             last_activity: 0,
             pending: None,
+            selected: None,
+            receipts: [None; crate::HISTORY_LEN],
         }
     }
 
@@ -109,6 +113,27 @@ impl Execution {
 
     pub fn pending(&self) -> Option<Command> {
         self.pending
+    }
+
+    /// Call only after the backend successfully applied this tick's selected command.
+    /// A second call cannot commit the same slot. A missing receipt proves nothing.
+    pub fn commit(&mut self, command: Command) -> Option<crate::ExecutionReceipt> {
+        if self.selected != Some(command) {
+            return None;
+        }
+        self.selected = None;
+        let receipt = crate::ExecutionReceipt(command);
+        self.receipts[crate::observation_slot(command.tick)] = Some(receipt);
+        Some(receipt)
+    }
+
+    /// Answer a lost acknowledgement without resubmitting the action.
+    pub fn receipt_for(&self, command: Command) -> Option<crate::ExecutionReceipt> {
+        if self.cycle.tick.checked_sub(command.tick)? >= crate::OBSERVATION_TICKS {
+            return None;
+        }
+        self.receipts[crate::observation_slot(command.tick)]
+            .filter(|receipt| receipt.command() == command)
     }
 
     pub fn arm(&mut self, policy_session: u64) -> Result<(), TransitionError> {
@@ -151,6 +176,7 @@ impl Execution {
             return Err(TransitionError::NonMonotonicTick);
         }
         self.cycle.tick = tick;
+        self.selected = None;
         if self.cycle.mode == Mode::Backup {
             return Ok(Output::Hold);
         }
@@ -164,6 +190,7 @@ impl Execution {
         }
         if let Some(command) = pending {
             self.last_activity = tick;
+            self.selected = Some(command);
             Ok(Output::Apply(command))
         } else {
             Ok(Output::Hold)
@@ -172,6 +199,7 @@ impl Execution {
 
     fn transition(&mut self, mode: Mode, policy_session: u64) -> Result<(), TransitionError> {
         self.pending = None;
+        self.selected = None;
         self.cycle.mode = Mode::Backup;
         let epoch = self
             .cycle

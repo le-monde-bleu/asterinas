@@ -241,6 +241,8 @@ fn wire_round_trips_and_rejects_truncated_or_extended_packets() {
         wire::Message::Cycle(cycle),
         wire::Message::Candidate(candidate),
         wire::Message::Command(command),
+        wire::Message::Applied(crate::ExecutionReceipt(command)),
+        wire::Message::Query(command),
         wire::Message::Progress(Progress {
             authority: cycle.authority,
             observation_tick: cycle.tick,
@@ -262,4 +264,60 @@ fn wire_round_trips_and_rejects_truncated_or_extended_packets() {
         extended[..bytes.len()].copy_from_slice(bytes);
         assert_eq!(wire::decode(&extended[..=bytes.len()]), None);
     }
+}
+
+#[test]
+fn only_the_applied_slot_can_be_confirmed_or_queried() {
+    let (mut e, mut a) = fixture();
+    a.propose(candidate(e.cycle(), 1)).unwrap();
+    let first = a.take_command().unwrap();
+    let mut tracker = crate::ReceiptTracker::default();
+    tracker.track(first);
+    e.submit(first).unwrap();
+    assert_eq!(e.commit(first), None);
+    assert_eq!(e.advance(1), Ok(Output::Apply(first)));
+    assert_eq!(e.receipt_for(first), None);
+    let mismatched = crate::Command {
+        sequence: 2,
+        ..first
+    };
+    assert_eq!(e.commit(mismatched), None);
+    let lost = e.commit(first).unwrap();
+    assert_eq!(e.commit(first), None);
+    assert_eq!(e.receipt_for(mismatched), None);
+    assert!(!tracker.confirm(crate::ExecutionReceipt(mismatched)));
+    a.observe(e.cycle());
+    let second = a.take_command().unwrap();
+    assert_eq!((first.index(), second.index()), (0, 1));
+    tracker.track(second);
+    e.submit(second).unwrap();
+    assert_eq!(e.advance(2), Ok(Output::Apply(second)));
+    assert_eq!(tracker.query(e.cycle()), Some(first));
+    assert_eq!(e.receipt_for(first), Some(lost));
+    assert!(tracker.confirm(lost));
+    assert!(!tracker.confirm(lost));
+    assert!(tracker.confirm(e.commit(second).unwrap()));
+    assert_eq!(e.submit(first), Err(Rejection::WrongTick));
+    e.advance(10).unwrap();
+    assert_eq!(e.receipt_for(first), None);
+}
+
+#[test]
+fn malformed_indices_and_unapplied_commands_cannot_produce_receipts() {
+    let (mut e, mut a) = fixture();
+    a.propose(candidate(e.cycle(), 1)).unwrap();
+    let command = a.take_command().unwrap();
+    let bad = crate::Command {
+        index: 1,
+        ..command
+    };
+    assert_eq!(
+        wire::decode(wire::encode(wire::Message::Query(bad)).as_bytes()),
+        None
+    );
+    e.submit(command).unwrap();
+    e.advance(1).unwrap();
+    e.revoke().unwrap();
+    assert!(e.commit(command).is_none());
+    assert!(e.receipt_for(command).is_none());
 }

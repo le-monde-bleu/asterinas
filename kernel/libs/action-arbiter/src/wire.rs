@@ -4,13 +4,15 @@
 
 use crate::{Authority, Candidate, Command, Cycle, MAX_ACTIONS, Mode, Progress, position_in_range};
 
-const VERSION: u8 = 1;
+const VERSION: u8 = 2;
 const CYCLE: u8 = 1;
 const CANDIDATE: u8 = 2;
 const COMMAND: u8 = 3;
 const PROGRESS: u8 = 4;
 const CANCEL: u8 = 5;
 const CANCEL_ACK: u8 = 6;
+const RECEIPT: u8 = 7;
+const QUERY: u8 = 8;
 pub const MAX_PACKET_BYTES: usize =
     2 + 2 * size_of::<u64>() + 3 * size_of::<u64>() + 1 + MAX_ACTIONS * size_of::<i16>();
 
@@ -19,6 +21,8 @@ pub enum Message {
     Cycle(Cycle),
     Candidate(Candidate),
     Command(Command),
+    Applied(crate::ExecutionReceipt),
+    Query(Command),
     Progress(Progress),
     Cancel(Cycle),
     CancelAck(Authority),
@@ -69,13 +73,21 @@ pub fn encode(message: Message) -> Packet {
                 packet.push(&position_mm.to_le_bytes());
             }
         }
-        Message::Command(command) => {
-            packet.push(&[VERSION, COMMAND]);
+        Message::Command(command)
+        | Message::Query(command)
+        | Message::Applied(crate::ExecutionReceipt(command)) => {
+            let kind = match message {
+                Message::Applied(_) => RECEIPT,
+                Message::Query(_) => QUERY,
+                _ => COMMAND,
+            };
+            packet.push(&[VERSION, kind]);
             packet.push_authority(command.authority);
             packet.push(&command.observation_tick.to_le_bytes());
             packet.push(&command.sequence.to_le_bytes());
             packet.push(&command.tick.to_le_bytes());
             packet.push(&command.position_mm.to_le_bytes());
+            packet.push(&[command.index]);
         }
         Message::Progress(progress) => {
             packet.push(&[VERSION, PROGRESS]);
@@ -137,21 +149,33 @@ pub fn decode(mut bytes: &[u8]) -> Option<Message> {
                 active_positions,
             )?)
         }
-        COMMAND => {
+        COMMAND | RECEIPT | QUERY => {
             let observation_tick = u64::from_le_bytes(take(&mut bytes)?);
             let sequence = u64::from_le_bytes(take(&mut bytes)?);
             let tick = u64::from_le_bytes(take(&mut bytes)?);
             let position_mm = i16::from_le_bytes(take(&mut bytes)?);
-            if !position_in_range(position_mm) {
+            let [index] = take(&mut bytes)?;
+            let first_tick = tick.checked_sub(u64::from(index))?;
+            if !position_in_range(position_mm)
+                || usize::from(index) >= MAX_ACTIONS
+                || !crate::observation_allows(observation_tick, first_tick)
+                || !crate::observation_allows(observation_tick, tick)
+            {
                 return None;
             }
-            Message::Command(Command {
+            let command = Command {
                 authority,
                 observation_tick,
                 sequence,
                 tick,
                 position_mm,
-            })
+                index,
+            };
+            match kind {
+                RECEIPT => Message::Applied(crate::ExecutionReceipt(command)),
+                QUERY => Message::Query(command),
+                _ => Message::Command(command),
+            }
         }
         PROGRESS => Message::Progress(Progress {
             authority,
