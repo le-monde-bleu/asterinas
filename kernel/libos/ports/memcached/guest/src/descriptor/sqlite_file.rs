@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
+use alloc::sync::Arc;
 use ostd::mm::{FallibleVmRead, FallibleVmWrite, VmReader, VmSpace, VmWriter};
+use ostd::sync::Mutex;
 
 use super::{CLOEXEC, Files, Kind};
 
@@ -90,10 +92,61 @@ impl Volume {
     }
 }
 
+/// Pin the open file under the table lock. Neither the table nor the file
+/// stays locked while copying the result to the current user address space.
+pub(crate) fn pread_sqlite(
+    files: &Mutex<Files>,
+    space: &VmSpace,
+    fd: i32,
+    address: usize,
+    count: usize,
+    offset: i64,
+) -> Result<usize, isize> {
+    aster_linux_ops::pread64(
+        offset,
+        count,
+        || -22isize,
+        || {
+            let files = files.lock();
+            match &files.entries.get(&fd).ok_or(-9isize)?.kind {
+                Kind::Sqlite(handle) => Ok(handle.clone()),
+                _ => Err(-22),
+            }
+        },
+        |handle, start, length| {
+            let mut bytes = [0u8; 4096];
+            let len = {
+                let mut guard = handle.lock();
+                let Handle::Regular { data, access, .. } = &mut *guard else {
+                    return Err(-21);
+                };
+                if *access == 1 {
+                    return Err(-9);
+                }
+                if length == 0 {
+                    return Ok(0);
+                }
+                let limit = length.min(bytes.len());
+                data.read_at(start, &mut bytes[..limit])?
+            };
+            if len != 0 {
+                space
+                    .writer(address, len)
+                    .map_err(|_| -14isize)?
+                    .write_fallible(&mut VmReader::from(&bytes[..len]))
+                    .map_err(|_| -14isize)?;
+            }
+            Ok(len)
+        },
+        // This guest has no VFS access-event subscribers.
+        |_| {},
+    )
+}
+
 pub(crate) fn handles_syscall(number: usize) -> bool {
     matches!(
         number,
-        2 | 4..=6 | 17 | 18 | 72 | 74 | 75 | 77 | 87 | 91 | 93 | 257 | 262 | 263 | 306
+        2 | 4..=6 | 18 | 72 | 74 | 75 | 77 | 87 | 91 | 93 | 257 | 262 | 263 | 306
     )
 }
 
@@ -124,13 +177,23 @@ impl Files {
             262 if d & !0x100 == 0 => with_path(space, b, |path| self.sqlite.stat(path, space, c)),
             263 if c == 0 => with_path(space, b, |path| self.sqlite.unlink(path)),
             87 => with_path(space, a, |path| self.sqlite.unlink(path)),
-            5 | 17 | 18 | 72 | 74 | 75 | 77 | 91 | 93 | 306 => {
+            306 if self
+                .entries
+                .get(&(a as i32))
+                .is_some_and(|e| matches!(e.kind, Kind::Sqlite(_))) =>
+            {
+                self.sync_sqlite().map(|()| 0)
+            }
+            5 | 18 | 72 | 74 | 75 | 77 | 91 | 93 | 306 => {
                 let Some(entry) = self.entries.get_mut(&(a as i32)) else {
                     return if number == 72 { None } else { Some(-9) };
                 };
                 let Kind::Sqlite(handle) = &mut entry.kind else {
                     return if number == 72 { None } else { Some(-22) };
                 };
+                let file = handle.clone();
+                let mut guard = file.lock();
+                let handle = &mut *guard;
                 match number {
                     5 => match handle {
                         Handle::Directory(metadata) => write_stat(space, b, *metadata, 0, 2),
@@ -138,15 +201,18 @@ impl Files {
                             write_stat(space, b, stat.metadata, stat.size, stat.links)
                         }),
                     },
-                    17 | 18 => handle.transfer(space, b, c, d, number == 18),
+                    18 => handle.write_at(space, b, c, d),
                     72 if (5..=7).contains(&b) => handle.lock(space, b, c),
                     72 if b == 3 => Ok(handle.access()),
                     72 if b == 1 || b == 2 => return None,
                     74 | 75 => match handle {
                         Handle::Regular { data, .. } => data.sync().map(|()| 0),
-                        Handle::Directory(_) => self.sync_sqlite().map(|()| 0),
+                        Handle::Directory(_) => {
+                            drop(guard);
+                            self.sync_sqlite().map(|()| 0)
+                        }
                     },
-                    306 => self.sync_sqlite().map(|()| 0),
+
                     91 => match handle {
                         Handle::Regular { data, .. } => data.chmod(b as u32).map(|()| 0),
                         Handle::Directory(_) => Err(-1),
@@ -171,7 +237,7 @@ impl Files {
     fn open_sqlite(&mut self, path: &str, flags: usize, mode: usize) -> Result<usize, isize> {
         let fd = self.free_slots(3).next().ok_or(-24isize)?;
         let handle = self.sqlite.open(path, flags, mode as u32)?;
-        self.insert_at(fd, Kind::Sqlite(handle), flags);
+        self.insert_at(fd, Kind::Sqlite(Arc::new(Mutex::new(handle))), flags);
         Ok(fd as usize)
     }
 
@@ -185,7 +251,7 @@ impl Files {
     fn flush_sqlite_files(&mut self) -> Result<(), isize> {
         for entry in self.entries.values_mut() {
             if let Kind::Sqlite(handle) = &mut entry.kind {
-                handle.flush_pending()?;
+                handle.lock().flush_pending()?;
             }
         }
         Ok(())
@@ -216,18 +282,17 @@ impl Handle {
         }
     }
 
-    fn transfer(
+    fn write_at(
         &mut self,
         space: &VmSpace,
         address: usize,
         count: usize,
         offset: usize,
-        write: bool,
     ) -> Result<usize, isize> {
         let Self::Regular { data, access, .. } = self else {
             return Err(-21);
         };
-        if (*access == 0 && write) || (*access == 1 && !write) {
+        if *access == 0 {
             return Err(-9);
         }
         if offset > isize::MAX as usize {
@@ -236,31 +301,16 @@ impl Handle {
         if count == 0 {
             return Ok(0);
         }
-        if write {
-            check_size(offset.checked_add(count).ok_or(-27isize)?)?;
-        }
-        // Bound the staging buffer and permit a short transfer for larger requests.
+        check_size(offset.checked_add(count).ok_or(-27isize)?)?;
         let mut bytes = [0u8; 4096];
         let len = count.min(bytes.len());
-        if write {
-            space
-                .reader(address, len)
-                .map_err(|_| -14isize)?
-                .read_fallible(&mut VmWriter::from(&mut bytes[..len]))
-                .map_err(|_| -14isize)?;
-            data.write_at(offset, &bytes[..len])?;
-            Ok(len)
-        } else {
-            let len = data.read_at(offset, &mut bytes[..len])?;
-            if len != 0 {
-                space
-                    .writer(address, len)
-                    .map_err(|_| -14isize)?
-                    .write_fallible(&mut VmReader::from(&bytes[..len]))
-                    .map_err(|_| -14isize)?;
-            }
-            Ok(len)
-        }
+        space
+            .reader(address, len)
+            .map_err(|_| -14isize)?
+            .read_fallible(&mut VmWriter::from(&mut bytes[..len]))
+            .map_err(|_| -14isize)?;
+        data.write_at(offset, &bytes[..len])?;
+        Ok(len)
     }
 
     fn lock(&self, space: &VmSpace, command: usize, address: usize) -> Result<usize, isize> {

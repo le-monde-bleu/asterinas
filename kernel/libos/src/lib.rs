@@ -22,6 +22,8 @@ pub mod console;
 pub mod files;
 #[cfg(feature = "net")]
 pub mod net;
+#[cfg(feature = "readiness")]
+pub mod readiness;
 pub mod time;
 
 pub use ostd::power::ExitCode as AppExitCode;

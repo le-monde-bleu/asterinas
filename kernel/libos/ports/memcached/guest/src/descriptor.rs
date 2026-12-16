@@ -5,21 +5,25 @@ use alloc::{
     vec::Vec,
 };
 
+#[cfg(feature = "network")]
 use aster_libos::net::{
-    IpEndpoint, Ipv4Address, Ipv4Cidr, ReadinessNotifier, ReadinessSource, UdpIpv4,
+    IpEndpoint, Ipv4Address, Ipv4Cidr, UdpIpv4,
     tcp::{TcpBufferSizes, TcpIpv4Listener, TcpStream},
 };
+use aster_libos::readiness::{ReadinessNotifier, ReadinessSource};
 use ostd::{
-    mm::{FallibleVmRead, FallibleVmWrite, VmSpace},
+    mm::{FallibleVmWrite, VmSpace},
     sync::Mutex,
 };
 
 use super::stream_file::StreamFile;
+#[cfg(feature = "network")]
+use ostd::mm::FallibleVmRead;
 
-#[cfg(feature = "sqlite")]
+#[cfg(feature = "sqlite-common")]
 mod sqlite_file;
-#[cfg(feature = "sqlite")]
-pub(crate) use sqlite_file::handles_syscall as handles_sqlite_syscall;
+#[cfg(feature = "sqlite-common")]
+pub(crate) use sqlite_file::{handles_syscall as handles_sqlite_syscall, pread_sqlite};
 
 pub const NONBLOCK: usize = 0x800;
 pub const CLOEXEC: usize = 0x8_0000;
@@ -27,7 +31,9 @@ pub const OPEN_FLAGS: usize = NONBLOCK | CLOEXEC;
 pub const FD_LIMIT: i32 = 1024;
 const PIPE_CAPACITY: usize = 4096;
 const RANDOM_READ_LIMIT: usize = 1024 * 1024;
+#[cfg(feature = "network")]
 const GUEST_IPV4: Ipv4Address = Ipv4Address::new(10, 0, 2, 15);
+#[cfg(feature = "network")]
 const GATEWAY: Ipv4Address = Ipv4Address::new(10, 0, 2, 2);
 
 pub struct Files {
@@ -35,7 +41,7 @@ pub struct Files {
     stream_files: BTreeMap<Vec<u8>, Arc<Mutex<StreamFile>>>,
     limit: i32,
     stdin: Option<&'static [u8]>,
-    #[cfg(feature = "sqlite")]
+    #[cfg(feature = "sqlite-common")]
     sqlite: sqlite_file::Volume,
 }
 
@@ -46,7 +52,7 @@ impl Files {
             stream_files: BTreeMap::new(),
             limit: FD_LIMIT,
             stdin,
-            #[cfg(feature = "sqlite")]
+            #[cfg(feature = "sqlite-common")]
             sqlite: sqlite_file::Volume::new(),
         }
     }
@@ -60,20 +66,25 @@ struct Entry {
 
 enum Kind {
     Console(usize),
+    #[cfg(feature = "network")]
     TcpSocket(Option<u16>),
+    #[cfg(feature = "network")]
     Listener(TcpIpv4Listener, u16),
+    #[cfg(feature = "network")]
     Stream(TcpStream, IpEndpoint, u16),
+    #[cfg(feature = "network")]
     UdpUnbound {
         reuse: bool,
     },
+    #[cfg(feature = "network")]
     Udp(UdpIpv4),
     Counter(u64),
     PipeRead(Arc<Mutex<VecDeque<u8>>>),
     PipeWrite(Arc<Mutex<VecDeque<u8>>>),
     StreamFile(Arc<Mutex<StreamFile>>),
     Random,
-    #[cfg(feature = "sqlite")]
-    Sqlite(sqlite_file::Handle),
+    #[cfg(feature = "sqlite-common")]
+    Sqlite(Arc<Mutex<sqlite_file::Handle>>),
     Epoll(BTreeMap<i32, Event>),
 }
 
@@ -112,7 +123,10 @@ impl Files {
     pub fn open_random(&mut self, flags: usize) -> isize {
         self.insert(Kind::Random, flags, 3) as isize
     }
+}
 
+#[cfg(feature = "network")]
+impl Files {
     pub fn socket(&mut self, flags: usize) -> i32 {
         self.insert(Kind::TcpSocket(None), flags, 3)
     }
@@ -336,7 +350,9 @@ impl Files {
             -92
         }
     }
+}
 
+impl Files {
     pub fn dup_console(&mut self, fd: usize) -> i32 {
         self.insert(Kind::Console(fd), 0, 3)
     }
@@ -348,6 +364,7 @@ impl Files {
         }
     }
 
+    #[cfg(feature = "network")]
     pub fn is_udp(&self, fd: i32) -> bool {
         self.entries
             .get(&fd)
@@ -383,6 +400,7 @@ impl Files {
             return -14;
         };
         match &mut entry.kind {
+            #[cfg(feature = "network")]
             Kind::Udp(socket) => receive_udp(socket, space, addr, len, None, false),
             Kind::Random => {
                 let mut written = 0;
@@ -411,6 +429,7 @@ impl Files {
                 *counter = 0;
                 8
             }
+            #[cfg(feature = "network")]
             Kind::Stream(stream, ..) => {
                 let mut buffer = alloc::vec![0; len.min(64 * 1024)];
                 match stream.recv(&mut buffer) {
@@ -444,6 +463,7 @@ impl Files {
         }
     }
 
+    #[cfg(feature = "network")]
     pub fn recvfrom(
         &self,
         space: &VmSpace,
@@ -575,7 +595,7 @@ impl Files {
         #[cfg(feature = "sqlite-ext2")]
         if let Some(entry) = self.entries.get_mut(&fd)
             && let Kind::Sqlite(handle) = &mut entry.kind
-            && let Err(error) = handle.flush_pending()
+            && let Err(error) = handle.lock().flush_pending()
         {
             return error;
         }
@@ -648,6 +668,7 @@ impl Files {
                 *counter = total;
                 8
             }
+            #[cfg(feature = "network")]
             Kind::Stream(stream, ..) => {
                 let mut buffer = alloc::vec![0; len.min(64 * 1024)];
                 let mut destination = ostd::mm::VmWriter::from(buffer.as_mut_slice());
@@ -660,6 +681,7 @@ impl Files {
                     Err(_) => -32,
                 }
             }
+            #[cfg(feature = "network")]
             Kind::Udp(socket) => {
                 let Some(peer) = socket.peer() else {
                     return -89;
@@ -716,8 +738,11 @@ impl Files {
 
     pub fn readiness_source(&self, fd: i32) -> Option<ReadinessSource> {
         match &self.entries.get(&fd)?.kind {
+            #[cfg(feature = "network")]
             Kind::Listener(listener, _) => Some(listener.readiness_source()),
+            #[cfg(feature = "network")]
             Kind::Stream(stream, ..) => Some(stream.readiness_source()),
+            #[cfg(feature = "network")]
             Kind::Udp(socket) => Some(socket.readiness_source()),
             _ => None,
         }
@@ -729,7 +754,9 @@ impl Files {
             return None;
         }
         match &entry.kind {
+            #[cfg(feature = "network")]
             Kind::Stream(stream, ..) => Some(stream.readiness_source()),
+            #[cfg(feature = "network")]
             Kind::Udp(socket) => Some(socket.readiness_source()),
             _ => None,
         }
@@ -745,8 +772,11 @@ impl Files {
             Kind::Counter(value) => (*value > 0, *value < u64::MAX - 1),
             Kind::PipeRead(bytes) => (!bytes.lock().is_empty(), false),
             Kind::PipeWrite(bytes) => (false, bytes.lock().len() < PIPE_CAPACITY),
+            #[cfg(feature = "network")]
             Kind::Listener(listener, _) => (listener.has_pending_connection(), false),
+            #[cfg(feature = "network")]
             Kind::Stream(stream, ..) => stream.readiness(),
+            #[cfg(feature = "network")]
             Kind::Udp(socket) => socket.readiness(),
             _ => (false, false),
         })
@@ -779,11 +809,14 @@ impl Files {
                         0
                     }
                 }
+                #[cfg(feature = "network")]
                 Kind::Listener(listener, _) => u32::from(listener.has_pending_connection()),
+                #[cfg(feature = "network")]
                 Kind::Stream(stream, ..) => {
                     let (read, write) = stream.readiness();
                     u32::from(read) | (u32::from(write) << 2)
                 }
+                #[cfg(feature = "network")]
                 Kind::Udp(socket) => {
                     let (read, write) = socket.readiness();
                     u32::from(read) | (u32::from(write) << 2)
@@ -805,6 +838,7 @@ impl Files {
     }
 }
 
+#[cfg(feature = "network")]
 fn read_endpoint(space: &VmSpace, address: usize, len: usize) -> Result<IpEndpoint, isize> {
     if len < 16 {
         return Err(-22);
@@ -819,6 +853,7 @@ fn read_endpoint(space: &VmSpace, address: usize, len: usize) -> Result<IpEndpoi
     Ok(IpEndpoint::new(ip.into(), port))
 }
 
+#[cfg(feature = "network")]
 fn receive_udp(
     socket: &UdpIpv4,
     space: &VmSpace,
@@ -853,6 +888,7 @@ fn receive_udp(
     (if report_full_len { received } else { copied }) as isize
 }
 
+#[cfg(feature = "network")]
 fn write_socket_option(space: &VmSpace, address: usize, length: usize, value: &[u8]) -> isize {
     let result = (|| {
         let requested = space.reader(length, 4).ok()?.read_val::<u32>().ok()?;

@@ -10,6 +10,7 @@ mod deadlines;
 mod descriptor;
 #[cfg(feature = "graph-bfs-http")]
 mod graph_http;
+mod image;
 mod select;
 mod stream_file;
 #[cfg(feature = "thumbnailer-http")]
@@ -29,7 +30,7 @@ use core::{
     time::Duration,
 };
 
-use aster_libos::{AppExitCode, net::ReadinessNotifier};
+use aster_libos::{AppExitCode, readiness::ReadinessNotifier};
 #[cfg(not(feature = "worker-http"))]
 use ostd::sync::WaitQueue;
 use ostd::{
@@ -43,7 +44,6 @@ use ostd::{
     task::{TaskOptions, disable_preempt},
     user::{ReturnReason, UserContextApi, UserMode, UserModeHooks},
 };
-use xmas_elf::{ElfFile, program::Type};
 
 const PAGE: usize = 4096;
 const HEAP: usize = 0x1000_0000;
@@ -54,6 +54,7 @@ const STACK: usize = 0x7000_0000;
 const ARCH_SET_FS: usize = 0x1002;
 const CLONE_MEMCACHED_THREAD: usize = 0x7d0f00;
 const WORKER_LIMIT: u32 = 32;
+#[cfg(feature = "network")]
 const UDP_SEND_BUDGET: usize = 32;
 const REALTIME_EPOCH: u64 = 1_700_000_000;
 const IMAGE_SIZE: usize = include_bytes!("../memcached").len();
@@ -61,7 +62,7 @@ const IMAGE_SIZE: usize = include_bytes!("../memcached").len();
 #[cfg(not(any(
     feature = "graph-bfs",
     feature = "iperf3",
-    feature = "sqlite",
+    feature = "sqlite-common",
     feature = "thumbnailer",
     feature = "worker-http"
 )))]
@@ -84,7 +85,7 @@ const APP_ARGS: &[&[u8]] = &[
     b"--forceflush\0",
 ];
 
-#[cfg(feature = "sqlite")]
+#[cfg(feature = "sqlite-common")]
 fn sqlite_args() -> &'static [&'static [u8]] {
     if ostd::boot::boot_info()
         .kernel_cmdline
@@ -170,87 +171,18 @@ fn unmap(space: &VmSpace, start: usize, end: usize) {
         .unmap(end - start);
 }
 
-fn load_image(space: &VmSpace) -> Result<(usize, usize, usize, usize), ()> {
-    let image = &IMAGE.0;
-    let elf = ElfFile::new(image).map_err(|_| ())?;
-    let header = elf.header.pt2;
-    let ph_offset = header.ph_offset() as usize;
-    let phent = header.ph_entry_size() as usize;
-    let phnum = header.ph_count() as usize;
-    let ph_end = ph_offset.checked_add(phent * phnum).ok_or(())?;
-    if phent != 56 || ph_offset % 8 != 0 || ph_end > image.len() {
-        return Err(());
-    }
-    let entry = header.entry_point() as usize;
-    let mut ph_address = None;
-    let mut executable_entry = false;
-    for segment in elf.program_iter() {
-        let segment_type = segment.get_type();
-        if matches!(segment_type, Ok(Type::Interp | Type::Dynamic)) {
-            return Err(());
-        }
-        if segment_type != Ok(Type::Load) || segment.mem_size() == 0 {
-            continue;
-        }
-        let start = segment.virtual_addr() as usize;
-        let file_offset = segment.offset() as usize;
-        let file_end = file_offset
-            .checked_add(segment.file_size() as usize)
-            .ok_or(())?;
-        let data_end = start.checked_add(segment.file_size() as usize).ok_or(())?;
-        let memory_end = start.checked_add(segment.mem_size() as usize).ok_or(())?;
-        if file_end > image.len() || data_end > memory_end || start < PAGE || memory_end > HEAP {
-            return Err(());
-        }
-        if ph_offset >= file_offset && ph_end <= file_end {
-            ph_address = Some(start + ph_offset - file_offset);
-        }
-        let access = segment.flags();
-        let mut flags = PageFlags::empty();
-        flags.set(PageFlags::R, access.is_read());
-        flags.set(PageFlags::W, access.is_write());
-        flags.set(PageFlags::X, access.is_execute());
-        if flags.contains(PageFlags::W | PageFlags::X) {
-            return Err(());
-        }
-        executable_entry |= access.is_execute() && (start..data_end).contains(&entry);
-
-        for address in (start / PAGE * PAGE..memory_end).step_by(PAGE) {
-            let segment_start = start.max(address);
-            let segment_end = data_end.min(address + PAGE);
-            if segment_start < segment_end {
-                let from = file_offset + segment_start - start;
-                let until = from + segment_end - segment_start;
-                map_page(
-                    space,
-                    address,
-                    &image[from..until],
-                    segment_start - address,
-                    flags,
-                )?;
-            } else {
-                map_page(space, address, &[], 0, flags)?;
-            }
-        }
-    }
-    if !executable_entry {
-        return Err(());
-    }
-    Ok((entry, ph_address.ok_or(())?, phent, phnum))
-}
-
 fn run() -> AppExitCode {
     let space = Arc::new(VmSpace::new());
-    let Ok((entry, phdr, phent, phnum)) = load_image(&space) else {
+    let Ok((entry, phdr, phent, phnum)) = image::load(&space, &IMAGE.0) else {
         ostd::early_println!("cannot map the embedded static ELF");
         return AppExitCode::Failure;
     };
     // User mappings have no demand paging. Let OSTD recover faulting copies
     // through its exception table and report an error to the syscall adapter.
     ostd::mm::fault::inject_user_page_fault_handler(|_| Err(()));
-    #[cfg(not(any(feature = "graph-bfs", feature = "sqlite")))]
+    #[cfg(not(any(feature = "graph-bfs", feature = "sqlite-common")))]
     let args = APP_ARGS;
-    #[cfg(feature = "sqlite")]
+    #[cfg(feature = "sqlite-common")]
     let args = sqlite_args();
     #[cfg(feature = "graph-bfs")]
     let graph_args: [&[u8]; 3] = {
@@ -495,6 +427,7 @@ impl Threads {
         }
     }
 
+    #[cfg(feature = "network")]
     fn send_message(&self, space: &VmSpace, fd: i32, address: usize) -> Result<isize, isize> {
         let header_address = address.checked_add(16).ok_or(-14isize)?;
         let mut header = space.reader(header_address, 16).map_err(|_| -14isize)?;
@@ -635,6 +568,7 @@ fn execute(
     mut signal_mask: u64,
 ) -> AppExitCode {
     let mut user = UserMode::new(context);
+    #[cfg(feature = "network")]
     let mut udp_writes = 0;
     let status = (|| {
         'dispatch: loop {
@@ -658,7 +592,20 @@ fn execute(
                     }
                 };
             }
-            #[cfg(feature = "sqlite")]
+            #[cfg(feature = "sqlite-common")]
+            if regs.rax == 17 {
+                let result = descriptor::pread_sqlite(
+                    &threads.files,
+                    &space,
+                    regs.rdi as i32,
+                    regs.rsi,
+                    regs.rdx,
+                    regs.r10 as i64,
+                );
+                regs.rax = result.unwrap_or_else(|error| error as usize);
+                continue;
+            }
+            #[cfg(feature = "sqlite-common")]
             if descriptor::handles_sqlite_syscall(regs.rax)
                 && let Some(result) = threads.files.lock().sqlite_syscall(
                     &space,
@@ -966,6 +913,7 @@ fn execute(
                     });
                     regs.rax = result.map_or_else(|errno| errno as usize, |()| 0);
                 }
+                #[cfg(feature = "network")]
                 (41, 2) if regs.rsi & !descriptor::OPEN_FLAGS == 1 && matches!(regs.rdx, 0 | 6) => {
                     regs.rax = threads
                         .files
@@ -973,6 +921,7 @@ fn execute(
                         .socket(regs.rsi & descriptor::OPEN_FLAGS)
                         as usize;
                 }
+                #[cfg(feature = "network")]
                 (41, 2)
                     if regs.rsi & !descriptor::OPEN_FLAGS == 2 && matches!(regs.rdx, 0 | 17) =>
                 {
@@ -982,6 +931,7 @@ fn execute(
                         .udp_socket(regs.rsi & descriptor::OPEN_FLAGS)
                         as usize;
                 }
+                #[cfg(feature = "network")]
                 (42, fd) => {
                     regs.rax = threads
                         .files
@@ -989,6 +939,7 @@ fn execute(
                         .connect_datagram(fd as i32, &space, regs.rsi, regs.rdx)
                         as usize;
                 }
+                #[cfg(feature = "network")]
                 (49, fd) => {
                     regs.rax = threads
                         .files
@@ -996,9 +947,11 @@ fn execute(
                         .bind(fd as i32, &space, regs.rsi, regs.rdx)
                         as usize;
                 }
+                #[cfg(feature = "network")]
                 (50, fd) => {
                     regs.rax = threads.files.lock().listen(fd as i32, regs.rsi) as usize;
                 }
+                #[cfg(feature = "network")]
                 (43 | 288, fd) => {
                     let flags = if regs.rax == 288 { regs.r10 } else { 0 };
                     regs.rax = threads
@@ -1007,6 +960,7 @@ fn execute(
                         .accept(fd as i32, &space, regs.rsi, regs.rdx, flags)
                         as usize;
                 }
+                #[cfg(feature = "network")]
                 (51, fd) => {
                     regs.rax = threads
                         .files
@@ -1014,6 +968,7 @@ fn execute(
                         .local(fd as i32, &space, regs.rsi, regs.rdx)
                         as usize;
                 }
+                #[cfg(feature = "network")]
                 (52, fd) => {
                     regs.rax = threads
                         .files
@@ -1021,6 +976,7 @@ fn execute(
                         .peer(fd as i32, &space, regs.rsi, regs.rdx)
                         as usize;
                 }
+                #[cfg(feature = "network")]
                 (54, fd) => {
                     regs.rax = threads
                         .files
@@ -1028,6 +984,7 @@ fn execute(
                         .socket_option(fd as i32, regs.rsi, regs.rdx, &space, regs.r10, regs.r8)
                         as usize;
                 }
+                #[cfg(feature = "network")]
                 (45, fd) => {
                     let recv = |files: &mut descriptor::Files| {
                         files.recvfrom(
@@ -1045,12 +1002,14 @@ fn execute(
                         threads.socket_io(fd as i32, recv)
                     } as usize;
                 }
+                #[cfg(feature = "network")]
                 (55, fd) => {
                     regs.rax =
                         threads.files.lock().get_socket_option(
                             fd as i32, &space, regs.rsi, regs.rdx, regs.r10, regs.r8,
                         ) as usize;
                 }
+                #[cfg(feature = "network")]
                 (46, fd) if fd >= 3 => {
                     regs.rax = match threads.send_message(&space, fd as i32, regs.rsi) {
                         Ok(sent) => sent as usize,
@@ -1132,6 +1091,7 @@ fn execute(
                         regs.rax = threads.socket_io(fd as i32, |files| {
                             files.write(&space, fd as i32, regs.rsi, regs.rdx, &threads.changes)
                         }) as usize;
+                        #[cfg(feature = "network")]
                         if (regs.rax as isize) > 0 && threads.files.lock().is_udp(fd as i32) {
                             udp_writes += 1;
                             if udp_writes == UDP_SEND_BUDGET {
@@ -1157,7 +1117,18 @@ fn execute(
                         Err(errno) => errno as usize,
                     };
                 }
-                (228, clock @ (0 | 1 | 4 | 5 | 6 | 7)) => {
+                (228, id) if id as i32 == aster_linux_ops::MONOTONIC => {
+                    let result = aster_linux_ops::clock_gettime_monotonic(
+                        aster_libos::time::monotonic,
+                        |value| {
+                            let mut out = space.writer(regs.rsi, 16).map_err(|_| -14isize)?;
+                            out.write_val(&value).map_err(|_| -14isize)
+                        },
+                        || -75isize,
+                    );
+                    regs.rax = result.map_or_else(|error| error as usize, |_| 0);
+                }
+                (228, clock @ (0 | 4 | 5 | 6 | 7)) => {
                     let instant = aster_libos::time::monotonic();
                     let epoch = if clock == 0 || clock == 5 {
                         REALTIME_EPOCH
@@ -1197,6 +1168,7 @@ fn execute(
                     user_access!(writer.write_val(&(micros % 1_000_000 * 1_000)));
                     regs.rax = 0;
                 }
+                (228, _) => regs.rax = (-22isize) as usize,
                 (102 | 104 | 107 | 108, _) => regs.rax = 1000,
                 (39, _) => regs.rax = 1,
                 (98, 0) => {

@@ -26,6 +26,15 @@ pub(super) fn sys_clock_gettime(
 ) -> Result<SyscallReturn> {
     debug!("clockid = {:?}", clockid);
 
+    if clockid == aster_linux_ops::MONOTONIC {
+        aster_linux_ops::clock_gettime_monotonic(
+            || MonotonicClock::get().read_time(),
+            |value| Ok(ctx.user_space().write_val(timespec_addr, &value)?),
+            || errno!(EOVERFLOW),
+        )?;
+        return Ok(SyscallReturn::Return(0));
+    }
+
     let time_duration = read_clock(clockid, ctx)?;
 
     let timespec = timespec_t::from(time_duration);

@@ -20,7 +20,7 @@ elif [ "${1:-}" = --thumbnailer-http ]; then
     shift
 elif [ "${1:-}" = --sqlite-ext2 ]; then
     service=sqlite-elf-ext2
-    features=(--features sqlite-ext2)
+    features=(--no-default-features --features sqlite-ext2)
     shift
     while [[ "${1:-}" == --kcmd-args=* ]]; do
         kernel_args+=("$1")
@@ -28,7 +28,7 @@ elif [ "${1:-}" = --sqlite-ext2 ]; then
     done
 elif [ "${1:-}" = --sqlite ]; then
     service=sqlite-elf
-    features=(--features sqlite)
+    features=(--no-default-features --features sqlite)
     shift
 elif [ "${1:-}" = --iperf3 ]; then
     service=iperf3
@@ -77,7 +77,7 @@ import sys
 guest = Path(sys.argv[1])
 manifest = guest / "Cargo.toml"
 source = manifest.read_text(encoding="utf-8")
-for dependency in ("kernel/libos", "kernel/libs/deadline-queue", "ostd"):
+for dependency in ("kernel/libos", "kernel/libs/deadline-queue", "kernel/libs/linux-ops", "ostd"):
     encoded = json.dumps(str(Path(sys.argv[2]) / dependency))
     source = source.replace(f'"@ASTERINAS@/{dependency}"', encoded)
 service = sys.argv[3]
