@@ -34,6 +34,10 @@ elif [ "${1:-}" = --sqlite-ext2 ]; then
         kernel_args+=("$1")
         shift
     done
+elif [ "${1:-}" = --smp-check ]; then
+    service=smp-check
+    features=(--no-default-features --features smp-check)
+    shift
 elif [ "${1:-}" = --sqlite ]; then
     service=sqlite-elf
     features=(--no-default-features --features sqlite)

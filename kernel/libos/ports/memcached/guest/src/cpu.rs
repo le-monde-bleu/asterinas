@@ -13,7 +13,12 @@ use ostd::{
     task::{self, Task},
 };
 
+#[cfg(feature = "smp-check")]
+use {alloc::sync::{Arc, Weak}, ostd::mm::VmSpace};
+
 pub struct UserCpu {
+    #[cfg(feature = "smp-check")]
+    active_space: RefCell<Option<Weak<VmSpace>>>,
     fpu: RefCell<FpuContext>,
     fpu_active: Cell<bool>,
     interval: Cell<Option<(Duration, bool)>>,
@@ -25,10 +30,26 @@ static KERNEL_MICROS: AtomicU64 = AtomicU64::new(0);
 impl UserCpu {
     pub fn new() -> Self {
         Self {
+            #[cfg(feature = "smp-check")]
+            active_space: RefCell::new(None),
             fpu: RefCell::new(FpuContext::new()),
             fpu_active: Cell::new(false),
             interval: Cell::new(None),
         }
+    }
+
+    #[cfg(feature = "smp-check")]
+    pub fn bind(space: &Arc<VmSpace>) {
+        let _guard = irq::disable_local();
+        let task = Task::current().unwrap();
+        task.local_data().downcast_ref::<Self>().unwrap().active_space.replace(Some(Arc::downgrade(space)));
+    }
+
+    #[cfg(feature = "smp-check")]
+    pub fn unbind() {
+        let _guard = irq::disable_local();
+        let task = Task::current().unwrap();
+        task.local_data().downcast_ref::<Self>().unwrap().active_space.take();
     }
 
     pub fn install() {
@@ -111,6 +132,10 @@ impl UserCpu {
         if let Some(task) = Task::current()
             && let Some(cpu) = task.local_data().downcast_ref::<Self>()
         {
+            #[cfg(feature = "smp-check")]
+            if let Some(space) = cpu.active_space.borrow().as_ref().and_then(Weak::upgrade) {
+                space.activate(_guard);
+            }
             cpu.transition(Some(false));
         }
     }

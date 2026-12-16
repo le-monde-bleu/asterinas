@@ -20,6 +20,8 @@ compile_error!("clock must be assembled without storage and network");
 compile_error!("select a single SQLite backend");
 mod select;
 mod signals;
+#[cfg(feature = "smp-check")]
+mod smp_check;
 mod stream_file;
 #[cfg(feature = "thumbnailer-http")]
 mod thumbnail_http;
@@ -242,6 +244,8 @@ fn run() -> AppExitCode {
     let user_exit = exit.clone();
     #[cfg(feature = "worker-http")]
     let user_worker = worker.clone();
+    #[cfg(feature = "smp-check")]
+    let observed = (Arc::downgrade(&space), Arc::downgrade(&threads));
     let task = TaskOptions::new(move || {
         let status = execute(space, threads, context, FsBase::default(), 1, None, 0);
         #[cfg(not(feature = "worker-http"))]
@@ -261,7 +265,28 @@ fn run() -> AppExitCode {
         return AppExitCode::Failure;
     }
     #[cfg(not(feature = "worker-http"))]
-    return exit.1.wait_until(|| exit.0.lock().take());
+    {
+        let result = exit.1.wait_until(|| exit.0.lock().take());
+        #[cfg(feature = "smp-check")]
+        {
+            // pthread_join may return as soon as clear_child_tid is stored.
+            // Allow quiescing tasks to drop their last strong references.
+            for _ in 0..5000 {
+                if observed.0.upgrade().is_none() && observed.1.upgrade().is_none() {
+                    ostd::early_println!("SMP released space=true threads=true");
+                    return result;
+                }
+                let (waiter, waker) = Waiter::new_pair();
+                let _keep_waker = waker;
+                let deadlines = deadlines::Deadlines::new();
+                deadlines.wait(&waiter, &_keep_waker, aster_libos::time::monotonic().checked_add(Duration::from_millis(1)));
+            }
+            ostd::early_println!("SMP incomplete teardown");
+            return AppExitCode::Failure;
+        }
+        #[cfg(not(feature = "smp-check"))]
+        return result;
+    }
     #[cfg(feature = "thumbnailer-http")]
     return thumbnail_http::serve(&worker);
     #[cfg(feature = "graph-bfs-http")]
@@ -561,6 +586,11 @@ fn execute(
 ) -> AppExitCode {
     #[cfg(feature = "clock")]
     ostd::early_println!("TASK begin {}", thread_id);
+    #[cfg(feature = "smp-check")]
+    {
+        smp_check::record(thread_id, "enter");
+        cpu::UserCpu::bind(&space);
+    }
     let mut delivery = signals::Delivery::default();
     let mut user = UserMode::new(context);
     #[cfg(feature = "network")]
@@ -825,8 +855,10 @@ fn execute(
                             signal_mask,
                         );
                     })
-                    .local_data(cpu::UserCpu::inherit())
-                    .build();
+                    .local_data(cpu::UserCpu::inherit());
+                    #[cfg(feature = "smp-check")]
+                    let task = smp_check::place(task, tid);
+                    let task = task.build();
                     let Ok(task) = task else {
                         regs.rax = (-11isize) as usize;
                         continue;
@@ -1300,7 +1332,12 @@ fn execute(
     // guest, detach a quiescent application before reporting its exit.
     // Keep the old Arc alive until after the IRQ-disabled switch. A live
     // worker may still need its current mappings for a fallible user copy.
-    if thread_id == 1 && threads.live_workers.load(Ordering::Acquire) == 0 {
+    #[cfg(feature = "smp-check")]
+    {
+        cpu::UserCpu::unbind();
+        smp_check::record(thread_id, "leave");
+    }
+    if cfg!(feature = "smp-check") || (thread_id == 1 && threads.live_workers.load(Ordering::Acquire) == 0) {
         let empty = Arc::new(VmSpace::new());
         empty.activate(&ostd::irq::disable_local());
     }
@@ -1311,6 +1348,8 @@ fn execute(
 
 #[ostd::main]
 fn main() {
+    #[cfg(feature = "smp-check")]
+    smp_check::install();
     aster_libos::boot(run);
 }
 
