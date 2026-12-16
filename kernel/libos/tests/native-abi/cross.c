@@ -42,6 +42,8 @@ int main(int argc,char **argv){
     fd=open(argv[1],O_WRONLY);
     if(fd<0)return 4;
     test("P07-writeonly",syscall(SYS_pread64,fd,p,16,0),-EBADF);
+    test("P07-close",close(fd),0);
+    test("P08-unmap",munmap(p,4096),0);
     printf("CROSS_END failures=%d\n",fails);
     return !!fails;
 }

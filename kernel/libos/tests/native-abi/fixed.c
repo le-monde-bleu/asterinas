@@ -10,6 +10,19 @@
 #include "input.h"
 #define CHECK(x) do { if (!(x)) {printf("FIX FAIL line=%d errno=%d\n",__LINE__,errno);return 1;} } while (0)
 static int active, calls, pages, headers;
+#ifdef TRACE_VFS
+// Single connection only. Wrap the main database after open and restore
+// the original method table before close.
+static sqlite3_io_methods traced;
+static const sqlite3_io_methods *base;
+static int reads;
+static int trace_read(sqlite3_file *file,void *out,int size,sqlite3_int64 off) {
+    int rc=base->xRead(file,out,size,off);
+    ++reads;
+    printf("FIX xRead off=%lld len=%d rc=%d\n",(long long)off,size,rc);
+    return rc;
+}
+#endif
 ssize_t __wrap_pread(int fd,void *buf,size_t len,off_t off) {
     ssize_t n=syscall(SYS_pread64,fd,buf,len,off);
     int saved=errno;
@@ -42,6 +55,15 @@ int main(int argc,char **argv) {
     sqlite3 *db=NULL;
     active=1;
     CHECK(sqlite3_open_v2(argv[1],&db,SQLITE_OPEN_READONLY,NULL)==SQLITE_OK);
+#ifdef TRACE_VFS
+    sqlite3_file *file=NULL;
+    CHECK(!sqlite3_file_control(db,"main",SQLITE_FCNTL_FILE_POINTER,&file));
+    CHECK(file && file->pMethods && file->pMethods->xRead);
+    base=file->pMethods;
+    traced=*base;
+    traced.xRead=trace_read;
+    file->pMethods=&traced;
+#endif
     sqlite3_stmt *s;
     CHECK(!sqlite3_prepare_v2(db,"SELECT n,b FROM d ORDER BY n",-1,&s,NULL));
     unsigned long sum=0;
@@ -55,7 +77,13 @@ int main(int argc,char **argv) {
     CHECK(!sqlite3_prepare_v2(db,"PRAGMA integrity_check",-1,&s,NULL));
     CHECK(sqlite3_step(s)==SQLITE_ROW && !strcmp((const char*)sqlite3_column_text(s,0),"ok"));
     CHECK(sqlite3_step(s)==SQLITE_DONE && !sqlite3_finalize(s));
+#ifdef TRACE_VFS
+    file->pMethods=base;
+    printf("FIX VFS reads=%d\n",reads);
+    CHECK(reads>0);
+#endif
     CHECK(!sqlite3_close(db));
+    active=0;
     CHECK(headers && pages && sum==2016);
     printf("FIX OK sum=%lu calls=%d pages=%d headers=%d\n",sum,calls,pages,headers);
     return 0;
