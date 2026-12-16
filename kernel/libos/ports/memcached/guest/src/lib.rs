@@ -601,7 +601,9 @@ fn execute(
                 regs.rax = result as usize;
                 continue;
             }
-            match (regs.rax, regs.rdi) {
+            // clockid_t is a signed 32-bit ABI argument for every clock.
+            let arg0 = if regs.rax == 228 { regs.rdi as u32 as usize } else { regs.rdi };
+            match (regs.rax, arg0) {
                 (23, nfds) => {
                     regs.rax = select::wait(
                         &threads,
