@@ -320,6 +320,13 @@ impl SubmittedBioInner {
         );
         assert!(result.is_ok());
 
+        #[cfg(feature = "withdraw-check")]
+        {
+            let byte = metadata.sid_range.start.to_raw() * 512;
+            if (8 * 1024 * 1024..12 * 1024 * 1024).contains(&byte) {
+                ostd::early_println!("ORDER complete byte={}", byte);
+            }
+        }
         metadata.wait_queue.wake_all();
     }
 }

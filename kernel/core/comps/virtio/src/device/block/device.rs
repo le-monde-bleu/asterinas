@@ -280,6 +280,13 @@ impl DeviceInner {
                 }
             };
 
+            #[cfg(feature = "withdraw-check")]
+            for bio in complete_request.bio_request.bios() {
+                let byte = bio.sid_range().start.to_raw() * 512;
+                if (8 * 1024 * 1024..12 * 1024 * 1024).contains(&byte) {
+                    ostd::early_println!("ORDER irq byte={}", byte);
+                }
+            }
             // Synchronize DMA mapping if read from the device
             if let BioType::Read = complete_request.bio_request.type_() {
                 complete_request
