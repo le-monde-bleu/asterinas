@@ -16,6 +16,7 @@ spin = { version = "0.9.9", optional = true }
 xmas-elf = "=0.10.0"
 
 [features]
+rollback-check = ["smp-check"]
 multi-read-check = ["smp-check", "aster-libos/withdraw-check"]
 exit-read-check = ["smp-check", "aster-libos/withdraw-check"]
 withdraw-check = ["sqlite-ext2", "aster-libos/withdraw-check"]

@@ -13,6 +13,8 @@ mod descriptor;
 #[cfg(feature = "graph-bfs-http")]
 mod graph_http;
 mod image;
+#[cfg(feature = "rollback-check")]
+mod fault_check;
 #[cfg(feature = "multi-read-check")]
 mod multi_read;
 mod runtime;
@@ -136,6 +138,8 @@ fn map_page(
     offset: usize,
     flags: PageFlags,
 ) -> Result<(), ()> {
+    #[cfg(feature = "rollback-check")]
+    if fault_check::reject_map() { return Err(()); }
     let frame: UFrame = FrameAllocOptions::new()
         .alloc_frame()
         .map_err(|_| ())?
@@ -177,6 +181,11 @@ fn unmap(space: &VmSpace, start: usize, end: usize) {
 }
 
 fn run() -> AppExitCode {
+    #[cfg(feature = "rollback-check")]
+    if !fault_check::boot(&IMAGE.0) {
+        ostd::early_println!("ROLLBACK boot failed");
+        return AppExitCode::Failure;
+    }
     #[cfg(feature = "withdraw-check")]
     if !aster_libos::block::check_withdrawal() {
         ostd::early_println!("BIO withdrawal failed");
@@ -711,6 +720,15 @@ fn execute(
                 regs.rdi
             };
             match (regs.rax, arg0) {
+                #[cfg(feature = "rollback-check")]
+                (0x7f03, op @ (0 | 2)) => {
+                    fault_check::arm_task(op == 2);
+                    regs.rax = 0;
+                }
+                #[cfg(feature = "rollback-check")]
+                (0x7f03, 1) => {
+                    regs.rax = threads.live_workers.load(Ordering::Acquire) as usize;
+                }
                 #[cfg(feature = "multi-read-check")]
                 (0x7f02, op) => {
                     let Some(value) = multi_read::step(&threads, thread_id, op, &mut pair) else {
@@ -738,7 +756,7 @@ fn execute(
                     ostd::early_println!("JOINT published tid=2 segment=live");
                     regs.rax = 0;
                 }
-                #[cfg(any(feature = "exit-read-check", feature = "multi-read-check"))]
+                #[cfg(feature = "smp-check")]
                 (24, _) => {
                     ostd::task::Task::yield_now();
                     regs.rax = 0;
@@ -945,11 +963,23 @@ fn execute(
                     .local_data(cpu::UserCpu::inherit());
                     #[cfg(feature = "smp-check")]
                     let task = smp_check::place(task, tid);
+                    #[cfg(feature = "rollback-check")]
+                    if fault_check::reject_task(false) {
+                        drop(task);
+                        regs.rax = (-11isize) as usize;
+                        continue;
+                    }
                     let task = task.build();
                     let Ok(task) = task else {
                         regs.rax = (-11isize) as usize;
                         continue;
                     };
+                    #[cfg(feature = "rollback-check")]
+                    if fault_check::reject_task(true) {
+                        drop(task);
+                        regs.rax = (-11isize) as usize;
+                        continue;
+                    }
                     user_access!(
                         space
                             .writer(regs.rdx, 4)

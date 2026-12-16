@@ -26,6 +26,10 @@ elif [ "${1:-}" = --thumbnailer-http ]; then
     service=thumbnailer-http
     features=(--features thumbnailer-http)
     shift
+elif [ "${1:-}" = --rollback-check ]; then
+    service=rollback-check
+    features=(--no-default-features --features rollback-check)
+    shift
 elif [ "${1:-}" = --multi-read-check ]; then
     service=multi-read-check
     features=(--no-default-features --features multi-read-check)
