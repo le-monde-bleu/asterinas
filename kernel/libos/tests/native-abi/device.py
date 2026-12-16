@@ -9,7 +9,7 @@ import hashlib
 
 p = argparse.ArgumentParser()
 p.add_argument("iso", type=pathlib.Path)
-p.add_argument("mode", choices=["disk", "lifetime", "withdraw", "reopen", "network", "shutdown", "graceful", "ram"])
+p.add_argument("mode", choices=["disk", "full", "speed", "lifetime", "withdraw", "reopen", "network", "shutdown", "graceful", "ram"])
 p.add_argument("out", type=pathlib.Path)
 p.add_argument("--reuse-disk", type=pathlib.Path)
 p.add_argument("--cpus", type=int, default=1)
@@ -25,7 +25,7 @@ cmd = ["qemu-system-x86_64", "-machine", "q35,accel=kvm,kernel-irqchip=split",
        "-device","ioh3420,id=pcie.0,chassis=1","-display","none",
        "-monitor","none","-no-reboot","-serial","file:"+str(serial),
        "-device","isa-debug-exit,iobase=0xf4,iosize=0x04","-cdrom",str(a.iso)]
-disk = a.mode in ("disk", "lifetime", "withdraw", "reopen")
+disk = a.mode in ("disk", "full", "speed", "lifetime", "withdraw", "reopen")
 net = not disk and a.mode != "ram"
 if net:
     with socket.socket() as r:
@@ -42,7 +42,7 @@ if disk:
         raw.write_bytes(a.reuse_disk.read_bytes())
     else:
         with raw.open("xb") as f:
-            f.truncate(24*1024*1024)
+            f.truncate((2 if a.mode=="full" else 24)*1024*1024)
         sp.run(["mke2fs","-q","-t","ext2","-b","4096","-I","128","-O","none,filetype",str(raw)],check=True)
     print("initial",hashlib.sha256(raw.read_bytes()).hexdigest())
     cmd += ["-drive",f"file={raw},format=raw,if=none,id=data,cache=none,aio=threads",
@@ -91,7 +91,10 @@ assert "panic" not in log.lower()
 for marker in ("DMA remapping enabled","Interrupt remapping enabled"):
     assert marker in log, marker
 if disk:
-    if a.mode == "lifetime":
+    if a.mode in ("full", "speed"):
+        marker = "EXT2 ENOSPC recovered" if a.mode == "full" else "H44 integrity ok"
+        assert log.index(marker) < log.index("EXT2 final owner finished")
+    elif a.mode == "lifetime":
         worker = log.index("MAIN EXIT worker memory=file=clock=ok")
         finish = log.index("EXT2 final owner finished")
         assert worker < finish < log.index("SMP released space=true threads=true")
