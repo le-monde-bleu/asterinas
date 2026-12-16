@@ -11,6 +11,10 @@ use super::{CLOEXEC, Files, Kind};
 mod storage;
 
 use storage::File;
+#[cfg(feature = "sqlite-ext2")]
+pub(crate) fn check_storage() -> Result<(), isize> {
+    storage::check_storage()
+}
 pub(super) use storage::Volume;
 
 const CREATE: usize = 0o100;

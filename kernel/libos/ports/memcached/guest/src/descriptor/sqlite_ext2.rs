@@ -65,6 +65,10 @@ fn options() -> Result<(CleanPolicy, WriteMode, bool), Error> {
     Ok((clean, mode, defer_journal_create))
 }
 
+pub(super) fn check_storage() -> Result<(), isize> {
+    filesystem().map(|_| ())
+}
+
 fn filesystem() -> Result<&'static SharedExt2, isize> {
     MOUNT
         .call_once(|| {

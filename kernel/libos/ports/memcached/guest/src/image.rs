@@ -9,13 +9,20 @@ use xmas_elf::{ElfFile, program::Type};
 use super::{HEAP, PAGE, map_page};
 
 pub(super) fn load(space: &VmSpace, image: &[u8]) -> Result<(usize, usize, usize, usize), ()> {
+    // x86-64 little-endian ET_EXEC only. Check the complete header before
+    // handing any offsets to the parser, including the ELF64 header size.
+    if image.len() < 64 || &image[..7] != b"\x7fELF\x02\x01\x01"
+        || image[16..24] != [2, 0, 62, 0, 1, 0, 0, 0]
+        || image[52..54] != [64, 0] {
+        return Err(());
+    }
     let elf = ElfFile::new(image).map_err(|_| ())?;
     let header = elf.header.pt2;
     let ph_offset = header.ph_offset() as usize;
     let phent = header.ph_entry_size() as usize;
     let phnum = header.ph_count() as usize;
     let ph_end = ph_offset.checked_add(phent * phnum).ok_or(())?;
-    if phent != 56 || ph_offset % 8 != 0 || ph_end > image.len() {
+    if ph_offset < 64 || phnum == 0 || phent != 56 || ph_offset % 8 != 0 || ph_end > image.len() {
         return Err(());
     }
     let entry = header.entry_point() as usize;
@@ -26,7 +33,13 @@ pub(super) fn load(space: &VmSpace, image: &[u8]) -> Result<(usize, usize, usize
         if matches!(segment_type, Ok(Type::Interp | Type::Dynamic)) {
             return Err(());
         }
-        if segment_type != Ok(Type::Load) || segment.mem_size() == 0 {
+        if segment_type != Ok(Type::Load) {
+            continue;
+        }
+        if segment.file_size() > segment.mem_size() {
+            return Err(());
+        }
+        if segment.mem_size() == 0 {
             continue;
         }
         let start = segment.virtual_addr() as usize;

@@ -17,6 +17,7 @@ xmas-elf = "=0.10.0"
 
 [features]
 default = ["network"]
+clock = []
 network = ["aster-libos/tcp", "aster-libos/background-net"]
 graph-bfs = []
 graph-bfs-http = ["worker-http"]

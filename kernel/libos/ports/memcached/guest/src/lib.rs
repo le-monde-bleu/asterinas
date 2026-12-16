@@ -11,6 +11,11 @@ mod descriptor;
 #[cfg(feature = "graph-bfs-http")]
 mod graph_http;
 mod image;
+mod runtime;
+#[cfg(all(feature = "clock", any(feature = "network", feature = "sqlite-common")))]
+compile_error!("clock must be assembled without storage and network");
+#[cfg(all(feature = "sqlite", feature = "sqlite-ext2"))]
+compile_error!("select a single SQLite backend");
 mod select;
 mod stream_file;
 #[cfg(feature = "thumbnailer-http")]
@@ -57,9 +62,12 @@ const WORKER_LIMIT: u32 = 32;
 #[cfg(feature = "network")]
 const UDP_SEND_BUDGET: usize = 32;
 const REALTIME_EPOCH: u64 = 1_700_000_000;
+#[cfg(feature = "clock")]
+const APP_ARGS: &[&[u8]] = &[b"clock\0"];
 const IMAGE_SIZE: usize = include_bytes!("../memcached").len();
 
 #[cfg(not(any(
+    feature = "clock",
     feature = "graph-bfs",
     feature = "iperf3",
     feature = "sqlite-common",
@@ -114,16 +122,6 @@ struct AlignedImage([u8; IMAGE_SIZE]);
 
 static IMAGE: AlignedImage = AlignedImage(*include_bytes!("../memcached"));
 
-struct Activate<'a>(&'a Arc<VmSpace>, FsBase);
-
-impl UserModeHooks for Activate<'_> {
-    fn pre_user_run(&self, guard: &DisabledLocalIrqGuard) {
-        self.0.activate(guard);
-        self.1.load();
-        cpu::UserCpu::before_user_run(guard);
-    }
-}
-
 fn map_page(
     space: &VmSpace,
     address: usize,
@@ -173,13 +171,10 @@ fn unmap(space: &VmSpace, start: usize, end: usize) {
 
 fn run() -> AppExitCode {
     let space = Arc::new(VmSpace::new());
-    let Ok((entry, phdr, phent, phnum)) = image::load(&space, &IMAGE.0) else {
+    let Ok(image_info) = image::load(&space, &IMAGE.0) else {
         ostd::early_println!("cannot map the embedded static ELF");
         return AppExitCode::Failure;
     };
-    // User mappings have no demand paging. Let OSTD recover faulting copies
-    // through its exception table and report an error to the syscall adapter.
-    ostd::mm::fault::inject_user_page_fault_handler(|_| Err(()));
     #[cfg(not(any(feature = "graph-bfs", feature = "sqlite-common")))]
     let args = APP_ARGS;
     #[cfg(feature = "sqlite-common")]
@@ -203,28 +198,17 @@ fn run() -> AppExitCode {
     };
     #[cfg(feature = "graph-bfs")]
     let args = &graph_args[..];
-    let args_offset = PAGE - args.iter().map(|arg| arg.len()).sum::<usize>();
-    let mut words = alloc::vec![args.len()];
-    let mut offset = STACK + args_offset;
-    for arg in args {
-        words.push(offset);
-        offset += arg.len();
-    }
-    words.extend([
-        0, 0, 3, phdr, 4, phent, 5, phnum, 6, PAGE, 9, entry, 11, 1000, 12, 1000, 13, 1000, 14,
-        1000, 0, 0,
-    ]);
-    let mut stack: Vec<u8> = words.into_iter().flat_map(usize::to_ne_bytes).collect();
-    stack.resize(args_offset, 0);
-    stack.extend(args.iter().flat_map(|arg| arg.iter().copied()));
-    if map_page(&space, STACK, &stack, 0, PageFlags::RW).is_err()
-        || map_zeroed(&space, STACK - 8 * PAGE, STACK, PageFlags::RW).is_err()
-    {
+    let Ok(context) = runtime::context(&space, args, image_info) else {
+        ostd::early_println!("guest stack rejected");
+        return AppExitCode::Failure;
+    };
+    #[cfg(feature = "sqlite-ext2")]
+    if let Err(error) = descriptor::check_storage() {
+        ostd::early_println!("guest storage rejected: {}", error);
         return AppExitCode::Failure;
     }
-    let mut context = UserContext::default();
-    context.set_instruction_pointer(entry);
-    context.set_stack_pointer(STACK);
+    // One hook per boot, after all fallible image and storage preparation.
+    ostd::mm::fault::inject_user_page_fault_handler(|_| Err(()));
     #[cfg(feature = "worker-http")]
     let worker = Arc::new(worker::Worker::new());
     let threads = Arc::new(Threads {
@@ -567,13 +551,14 @@ fn execute(
     mut clear_child_tid: Option<usize>,
     mut signal_mask: u64,
 ) -> AppExitCode {
+    #[cfg(feature = "clock")]
+    ostd::early_println!("TASK begin {}",thread_id);
     let mut user = UserMode::new(context);
     #[cfg(feature = "network")]
     let mut udp_writes = 0;
     let status = (|| {
         'dispatch: loop {
-            let reason = user.execute(&Activate(&space, fs_base));
-            cpu::UserCpu::after_user_run();
+            let reason = runtime::next(&mut user, &space, fs_base);
             if reason != ReturnReason::UserSyscall {
                 ostd::early_println!("user task {} stopped with {:?}", thread_id, reason);
                 return AppExitCode::Failure;
@@ -1268,6 +1253,8 @@ fn execute(
             .and_then(|mut writer| writer.write_val(&0u32));
         threads.wake(address, 1);
     }
+    #[cfg(feature = "clock")]
+    ostd::early_println!("TASK end {}",thread_id);
     status
 }
 

@@ -22,6 +22,8 @@ use ostd::mm::FallibleVmRead;
 
 #[cfg(feature = "sqlite-common")]
 mod sqlite_file;
+#[cfg(feature = "sqlite-ext2")]
+pub(crate) use sqlite_file::check_storage;
 #[cfg(feature = "sqlite-common")]
 pub(crate) use sqlite_file::{handles_syscall as handles_sqlite_syscall, pread_sqlite};
 
