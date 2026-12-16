@@ -129,7 +129,21 @@ pub(crate) fn positioned_sqlite(
         },
         |handle, start, length| {
             if write {
-                return handle.lock().write_at(space, address, length, start);
+                let written = handle.lock().write_at(space, address, length, start)?;
+                // Close may have flushed this handle before our pinned write.
+                // Never acquire the table while holding the object lock.
+                #[cfg(feature = "sqlite-ext2")]
+                if written != 0 {
+                    let attached = {
+                        let table = files.lock();
+                        matches!(table.entries.get(&fd).map(|e| &e.kind),
+                            Some(Kind::Sqlite(current)) if Arc::ptr_eq(current, handle))
+                    };
+                    if !attached {
+                        handle.lock().flush_pending()?;
+                    }
+                }
+                return Ok(written);
             }
             let mut bytes = [0u8; 4096];
             let len = {

@@ -176,12 +176,15 @@ impl File {
     }
 
     pub(super) fn set_len(&mut self, size: usize) -> Result<(), isize> {
-        self.flush_pending()?;
-        if let Some(batch) = &self.batch {
-            let mut batch = batch.lock();
+        // A second open can stage writes outside the descriptor table lock.
+        // Keep the inode batch locked through the actual size change.
+        let mut batch = self.batch.as_ref().map(|shared| shared.lock());
+        if let Some(batch) = batch.as_mut() {
+            batch.flush(&mut self.file)?;
             batch.header.clear();
             batch.clean_first_block = None;
         }
+        self.file.flush_creation().map_err(errno)?;
         self.file.set_len(size, TIME).map_err(errno)
     }
 
