@@ -1037,8 +1037,12 @@ fn execute(
                     regs.rax = threads.files.lock().flags(fd as i32, regs.rsi, regs.rdx) as usize;
                 }
                 (3, fd) => {
-                    regs.rax = threads.files.lock().close(fd as i32) as usize;
+                    regs.rax = descriptor::Files::close(&threads.files, fd as i32) as usize;
                     threads.changes.notify();
+                }
+                #[cfg(feature = "sqlite-common")]
+                (32, fd) if fd as i32 != 1 && fd as i32 != 2 => {
+                    regs.rax = threads.files.lock().dup_sqlite(fd as i32) as usize;
                 }
                 (32, fd @ (1 | 2)) => {
                     regs.rax = threads.files.lock().dup_console(fd) as usize;
@@ -1058,6 +1062,11 @@ fn execute(
                     regs.rax = threads.files.lock().read(&space, 0, regs.rsi, regs.rdx) as usize;
                 }
                 (0, fd) if fd >= 3 => {
+                    #[cfg(feature = "sqlite-common")]
+                    if let Some(result) = descriptor::read_sqlite(&threads.files, &space, fd as i32, regs.rsi, regs.rdx) {
+                        regs.rax = result.unwrap_or_else(|error| error as usize);
+                        continue;
+                    }
                     regs.rax = threads.socket_io(fd as i32, |files| {
                         files.read(&space, fd as i32, regs.rsi, regs.rdx)
                     }) as usize;

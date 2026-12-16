@@ -25,7 +25,7 @@ mod sqlite_file;
 #[cfg(feature = "sqlite-ext2")]
 pub(crate) use sqlite_file::check_storage;
 #[cfg(feature = "sqlite-common")]
-pub(crate) use sqlite_file::{handles_syscall as handles_sqlite_syscall, pread_sqlite};
+pub(crate) use sqlite_file::{handles_syscall as handles_sqlite_syscall, pread_sqlite, read_sqlite};
 
 pub const NONBLOCK: usize = 0x800;
 pub const CLOEXEC: usize = 0x8_0000;
@@ -593,22 +593,27 @@ impl Files {
         }
     }
 
-    pub fn close(&mut self, fd: i32) -> isize {
+    // Retire the descriptor atomically with its epoll interests. Run the
+    // final destructor outside the table lock, even on the last reference.
+    pub fn close(table: &Mutex<Self>, fd: i32) -> isize {
+        let mut files = table.lock();
         #[cfg(feature = "sqlite-ext2")]
-        if let Some(entry) = self.entries.get_mut(&fd)
+        if let Some(entry) = files.entries.get_mut(&fd)
             && let Kind::Sqlite(handle) = &mut entry.kind
             && let Err(error) = handle.lock().flush_pending()
         {
             return error;
         }
-        if self.entries.remove(&fd).is_none() {
+        let Some(retired) = files.entries.remove(&fd) else {
             return -9;
-        }
-        for entry in self.entries.values_mut() {
+        };
+        for entry in files.entries.values_mut() {
             if let Kind::Epoll(interests) = &mut entry.kind {
                 interests.remove(&fd);
             }
         }
+        drop(files);
+        drop(retired);
         0
     }
 

@@ -41,7 +41,7 @@ pub(super) struct Stat {
 
 pub(super) enum Handle {
     Directory(Metadata),
-    Regular { data: File, access: usize },
+    Regular { data: File, access: usize, position: usize },
 }
 
 impl Volume {
@@ -78,7 +78,7 @@ impl Volume {
         if flags & TRUNCATE != 0 {
             data.set_len(0)?;
         }
-        Ok(Handle::Regular { data, access })
+        Ok(Handle::Regular { data, access, position: 0 })
     }
 
     fn unlink(&mut self, path: &str) -> Result<usize, isize> {
@@ -114,6 +114,7 @@ pub(crate) fn pread_sqlite(
             let files = files.lock();
             match &files.entries.get(&fd).ok_or(-9isize)?.kind {
                 Kind::Sqlite(handle) => Ok(handle.clone()),
+                Kind::PipeRead(_) | Kind::PipeWrite(_) => Err(-29),
                 _ => Err(-22),
             }
         },
@@ -147,6 +148,37 @@ pub(crate) fn pread_sqlite(
     )
 }
 
+// A dup shares the open file position. Keep the per-object mutex through
+// the fallible copy, so a failed read never advances a shared position.
+// The descriptor table is released before touching storage or user pages.
+pub(crate) fn read_sqlite(
+    files: &Mutex<Files>, space: &VmSpace, fd: i32, address: usize, count: usize,
+) -> Option<Result<usize, isize>> {
+    let handle = {
+        let table = files.lock();
+        let Kind::Sqlite(file) = &table.entries.get(&fd)?.kind else { return None; };
+        file.clone()
+    };
+    Some((|| {
+        let mut guard = handle.lock();
+        let Handle::Regular { data, access, position } = &mut *guard else {
+            return Err(-21);
+        };
+        if *access == 1 { return Err(-9); }
+        if count == 0 { return Ok(0); }
+        let mut buf = [0u8;4096];
+        let limit = count.min(buf.len());
+        let n = data.read_at(*position, &mut buf[..limit])?;
+        if n > 0 {
+            let next = position.checked_add(n).ok_or(-75isize)?;
+            space.writer(address, n).map_err(|_| -14isize)?
+                .write_fallible(&mut VmReader::from(&buf[..n])).map_err(|_| -14isize)?;
+            *position = next;
+        }
+        Ok(n)
+    })())
+}
+
 pub(crate) fn handles_syscall(number: usize) -> bool {
     matches!(
         number,
@@ -155,6 +187,14 @@ pub(crate) fn handles_syscall(number: usize) -> bool {
 }
 
 impl Files {
+    pub(crate) fn dup_sqlite(&mut self, fd: i32) -> isize {
+        match self.entries.get(&fd).map(|e| &e.kind) {
+            Some(Kind::Sqlite(file)) => self.insert(Kind::Sqlite(file.clone()), 0, 3) as isize,
+            Some(_) => -22,
+            None => -9,
+        }
+    }
+
     pub fn sqlite_syscall(
         &mut self,
         space: &VmSpace,
