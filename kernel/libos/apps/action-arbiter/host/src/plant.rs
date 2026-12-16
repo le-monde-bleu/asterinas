@@ -8,6 +8,25 @@ use std::{
     process::{Child, ChildStdin, ChildStdout, Command, Stdio},
 };
 
+/// A lossless join key for host events and physical steps, independent of position.
+pub(super) struct ActionId(pub(super) aster_action_arbiter::Command);
+
+impl std::fmt::Display for ActionId {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let c = self.0;
+        write!(
+            f,
+            "{}:{}:{}:{}:{}:{}",
+            c.authority().epoch,
+            c.authority().policy_session,
+            c.observation_tick(),
+            c.sequence(),
+            c.index(),
+            c.tick()
+        )
+    }
+}
+
 pub(super) struct Plant {
     child: Child,
     input: ChildStdin,
@@ -47,13 +66,27 @@ impl Plant {
         Ok(Some(plant))
     }
 
-    pub(super) fn step(&mut self, tick: u64, backup: bool, phase: Option<i16>) -> io::Result<()> {
-        match phase {
-            Some(phase) => writeln!(self.input, "{tick} apply {phase}")?,
+    pub(super) fn step(
+        &mut self,
+        tick: u64,
+        backup: bool,
+        action: Option<aster_action_arbiter::Command>,
+    ) -> io::Result<()> {
+        match action {
+            Some(command) => writeln!(
+                self.input,
+                "{tick} apply {} {}",
+                command.position_mm(),
+                ActionId(command)
+            )?,
             None if backup => writeln!(self.input, "{tick} backup")?,
             None => writeln!(self.input, "{tick} hold")?,
         }
-        self.expect("OK")
+        if let Some(command) = action {
+            self.expect(&format!("OK {}", ActionId(command)))
+        } else {
+            self.expect("OK")
+        }
     }
 
     pub(super) fn disturb(&mut self) -> io::Result<()> {

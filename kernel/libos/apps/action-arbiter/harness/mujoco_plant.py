@@ -143,14 +143,24 @@ def main():
         print("READY", flush=True)
         for line in sys.stdin:
             parts = line.split()
+            reply = "OK"
             if parts == ["disturb"]:
                 plant.disturb()
                 frame = plant.snapshot("physics_disturbance")
             else:
-                tick, mode, *phase = parts
-                frame = plant.step(int(tick), mode, int(phase[0]) if phase else None)
+                tick, mode, *payload = parts
+                if mode == "apply":
+                    phase, action_id = payload
+                    identity = action_id.split(":")
+                    if len(identity) != 6 or not all(s.isdecimal() for s in identity) or identity[-1] != tick:
+                        raise ValueError("invalid action identity")
+                    frame = plant.step(int(tick), mode, int(phase))
+                    frame["action_id"] = action_id
+                    reply = f"OK {action_id}"
+                else:
+                    frame = plant.step(int(tick), mode)
             trace.write(json.dumps(frame, allow_nan=False) + "\n")
-            print("OK", flush=True)
+            print(reply, flush=True)
 
 
 if __name__ == "__main__":

@@ -30,6 +30,47 @@ An action, repeated progress report or expired report cannot refresh it.
 The controller retries cancellation on subsequent cycles until the arbiter acknowledges clearing its cached proposal.
 Rearming requires the acknowledgement for the current cancellation.
 
+## Selective recovery and execution receipts
+
+Wire v2 requires matching binaries for policy, execution, host or guest arbiter,
+and the relay. Rebuild the G1 image and U1 application before using them.
+The scalar endpoint and MuJoCo share an action ID composed of epoch, policy
+session, observation tick, proposal sequence, zero-based segment offset and
+scheduled tick. The colon-delimited decimal string is independent of position.
+The controller initializes the epoch from wall time. Use a fresh, unique epoch
+namespace for each execution instance. Wall clock rollback is outside the model.
+
+An owner can save the latest `Arbiter::checkpoint()` between events, then
+consume the record with `Arbiter::restore(record, current_cycle)`. Keep the
+record outside the replaceable object. Publish the latest state before
+exposing a decision to another component. The caller must supply the surviving
+endpoint's current cycle and invalidate state on cancellation or a session
+change. The record tracks actual observation holes, the accepted sequence,
+the remaining candidate and whether this cycle already emitted a command.
+Restore rechecks candidate coverage. It never resets the execution clock,
+renews progress, or grants authority. This API assumes a trusted, current
+in-memory record. The process restart scenario still starts cold. Durable
+storage, VM crash recovery and automatic checkpoint publication are out of scope.
+
+`submit` only queues a command. `advance` selects it for a tick. Call
+`commit` immediately after successful backend application and before the
+next tick or transition. Only then does the endpoint send `Applied`.
+The MuJoCo child echoes the action ID after stepping and writing its trace.
+A receipt confirms a setpoint step, not a completed task. Keep the transport's
+`ReceiptTracker` alive across object replacements. A missing receipt triggers
+a read-only query on the following cycle. The endpoint keeps nine ticks of
+receipts and matches the entire command. Missing queries or replies leave
+the outcome unknown. Never resubmit an action based on silence.
+
+Use `--scenario lost_receipt` to drop one applied receipt and check that
+the relay sees a matching query and reply without duplicate application.
+The relay expands each proposal into slots before applying network delays.
+It checks command identity and setpoint against that proposal, then verifies
+the controller's applications and the MuJoCo trace when enabled.
+Join driver, controller and physics traces by `action_id`. Receipt forwarding
+does not certify delivery to the arbiter. Cancellation acknowledgements
+remain separate from execution receipts.
+
 ## Build
 
 From the workspace root inside the project development environment:
@@ -185,7 +226,7 @@ reported and does not cause catch-up application of a stale command. The
 controller records `action_applied` after a successful plant step. The
 `takeover` event records the controller transition, and `physics.jsonl`
 records the first backup-mode step, measured state, settling, placements and
-out-of-zone drops. Join them by control tick and keep simulation time separate
+out-of-zone drops. Join backup events by control tick and keep simulation time separate
 from wall-clock time. This adapter uses synchronous local IPC, included in the
 control path for all groups using the plant. To attribute scheduling overhead
 without that adapter, run the scalar fixture as a separate set of trials.

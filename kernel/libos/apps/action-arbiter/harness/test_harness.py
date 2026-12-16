@@ -2,12 +2,13 @@
 """Functional checks that do not start a guest or run a timing experiment."""
 
 import argparse
+import struct
 from pathlib import Path
 import tempfile
 import unittest
 
 import g1
-from replay import CANCEL, packet_kind, command_list
+from replay import APPLIED, CANCEL, CANDIDATE, COMMAND, QUERY, action_id, packet_kind, command_list, proposal_slots
 
 
 class HarnessTest(unittest.TestCase):
@@ -33,6 +34,16 @@ class HarnessTest(unittest.TestCase):
             command_list('"qemu -S"')
         self.assertEqual(packet_kind(bytes((2, CANCEL))), CANCEL)
         self.assertIsNone(packet_kind(bytes((1, CANCEL))))
+
+    def test_receipt_matches_command_identity_including_offset(self):
+        proposal = struct.pack("<BB5QB3h", 2, CANDIDATE, 11, 2, 19, 3, 21, 3, -10, -10, -10)
+        slots = proposal_slots(proposal)
+        self.assertEqual(len(slots), 3)
+        self.assertFalse(proposal_slots(proposal[:-1]))
+        for kind in (COMMAND, APPLIED, QUERY):
+            packet = struct.pack("<BB5QhB", 2, kind, 11, 2, 19, 3, 23, -10, 2)
+            self.assertEqual(action_id(packet), "11:2:19:3:2:23")
+            self.assertEqual(slots[action_id(packet)], -10)
 
     def test_mujoco_grips_transports_releases_and_holds(self):
         try:

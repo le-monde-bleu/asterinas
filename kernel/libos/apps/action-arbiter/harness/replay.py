@@ -25,13 +25,31 @@ LOOPBACK = "127.0.0.1"
 CYCLE, CANDIDATE, COMMAND, PROGRESS, CANCEL, CANCEL_ACK, APPLIED, QUERY = range(1, 9)
 SCENARIOS = (
     "normal", "inference_stall", "candidate_delay", "policy_restart", "invalidation",
-    "lost_cancel_ack", "late_action", "arbiter_restart", "cpu_pressure",
+    "lost_cancel_ack", "lost_receipt", "late_action", "arbiter_restart", "cpu_pressure",
 )
 HERE = Path(__file__).resolve().parent
 
 
 def packet_kind(packet):
     return packet[1] if len(packet) >= 2 and packet[0] == 2 else None
+
+
+def action_id(packet):
+    epoch, session, observation, sequence, tick, _, index = struct.unpack("<2x5QhB", packet)
+    return f"{epoch}:{session}:{observation}:{sequence}:{index}:{tick}"
+
+
+def proposal_slots(packet):
+    """Expand the proposal as sent, before delay or reordering at the relay."""
+    header = struct.Struct("<2x5QB")
+    if len(packet) < header.size:
+        return {}
+    epoch, session, observation, sequence, first, count = header.unpack_from(packet)
+    if not 1 <= count <= 8 or len(packet) != header.size + 2 * count:
+        return {}
+    values = struct.unpack_from(f"<{count}h", packet, header.size)
+    return {f"{epoch}:{session}:{observation}:{sequence}:{index}:{first + index}": value
+            for index, value in enumerate(values)}
 
 
 def local_socket():
@@ -89,6 +107,13 @@ class Replay:
         self.rearm_sent = False
         self.arm_count = 0
         self.ack_dropped = False
+        self.dropped_receipt = None
+        self.receipt_queried = False
+        self.receipt_recovered = False
+        self.restart_pending = False
+        self.applied_ids = set()
+        self.proposed = {}
+        self.sent_ids = set()
         self.held_command = None
         self.held_released = False
         self.delayed_candidates = 0
@@ -151,6 +176,18 @@ class Replay:
                         packet, peer = key.fileobj.recvfrom(128)
                     except BlockingIOError:
                         break
+                    except ConnectionResetError as error:
+                        # Winsock reports an ICMP port-unreachable on the next UDP read.
+                        # Only the intentionally stopped peer may be absent.
+                        restarting = (
+                            (self.args.scenario == "policy_restart" and key.data == "observation")
+                            or (self.args.scenario == "arbiter_restart" and key.data in ("cycle", "proposal"))
+                        )
+                        if (getattr(error, "winerror", None) != 10054 or not restarting
+                                or not self.restart_pending):
+                            raise
+                        self.event("restart_peer_unreachable", channel=key.data)
+                        continue
                     self.route(key.data, packet, peer)
         self.control("mark 2")
         self.control("quit")
@@ -168,6 +205,8 @@ class Replay:
             "fault_triggered": self.fault_ns is not None, "cancel_confirmed": self.confirmed,
             "rearm_requested": self.rearm_sent, "delayed_candidates": self.delayed_candidates,
             "first_cancel_ack_dropped": self.ack_dropped,
+            "dropped_receipt": self.dropped_receipt,
+            "receipt_recovered": self.receipt_recovered,
             "held_action_released": self.held_released,
         }
         (self.out / "summary.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
@@ -179,10 +218,21 @@ class Replay:
                 self.drop_count = int(line.split(": ", 1)[1])
         if "trace records dropped:" not in stderr or self.drop_count:
             raise RuntimeError("controller trace is incomplete")
+        if self.args.plant == "mujoco":
+            with (self.out / "physics.jsonl").open(encoding="utf-8") as trace:
+                applied = [frame["action_id"] for frame in map(json.loads, trace)
+                           if frame.get("mode") == "apply"]
+            if len(applied) != len(self.applied_ids) or set(applied) != self.applied_ids:
+                raise RuntimeError("plant and execution receipts disagree")
         if self.args.scenario != "normal" and self.fault_ns is None:
             raise RuntimeError("selected fault was never triggered")
+        if self.restart_pending:
+            raise RuntimeError("restarted peer did not resume traffic")
         if self.args.scenario == "lost_cancel_ack" and not self.ack_dropped:
             raise RuntimeError("selected cancellation acknowledgement was never dropped")
+        if self.args.scenario == "lost_receipt" and (
+                not self.receipt_recovered or self.dropped_receipt not in self.applied_ids):
+            raise RuntimeError("missing applied action or matching receipt after query")
         if self.args.scenario == "candidate_delay" and not self.delayed_candidates:
             raise RuntimeError("selected candidate delay affected no packets")
         if self.args.scenario == "late_action" and self.held_command is not None:
@@ -191,9 +241,23 @@ class Replay:
     def route(self, name, packet, peer):
         kind = packet_kind(packet)
         if name == "cycle":
-            if peer == self.arbiter_peer and kind in (COMMAND, CANCEL_ACK):
+            if kind in (COMMAND, APPLIED, QUERY) and len(packet) != struct.calcsize("<2x5QhB"):
+                return
+            if peer == self.arbiter_peer and kind in (COMMAND, CANCEL_ACK, QUERY):
+                if self.args.scenario == "arbiter_restart" and self.arbiter is not None:
+                    self.restart_pending = False
                 if self.execution_peer is None:
                     return
+                if kind in (COMMAND, QUERY):
+                    identity = action_id(packet)
+                    if kind == COMMAND:
+                        position = struct.unpack("<2x5QhB", packet)[-2]
+                        if self.proposed.get(identity) != position:
+                            raise RuntimeError("command does not match its proposal slot")
+                        self.sent_ids.add(identity)
+                    self.event("command_sent" if kind == COMMAND else "receipt_query", action_id=identity)
+                    if kind == QUERY and identity == self.dropped_receipt:
+                        self.receipt_queried = True
                 if (kind == CANCEL_ACK and self.args.scenario == "lost_cancel_ack"
                     and self.fault_ns is not None and not self.ack_dropped):
                     self.ack_dropped = True
@@ -207,6 +271,17 @@ class Replay:
                                observation_tick=observation, sequence=sequence, scheduled_tick=tick)
                     return
                 self.send(name, packet, self.execution_peer)
+            elif kind == APPLIED and peer == self.execution_peer:
+                identity = action_id(packet)
+                if (self.args.scenario == "lost_receipt" and self.fault_ns is not None
+                        and self.dropped_receipt is None):
+                    self.dropped_receipt = identity
+                    self.event("receipt_dropped", action_id=identity)
+                    return
+                if self.receipt_queried and identity == self.dropped_receipt:
+                    self.receipt_recovered = True
+                self.event("receipt_forwarded", action_id=identity)
+                self.send(name, packet, self.arbiter_peer)
             elif kind in (CYCLE, CANCEL) and self.execution_peer in (None, peer):
                 self.execution_peer = peer
                 self.send(name, packet, self.arbiter_peer)
@@ -215,8 +290,18 @@ class Replay:
                 if not (self.args.scenario == "inference_stall" and self.in_fault_window()):
                     self.send(name, packet, self.policy_peer)
             elif peer == self.policy_peer and kind == PROGRESS and self.execution_peer:
+                if (self.args.scenario == "policy_restart" and self.session == 2
+                        and len(packet) == 34 and struct.unpack_from("<Q", packet, 10)[0] == 2):
+                    self.restart_pending = False
                 self.delay(name, packet, self.execution_peer, self.args.inference_ms)
         elif kind == CANDIDATE:
+            slots = proposal_slots(packet)
+            if not slots:
+                return
+            for identity, value in slots.items():
+                if self.proposed.setdefault(identity, value) != value:
+                    raise RuntimeError("conflicting values for the same proposal slot")
+            self.event("proposal_received", slots=slots)
             delay = self.args.inference_ms
             if self.args.scenario == "candidate_delay" and self.in_fault_window():
                 delay += self.args.fault_ms
@@ -233,8 +318,10 @@ class Replay:
             command = "disturb" if scenario == "invalidation" and self.args.plant == "mujoco" else "invalidate"
             self.control(command)
         if scenario == "policy_restart":
+            self.restart_pending = True
             stop(self.policy)
         elif scenario == "arbiter_restart":
+            self.restart_pending = True
             stop(self.arbiter)
             self.arbiter = None
         elif scenario == "cpu_pressure":
@@ -268,6 +355,12 @@ class Replay:
                 return
             event = record["event"]
             if event == "action_applied":
+                identity = record["action_id"]
+                if identity not in self.sent_ids or self.proposed[identity] != record["position_mm"]:
+                    raise RuntimeError("applied action lacks matching command and proposal")
+                if record["action_id"] in self.applied_ids:
+                    raise RuntimeError("duplicate action application")
+                self.applied_ids.add(record["action_id"])
                 self.command_count += 1
                 if self.first_action_ns is None:
                     self.first_action_ns = self.clock()

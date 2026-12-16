@@ -82,6 +82,7 @@ fn relay(execution_addr: SocketAddr, proposal_addr: SocketAddr) -> io::Result<()
     let execution = bind(execution_addr)?;
     let proposals = bind(proposal_addr)?;
     let mut arbiter = Arbiter::default();
+    let mut receipts = aster_action_arbiter::ReceiptTracker::default();
     let mut execution_peer = None;
     eprintln!("arbiter listening on {execution_addr} and {proposal_addr}");
     loop {
@@ -90,7 +91,15 @@ fn relay(execution_addr: SocketAddr, proposal_addr: SocketAddr) -> io::Result<()
                 return;
             }
             match message {
-                Message::Cycle(cycle) if arbiter.observe(cycle) => execution_peer = Some(peer),
+                Message::Cycle(cycle) if arbiter.observe(cycle) => {
+                    execution_peer = Some(peer);
+                    if let Some(command) = receipts.query(cycle) {
+                        send(&execution, peer, Message::Query(command));
+                    }
+                }
+                Message::Applied(receipt) if execution_peer == Some(peer) => {
+                    receipts.confirm(receipt);
+                }
                 Message::Cancel(cycle) => {
                     if let Some(authority) = arbiter.cancel(cycle) {
                         execution_peer = Some(peer);
@@ -106,6 +115,7 @@ fn relay(execution_addr: SocketAddr, proposal_addr: SocketAddr) -> io::Result<()
             }
         })?;
         if let (Some(peer), Some(command)) = (execution_peer, arbiter.take_command()) {
+            receipts.track(command);
             send(&execution, peer, Message::Command(command));
         }
         thread::sleep(POLL_INTERVAL);

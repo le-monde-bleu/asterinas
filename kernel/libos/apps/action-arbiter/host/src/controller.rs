@@ -122,7 +122,9 @@ fn run_controller(
         }
 
         if tick > controller.execution.cycle().tick {
-            controller.advance(tick)?;
+            if let Some(receipt) = controller.advance(tick)? {
+                send(socket, arbiter_addr, Message::Applied(receipt));
+            }
             publish = true;
         }
         if publish {
@@ -138,6 +140,15 @@ fn run_controller(
 
         receive(socket, |message, peer| match message {
             Message::Command(command) if peer == arbiter_addr => controller.submit(command),
+            Message::Query(command) if peer == arbiter_addr => {
+                let mut event = Event::new("receipt_unknown");
+                if let Some(receipt) = controller.execution.receipt_for(command) {
+                    send(socket, peer, Message::Applied(receipt));
+                    event = Event::new("receipt_replied");
+                }
+                event.command = Some(command);
+                controller.log(event);
+            }
             Message::CancelAck(authority) if peer == arbiter_addr => controller.confirm(authority),
             Message::Progress(progress) if peer == policy_addr => controller.progress(progress),
             _ => {}
@@ -222,7 +233,7 @@ impl Controller {
         self.log(event);
     }
 
-    fn advance(&mut self, tick: u64) -> io::Result<()> {
+    fn advance(&mut self, tick: u64) -> io::Result<Option<aster_action_arbiter::ExecutionReceipt>> {
         let pending = self.execution.pending();
         let inference_expired =
             self.execution.cycle().mode == Mode::Nominal && self.progress.expired(tick);
@@ -239,23 +250,28 @@ impl Controller {
             self.begin_confirmation("command_timeout", pending);
         }
         if let Some(plant) = self.plant.as_mut() {
-            let phase = match output {
-                Output::Apply(command) => Some(command.position_mm()),
+            let action = match output {
+                Output::Apply(command) => Some(command),
                 _ => None,
             };
-            plant.step(tick, self.execution.cycle().mode == Mode::Backup, phase)?;
+            plant.step(tick, self.execution.cycle().mode == Mode::Backup, action)?;
         }
         match output {
             Output::Apply(command) => {
                 self.position_mm = command.position_mm();
+                let receipt = self
+                    .execution
+                    .commit(command)
+                    .ok_or_else(|| io::Error::other("applied command lost its selected slot"))?;
                 let mut event = Event::new("action_applied");
                 event.command = Some(command);
                 self.log(event);
+                return Ok(Some(receipt));
             }
             Output::Hold => self.log(Event::new("hold")),
             Output::Watchdog => {}
         }
-        Ok(())
+        Ok(None)
     }
 
     fn log(&mut self, event: Event) {
@@ -413,8 +429,10 @@ fn write_log(group: &str, records: mpsc::Receiver<Record>) -> io::Result<()> {
         if let Some(command) = event.command {
             write!(
                 output,
-                ",\"command_epoch\":\"{}\",\"command_policy_session\":\"{}\",\"observation_tick\":{},\
+                ",\"action_id\":\"{}\",\"action_index\":{},\"command_epoch\":\"{}\",\"command_policy_session\":\"{}\",\"observation_tick\":{},\
                  \"sequence\":{},\"scheduled_tick\":{}",
+                crate::plant::ActionId(command),
+                command.index(),
                 command.authority().epoch,
                 command.authority().policy_session,
                 command.observation_tick(),
