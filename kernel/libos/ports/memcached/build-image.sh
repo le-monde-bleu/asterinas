@@ -6,7 +6,11 @@ set -euo pipefail
 service=memcached
 features=()
 kernel_args=()
-if [ "${1:-}" = --clock ]; then
+if [ "${1:-}" = --dma-check ]; then
+    service=dma-check
+    features=(--no-default-features --features dma-check)
+    shift
+elif [ "${1:-}" = --clock ]; then
     service=clock
     features=(--no-default-features --features clock)
     shift

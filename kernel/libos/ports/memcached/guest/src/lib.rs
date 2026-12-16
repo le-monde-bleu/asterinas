@@ -7,6 +7,8 @@ extern crate alloc;
 
 mod cpu;
 mod deadlines;
+#[cfg(feature = "dma-check")]
+mod dma_check;
 mod descriptor;
 #[cfg(feature = "graph-bfs-http")]
 mod graph_http;
@@ -171,6 +173,11 @@ fn unmap(space: &VmSpace, start: usize, end: usize) {
 }
 
 fn run() -> AppExitCode {
+    #[cfg(feature = "dma-check")]
+    if dma_check::check().is_err() {
+        ostd::early_println!("DMA check failed");
+        return AppExitCode::Failure;
+    }
     let space = Arc::new(VmSpace::new());
     let Ok(image_info) = image::load(&space, &IMAGE.0) else {
         ostd::early_println!("cannot map the embedded static ELF");
