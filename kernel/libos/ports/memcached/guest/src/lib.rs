@@ -12,6 +12,8 @@ mod descriptor;
 mod dma_check;
 #[cfg(feature = "rollback-check")]
 mod fault_check;
+#[cfg(feature = "rollback-check")]
+mod fault_check_pages;
 #[cfg(feature = "graph-bfs-http")]
 mod graph_http;
 mod image;
