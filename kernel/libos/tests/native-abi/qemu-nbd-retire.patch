@@ -1,0 +1,18 @@
+--- a/block/nbd.c
++++ b/block/nbd.c
+@@ -958,3 +958,12 @@
+-    s->reply.cookie = 0;
+-
+-    nbd_recv_coroutines_wake(s);
++    {
++        /*
++         * Retire this reply and wake receivers under one lock. Otherwise
++         * another receiver may acquire the lock and wait for a new header
++         * before this completed request can wake the remaining receivers.
++         */
++        QEMU_LOCK_GUARD(&s->receive_mutex);
++        s->reply.cookie = 0;
++        for (int i = 0; i < MAX_NBD_REQUESTS; i++) {
++            nbd_recv_coroutine_wake_one(&s->requests[i]);
++        }
++    }
