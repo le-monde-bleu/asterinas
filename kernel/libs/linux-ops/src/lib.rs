@@ -55,6 +55,27 @@ pub fn pread64<F, E>(
     Ok(count)
 }
 
+/// Nonempty path origin. Policy for empty paths belongs to each syscall.
+pub enum PathBase {
+    Root,
+    Cwd,
+    Directory(i32),
+}
+
+pub fn path_base(dirfd: i32, path: &str) -> PathBase {
+    if path.starts_with('/') {
+        PathBase::Root
+    } else if dirfd == -100 {
+        PathBase::Cwd
+    } else {
+        PathBase::Directory(dirfd)
+    }
+}
+
+pub fn creation_mode(mode: u16, umask: u16) -> u16 {
+    mode & !umask
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

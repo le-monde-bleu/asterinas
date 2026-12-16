@@ -988,12 +988,11 @@ impl<'a> FsPath<'a> {
             return Err(errno!(ENAMETOOLONG, "the path is too long"));
         }
 
-        let fs_path_inner = if path.starts_with('/') {
-            FsPathInner::Absolute(path)
-        } else if dirfd == AT_FDCWD {
-            FsPathInner::CwdRelative(path)
-        } else {
-            FsPathInner::FdRelative(FileDesc::try_from(dirfd)?, path)
+        use aster_linux_ops::PathBase;
+        let fs_path_inner = match aster_linux_ops::path_base(dirfd, path) {
+            PathBase::Root => FsPathInner::Absolute(path),
+            PathBase::Cwd => FsPathInner::CwdRelative(path),
+            PathBase::Directory(fd) => FsPathInner::FdRelative(FileDesc::try_from(fd)?, path),
         };
 
         Ok(Self {

@@ -23,7 +23,7 @@ const TRUNCATE: usize = 0o1000;
 const LARGEFILE: usize = 0o100000;
 const DIRECTORY: usize = 0o200000;
 const NOFOLLOW: usize = 0o400000;
-const AT_FDCWD: i32 = -100;
+
 const OWNER: u32 = 1000;
 const MAX_FILE_SIZE: usize = 64 * 1024 * 1024;
 
@@ -241,11 +241,20 @@ impl Files {
                 }
                 path.as_str().and_then(|path| self.open_sqlite(path, b, c))
             }
-            257 | 262 | 263 if a as i32 != AT_FDCWD => Err(-9),
-            257 => with_path(space, b, |path| self.open_sqlite(path, c, d)),
+
+            257 => with_path(space, b, |path| {
+                let path = self.resolve_at(a as i32, path)?;
+                self.open_sqlite(&path, c, d)
+            }),
             4 | 6 => with_path(space, a, |path| self.sqlite.stat(path, space, b)),
-            262 if d & !0x100 == 0 => with_path(space, b, |path| self.sqlite.stat(path, space, c)),
-            263 if c == 0 => with_path(space, b, |path| self.sqlite.unlink(path)),
+            262 if d & !0x100 == 0 => with_path(space, b, |path| {
+                let path = self.resolve_at(a as i32, path)?;
+                self.sqlite.stat(&path, space, c)
+            }),
+            263 if c == 0 => with_path(space, b, |path| {
+                let path = self.resolve_at(a as i32, path)?;
+                self.sqlite.unlink(&path)
+            }),
             87 => with_path(space, a, |path| self.sqlite.unlink(path)),
             306 if self
                 .entries
@@ -304,9 +313,34 @@ impl Files {
         Some(result.map_or_else(|error| error, |value| value as isize))
     }
 
+    // This single-volume guest has a fixed cwd of /volume. Relative
+    // lookups accept one component and never traverse a parent directory.
+    fn resolve_at(&self, fd: i32, path: &str) -> Result<alloc::string::String, isize> {
+        use aster_linux_ops::PathBase;
+        if path.is_empty() {
+            return Err(-2);
+        }
+        match aster_linux_ops::path_base(fd, path) {
+            PathBase::Root => return Ok(path.into()),
+            PathBase::Cwd => {}
+            PathBase::Directory(fd) => {
+                let entry = self.entries.get(&fd).ok_or(-9isize)?;
+                let Kind::Sqlite(handle) = &entry.kind else { return Err(-20) };
+                match &*handle.lock() {
+                    Handle::Directory(meta) if meta.inode == 2 => {}
+                    _ => return Err(-20),
+                }
+            }
+        }
+        if path.contains('/') || matches!(path, "." | "..") {
+            return Err(-2);
+        }
+        Ok(alloc::format!("/volume/{path}"))
+    }
+
     fn open_sqlite(&mut self, path: &str, flags: usize, mode: usize) -> Result<usize, isize> {
         let fd = self.free_slots(3).next().ok_or(-24isize)?;
-        let handle = self.sqlite.open(path, flags, mode as u32)?;
+        let handle = self.sqlite.open(path, flags, u32::from(aster_linux_ops::creation_mode(mode as u16, 0o022)))?;
         self.insert_at(fd, Kind::Sqlite(Arc::new(Mutex::new(handle))), flags);
         Ok(fd as usize)
     }
