@@ -13,6 +13,8 @@ mod descriptor;
 #[cfg(feature = "graph-bfs-http")]
 mod graph_http;
 mod image;
+#[cfg(feature = "multi-read-check")]
+mod multi_read;
 mod runtime;
 #[cfg(all(feature = "clock", any(feature = "network", feature = "sqlite-common")))]
 compile_error!("clock must be assembled without storage and network");
@@ -231,6 +233,8 @@ fn run() -> AppExitCode {
     #[cfg(feature = "exit-read-check")]
     let orphan = Arc::new(Mutex::new(None));
     let threads = Arc::new(Threads {
+        #[cfg(feature = "multi-read-check")]
+        withdrawn: Mutex::new(None),
         #[cfg(feature = "exit-read-check")]
         orphan: orphan.clone(),
         #[cfg(feature = "smp-check")]
@@ -335,6 +339,8 @@ fn run() -> AppExitCode {
 }
 
 struct Threads {
+    #[cfg(feature = "multi-read-check")]
+    withdrawn: Mutex<Option<multi_read::Pair>>,
     #[cfg(feature = "exit-read-check")]
     orphan: Arc<Mutex<Option<aster_libos::block::ExitRead>>>,
     #[cfg(feature = "smp-check")]
@@ -638,6 +644,8 @@ fn execute(
     }
     #[cfg(feature = "exit-read-check")]
     let mut owned_read = None;
+    #[cfg(feature = "multi-read-check")]
+    let mut pair = None;
     let mut delivery = signals::Delivery::default();
     let mut user = UserMode::new(context);
     #[cfg(feature = "network")]
@@ -703,6 +711,14 @@ fn execute(
                 regs.rdi
             };
             match (regs.rax, arg0) {
+                #[cfg(feature = "multi-read-check")]
+                (0x7f02, op) => {
+                    let Some(value) = multi_read::step(&threads, thread_id, op, &mut pair) else {
+                        ostd::early_println!("MULTI rejected tid={} op={}", thread_id, op);
+                        return AppExitCode::Failure;
+                    };
+                    regs.rax = value;
+                }
                 // Private acceptance operation, not a Linux ABI extension.
                 #[cfg(feature = "exit-read-check")]
                 (0x7f01, 0) if thread_id == 2 && owned_read.is_none() => {
@@ -722,7 +738,7 @@ fn execute(
                     ostd::early_println!("JOINT published tid=2 segment=live");
                     regs.rax = 0;
                 }
-                #[cfg(feature = "exit-read-check")]
+                #[cfg(any(feature = "exit-read-check", feature = "multi-read-check"))]
                 (24, _) => {
                     ostd::task::Task::yield_now();
                     regs.rax = 0;
@@ -1400,6 +1416,14 @@ fn execute(
         *threads.orphan.lock() = Some(read);
         if pending {
             ostd::early_println!("JOINT exit tid=2 pending=1 owner=dropped");
+        }
+    }
+    #[cfg(feature = "multi-read-check")]
+    if thread_id == 2 && let Some(reads) = pair {
+        let receipts = reads.withdraw();
+        if receipts.pending() {
+            *threads.withdrawn.lock() = Some(receipts);
+            ostd::early_println!("MULTI withdrawn tid=2 pending=2 segments=live");
         }
     }
     // A joiner may run immediately after the clear. Publish failure first.
