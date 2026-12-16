@@ -6,8 +6,12 @@
 
 int run_speedtest_at(const char *, int, int);
 
+#ifndef H4_SCALE
+#define H4_SCALE 1
+#endif
+
 int main(int argc, char **argv) {
-    if (argc != 2 || run_speedtest_at(argv[1], 1, 65536)) return 1;
+    if (argc != 2 || run_speedtest_at(argv[1], H4_SCALE, 65536)) return 1;
     sqlite3 *db = NULL;
     sqlite3_stmt *stmt = NULL;
     int ok = sqlite3_open_v2(argv[1], &db, SQLITE_OPEN_READONLY, NULL)==SQLITE_OK
