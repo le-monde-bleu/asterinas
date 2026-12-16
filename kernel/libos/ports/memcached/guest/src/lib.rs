@@ -275,6 +275,9 @@ fn run() -> AppExitCode {
     let user_worker = worker.clone();
     #[cfg(not(feature = "worker-http"))]
     let observed = (Arc::downgrade(&space), Arc::downgrade(&threads));
+    // Keep the volume alive until all user tasks relinquish their handles.
+    #[cfg(feature = "sqlite-ext2")]
+    let mut shutdown = Some(threads.clone());
     let task = TaskOptions::new(move || {
         let status = execute(space, threads, context, FsBase::default(), 1, None, 0);
         #[cfg(not(feature = "worker-http"))]
@@ -301,6 +304,21 @@ fn run() -> AppExitCode {
             // Allow quiescing tasks to drop their last strong references.
             let deadlines = deadlines::Deadlines::new();
             loop {
+                #[cfg(feature = "sqlite-ext2")]
+                if observed.0.upgrade().is_none()
+                    && let Some(owner) = shutdown.take()
+                {
+                    match Arc::try_unwrap(owner) {
+                        Err(owner) => shutdown = Some(owner),
+                        Ok(state) => {
+                            if let Err(error) = state.files.lock().finish_sqlite() {
+                                ostd::early_println!("SQLite ext2 shutdown failed: {}", error);
+                                return AppExitCode::Failure;
+                            }
+                            ostd::early_println!("EXT2 final owner finished");
+                        }
+                    }
+                }
                 if observed.0.upgrade().is_none() && observed.1.upgrade().is_none() {
                     ostd::early_println!("SMP released space=true threads=true");
                     #[cfg(feature = "exit-read-check")]
@@ -1475,14 +1493,6 @@ fn execute(
                             }
                         }
                         threads.changes.notify();
-                    }
-                    #[cfg(feature = "sqlite-ext2")]
-                    if status == 0
-                        && thread_id == 1
-                        && let Err(error) = threads.files.lock().finish_sqlite()
-                    {
-                        ostd::early_println!("SQLite ext2 shutdown failed: {}", error);
-                        return AppExitCode::Failure;
                     }
                     return if status == 0 {
                         AppExitCode::Success

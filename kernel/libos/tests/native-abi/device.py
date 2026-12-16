@@ -9,7 +9,7 @@ import hashlib
 
 p = argparse.ArgumentParser()
 p.add_argument("iso", type=pathlib.Path)
-p.add_argument("mode", choices=["disk", "withdraw", "reopen", "network", "shutdown", "graceful", "ram"])
+p.add_argument("mode", choices=["disk", "lifetime", "withdraw", "reopen", "network", "shutdown", "graceful", "ram"])
 p.add_argument("out", type=pathlib.Path)
 p.add_argument("--reuse-disk", type=pathlib.Path)
 p.add_argument("--cpus", type=int, default=1)
@@ -25,7 +25,7 @@ cmd = ["qemu-system-x86_64", "-machine", "q35,accel=kvm,kernel-irqchip=split",
        "-device","ioh3420,id=pcie.0,chassis=1","-display","none",
        "-monitor","none","-no-reboot","-serial","file:"+str(serial),
        "-device","isa-debug-exit,iobase=0xf4,iosize=0x04","-cdrom",str(a.iso)]
-disk = a.mode in ("disk", "withdraw", "reopen")
+disk = a.mode in ("disk", "lifetime", "withdraw", "reopen")
 net = not disk and a.mode != "ram"
 if net:
     with socket.socket() as r:
@@ -91,7 +91,12 @@ assert "panic" not in log.lower()
 for marker in ("DMA remapping enabled","Interrupt remapping enabled"):
     assert marker in log, marker
 if disk:
-    assert ("REOPEN_SQLITE_OK" if a.mode == "reopen" else "SQLITE_ELF_OK") in log
+    if a.mode == "lifetime":
+        worker = log.index("MAIN EXIT worker memory=file=clock=ok")
+        finish = log.index("EXT2 final owner finished")
+        assert worker < finish < log.index("SMP released space=true threads=true")
+    else:
+        assert ("REOPEN_SQLITE_OK" if a.mode == "reopen" else "SQLITE_ELF_OK") in log
     if a.mode == "withdraw":
         assert log.count("BIO drained withdrawn=32 delivered=32 segments_released=64") == 1
         assert log.count("PROBE commit us=") == 21
