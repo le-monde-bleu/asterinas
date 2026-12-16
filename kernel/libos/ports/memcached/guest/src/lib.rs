@@ -221,7 +221,11 @@ fn run() -> AppExitCode {
     ostd::mm::fault::inject_user_page_fault_handler(|_| Err(()));
     #[cfg(feature = "worker-http")]
     let worker = Arc::new(worker::Worker::new());
+    #[cfg(feature = "smp-check")]
+    let worker_failed = Arc::new(core::sync::atomic::AtomicBool::new(false));
     let threads = Arc::new(Threads {
+        #[cfg(feature = "smp-check")]
+        worker_failed: worker_failed.clone(),
         next_id: AtomicU32::new(0),
         live_workers: AtomicU32::new(0),
         futexes: Mutex::new(BTreeMap::new()),
@@ -274,6 +278,10 @@ fn run() -> AppExitCode {
             for _ in 0..5000 {
                 if observed.0.upgrade().is_none() && observed.1.upgrade().is_none() {
                     ostd::early_println!("SMP released space=true threads=true");
+                    if worker_failed.load(Ordering::Acquire) {
+                        ostd::early_println!("SMP worker failure observed");
+                        return AppExitCode::Failure;
+                    }
                     return result;
                 }
                 let (waiter, waker) = Waiter::new_pair();
@@ -294,6 +302,8 @@ fn run() -> AppExitCode {
 }
 
 struct Threads {
+    #[cfg(feature = "smp-check")]
+    worker_failed: Arc<core::sync::atomic::AtomicBool>,
     next_id: AtomicU32,
     live_workers: AtomicU32,
     futexes: Mutex<BTreeMap<usize, VecDeque<Arc<Waker>>>>,
@@ -1322,6 +1332,12 @@ fn execute(
             }
         }
     })();
+    // A joiner may run immediately after the clear. Publish failure first.
+    // The observer holds only the flag, never a strong reference to Threads.
+    #[cfg(feature = "smp-check")]
+    if thread_id != 1 && matches!(status, AppExitCode::Failure) {
+        threads.worker_failed.store(true, Ordering::Release);
+    }
     if let Some(address) = clear_child_tid {
         let _ = space
             .writer(address, 4)
