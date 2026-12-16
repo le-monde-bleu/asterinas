@@ -71,7 +71,7 @@ impl Bio {
             status: AtomicU32::new(BioStatus::Init as u32),
             wait_queue: WaitQueue::new(),
             #[cfg(feature = "withdraw-check")]
-            withdraw: None,
+            publication: None,
         });
         Self {
             metadata,
@@ -230,9 +230,9 @@ intrusive_adapter!(pub(super) BioCompletionAdapter = Box<SubmittedBioInner>: Sub
 impl SubmittedBio {
     /// Acceptance only. No callback, allocation or waiting under the queue lock.
     #[cfg(feature = "withdraw-check")]
-    pub fn withdraw_test_consumer(&self) {
-        if let Some(state) = &self.inner.metadata.withdraw {
-            state.store(delivery::WITHDRAWN, Ordering::Release);
+    pub fn mark_test_publication(&self) {
+        if let Some(state) = &self.inner.metadata.publication {
+            state.store(delivery::PUBLISHED, Ordering::Release);
         }
     }
 
@@ -345,13 +345,13 @@ struct BioMetadata {
     /// The wait queue for I/O completion
     wait_queue: WaitQueue,
     #[cfg(feature = "withdraw-check")]
-    withdraw: Option<Arc<AtomicU32>>,
+    publication: Option<Arc<AtomicU32>>,
 }
 
 #[cfg(feature = "withdraw-check")]
 mod delivery {
     pub(super) const PENDING: u32 = 0;
-    pub(super) const WITHDRAWN: u32 = 1;
+    pub(super) const PUBLISHED: u32 = 1;
     pub(super) const DELIVERED: u32 = 2;
     pub(super) const DISCARDED: u32 = 3;
 }
@@ -373,7 +373,7 @@ pub fn check_read_delivery(device: &dyn BlockDevice, withdraw: bool) -> bool {
         if status == BioStatus::Complete && storage.upgrade().is_none() {
             let next = match result.load(Ordering::Acquire) {
                 PENDING => DELIVERED,
-                WITHDRAWN => DISCARDED,
+                PUBLISHED => DISCARDED,
                 _ => return,
             };
             result.store(next, Ordering::Release);
@@ -386,10 +386,78 @@ pub fn check_read_delivery(device: &dyn BlockDevice, withdraw: bool) -> bool {
         Some(completion),
     );
     if withdraw {
-        Arc::get_mut(&mut bio.metadata).unwrap().withdraw = Some(state.clone());
+        Arc::get_mut(&mut bio.metadata).unwrap().publication = Some(state.clone());
     }
     matches!(bio.submit_and_wait(device), Ok(BioStatus::Complete))
         && state.load(Ordering::Acquire) == if withdraw { DISCARDED } else { DELIVERED }
+}
+
+/// Acceptance receipt for a read whose consumer may exit before IRQ reclaim.
+/// The receipt owns completion metadata but no DMA segment or user mapping.
+#[cfg(feature = "withdraw-check")]
+pub struct ExitRead {
+    batch: IoBatch,
+    published: Arc<AtomicU32>,
+    segment: alloc::sync::Weak<BioSegmentInner>,
+    discarded: Arc<AtomicU32>,
+}
+
+#[cfg(feature = "withdraw-check")]
+impl ExitRead {
+    /// Use a known sector of the isolated acceptance disk. Only the worker
+    /// keeps the consumer alive. The completion path must not retain it.
+    pub fn submit(device: &dyn BlockDevice, consumer: &Arc<()>) -> Option<Self> {
+        let segment = BioSegment::try_alloc(1, BioDirection::FromDevice).ok()?;
+        let storage = Arc::downgrade(&segment.inner);
+        let observed = storage.clone();
+        let owner = Arc::downgrade(consumer);
+        let published = Arc::new(AtomicU32::new(delivery::PENDING));
+        let discarded = Arc::new(AtomicU32::new(0));
+        let count = discarded.clone();
+        let completion = Box::new(move |status| {
+            if status == BioStatus::Complete
+                && owner.upgrade().is_none()
+                && observed.upgrade().is_none()
+            {
+                count.fetch_add(1, Ordering::Release);
+            }
+        });
+        let mut bio = Bio::new(
+            BioType::Read,
+            Sid::from_offset(8 * 1024 * 1024),
+            vec![segment],
+            Some(completion),
+        );
+        Arc::get_mut(&mut bio.metadata)?.publication = Some(published.clone());
+        let mut batch = IoBatch::with_capacity(1);
+        bio.submit(device, &mut batch).ok()?;
+        Some(Self {
+            batch,
+            published,
+            segment: storage,
+            discarded,
+        })
+    }
+
+    /// Publication is recorded under the virtqueue lock, after add_dma_bufs.
+    pub fn published(&self) -> bool {
+        self.published.load(Ordering::Acquire) == delivery::PUBLISHED
+    }
+
+    /// The host withholds the reply across both lifetime checkpoints.
+    pub fn pending(&self) -> bool {
+        self.published()
+            && self.batch[0].downcast_ref::<BioMetadata>().unwrap().status() == BioStatus::Submit
+            && self.segment.upgrade().is_some()
+            && self.discarded.load(Ordering::Acquire) == 0
+    }
+
+    /// Only call from task context, without holding any guest or driver lock.
+    pub fn drain(self) -> bool {
+        self.batch.wait_all().is_ok()
+            && self.discarded.load(Ordering::Acquire) == 1
+            && self.segment.upgrade().is_none()
+    }
 }
 
 impl BioMetadata {

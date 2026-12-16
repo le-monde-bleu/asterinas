@@ -366,7 +366,7 @@ impl DeviceInner {
             // Only change the test consumer's state, never the device request.
             #[cfg(feature = "withdraw-check")]
             for bio in bio_request.bios() {
-                bio.withdraw_test_consumer();
+                bio.mark_test_publication();
             }
 
             // Records the submitted request
