@@ -15,6 +15,10 @@ static void *worker(void *unused) {
     struct { long sec, nsec; } ts;
     if (syscall(SYS_clock_gettime, 1, &ts))
         return (void *)1;
+#ifdef EXIT_READ
+    if (syscall(0x7f01, 0))
+        return (void *)1;
+#endif
 #ifdef NORMAL_EXIT
     syscall(SYS_exit, 0);
 #else
@@ -29,7 +33,12 @@ int main(void) {
         return 1;
     while (!atomic_load(&ready)) {}
     atomic_store(&go, 1);
-    while (atomic_load(&tid_word)) {}
+    while (atomic_load(&tid_word)) {
+#ifdef EXIT_READ
+        // The block worker shares the bootstrap CPU with this survivor.
+        syscall(SYS_sched_yield);
+#endif
+    }
     // The worker bypassed libc cleanup. Do not join or reuse its stack.
     struct { long sec, nsec; } ts;
     if (syscall(SYS_clock_gettime, 1, &ts))

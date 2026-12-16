@@ -228,7 +228,11 @@ fn run() -> AppExitCode {
     let worker = Arc::new(worker::Worker::new());
     #[cfg(feature = "smp-check")]
     let worker_failed = Arc::new(core::sync::atomic::AtomicBool::new(false));
+    #[cfg(feature = "exit-read-check")]
+    let orphan = Arc::new(Mutex::new(None));
     let threads = Arc::new(Threads {
+        #[cfg(feature = "exit-read-check")]
+        orphan: orphan.clone(),
         #[cfg(feature = "smp-check")]
         worker_failed: worker_failed.clone(),
         next_id: AtomicU32::new(0),
@@ -283,6 +287,30 @@ fn run() -> AppExitCode {
             for _ in 0..5000 {
                 if observed.0.upgrade().is_none() && observed.1.upgrade().is_none() {
                     ostd::early_println!("SMP released space=true threads=true");
+                    #[cfg(feature = "exit-read-check")]
+                    {
+                        let receipt = orphan.lock().take();
+                        let Some(read) = receipt.filter(|read| read.pending()) else {
+                            ostd::early_println!("JOINT missing pending BIO");
+                            return AppExitCode::Failure;
+                        };
+                        ostd::early_println!("JOINT detached pending=1 segment=live");
+                        if !read.drain() {
+                            ostd::early_println!("JOINT drain failed");
+                            return AppExitCode::Failure;
+                        }
+                        ostd::early_println!("JOINT drained discarded=1 segment=released");
+                        let mut page = [0u8; PAGE];
+                        let Some(disk) = aster_libos::block::lookup_by_name("vda") else {
+                            return AppExitCode::Failure;
+                        };
+                        if disk.read_bytes(9 * 1024 * 1024, &mut page).is_err()
+                            || page.iter().any(|&byte| byte != 0x5a)
+                        {
+                            return AppExitCode::Failure;
+                        }
+                        ostd::early_println!("JOINT followup bytes=4096 verified");
+                    }
                     if worker_failed.load(Ordering::Acquire) {
                         ostd::early_println!("SMP worker failure observed");
                         return AppExitCode::Failure;
@@ -307,6 +335,8 @@ fn run() -> AppExitCode {
 }
 
 struct Threads {
+    #[cfg(feature = "exit-read-check")]
+    orphan: Arc<Mutex<Option<aster_libos::block::ExitRead>>>,
     #[cfg(feature = "smp-check")]
     worker_failed: Arc<core::sync::atomic::AtomicBool>,
     next_id: AtomicU32,
@@ -606,6 +636,8 @@ fn execute(
         smp_check::record(thread_id, "enter");
         cpu::UserCpu::bind(&space);
     }
+    #[cfg(feature = "exit-read-check")]
+    let mut owned_read = None;
     let mut delivery = signals::Delivery::default();
     let mut user = UserMode::new(context);
     #[cfg(feature = "network")]
@@ -671,6 +703,30 @@ fn execute(
                 regs.rdi
             };
             match (regs.rax, arg0) {
+                // Private acceptance operation, not a Linux ABI extension.
+                #[cfg(feature = "exit-read-check")]
+                (0x7f01, 0) if thread_id == 2 && owned_read.is_none() => {
+                    let owner = Arc::new(());
+                    let Some(read) = aster_libos::block::lookup_by_name("vda")
+                        .and_then(|d| aster_libos::block::ExitRead::submit(d.as_ref(), &owner))
+                    else {
+                        return AppExitCode::Failure;
+                    };
+                    while !read.published() {
+                        ostd::task::Task::yield_now();
+                    }
+                    if !read.pending() {
+                        return AppExitCode::Failure;
+                    }
+                    owned_read = Some((owner, read));
+                    ostd::early_println!("JOINT published tid=2 segment=live");
+                    regs.rax = 0;
+                }
+                #[cfg(feature = "exit-read-check")]
+                (24, _) => {
+                    ostd::task::Task::yield_now();
+                    regs.rax = 0;
+                }
                 (23, nfds) => {
                     regs.rax = select::wait(
                         &threads,
@@ -1337,6 +1393,15 @@ fn execute(
             }
         }
     })();
+    #[cfg(feature = "exit-read-check")]
+    if let Some((owner, read)) = owned_read {
+        let pending = read.pending();
+        drop(owner);
+        *threads.orphan.lock() = Some(read);
+        if pending {
+            ostd::early_println!("JOINT exit tid=2 pending=1 owner=dropped");
+        }
+    }
     // A joiner may run immediately after the clear. Publish failure first.
     // The observer holds only the flag, never a strong reference to Threads.
     #[cfg(feature = "smp-check")]

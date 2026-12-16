@@ -26,6 +26,10 @@ elif [ "${1:-}" = --thumbnailer-http ]; then
     service=thumbnailer-http
     features=(--features thumbnailer-http)
     shift
+elif [ "${1:-}" = --exit-read-check ]; then
+    service=exit-read-check
+    features=(--no-default-features --features exit-read-check)
+    shift
 elif [ "${1:-}" = --withdraw-check ]; then
     service=withdraw-check
     features=(--no-default-features --features withdraw-check)
@@ -97,7 +101,7 @@ for dependency in ("kernel/libos", "kernel/libs/deadline-queue", "kernel/libs/li
     encoded = json.dumps(str(Path(sys.argv[2]) / dependency))
     source = source.replace(f'"@ASTERINAS@/{dependency}"', encoded)
 service = sys.argv[3]
-if service == "withdraw-check":
+if service in ("withdraw-check", "exit-read-check"):
     # Preserve VT-d initialization evidence for device.py without repacking the ISO.
     config = guest / "OSDK.toml"
     config.write_text(config.read_text(encoding="utf-8").replace("loglevel=warn", "loglevel=info"),
