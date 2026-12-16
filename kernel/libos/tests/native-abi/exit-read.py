@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MPL-2.0
-"""Read-only, single-client NBD fixture for the --exit-read-check image."""
+"""Read-only NBD fixture for --exit-read-check and --multi-read-check."""
 import argparse
 import hashlib
 from pathlib import Path
@@ -19,7 +19,23 @@ def check(ok, message):
         raise RuntimeError(message)
 
 
-def serve(conn, vm, serial, deadline, wrong_followup):
+def ack(i):
+    action = "delivered" if i >= 2 else "discarded"
+    return f"MULTI ack id={i} {action} released"
+
+
+def wait_marker(vm, serial, deadline, marker):
+    while True:
+        log = serial.read_text(errors="replace")
+        check("MULTI bad" not in log and "MULTI rejected" not in log, "guest rejected data")
+        if marker in log:
+            return
+        check(vm.poll() is None and time.monotonic() < deadline, "missing " + marker)
+        time.sleep(0.005)
+
+
+def serve(conn, vm, serial, deadline, wrong_followup, order):
+    pending = {}
     # Old-style handshake: 24 MiB, HAS_FLAGS | READ_ONLY. No host backing file.
     conn.sendall(struct.pack(">8sQQI124x", b"NBDMAGIC", 0x420281861253,
                              24 * MIB, 3))
@@ -37,6 +53,24 @@ def serve(conn, vm, serial, deadline, wrong_followup):
               "unexpected request")
         print("READ", offset, length, flush=True)
         value = 0
+        if order and 8 * MIB <= offset < 12 * MIB:
+            i = offset // MIB - 8
+            check(offset % MIB == 0 and length == 4096 and i not in pending
+                  and cookie not in pending.values(), "invalid target read")
+            pending[i] = cookie
+            if len(pending) == 4:
+                wait_marker(vm, serial, deadline, "MULTI gate tid=2 cleared")
+                print("INFLIGHT", list(pending), flush=True)
+                for request in map(int, order):
+                    byte = 0x40 + request
+                    if wrong_followup and request == 3:
+                        byte = 0x42
+                    print("REPLY", request, hex(byte), flush=True)
+                    conn.sendall(struct.pack(">IIQ", 0x67446698, 0, pending[request])
+                                 + bytes([byte]) * 4096)
+                for request in map(int, order):
+                    wait_marker(vm, serial, deadline, ack(request))
+            continue
         if offset == 8 * MIB:
             check(length == 4096 and gated == 0, "unexpected target read")
             gated += 1
@@ -52,7 +86,45 @@ def serve(conn, vm, serial, deadline, wrong_followup):
             value = 0xa5 if wrong_followup else 0x5a
             print("FOLLOWUP payload", hex(value), flush=True)
         conn.sendall(struct.pack(">IIQ", 0x67446698, 0, cookie) + bytes([value]) * length)
-    check((gated, followup) == (1, 1), "missing or duplicate device reads")
+    if order:
+        check(len(pending) == 4, "missing concurrent reads")
+    else:
+        check((gated, followup) == (1, 1), "missing or duplicate device reads")
+
+
+def verify_multi(log, case, order, code):
+    trap = case == "trap"
+    check(code == (65 if trap else 33), f"exit {code}")
+    for bad in ("panic", "incomplete teardown", "unsupported syscall", "MULTI bad", "MULTI rejected"):
+        check(bad not in log, bad)
+    events = ["DMA remapping enabled", "Interrupt remapping enabled",
+              "MULTI withdrawn tid=2 pending=2 segments=live", "MULTI gate tid=2 cleared"]
+    for i in range(4):
+        check(log.count(ack(i)) == 1, ack(i))
+        check(log.index("MULTI gate tid=2 cleared") < log.index(ack(i))
+              < log.index("MULTI survivor"), ack(i))
+    print("OBSERVED", sorted(range(4), key=lambda i: log.index(ack(i))), flush=True)
+    events.extend(["MULTI survivor clock=ok masks=3,3 tids=clear",
+                   "SMP released space=true threads=true"])
+    check(log.count("MULTI ack") == 4, "extra completion")
+    for marker in ("user task 2 stopped with UserException", "SMP worker failure observed"):
+        check(log.count(marker) == int(trap), marker)
+    if trap:
+        events.insert(2, "user task 2 stopped with UserException")
+        events.append("SMP worker failure observed")
+    cursor = -1
+    for event in events:
+        check(log.count(event) == 1 and log.index(event) > cursor, event)
+        cursor = log.index(event)
+    for tid in (1, 2, 3):
+        enter = f"SMP enter tid={tid} cpu={tid-1}"
+        leave = f"SMP leave tid={tid} cpu={tid-1}"
+        check(log.count(enter) == log.count(leave) == 1, enter)
+        check(log.index(enter) < log.index(leave) < log.index("SMP released"), leave)
+        if tid != 1:
+            marker = f"MULTI published tid={tid} pending=2"
+            check(log.count(marker) == 1 and log.index(enter) < log.index(marker)
+                  < log.index(events[2]), marker)
 
 
 def verify(log, case):
@@ -79,7 +151,10 @@ def main():
     parser.add_argument("out", type=Path)
     parser.add_argument("--wrong-followup", action="store_true",
                         help="negative control: send stale bytes, verification must fail")
+    parser.add_argument("--order", help="multi-read response order, permutation of 0123")
     args = parser.parse_args()
+    if args.order is not None and sorted(args.order) != list("0123"):
+        parser.error("expected a permutation of 0123")
     args.out.mkdir()
     serial = args.out / "serial"
     print("sha256", hashlib.sha256(args.iso.read_bytes()).hexdigest())
@@ -101,12 +176,16 @@ def main():
         with sp.Popen(cmd) as vm:
             try:
                 with server.accept()[0] as conn:
-                    serve(conn, vm, serial, deadline, args.wrong_followup)
+                    serve(conn, vm, serial, deadline, args.wrong_followup, args.order)
                 code = vm.wait(timeout=max(0.01, deadline - time.monotonic()))
                 print("exit", code, flush=True)
             finally:
                 if vm.poll() is None:
                     vm.kill()
+    if args.order:
+        verify_multi(serial.read_text(errors="replace"), args.case, args.order, code)
+        print("PASS multi", args.case, args.order)
+        return
     verify(serial.read_text(errors="replace"), args.case)
     sp.run([sys.executable, Path(__file__).with_name("verify-smp.py"),
             args.case, str(code), serial], check=True)
