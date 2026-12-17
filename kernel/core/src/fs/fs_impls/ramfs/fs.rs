@@ -1031,8 +1031,21 @@ impl FileOps for RamInode {
                     let end = file_size.min(offset + writer.avail());
                     (start, end - start)
                 };
-                page_cache.read_with_len(offset, writer, read_len)?;
-                read_len
+                // VmIo is exact and rewinds its cursor on error. Confirm
+                // one user page at a time so a later fault preserves progress.
+                let mut done = 0;
+                while done < read_len {
+                    let chunk =
+                        (read_len - done).min(PAGE_SIZE - writer.cursor().addr() % PAGE_SIZE);
+                    if let Err(error) = page_cache.read_with_len(offset + done, writer, chunk) {
+                        if done == 0 {
+                            return Err(error);
+                        }
+                        break;
+                    }
+                    done += chunk;
+                }
+                done
             }
             _ => return Err(errno!(EISDIR, "read is not supported")),
         };
@@ -1061,25 +1074,48 @@ impl FileOps for RamInode {
 
                 let mut page_cache = self.inner.as_file().unwrap().lock();
 
+                let file_size = self.size();
+                let end = offset
+                    .checked_add(write_len)
+                    .filter(|end| *end <= isize::MAX as usize)
+                    .ok_or_else(|| errno!(EFBIG))?;
+                if end > file_size {
+                    page_cache.resize(end.align_up(BLOCK_SIZE), file_size)?;
+                }
+                // Publish only confirmed bytes. The original reader advances
+                // once per successful chunk, never for the failing page.
+                let mut done = 0;
+                while done < write_len {
+                    let chunk = reader
+                        .remain()
+                        .min(PAGE_SIZE - reader.cursor().addr() % PAGE_SIZE);
+                    let mut part = reader.clone();
+                    part.limit(chunk);
+                    if let Err(error) = page_cache.write(offset + done, &mut part) {
+                        let keep = if done == 0 {
+                            file_size
+                        } else {
+                            file_size.max(offset + done)
+                        };
+                        if end > keep {
+                            page_cache.resize(keep, end)?;
+                        }
+                        if done == 0 {
+                            return Err(error.into());
+                        }
+                        break;
+                    }
+                    reader.skip(chunk);
+                    done += chunk;
+                }
                 let mut inode_meta = self.metadata.lock();
-                let file_size = inode_meta.size;
-                let new_size = offset + write_len;
-                let should_expand_size = new_size > file_size;
-                let new_size_aligned = new_size.align_up(BLOCK_SIZE);
                 inode_meta.set_mtime(now);
                 inode_meta.set_ctime(now);
-                if should_expand_size {
-                    inode_meta.size = new_size;
-                    inode_meta.blocks = new_size_aligned / BLOCK_SIZE;
+                if offset + done > file_size {
+                    inode_meta.size = offset + done;
+                    inode_meta.blocks = inode_meta.size.align_up(BLOCK_SIZE) / BLOCK_SIZE;
                 }
-                drop(inode_meta);
-
-                if should_expand_size {
-                    page_cache.resize(new_size_aligned, file_size)?;
-                }
-                page_cache.write(offset, reader)?;
-
-                write_len
+                done
             }
             _ => return Err(errno!(EISDIR, "write is not supported")),
         };
