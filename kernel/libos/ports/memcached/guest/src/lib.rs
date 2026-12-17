@@ -24,6 +24,8 @@ mod runtime;
 compile_error!("clock must be assembled without storage and network");
 #[cfg(all(feature = "sqlite", feature = "sqlite-ext2"))]
 compile_error!("select a single SQLite backend");
+#[cfg(all(feature = "sqlite-common", not(any(feature = "sqlite", feature = "sqlite-ext2"))))]
+compile_error!("sqlite-common requires a storage backend");
 mod select;
 mod signals;
 #[cfg(feature = "smp-check")]

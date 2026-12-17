@@ -46,6 +46,9 @@ fn options() -> Result<(CleanPolicy, WriteMode, bool), Error> {
         if let Some(value) = arg.strip_prefix("libos.ext2_clean_policy=") {
             clean = match value {
                 "per-commit" => CleanPolicy::PerCommit,
+                // Requires offline repair after interrupted mounts. Never enable
+                // this policy on a production SQLite image via boot arguments.
+                #[cfg(feature = "ext2-recovery-check")]
                 "until-unmount" => CleanPolicy::UntilUnmount,
                 _ => return Err(Error::InvalidPath),
             };

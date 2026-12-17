@@ -42,6 +42,10 @@ elif [ "${1:-}" = --withdraw-check ]; then
     service=withdraw-check
     features=(--no-default-features --features withdraw-check)
     shift
+elif [ "${1:-}" = --ext2-recovery-check ]; then
+    service=ext2-recovery-check
+    features=(--no-default-features --features ext2-recovery-check)
+    shift
 elif [ "${1:-}" = --sqlite-ext2 ]; then
     service=sqlite-elf-ext2
     features=(--no-default-features --features sqlite-ext2)
