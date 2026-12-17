@@ -82,6 +82,16 @@ int main(void) {
     CHECK(rc<0);
     BAD(meta(d,"absent49",&b,0),ENOENT);
     CHECK(!meta(f,"",&b,AT_EMPTY_PATH) && b.st_ino==a.st_ino);
+    BAD(meta(f,"",(void *)1,AT_EMPTY_PATH),EFAULT);
+    BAD(lock(f,F_GETLK,(void *)1),EFAULT);
+    BAD(at(d,(const char *)1,0),EFAULT);
+    CHECK(!meta(f,"",&b,AT_EMPTY_PATH) && b.st_ino==a.st_ino);
+    char long_name[257];
+    for (int i=0;i<256;i++) long_name[i]='x';
+    long_name[256]=0;
+    BAD(at(d,long_name,O_CREAT|O_RDWR),ENAMETOOLONG);
+    CHECK(!meta(d,"path49",&b,0));
+    puts("PATH faults recovery OK");
     BAD(at(d,"bad",O_DIRECTORY|O_CREAT),EINVAL);
     BAD(meta(d,"path49",&b,0x40000000),EINVAL);
     l=(struct flock){.l_type=F_WRLCK,.l_start=4,.l_len=-2};
@@ -93,6 +103,12 @@ int main(void) {
     l.l_start=0; l.l_len=0;
     CHECK(!lock(f,F_SETLK,&l));
 #ifndef KERNEL
+    CHECK(pwrite(f,"Q",1,0)==1);
+    CHECK(!syscall(SYS_fchmod,f,0400));
+    BAD(at(d,"path49",O_WRONLY|O_TRUNC),EACCES);
+    char byte;
+    CHECK(pread(f,&byte,1,0)==1 && byte=='Q');
+    CHECK(!syscall(SYS_fchmod,f,0600));
     BAD(at(d,"../escape",O_CREAT|O_RDWR),ENOENT);
     BAD(at(-1,"/volume/../escape",O_CREAT|O_RDWR),ENOENT);
     BAD(at(-1,"/outside",O_CREAT|O_RDWR),ENOENT);

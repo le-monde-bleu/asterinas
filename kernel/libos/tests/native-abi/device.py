@@ -9,7 +9,7 @@ import hashlib
 
 p = argparse.ArgumentParser()
 p.add_argument("iso", type=pathlib.Path)
-p.add_argument("mode", choices=["disk", "alias48", "open48", "prefix48", "locks", "close", "race", "crash", "recover", "fault", "full", "speed", "lifetime", "withdraw", "reopen", "network", "shutdown", "graceful", "ram"])
+p.add_argument("mode", choices=["disk", "alias48", "path49", "open48", "prefix48", "locks", "close", "race", "crash", "recover", "fault", "full", "speed", "lifetime", "withdraw", "reopen", "network", "shutdown", "graceful", "ram"])
 p.add_argument("out", type=pathlib.Path)
 p.add_argument("--reuse-disk", type=pathlib.Path)
 p.add_argument("--cpus", type=int, default=1)
@@ -25,7 +25,7 @@ cmd = ["qemu-system-x86_64", "-machine", "q35,accel=kvm,kernel-irqchip=split",
        "-device","ioh3420,id=pcie.0,chassis=1","-display","none",
        "-monitor","none","-no-reboot","-serial","file:"+str(serial),
        "-device","isa-debug-exit,iobase=0xf4,iosize=0x04","-cdrom",str(a.iso)]
-disk = a.mode in ("disk", "alias48", "open48", "prefix48", "locks", "close", "race", "crash", "recover", "fault", "full", "speed", "lifetime", "withdraw", "reopen")
+disk = a.mode in ("disk", "alias48", "path49", "open48", "prefix48", "locks", "close", "race", "crash", "recover", "fault", "full", "speed", "lifetime", "withdraw", "reopen")
 net = not disk and a.mode != "ram"
 if net:
     with socket.socket() as r:
@@ -128,8 +128,13 @@ if disk:
         assert log.index("ALIAS old=BAC new=N! OK") < log.index("EXT2 final owner finished")
         assert log.count("EXT2 final owner finished") == 1
         assert "SMP released space=true threads=true" in log
-    elif a.mode in ("open48", "prefix48"):
-        if a.mode == "open48":
+    elif a.mode in ("path49", "open48", "prefix48"):
+        if a.mode == "path49":
+            assert "PATH owner close reopen OK" in log
+            assert "PATH full residual=0" in log
+            assert "PATH FAIL" not in log
+            marker = "PATH ranges stat rollback OK"
+        elif a.mode == "open48":
             assert "OPEN identity rights zero EOF OK" in log
             assert "OPEN threads 32+32 OK" in log
             assert "OPEN cross-read=2 errno=0" in log
