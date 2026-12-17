@@ -35,8 +35,8 @@ early console output is unavailable.
   Pass --keep to test HTTP keep-alive. The harness terminates QEMU after the
   post-load check. This does not exercise a graceful Nginx shutdown.
 * Redis uses one isolated test interface with no password, protected mode off,
-  no AOF or scheduled RDB, and 128 clients maximum. Only use the isolated
-  loopback-forwarded QEMU network in the runner. Never bridge this image.
+  no AOF or scheduled RDB, and 128 clients maximum. Use only the runner’s
+  isolated TAP or loopback-forwarded QEMU network. Never bridge this image.
   It verifies PING, SET, GET, DEL, malformed command recovery and SHUTDOWN
   NOSAVE. The 20-client run has exhibited intermittent resets. Archive
   failures and do not report only successful latency samples.
@@ -48,3 +48,33 @@ The network defaults are -n 1000 -c 10. Use separate fresh runs for
 -n 10000 -c 20. The network controls differ between Linux loopback and
 QEMU user networking. Do not interpret the difference as kernel overhead.
 The generic kernel, WASI and Rust application ports are separate targets.
+
+## Concurrent services and graceful exit
+
+Use --tap for concurrent guest acceptance. Python 3.12+ on Linux needs
+network namespace and TAP creation privileges, /dev/net/tun and iproute2.
+The runner unshares a fresh namespace before opening sockets. It adds
+10.0.2.2/24 on tap0 without bridging or forwarding. The benchmark talks
+directly to 10.0.2.15. The namespace expires with its processes. Failure
+to set up isolation stops the run. The default user network remains available
+for comparison. Its hostfwd listener can overflow before SYN reaches the guest.
+ListenOverflows and ListenDrops are namespace-wide deltas. Redis TAP trials
+also require each reported maximum below 1000 ms as a local regression gate.
+
+```sh
+python3 "$t/services64.py" redis "$REDIS_ISO" redis20 --tap -n 10000 -c 20
+python3 "$t/services64.py" redis "$REDIS_ISO" redis50 --tap -n 10000 -c 50
+bash "$port/build-image.sh" --nginx-quit-check "$NGINX_ELF" out-quit
+python3 "$t/services64.py" nginx "$QUIT_ISO" drain --tap --quit-check
+```
+
+Set t to kernel/libos/tests/native-abi. Use the same static ELF in both
+nginx images. In the single-process test only, the first positive stream
+receive retires the listener. A partial header keeps the request active
+while a second connection must fail. The client finishes the header,
+checks every body byte and closes its keep-alive socket. On return to
+select with no published streams the guest delivers SIGQUIT and EINTR.
+Require nginx's own signal log, success exit and release markers before
+harness cleanup. This is coordinated admission control, limited to a single
+foreground process. The test handler permits null siginfo and ucontext.
+It does not implement general SA_SIGINFO or master/worker shutdown.
