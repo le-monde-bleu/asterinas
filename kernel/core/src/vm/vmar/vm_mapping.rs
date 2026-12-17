@@ -973,8 +973,12 @@ impl MappedVmo {
         map_mode: VmoMapMode,
     ) -> Result<(CachePage, VmoMapMode), VmoCommitError> {
         debug_assert!(page_offset.is_multiple_of(PAGE_SIZE));
-        self.vmo
-            .try_commit_page(self.offset + page_offset, map_mode)
+        aster_vm_abi::fetch(
+            self.offset,
+            page_offset,
+            |offset| self.vmo.try_commit_page(offset, map_mode),
+            || VmoCommitError::Err(errno!(EOVERFLOW)),
+        )
     }
 
     /// Commits a page at a specific page index.

@@ -1,7 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
 
-use align_ext::AlignExt;
-
 use super::SyscallReturn;
 use crate::{
     prelude::*,
@@ -23,18 +21,14 @@ pub(super) fn sys_mprotect(
     // According to Linux behavior,
     // <https://elixir.bootlin.com/linux/v6.0.9/source/mm/mprotect.c#L681>,
     // `addr` is checked even if `len` is 0.
-    if !addr.is_multiple_of(PAGE_SIZE) {
-        return Err(errno!(EINVAL, "the mapping address is not aligned"));
-    }
-    if len == 0 {
+    let addr_range = aster_vm_abi::interval(addr, len, PAGE_SIZE, VMAR_CAP_ADDR, true)
+        .map_err(|e| match e {
+            aster_vm_abi::Error::Invalid => errno!(EINVAL),
+            _ => errno!(ENOMEM),
+        })?;
+    if addr_range.is_empty() {
         return Ok(SyscallReturn::Return(0));
     }
-    if VMAR_CAP_ADDR.checked_sub(addr).is_none_or(|gap| gap < len) {
-        // FIXME: Linux returns `ENOMEM` if `(addr + len).align_up(PAGE_SIZE)` overflows. Here, we
-        // perform a stricter validation.
-        return Err(errno!(ENOMEM, "the mapping range is not in userspace"));
-    }
-    let addr_range = addr..(addr + len).align_up(PAGE_SIZE);
 
     // On x86_64 and riscv64, `PROT_WRITE` implies `PROT_READ`.
     // Reference:

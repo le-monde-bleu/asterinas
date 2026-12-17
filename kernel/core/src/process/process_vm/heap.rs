@@ -126,8 +126,9 @@ impl Heap {
             return Err(current_heap_end);
         }
 
-        let current_heap_end_aligned = current_heap_end.align_up(PAGE_SIZE);
-        let new_heap_end_aligned = new_heap_end.align_up(PAGE_SIZE);
+        let (current_heap_end_aligned, new_heap_end_aligned) =
+            aster_vm_abi::heap_tail(current_heap_end, new_heap_end, PAGE_SIZE)
+                .ok_or(current_heap_end)?;
 
         let old_size = current_heap_end_aligned - heap_start;
         let new_size = new_heap_end_aligned - heap_start;

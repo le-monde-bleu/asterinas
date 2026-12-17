@@ -136,13 +136,14 @@ fn do_sys_mmap(
             }
 
             let access_mode = file.access_mode();
-            if !access_mode.is_readable() {
-                return Err(errno!(EACCES, "the file is not opened readable"));
-            }
-            if option.typ().is_shared() && !access_mode.is_writable() {
-                if vm_perms.contains(VmPerms::WRITE) {
-                    return Err(errno!(EACCES, "the file is not opened writable"));
-                }
+            let may_write = aster_vm_abi::may_write(
+                access_mode.is_readable(),
+                access_mode.is_writable(),
+                option.typ().is_shared(),
+                vm_perms.contains(VmPerms::WRITE),
+            )
+            .map_err(|_| errno!(EACCES, "file mapping access denied"))?;
+            if !may_write {
                 vm_may_perms.remove(VmPerms::MAY_WRITE);
             }
 
@@ -173,15 +174,10 @@ fn do_sys_mmap(
 }
 
 fn check_len(len: usize) -> Result<usize> {
-    if len == 0 {
-        return Err(errno!(EINVAL, "the mapping length is zero"));
-    }
-
-    if len > VMAR_CAP_ADDR {
-        return Err(errno!(ENOMEM, "the mapping length is too large"));
-    }
-
-    Ok(len.align_up(PAGE_SIZE))
+    aster_vm_abi::length(len, PAGE_SIZE, VMAR_CAP_ADDR).map_err(|e| match e {
+        aster_vm_abi::Error::Invalid => errno!(EINVAL, "the mapping length is zero"),
+        _ => errno!(ENOMEM, "the mapping length is too large"),
+    })
 }
 
 fn check_addr(addr: Vaddr, len: usize) -> Result<()> {
@@ -229,10 +225,7 @@ fn check_offset(offset: usize, len: usize, flags: MMapFlags) -> Result<()> {
         return Ok(());
     }
 
-    if offset
-        .checked_add(len)
-        .is_none_or(|end| end >= isize::MAX as usize)
-    {
+    if !aster_vm_abi::valid_offset(offset, len) {
         return Err(errno!(EOVERFLOW, "the mapping offset overflows"));
     }
 

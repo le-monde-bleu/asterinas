@@ -62,6 +62,7 @@ members = [
     "kernel/libs/io-abi",
     "kernel/libs/open-file",
     "kernel/libs/task-abi",
+    "kernel/libs/vm-abi",
     "kernel/libs/work-state",
     "kernel/libs/ramfs",
     "kernel/libs/readonly-files",
@@ -130,6 +131,7 @@ default-members = [
     "kernel/libs/io-abi",
     "kernel/libs/open-file",
     "kernel/libs/task-abi",
+    "kernel/libs/vm-abi",
     "kernel/libs/work-state",
     "kernel/libs/ramfs",
     "kernel/libs/readonly-files",
@@ -229,6 +231,7 @@ aster-fd-table = { path = "kernel/libs/fd-table" }
 aster-io-abi = { path = "kernel/libs/io-abi" }
 aster-linux-ops = { path = "kernel/libs/linux-ops" }
 aster-task-abi = { path = "kernel/libs/task-abi" }
+aster-vm-abi = { path = "kernel/libs/vm-abi" }
 aster-open-file = { path = "kernel/libs/open-file" }
 aster-work-state = { path = "kernel/libs/work-state" }
 aster-ramfs = { path = "kernel/libs/ramfs" }
