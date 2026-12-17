@@ -107,6 +107,7 @@ with subprocess.Popen(cmd) as vm:
             time.sleep(.1)
             if a.mode == "tcp" and (not serial.exists() or b"TCP listen OK" not in serial.read_bytes()):
                 continue
+            c = None
             try:
                 c = connect()
                 c.settimeout(10 if a.mode == "tcp" else 2)
@@ -115,7 +116,8 @@ with subprocess.Popen(cmd) as vm:
                     break
             except OSError:
                 pass
-            c.close()
+            if c is not None:
+                c.close()
         else:
             raise TimeoutError("ready")
         c.settimeout(20)
