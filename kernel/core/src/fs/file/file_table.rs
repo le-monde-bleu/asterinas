@@ -5,7 +5,10 @@ use core::{
     sync::atomic::{AtomicU8, Ordering},
 };
 
-use aster_util::{ranged_integer::RangedU32, slot_vec::SlotVec};
+mod slots;
+
+use aster_util::ranged_integer::RangedU32;
+use slots::{DupError, FdTable};
 use ostd::sync::RwArc;
 
 use super::file_handle::FileLike;
@@ -100,14 +103,14 @@ impl TryFrom<RawFileDesc> for FileDesc {
 /// [`Self::fork_from`]). The file table's address is used as a [`RangeLockOwner`], so users should
 /// not try to move the file table to a different address.
 pub(crate) struct FileTable {
-    table: SlotVec<FileTableEntry>,
+    table: FdTable<FileTableEntry>,
 }
 
 impl FileTable {
     /// Creates a new file table.
     pub(crate) fn new() -> RwArc<Self> {
         RwArc::new(Self {
-            table: SlotVec::new(),
+            table: FdTable::new(),
         })
     }
 
@@ -173,7 +176,7 @@ impl FileTable {
         };
 
         let entry = FileTableEntry::new(file, flags);
-        let min_free_fd = self.table.try_put_in(entry, fd_range).map_err(|entry| {
+        let min_free_fd = self.table.install(entry, fd_range).map_err(|entry| {
             (
                 errno!(EMFILE, "no file descriptor is available in the range",),
                 entry.file,
@@ -195,19 +198,16 @@ impl FileTable {
             .resource_limits()
             .get_rlimit(ResourceType::RLIMIT_NOFILE)
             .get_cur();
-        if u64::from(new_fd) >= fd_limit {
-            return Err(errno!(EBADF, "the new FD reaches the FD limit"));
-        }
-
-        let file = self
+        let replaced = self
             .table
-            .get(fd.into())
-            .map(|entry| entry.file.clone())
-            .ok_or_else(|| errno!(EBADF, "the FD does not exist"))?;
-        let entry = FileTableEntry::new(file, flags);
-        let closed_file = self.close_file(new_fd);
-        self.table.put_at(new_fd.into(), entry);
-        Ok(closed_file)
+            .duplicate(fd.into(), new_fd.into(), fd_limit as usize, |entry| {
+                FileTableEntry::new(entry.file.clone(), flags)
+            })
+            .map_err(|err| match err {
+                DupError::Target => errno!(EBADF, "the new FD reaches the FD limit"),
+                DupError::Source => errno!(EBADF, "the FD does not exist"),
+            })?;
+        Ok(replaced.map(|entry| ClosedFile::new(entry.file, self.as_range_lock_owner())))
     }
 
     pub(crate) fn close_file(&mut self, fd: FileDesc) -> Option<ClosedFile> {
@@ -320,24 +320,26 @@ impl FileTableInsert for RwArc<FileTable> {
         files: [Arc<dyn FileLike>; N],
         flags: FdFlags,
     ) -> Result<[FileDesc; N]> {
-        let mut fds = [None; N];
         let mut table = self.write();
-        for (idx, file) in files.into_iter().enumerate() {
-            match table.insert(file, flags) {
-                Ok(fd) => fds[idx] = Some(fd),
-                Err((err, file)) => {
-                    let closed_files = fds.map(|fd| fd.and_then(|fd| table.close_file(fd)));
-                    // File destructors may acquire other locks.
-                    // Release the table lock before dropping any of the files,
-                    // including those remaining in the iterator.
-                    drop(table);
-                    drop(closed_files);
-                    drop(file);
-                    return Err(err);
+        let limit = current!()
+            .resource_limits()
+            .get_rlimit(ResourceType::RLIMIT_NOFILE)
+            .get_cur() as usize;
+        let entries = files.map(|file| FileTableEntry::new(file, flags));
+        match table.table.install_many(entries, 0..limit) {
+            Ok(fds) => Ok(fds.map(|fd| (fd as RawFileDesc).try_into().unwrap())),
+            Err(rollback) => {
+                let owner = table.as_range_lock_owner();
+                drop(table);
+                // Only the briefly installed prefix participates in POSIX lock cleanup.
+                for (idx, entry) in rollback.entries.into_iter().enumerate() {
+                    if idx < rollback.detached {
+                        drop(ClosedFile::new(entry.file, owner));
+                    }
                 }
+                Err(errno!(EMFILE, "no file descriptor is available in the range"))
             }
         }
-        Ok(fds.map(Option::unwrap))
     }
 }
 

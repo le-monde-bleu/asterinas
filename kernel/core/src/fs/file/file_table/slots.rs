@@ -1,0 +1,103 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! Descriptor slots. The caller serializes mutations and owns retirement.
+//! Limits restrict installation only, never lookup or removal.
+
+use aster_util::slot_vec::SlotVec;
+use core::ops::Range;
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum DupError {
+    Target,
+    Source,
+}
+
+/// An exclusively mutated table. Cloning copies slots, not their referents.
+#[derive(Clone, Debug)]
+pub struct FdTable<T>(SlotVec<T>);
+
+/// All input entries, in order. Only the prefix was installed and detached.
+#[derive(Debug)]
+pub struct Rollback<T, const N: usize> {
+    pub entries: [T; N],
+    pub detached: usize,
+}
+
+impl<T> Default for FdTable<T> {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl<T> FdTable<T> {
+    pub const fn new() -> Self {
+        Self(SlotVec::new())
+    }
+
+    pub fn slots_len(&self) -> usize {
+        self.0.slots_len()
+    }
+
+    pub fn get(&self, fd: usize) -> Option<&T> {
+        self.0.get(fd)
+    }
+
+    pub fn get_mut(&mut self, fd: usize) -> Option<&mut T> {
+        self.0.get_mut(fd)
+    }
+
+    pub fn idxes_and_items(&self) -> impl Iterator<Item = (usize, &T)> {
+        self.0.idxes_and_items()
+    }
+
+    pub fn remove(&mut self, fd: usize) -> Option<T> {
+        self.0.remove(fd)
+    }
+
+    /// Return the lowest vacant number, or return ownership on exhaustion.
+    pub fn install(&mut self, entry: T, range: Range<usize>) -> Result<usize, T> {
+        self.0.try_put_in(entry, range)
+    }
+
+    /// Atomically replace the target. The adapter handles same-fd syscall rules.
+    /// An invalid target takes precedence over an invalid source.
+    pub fn duplicate(
+        &mut self,
+        source: usize,
+        target: usize,
+        limit: usize,
+        make: impl FnOnce(&T) -> T,
+    ) -> Result<Option<T>, DupError> {
+        if target >= limit {
+            return Err(DupError::Target);
+        }
+        let entry = make(self.get(source).ok_or(DupError::Source)?);
+        Ok(self.0.put_at(target, entry))
+    }
+
+    /// No user callbacks or entry destruction during rollback.
+    pub fn install_many<const N: usize>(
+        &mut self,
+        entries: [T; N],
+        range: Range<usize>,
+    ) -> Result<[usize; N], Rollback<T, N>> {
+        let mut pending = entries.map(Some);
+        let mut fds = [0; N];
+        for i in 0..N {
+            match self.install(pending[i].take().unwrap(), range.clone()) {
+                Ok(fd) => fds[i] = fd,
+                Err(entry) => {
+                    pending[i] = Some(entry);
+                    for j in 0..i {
+                        pending[j] = self.remove(fds[j]);
+                    }
+                    return Err(Rollback {
+                        entries: pending.map(Option::unwrap),
+                        detached: i,
+                    });
+                }
+            }
+        }
+        Ok(fds)
+    }
+}
