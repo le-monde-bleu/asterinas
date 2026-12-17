@@ -31,6 +31,24 @@ pub fn clock_gettime_monotonic<E>(
 pub use positioned_io as pread64;
 pub use positioned_io as pwrite64;
 
+/// Deliver exactly one notification to the original object after positive
+/// progress. Zero-length, EOF and rejected counts produce no event.
+pub fn complete_io<F: ?Sized, E>(
+    file: &F,
+    len: usize,
+    count: usize,
+    invalid: impl FnOnce() -> E,
+    notify: impl FnOnce(&F),
+) -> Result<usize, E> {
+    if count > len {
+        return Err(invalid());
+    }
+    if count != 0 {
+        notify(file);
+    }
+    Ok(count)
+}
+
 /// Performs positioned I/O without moving the open file's cursor.
 ///
 /// Validate the signed offset before lookup and the end after lookup, matching
@@ -49,13 +67,7 @@ pub fn positioned_io<F, E>(
     let length = i64::try_from(len).map_err(|_| invalid())?;
     offset.checked_add(length).ok_or_else(&invalid)?;
     let count = transfer(&file, start, len)?;
-    if count > len {
-        return Err(invalid());
-    }
-    if count != 0 {
-        notify(&file);
-    }
-    Ok(count)
+    complete_io(&file, len, count, invalid, notify)
 }
 
 /// Nonempty path origin. Policy for empty paths belongs to each syscall.

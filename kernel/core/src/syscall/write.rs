@@ -34,8 +34,12 @@ pub(super) fn sys_write(
         }
     }?;
 
-    if write_len > 0 {
-        fs::vfs::notify::on_modify(&file);
-    }
+    let write_len = aster_linux_ops::complete_io(
+        &file,
+        user_buf_len,
+        write_len,
+        || errno!(EINVAL),
+        |file| fs::vfs::notify::on_modify(file),
+    )?;
     Ok(SyscallReturn::Return(write_len as _))
 }

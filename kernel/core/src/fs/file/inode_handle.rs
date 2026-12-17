@@ -4,6 +4,8 @@
 
 use core::fmt::Display;
 
+use aster_open_file::Position;
+
 use super::{
     AccessMode, CreationFlags, FileCommon, FileLike, InodeType, MappableObject,
     SettableStatusFlags, StatusFlags, SyncMode, file_table::FdFlags, flock::FlockItem,
@@ -31,7 +33,7 @@ pub(crate) struct InodeHandle {
     /// `open_file` is `Some(_)`, typical file operations including `read`, `write`, `poll`,
     /// and `ioctl` will be provided by the per-open file object instead of `path`.
     open_file: Option<Box<dyn PerOpenFileOps>>,
-    offset: Mutex<usize>,
+    offset: Mutex<Position>,
     /// Path and common states of the handle.
     //
     // This field is placed last so that its `Path` keeps the corresponding filesystem alive
@@ -89,7 +91,7 @@ impl InodeHandle {
 
         Ok(Self {
             open_file,
-            offset: Mutex::new(0),
+            offset: Mutex::new(Position::default()),
             common: FileCommon::new(path, access_mode, status_flags),
         })
     }
@@ -108,7 +110,7 @@ impl InodeHandle {
 
     pub(crate) fn offset(&self) -> usize {
         let offset = self.offset.lock();
-        *offset
+        offset.get()
     }
 
     fn file_ops_and_is_offset_aware(&self) -> (&dyn FileOps, bool) {
@@ -151,9 +153,12 @@ impl InodeHandle {
             self.path().inode().as_ref()
         };
         let mut offset = self.offset.lock();
-        let read_cnt = file_ops.readdir_at(*offset, visitor)?;
-        *offset += read_cnt;
-        Ok(read_cnt)
+        offset.transfer(
+            usize::MAX,
+            None,
+            || errno!(EOVERFLOW),
+            |at| file_ops.readdir_at(at, visitor),
+        )
     }
 
     pub(crate) fn test_range_lock(&self, mut lock: RangeLockItem) -> Result<RangeLockItem> {
@@ -303,10 +308,12 @@ impl FileLike for InodeHandle {
 
         let mut offset = self.offset.lock();
 
-        let len = file_ops.read_at(*offset, writer, status_flags)?;
-        *offset += len;
-
-        Ok(len)
+        offset.transfer(
+            writer.avail(),
+            None,
+            || errno!(EOVERFLOW),
+            |at| file_ops.read_at(at, writer, status_flags),
+        )
     }
 
     fn write(&self, reader: &mut VmReader) -> Result<usize> {
@@ -326,17 +333,16 @@ impl FileLike for InodeHandle {
 
         let mut offset = self.offset.lock();
 
-        // FIXME: How can we deal with the `O_APPEND` flag if `open_file` is set?
-        if status_flags.contains(StatusFlags::O_APPEND) && self.open_file.is_none() {
-            // FIXME: `O_APPEND` should ensure that new content is appended even if another process
-            // is writing to the file concurrently.
-            *offset = self.path().size();
-        }
-
-        let len = file_ops.write_at(*offset, reader, status_flags)?;
-        *offset += len;
-
-        Ok(len)
+        // EOF selection still belongs to the inode. Independent appenders
+        // require inode-level serialization, not just a shared description.
+        let append = (status_flags.contains(StatusFlags::O_APPEND) && self.open_file.is_none())
+            .then(|| self.path().size());
+        offset.transfer(
+            reader.remain(),
+            append,
+            || errno!(EOVERFLOW),
+            |at| file_ops.write_at(at, reader, status_flags),
+        )
     }
 
     fn read_at(&self, offset: usize, writer: &mut VmWriter) -> Result<usize> {
@@ -618,7 +624,7 @@ pub trait PerOpenFileOps: Pollable + FileOps + Any + Send + Sync + 'static {
     }
 }
 
-fn do_seek_util(offset: &Mutex<usize>, pos: SeekFrom, end: Option<usize>) -> Result<usize> {
+fn do_seek_util(offset: &Mutex<Position>, pos: SeekFrom, end: Option<usize>) -> Result<usize> {
     let mut offset = offset.lock();
 
     let new_offset = match pos {
@@ -633,15 +639,10 @@ fn do_seek_util(offset: &Mutex<usize>, pos: SeekFrom, end: Option<usize>) -> Res
                 ));
             }
         }
-        SeekFrom::Current(diff) => offset.wrapping_add_signed(diff),
+        SeekFrom::Current(diff) => offset.get().wrapping_add_signed(diff),
     };
 
-    // Invariant: `*offset <= isize::MAX as usize`.
-    // TODO: Investigate whether `read`/`write` can break this invariant.
-    if new_offset.cast_signed() < 0 {
-        return Err(errno!(EINVAL, "the file offset cannot be negative"));
-    }
-
-    *offset = new_offset;
-    Ok(new_offset)
+    offset.set(new_offset, || {
+        errno!(EINVAL, "the file offset cannot be negative")
+    })
 }

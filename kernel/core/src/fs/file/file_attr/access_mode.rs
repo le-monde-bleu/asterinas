@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
+use aster_open_file::Access;
 use aster_rights::Rights;
 
 use crate::prelude::*;
@@ -16,25 +17,39 @@ pub(crate) enum AccessMode {
     O_RDWR = 2,
 }
 
-impl AccessMode {
-    pub(crate) fn is_readable(&self) -> bool {
-        matches!(*self, AccessMode::O_RDONLY | AccessMode::O_RDWR)
+impl From<AccessMode> for Access {
+    fn from(mode: AccessMode) -> Self {
+        match mode {
+            AccessMode::O_RDONLY => Self::Read,
+            AccessMode::O_WRONLY => Self::Write,
+            AccessMode::O_RDWR => Self::ReadWrite,
+        }
     }
+}
 
-    pub(crate) fn is_writable(&self) -> bool {
-        matches!(*self, AccessMode::O_WRONLY | AccessMode::O_RDWR)
+impl From<Access> for AccessMode {
+    fn from(mode: Access) -> Self {
+        match mode {
+            Access::Read => Self::O_RDONLY,
+            Access::Write => Self::O_WRONLY,
+            Access::ReadWrite => Self::O_RDWR,
+        }
     }
 }
 
 impl AccessMode {
+    pub(crate) fn is_readable(&self) -> bool {
+        Access::from(*self).readable()
+    }
+
+    pub(crate) fn is_writable(&self) -> bool {
+        Access::from(*self).writable()
+    }
+
     pub(crate) fn from_u32(flags: u32) -> Result<Self> {
-        let bits = (flags & 0b11) as u8;
-        match bits {
-            0 => Ok(Self::O_RDONLY),
-            1 => Ok(Self::O_WRONLY),
-            2 => Ok(Self::O_RDWR),
-            _ => Err(errno!(EINVAL, "the bits are not a valid access mode")),
-        }
+        Access::from_flags(flags as usize)
+            .map(Self::from)
+            .ok_or_else(|| errno!(EINVAL, "the bits are not a valid access mode"))
     }
 }
 

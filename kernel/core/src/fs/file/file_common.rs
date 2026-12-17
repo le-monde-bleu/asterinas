@@ -4,6 +4,8 @@
 
 use core::sync::atomic::Ordering;
 
+use aster_open_file::OpenState;
+
 use super::{AccessMode, AtomicStatusFlags, FileLike, StatusFlags, file_handle::StatusFlagsUpdate};
 use crate::{
     events::{IoEvents, Observer},
@@ -21,8 +23,7 @@ use crate::{
 /// specific file descriptor.
 pub(crate) struct FileCommon {
     path: Path,
-    access_mode: AccessMode,
-    status_flags: AtomicStatusFlags,
+    state: OpenState<AtomicStatusFlags>,
     owner: FileOwner,
 }
 
@@ -31,8 +32,10 @@ impl FileCommon {
     pub(crate) fn new(path: Path, access_mode: AccessMode, status_flags: StatusFlags) -> Self {
         Self {
             path,
-            access_mode,
-            status_flags: AtomicStatusFlags::new(status_flags),
+            state: OpenState {
+                access: access_mode.into(),
+                flags: AtomicStatusFlags::new(status_flags),
+            },
             owner: FileOwner::new(),
         }
     }
@@ -44,12 +47,12 @@ impl FileCommon {
 
     /// Returns the access mode of the file description.
     pub(crate) fn access_mode(&self) -> AccessMode {
-        self.access_mode
+        self.state.access.into()
     }
 
     /// Returns the current file status flags.
     pub(crate) fn status_flags(&self) -> StatusFlags {
-        self.status_flags.load(Ordering::Relaxed)
+        self.state.flags.load(Ordering::Relaxed)
     }
 
     /// Returns whether the file description is in non-blocking mode.
@@ -76,7 +79,8 @@ impl FileCommon {
     }
 
     fn apply_status_flags(&self, update: StatusFlagsUpdate) {
-        self.status_flags
+        self.state
+            .flags
             .update(Ordering::Relaxed, Ordering::Relaxed, |status_flags| {
                 update.apply(status_flags)
             });

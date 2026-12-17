@@ -34,8 +34,12 @@ pub(super) fn sys_read(
         }
     }?;
 
-    if read_len > 0 {
-        fs::vfs::notify::on_access(&file);
-    }
+    let read_len = aster_linux_ops::complete_io(
+        &file,
+        buf_len,
+        read_len,
+        || errno!(EINVAL),
+        |file| fs::vfs::notify::on_access(file),
+    )?;
     Ok(SyscallReturn::Return(read_len as _))
 }
