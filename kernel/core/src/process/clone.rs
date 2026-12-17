@@ -184,59 +184,14 @@ impl CloneArgs {
         // This checks the arguments for all clone-related system calls.
         // Reference: <https://elixir.bootlin.com/linux/v6.16.9/source/kernel/fork.c#L1926-L1978>.
 
-        // Reject invalid argument combinations related to the CLONE_FS flag.
-        if clone_flags.contains(CloneFlags::CLONE_FS)
-            && clone_flags.intersects(CloneFlags::CLONE_NEWNS | CloneFlags::CLONE_NEWUSER)
-        {
-            return Err(errno!(
-                EINVAL,
-                "`CLONE_FS` cannot be used together with `CLONE_NEWNS` or `CLONE_NEWUSER`"
-            ));
-        }
-
-        // Reject invalid argument combinations related to the CLONE_PARENT flag.
-        if clone_flags.contains(CloneFlags::CLONE_PARENT) {
-            if clone_flags.intersects(CloneFlags::CLONE_NEWUSER | CloneFlags::CLONE_NEWPID) {
-                return Err(errno!(
-                    EINVAL,
-                    "`CLONE_PARENT` cannot be used together with `CLONE_NEWUSER` or `CLONE_NEWPID`"
-                ));
+        aster_task_abi::validate(clone_flags.bits()).map_err(|conflict| {
+            use aster_task_abi::Conflict;
+            match conflict {
+                Conflict::ThreadSharing => errno!(EINVAL, "CLONE_THREAD requires CLONE_VM and CLONE_SIGHAND"),
+                Conflict::ThreadNamespace => errno!(EINVAL, "CLONE_THREAD conflicts with CLONE_PIDFD or CLONE_NEWUSER"),
+                Conflict::SignalSharing => errno!(EINVAL, "CLONE_SIGHAND requires CLONE_VM"),
             }
-
-            if ctx.process.is_init_process() {
-                return Err(errno!(
-                    EINVAL,
-                    "`CLONE_PARENT` cannot be used if the process is the init process"
-                ));
-            }
-        }
-
-        // Reject invalid argument combinations related to the CLONE_THREAD flag.
-        if clone_flags.contains(CloneFlags::CLONE_THREAD) {
-            if !clone_flags.contains(CloneFlags::CLONE_VM | CloneFlags::CLONE_SIGHAND) {
-                return Err(errno!(
-                    EINVAL,
-                    "`CLONE_THREAD` without `CLONE_VM` and `CLONE_SIGHAND` is not valid"
-                ));
-            }
-
-            if clone_flags.intersects(CloneFlags::CLONE_PIDFD | CloneFlags::CLONE_NEWUSER) {
-                return Err(errno!(
-                    EINVAL,
-                    "`CLONE_THREAD` cannot be used together with `CLONE_PIDFD` or `CLONE_NEWUSER`"
-                ));
-            }
-        }
-
-        // Reject invalid argument combinations related to the CLONE_SIGHAND flag.
-        if clone_flags.contains(CloneFlags::CLONE_SIGHAND)
-            && !clone_flags.contains(CloneFlags::CLONE_VM)
-        {
-            return Err(errno!(
-                EINVAL,
-                "`CLONE_SIGHAND` without `CLONE_VM` is not valid"
-            ));
-        }
+        })?;
 
         // TODO: Support clone-family ptrace events and remove this check.
         if !clone_flags.contains(CloneFlags::CLONE_UNTRACED)
@@ -421,7 +376,7 @@ fn clone_child_task(
         parent_context,
         clone_args.stack,
         clone_args.stack_size,
-    ));
+    )?);
 
     #[cfg(target_arch = "x86_64")]
     let (child_fs_base, child_gs_base) = clone_tls_regs(thread_local, clone_flags, clone_args.tls);
@@ -509,7 +464,7 @@ fn clone_child_process(
         parent_context,
         clone_args.stack,
         clone_args.stack_size,
-    ));
+    )?);
 
     #[cfg(target_arch = "x86_64")]
     let (child_fs_base, child_gs_base) = clone_tls_regs(thread_local, clone_flags, clone_args.tls);
@@ -635,8 +590,8 @@ fn clone_child_cleartid(
     child_tidptr: Vaddr,
     clone_flags: CloneFlags,
 ) -> PosixThreadBuilder {
-    if clone_flags.contains(CloneFlags::CLONE_CHILD_CLEARTID) {
-        child_builder.clear_child_tid(child_tidptr)
+    if let Some(addr) = aster_task_abi::clear_address(clone_flags.bits(), child_tidptr) {
+        child_builder.clear_child_tid(addr)
     } else {
         child_builder
     }
@@ -659,12 +614,9 @@ fn clone_parent_settid(
     parent_tidptr: Option<Vaddr>,
     clone_flags: CloneFlags,
 ) -> Result<()> {
-    if let Some(addr) =
-        parent_tidptr.filter(|_| clone_flags.contains(CloneFlags::CLONE_PARENT_SETTID))
-    {
-        current_userspace!().write_val(addr, &child_tid)?;
-    }
-    Ok(())
+    aster_task_abi::parent_tid(clone_flags.bits(), parent_tidptr, child_tid, |addr, tid| {
+        current_userspace!().write_val(addr, &tid).map_err(Into::into)
+    })
 }
 
 fn clone_vmar(parent_vmar: &VmarHandle, clone_flags: CloneFlags) -> VmarHandle {
@@ -681,22 +633,17 @@ fn clone_user_ctx(
     parent_context: &UserContext,
     new_sp: Option<NonZeroU64>,
     stack_size: Option<NonZeroU64>,
-) -> UserContext {
-    let mut child_context = parent_context.clone();
-    // The return value in the child thread is zero.
-    child_context.set_syscall_ret(0);
-
-    if let Some(new_sp) = new_sp {
-        if let Some(stack_size) = stack_size {
-            // `new_sp` is the stack bottom if the stack size is specified.
-            child_context.set_stack_pointer((new_sp.get() + stack_size.get()) as usize);
-        } else {
-            // `new_sp` is the stack top if the stack size is not specified.
-            child_context.set_stack_pointer(new_sp.get() as usize);
-        }
-    }
-
-    child_context
+) -> Result<UserContext> {
+    let top = aster_task_abi::stack_top(
+        new_sp.map(|n| n.get() as usize),
+        stack_size.map(|n| n.get() as usize),
+    ).ok_or_else(|| errno!(EINVAL, "stack top overflow"))?;
+    Ok(aster_task_abi::initialize(
+        parent_context.clone(),
+        top,
+        |ctx, result| ctx.set_syscall_ret(result),
+        |ctx, sp| ctx.set_stack_pointer(sp),
+    ))
 }
 
 #[cfg(target_arch = "x86_64")]
@@ -706,11 +653,9 @@ fn clone_tls_regs(
     tls: u64,
 ) -> (FsBase, GsBase) {
     let supp = thread_local.supp_user_context();
-    let child_fs_base = if clone_flags.contains(CloneFlags::CLONE_SETTLS) {
-        FsBase::new(tls as usize)
-    } else {
-        supp.fs_base().get()
-    };
+    let child_fs_base = aster_task_abi::tls(clone_flags.bits(), tls as usize)
+        .map(FsBase::new)
+        .unwrap_or_else(|| supp.fs_base().get());
     let child_gs_base = supp.gs_base().get();
 
     (child_fs_base, child_gs_base)
@@ -718,8 +663,8 @@ fn clone_tls_regs(
 
 #[cfg(not(target_arch = "x86_64"))]
 fn clone_tls_pointer(child_context: &mut UserContext, clone_flags: CloneFlags, tls: u64) {
-    if clone_flags.contains(CloneFlags::CLONE_SETTLS) {
-        child_context.set_tls_pointer(tls as usize);
+    if let Some(value) = aster_task_abi::tls(clone_flags.bits(), tls as usize) {
+        child_context.set_tls_pointer(value);
     }
 }
 

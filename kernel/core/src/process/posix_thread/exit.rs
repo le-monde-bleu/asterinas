@@ -147,16 +147,18 @@ pub(in crate::process) fn sigkill_other_threads(current_task: &Task, task_set: &
 fn wake_clear_ctid(thread_local: &ThreadLocal) {
     let clear_ctid = thread_local.clear_child_tid().get();
 
-    if clear_ctid == 0 {
-        return;
-    }
-
-    let _ = current_userspace!()
-        .write_val(clear_ctid, &0u32)
-        .inspect_err(|err| debug!("exit: cannot clear the child TID: {:?}", err));
-    let _ = futex_wake(clear_ctid, 1, FutexVisibility::Shared)
-        .inspect_err(|err| debug!("exit: cannot wake the futex on the child TID: {:?}", err));
-
+    aster_task_abi::retire_tid(
+        Some(clear_ctid),
+        |addr, zero| {
+            let _ = current_userspace!()
+                .write_val(addr, &zero)
+                .inspect_err(|err| debug!("exit: cannot clear the child TID: {:?}", err));
+        },
+        |addr| {
+            let _ = futex_wake(addr, 1, FutexVisibility::Shared)
+                .inspect_err(|err| debug!("exit: cannot wake the futex on the child TID: {:?}", err));
+        },
+    );
     thread_local.clear_child_tid().set(0);
 }
 
