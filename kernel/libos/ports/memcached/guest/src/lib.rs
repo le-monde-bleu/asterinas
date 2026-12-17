@@ -703,6 +703,7 @@ fn execute(
             if descriptor::handles_sqlite_syscall(regs.rax)
                 && let Some(result) = threads.files.sqlite_syscall(
                     &space,
+                    &threads.memory,
                     regs.rax,
                     [regs.rdi, regs.rsi, regs.rdx, regs.r10],
                 )

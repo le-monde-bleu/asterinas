@@ -274,6 +274,7 @@ impl Files {
     pub fn sqlite_syscall(
         &self,
         space: &VmSpace,
+        _memory: &Mutex<super::super::Memory>,
         number: usize,
         [a, b, c, d]: [usize; 4],
     ) -> Option<isize> {
@@ -329,6 +330,26 @@ impl Files {
                         Some(-22)
                     };
                 };
+                #[cfg(feature = "sqlite")]
+                if number == 77 {
+                    // Pin once. Never hold the handle lock during page retirement:
+                    // a lease on the same description may need it in Drop.
+                    let mut memory = _memory.lock();
+                    let inode = match &*file.lock() {
+                        Handle::Regular { data, state, .. } if state.access.writable() => {
+                            match data.stat() {
+                                Ok(stat) => stat.metadata.inode,
+                                Err(e) => return Some(e),
+                            }
+                        }
+                        _ => return Some(-22),
+                    };
+                    if let Err(e) = memory.revoke_tail(space, inode, b) { return Some(e); }
+                    return Some(match &mut *file.lock() {
+                        Handle::Regular { data, .. } => data.set_len(b).map_or_else(|e| e, |_| 0),
+                        _ => -22,
+                    });
+                }
                 if matches!(number, 74 | 75) {
                     let mode = if number == 74 {
                         SyncMode::Full
@@ -737,12 +758,14 @@ fn check_size(size: usize) -> Result<(), isize> {
 
 #[cfg(not(feature = "sqlite-ext2"))]
 struct CacheLease {
+    inode: u64,
     handle: Arc<Mutex<Handle>>,
     offset: usize,
 }
 
 #[cfg(not(feature = "sqlite-ext2"))]
 impl super::super::memory::Lease for CacheLease {
+    fn shared_key(&self) -> Option<(u64, usize)> { Some((self.inode, self.offset)) }
     fn sync(&self) -> Result<(), isize> {
         let mut handle = self.handle.lock();
         let Handle::Regular { data, .. } = &mut *handle else { return Err(-5) };
@@ -772,7 +795,8 @@ pub(super) fn mapping(handle: &Arc<Mutex<Handle>>, offset: usize, size: usize, s
     let Handle::Regular { data, state, .. } = &mut *guard else { return Err(-19) };
     let may_write = aster_vm_abi::may_write(state.access.readable(), state.access.writable(),
         shared, write).map_err(|_| -13isize)?;
-    if offset + size > data.stat()?.size { return Err(-22); }
+    let stat = data.stat()?;
+    if offset + size > stat.size { return Err(-22); }
     #[cfg(feature = "sqlite-ext2")]
     if shared { return Err(-95); }
     for rel in (0..size).step_by(PAGE) {
@@ -782,7 +806,7 @@ pub(super) fn mapping(handle: &Arc<Mutex<Handle>>, offset: usize, size: usize, s
                 let frame = data.acquire_page(at)?;
                 return Ok(Page {
                     frame, may_write,
-                    lease: Some(Arc::new(CacheLease { handle: handle.clone(), offset: at })),
+                    lease: Some(Arc::new(CacheLease { inode: stat.metadata.inode, handle: handle.clone(), offset: at })),
                 });
             }
             // Private mapping is an eager copy with no writeback authority.

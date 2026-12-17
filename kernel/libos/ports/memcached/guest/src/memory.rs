@@ -6,6 +6,8 @@ use aster_vm_abi as abi;
 
 pub(super) trait Lease: Send + Sync {
     fn sync(&self) -> Result<(), isize> { Ok(()) }
+    #[cfg(feature = "sqlite")]
+    fn shared_key(&self) -> Option<(u64, usize)> { None }
 }
 
 pub(super) struct Page {
@@ -17,6 +19,7 @@ pub(super) struct Page {
 #[derive(Default)]
 struct Entry {
     read_only: bool,
+    revoked: bool,
     lease: Option<Arc<dyn Lease>>,
 }
 
@@ -110,7 +113,7 @@ impl Memory {
             }
             for (i, page) in pages.into_iter().enumerate() {
                 self.entries.insert(start + i * PAGE, Entry {
-                    read_only: !page.may_write, lease: page.lease,
+                    read_only: !page.may_write, revoked: false, lease: page.lease,
                 });
             }
         }
@@ -125,6 +128,28 @@ impl Memory {
         Ok(0)
     }
 
+    // Caller holds the address-space lock through the subsequent size change.
+    // Preflight writeback before revocation. Keep the VA reserved until munmap.
+    #[cfg(feature = "sqlite")]
+    pub(super) fn revoke_tail(&mut self, space: &VmSpace, inode: u64, size: usize)
+        -> Result<(), isize>
+    {
+        let affected = |entry: &Entry| entry.lease.as_ref()
+            .and_then(|lease| lease.shared_key())
+            .is_some_and(|(id, at)| id == inode && at + PAGE > size);
+        for entry in self.entries.values().filter(|e| affected(e)) {
+            if !size.is_multiple_of(PAGE) { return Err(-16); }
+            if let Some(lease) = &entry.lease { lease.sync()?; }
+        }
+        for (&addr, entry) in &mut self.entries {
+            if !affected(entry) { continue; }
+            unmap(space, addr, addr + PAGE);
+            entry.revoked = true;
+            entry.lease = None;
+        }
+        Ok(())
+    }
+
     pub(super) fn protect(&self, space: &VmSpace, addr: usize, len: usize, bits: usize)
         -> Result<usize, isize>
     {
@@ -133,6 +158,7 @@ impl Memory {
         if range.is_empty() { return Ok(0); }
         for page in range.clone().step_by(PAGE) {
             let entry = self.entries.get(&page).ok_or(-12isize)?;
+            if entry.revoked { return Err(-12); }
             if entry.read_only && bits & 2 != 0 { return Err(-13); }
         }
         let preempt = disable_preempt();
@@ -150,7 +176,9 @@ impl Memory {
         if flags != 4 { return Err(-22); } // MS_SYNC
         let range = checked(addr, len, true)?;
         for page in range.step_by(PAGE) {
-            if let Some(lease) = &self.entries.get(&page).ok_or(-12isize)?.lease {
+            let entry = self.entries.get(&page).ok_or(-12isize)?;
+            if entry.revoked { return Err(-12); }
+            if let Some(lease) = &entry.lease {
                 lease.sync()?;
             }
         }
