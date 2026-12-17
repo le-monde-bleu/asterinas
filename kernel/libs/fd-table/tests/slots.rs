@@ -43,3 +43,20 @@ fn copied_table_independent_shared_object_survives_reuse() {
     assert!(Arc::ptr_eq(child.get(0).unwrap(), &pin));
     assert!(!Arc::ptr_eq(t.get(0).unwrap(), &pin));
 }
+
+#[test]
+fn invisible_claim_survives_replacement_and_pair_rollback() {
+    let mut t = FdTable::new();
+    assert_eq!(t.install(1, 0..3), Ok(0));
+    let fd = t.reserve(0..3).unwrap();
+    assert_eq!(t.remove(fd), None);
+    assert_eq!(t.duplicate(0, fd, 3, Clone::clone), Err(DupError::Busy));
+    assert_eq!(t.install_many([2, 3], 0..3).unwrap_err().detached, 1);
+    assert_eq!(t.clone().vacant(0..3), Some([1, 2]));
+    assert_eq!(t.vacant(0..3), Some([2]));
+    t.publish(fd, 4);
+    assert_eq!(t.get(1), Some(&4));
+    let next = t.reserve(0..3).unwrap();
+    t.cancel(next);
+    assert_eq!(t.install(5, 0..3), Ok(2));
+}

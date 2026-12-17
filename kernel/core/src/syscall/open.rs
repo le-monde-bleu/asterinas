@@ -7,7 +7,7 @@ use crate::{
         file::{
             AccessMode, CreationFlags, FileLike, InodeHandle, InodeMode, InodeType, OpenArgs,
             StatusFlags,
-            file_table::{FdFlags, FileTableInsert, RawFileDesc},
+            file_table::{FdFlags, PendingOpen, RawFileDesc},
         },
         vfs::{
             inode::HardLinkability,
@@ -31,10 +31,12 @@ pub(super) fn sys_openat(
         dirfd, path, flags, mode
     );
 
+    let pending;
     let file_handle = {
         let path = path.to_string_lossy();
         let fs_path = FsPath::from_fd_at(dirfd, path.as_ref(), EmptyPathStr::Reject)?;
 
+        pending = PendingOpen::reserve(&ctx.thread_local.borrow_file_table())?;
         let fs_ref = ctx.thread_local.borrow_fs();
         let mask_mode = aster_linux_ops::creation_mode(mode, fs_ref.umask().get());
 
@@ -48,14 +50,13 @@ pub(super) fn sys_openat(
     };
 
     let fd = {
-        let file_table = ctx.thread_local.borrow_file_table();
         let fd_flags =
             if CreationFlags::from_bits_truncate(flags).contains(CreationFlags::O_CLOEXEC) {
                 FdFlags::CLOEXEC
             } else {
                 FdFlags::empty()
             };
-        file_table.lock_and_insert(file_handle.clone(), fd_flags)?
+        pending.publish(file_handle.clone(), fd_flags)
     };
     fs::vfs::notify::on_open(file_handle.common());
     Ok(SyscallReturn::Return(fd.into()))

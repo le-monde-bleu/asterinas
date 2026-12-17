@@ -104,6 +104,45 @@ pub(crate) struct FileTable {
     table: FdTable<FileTableEntry>,
 }
 
+/// A private claim on one table. No guard is held across VFS resolution.
+pub(crate) struct PendingOpen {
+    table: RwArc<FileTable>,
+    fd: Option<usize>,
+}
+
+impl PendingOpen {
+    pub(crate) fn reserve(table: &RwArc<FileTable>) -> Result<Self> {
+        let limit = current!()
+            .resource_limits()
+            .get_rlimit(ResourceType::RLIMIT_NOFILE)
+            .get_cur() as usize;
+        let fd = table
+            .write()
+            .table
+            .reserve(0..limit)
+            .ok_or_else(|| errno!(EMFILE, "no free descriptor"))?;
+        Ok(Self {
+            table: table.clone(),
+            fd: Some(fd),
+        })
+    }
+
+    pub(crate) fn publish(mut self, file: Arc<dyn FileLike>, flags: FdFlags) -> FileDesc {
+        let fd = self.fd.take().unwrap();
+        let entry = FileTableEntry::new(file, flags);
+        self.table.write().table.publish(fd, entry);
+        (fd as RawFileDesc).try_into().unwrap()
+    }
+}
+
+impl Drop for PendingOpen {
+    fn drop(&mut self) {
+        if let Some(fd) = self.fd.take() {
+            self.table.write().table.cancel(fd);
+        }
+    }
+}
+
 impl FileTable {
     /// Creates a new file table.
     pub(crate) fn new() -> RwArc<Self> {
@@ -202,6 +241,7 @@ impl FileTable {
                 FileTableEntry::new(entry.file.clone(), flags)
             })
             .map_err(|err| match err {
+                DupError::Busy => errno!(EBUSY, "the descriptor is being opened"),
                 DupError::Target => errno!(EBADF, "the new FD reaches the FD limit"),
                 DupError::Source => errno!(EBADF, "the FD does not exist"),
             })?;
@@ -344,7 +384,10 @@ impl FileTableInsert for RwArc<FileTable> {
                         drop(ClosedFile::new(entry.file, owner));
                     }
                 }
-                Err(errno!(EMFILE, "no file descriptor is available in the range"))
+                Err(errno!(
+                    EMFILE,
+                    "no file descriptor is available in the range"
+                ))
             }
         }
     }

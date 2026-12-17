@@ -6,19 +6,30 @@
 #![no_std]
 #![forbid(unsafe_code)]
 
+extern crate alloc;
+
+use alloc::collections::BTreeSet;
 use core::ops::Range;
 
 use aster_util::slot_vec::SlotVec;
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum DupError {
+    Busy,
     Target,
     Source,
 }
 
 /// An exclusively mutated table. Cloning copies slots, not their referents.
-#[derive(Clone, Debug)]
-pub struct FdTable<T>(SlotVec<T>);
+#[derive(Debug)]
+pub struct FdTable<T>(SlotVec<T>, BTreeSet<usize>);
+
+impl<T: Clone> Clone for FdTable<T> {
+    fn clone(&self) -> Self {
+        // fork copies only published entries, never the parent opener's claims.
+        Self(self.0.clone(), BTreeSet::new())
+    }
+}
 
 /// All input entries, in order. Only the prefix was installed and detached.
 #[derive(Debug)]
@@ -35,7 +46,7 @@ impl<T> Default for FdTable<T> {
 
 impl<T> FdTable<T> {
     pub const fn new() -> Self {
-        Self(SlotVec::new())
+        Self(SlotVec::new(), BTreeSet::new())
     }
 
     pub fn slots_len(&self) -> usize {
@@ -60,12 +71,28 @@ impl<T> FdTable<T> {
 
     /// Preview only. After unlocking, revalidate the result before publishing.
     pub fn vacant<const N: usize>(&self, range: Range<usize>) -> Option<[usize; N]> {
-        let mut free = range.filter(|&fd| self.get(fd).is_none());
+        let mut free = range.filter(|&fd| self.get(fd).is_none() && !self.1.contains(&fd));
         let mut fds = [0; N];
         for fd in &mut fds {
             *fd = free.next()?;
         }
         Some(fds)
+    }
+
+    /// Reserve an invisible slot. The adapter owns the claim until publish/cancel.
+    pub fn reserve(&mut self, range: Range<usize>) -> Option<usize> {
+        let [fd] = self.vacant(range)?;
+        self.1.insert(fd);
+        Some(fd)
+    }
+
+    pub fn cancel(&mut self, fd: usize) {
+        assert!(self.1.remove(&fd));
+    }
+
+    pub fn publish(&mut self, fd: usize, entry: T) {
+        self.cancel(fd);
+        assert!(self.0.put_at(fd, entry).is_none());
     }
 
     pub fn remove(&mut self, fd: usize) -> Option<T> {
@@ -74,7 +101,13 @@ impl<T> FdTable<T> {
 
     /// Return the lowest vacant number, or return ownership on exhaustion.
     pub fn install(&mut self, entry: T, range: Range<usize>) -> Result<usize, T> {
-        self.0.try_put_in(entry, range)
+        if self.1.is_empty() {
+            return self.0.try_put_in(entry, range);
+        }
+        let Some([fd]) = self.vacant(range) else {
+            return Err(entry);
+        };
+        self.0.try_put_in(entry, fd..fd + 1)
     }
 
     /// Atomically replace the target. The adapter handles same-fd syscall rules.
@@ -89,7 +122,11 @@ impl<T> FdTable<T> {
         if target >= limit {
             return Err(DupError::Target);
         }
-        let entry = make(self.get(source).ok_or(DupError::Source)?);
+        let source = self.get(source).ok_or(DupError::Source)?;
+        if self.1.contains(&target) {
+            return Err(DupError::Busy);
+        }
+        let entry = make(source);
         Ok(self.0.put_at(target, entry))
     }
 
