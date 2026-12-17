@@ -22,7 +22,7 @@ impl StreamFile {
         if len > MAX_LEN {
             return Err(-27);
         }
-        // This adapter only supports preparing a stream buffer before mapping it.
+        // Any partial unmap keeps the lease until its final page is retired.
         if self.mapped != 0 && len != self.len {
             return Err(-16);
         }
@@ -44,9 +44,12 @@ impl StreamFile {
         } else {
             self.frames.truncate(count);
         }
-        if len < self.len && !len.is_multiple_of(PAGE) {
+        // A user may have dirtied bytes past EOF in the final mapped page.
+        // Do not expose them on growth, including growth within the same page.
+        let boundary = len.min(self.len);
+        if len != self.len && !boundary.is_multiple_of(PAGE) {
             use ostd::mm::VmIo;
-            self.frames[count - 1].write_bytes(len % PAGE, &[0; PAGE][len % PAGE..])
+            self.frames[boundary / PAGE].write_bytes(boundary % PAGE, &[0; PAGE][boundary % PAGE..])
                 .map_err(|_| -5isize)?;
         }
         self.len = len;
