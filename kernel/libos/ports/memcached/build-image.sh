@@ -80,5 +80,20 @@ if grep -q '^aster-core ' "$out/guest-deps.txt"; then
     echo "The $service image cannot depend on aster-core" >&2
     exit 1
 fi
-cargo osdk build --release --output "$out/image" "${features[@]}" "${kernel_args[@]}" >"$out/build.log" 2>&1
+build_guest() {
+    cargo osdk build --release --output "$out/image" "${features[@]}" "${kernel_args[@]}"
+}
+if ! build_guest >"$out/build.log" 2>&1; then
+    # OSDK generates a new workspace. Cargo may reject an exact, yanked
+    # dependency there even though the guest's locked graph was verified.
+    base="$out/image/aster-libos-$service-run-base"
+    if [[ ! -f "$base/Cargo.toml" || -e "$base/Cargo.lock" ]] ||
+       ! grep -q 'version .* is yanked' "$out/build.log"; then
+        tail -20 "$out/build.log" >&2
+        exit 1
+    fi
+    cp "$out/build.log" "$out/initial-resolution.log"
+    cp Cargo.lock "$base/Cargo.lock"
+    build_guest >"$out/build.log" 2>&1 || { tail -20 "$out/build.log" >&2; exit 1; }
+fi
 printf '%s\n' "$out/image/aster-libos-$service-osdk-bin.iso"
