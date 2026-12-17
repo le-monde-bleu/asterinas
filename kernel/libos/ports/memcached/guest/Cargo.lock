@@ -104,6 +104,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "aster-fd-table"
+version = "0.1.0"
+dependencies = [
+ "aster-util",
+]
+
+[[package]]
 name = "aster-fuse"
 version = "0.1.0"
 dependencies = [
@@ -141,6 +148,7 @@ name = "aster-libos-memcached"
 version = "0.1.0"
 dependencies = [
  "aster-deadline-queue",
+ "aster-fd-table",
  "aster-libos",
  "aster-linux-ops",
  "ostd",

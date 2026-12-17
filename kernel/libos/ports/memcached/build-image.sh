@@ -105,7 +105,7 @@ import sys
 guest = Path(sys.argv[1])
 manifest = guest / "Cargo.toml"
 source = manifest.read_text(encoding="utf-8")
-for dependency in ("kernel/libos", "kernel/libs/deadline-queue", "kernel/libs/linux-ops", "ostd"):
+for dependency in ("kernel/libos", "kernel/libs/deadline-queue", "kernel/libs/fd-table", "kernel/libs/linux-ops", "ostd"):
     encoded = json.dumps(str(Path(sys.argv[2]) / dependency))
     source = source.replace(f'"@ASTERINAS@/{dependency}"', encoded)
 service = sys.argv[3]

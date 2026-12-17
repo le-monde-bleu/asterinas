@@ -121,7 +121,7 @@ pub(crate) fn positioned_sqlite(
         || -22isize,
         || {
             let files = files.lock();
-            match &files.entries.get(&fd).ok_or(-9isize)?.kind {
+            match &files.entries.get(fd as usize).ok_or(-9isize)?.kind {
                 Kind::Sqlite(handle) => Ok(handle.clone()),
                 Kind::PipeRead(_) | Kind::PipeWrite(_) => Err(-29),
                 _ => Err(-22),
@@ -136,7 +136,7 @@ pub(crate) fn positioned_sqlite(
                 if written != 0 {
                     let attached = {
                         let table = files.lock();
-                        matches!(table.entries.get(&fd).map(|e| &e.kind),
+                        matches!(table.entries.get(fd as usize).map(|e| &e.kind),
                             Some(Kind::Sqlite(current)) if Arc::ptr_eq(current, handle))
                     };
                     if !attached {
@@ -186,7 +186,7 @@ pub(crate) fn read_sqlite(
 ) -> Option<Result<usize, isize>> {
     let handle = {
         let table = files.lock();
-        let Kind::Sqlite(file) = &table.entries.get(&fd)?.kind else {
+        let Kind::Sqlite(file) = &table.entries.get(fd as usize)?.kind else {
             return None;
         };
         file.clone()
@@ -232,7 +232,7 @@ pub(crate) fn handles_syscall(number: usize) -> bool {
 
 impl Files {
     pub(crate) fn dup_sqlite(&mut self, fd: i32) -> isize {
-        match self.entries.get(&fd).map(|e| &e.kind) {
+        match self.entries.get(fd as usize).map(|e| &e.kind) {
             Some(Kind::Sqlite(file)) => self.insert(Kind::Sqlite(file.clone()), 0, 3) as isize,
             Some(_) => -22,
             None => -9,
@@ -276,13 +276,13 @@ impl Files {
             87 => with_path(space, a, |path| self.sqlite.unlink(path)),
             306 if self
                 .entries
-                .get(&(a as i32))
+                .get(a as i32 as usize)
                 .is_some_and(|e| matches!(e.kind, Kind::Sqlite(_))) =>
             {
                 self.sync_sqlite().map(|()| 0)
             }
             5 | 72 | 74 | 75 | 77 | 91 | 93 | 306 => {
-                let Some(entry) = self.entries.get_mut(&(a as i32)) else {
+                let Some(entry) = self.entries.get_mut(a as i32 as usize) else {
                     return if number == 72 { None } else { Some(-9) };
                 };
                 let Kind::Sqlite(handle) = &mut entry.kind else {
@@ -341,7 +341,7 @@ impl Files {
             PathBase::Root => return Ok(path.into()),
             PathBase::Cwd => {}
             PathBase::Directory(fd) => {
-                let entry = self.entries.get(&fd).ok_or(-9isize)?;
+                let entry = self.entries.get(fd as usize).ok_or(-9isize)?;
                 let Kind::Sqlite(handle) = &entry.kind else { return Err(-20) };
                 match &*handle.lock() {
                     Handle::Directory(meta) if meta.inode == 2 => {}
@@ -356,10 +356,11 @@ impl Files {
     }
 
     fn open_sqlite(&mut self, path: &str, flags: usize, mode: usize) -> Result<usize, isize> {
-        let fd = self.free_slots(3).next().ok_or(-24isize)?;
+        let range = 3..self.limit as usize;
+        self.entries.vacant::<1>(range.clone()).ok_or(-24isize)?;
         let handle = self.sqlite.open(path, flags, u32::from(aster_linux_ops::creation_mode(mode as u16, 0o022)))?;
-        self.insert_at(fd, Kind::Sqlite(Arc::new(Mutex::new(handle))), flags);
-        Ok(fd as usize)
+        let entry = super::Entry::new(Kind::Sqlite(Arc::new(Mutex::new(handle))), flags);
+        self.entries.install(entry, range).map_err(|_| -24isize)
     }
 
     fn sync_sqlite(&mut self) -> Result<(), isize> {
@@ -370,7 +371,7 @@ impl Files {
 
     #[cfg(feature = "sqlite-ext2")]
     fn flush_sqlite_files(&mut self) -> Result<(), isize> {
-        for entry in self.entries.values_mut() {
+        for entry in self.entries.iter_mut() {
             if let Kind::Sqlite(handle) = &mut entry.kind {
                 handle.lock().flush_pending()?;
             }
@@ -381,8 +382,11 @@ impl Files {
     #[cfg(feature = "sqlite-ext2")]
     pub fn finish_sqlite(&mut self) -> Result<(), isize> {
         self.flush_sqlite_files()?;
-        self.entries
-            .retain(|_, entry| !matches!(entry.kind, Kind::Sqlite(_)));
+        for fd in 0..self.entries.slots_len() {
+            if matches!(self.entries.get(fd).map(|entry| &entry.kind), Some(Kind::Sqlite(_))) {
+                self.entries.remove(fd);
+            }
+        }
         self.sqlite.finish()
     }
 }

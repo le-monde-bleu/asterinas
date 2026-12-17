@@ -41,7 +41,7 @@ const GUEST_IPV4: Ipv4Address = Ipv4Address::new(10, 0, 2, 15);
 const GATEWAY: Ipv4Address = Ipv4Address::new(10, 0, 2, 2);
 
 pub struct Files {
-    entries: BTreeMap<i32, Entry>,
+    entries: aster_fd_table::FdTable<Entry>,
     stream_files: BTreeMap<Vec<u8>, Arc<Mutex<StreamFile>>>,
     limit: i32,
     stdin: Option<&'static [u8]>,
@@ -52,7 +52,7 @@ pub struct Files {
 impl Files {
     pub fn new(stdin: Option<&'static [u8]>) -> Self {
         Self {
-            entries: BTreeMap::new(),
+            entries: aster_fd_table::FdTable::new(),
             stream_files: BTreeMap::new(),
             limit: FD_LIMIT,
             stdin,
@@ -66,6 +66,16 @@ struct Entry {
     kind: Kind,
     nonblocking: bool,
     cloexec: bool,
+}
+
+impl Entry {
+    fn new(kind: Kind, flags: usize) -> Self {
+        Self {
+            kind,
+            nonblocking: flags & NONBLOCK != 0,
+            cloexec: flags & CLOEXEC != 0,
+        }
+    }
 }
 
 enum Kind {
@@ -118,7 +128,7 @@ impl Files {
     }
 
     pub fn stream_file(&self, fd: i32) -> Result<Arc<Mutex<StreamFile>>, isize> {
-        match &self.entries.get(&fd).ok_or(-9isize)?.kind {
+        match &self.entries.get(fd as usize).ok_or(-9isize)?.kind {
             Kind::StreamFile(file) => Ok(file.clone()),
             _ => Err(-19),
         }
@@ -147,7 +157,7 @@ impl Files {
         if local.addr != GUEST_IPV4.into() && local.addr != Ipv4Address::UNSPECIFIED.into() {
             return -99;
         }
-        let Some(entry) = self.entries.get_mut(&fd) else {
+        let Some(entry) = self.entries.get_mut(fd as usize) else {
             return -9;
         };
         match &mut entry.kind {
@@ -172,7 +182,7 @@ impl Files {
         address: usize,
         length: usize,
     ) -> isize {
-        let Some(entry) = self.entries.get(&fd) else {
+        let Some(entry) = self.entries.get(fd as usize) else {
             return -9;
         };
         let Kind::Udp(socket) = &entry.kind else {
@@ -188,7 +198,7 @@ impl Files {
     }
 
     pub fn listen(&mut self, fd: i32, backlog: usize) -> isize {
-        let Some(entry) = self.entries.get_mut(&fd) else {
+        let Some(entry) = self.entries.get_mut(fd as usize) else {
             return -9;
         };
         let Kind::TcpSocket(Some(port)) = entry.kind else {
@@ -231,7 +241,7 @@ impl Files {
         if self.free_slots(3).next().is_none() {
             return -24;
         }
-        let Some(entry) = self.entries.get(&fd) else {
+        let Some(entry) = self.entries.get(fd as usize) else {
             return -9;
         };
         let Kind::Listener(listener, port) = &entry.kind else {
@@ -247,7 +257,7 @@ impl Files {
     }
 
     pub fn peer(&self, fd: i32, space: &VmSpace, addr: usize, addrlen: usize) -> isize {
-        let Some(entry) = self.entries.get(&fd) else {
+        let Some(entry) = self.entries.get(fd as usize) else {
             return -9;
         };
         let Some(peer) = (match &entry.kind {
@@ -265,7 +275,7 @@ impl Files {
     }
 
     pub fn local(&self, fd: i32, space: &VmSpace, addr: usize, addrlen: usize) -> isize {
-        let Some(entry) = self.entries.get(&fd) else {
+        let Some(entry) = self.entries.get(fd as usize) else {
             return -9;
         };
         let endpoint = match &entry.kind {
@@ -287,7 +297,7 @@ impl Files {
         address: usize,
         length: usize,
     ) -> isize {
-        let Some(entry) = self.entries.get(&fd) else {
+        let Some(entry) = self.entries.get(fd as usize) else {
             return -9;
         };
         let (receive, send) = match &entry.kind {
@@ -320,7 +330,7 @@ impl Files {
         value: usize,
         len: usize,
     ) -> isize {
-        let Some(entry) = self.entries.get_mut(&fd) else {
+        let Some(entry) = self.entries.get_mut(fd as usize) else {
             return -9;
         };
         if let Kind::UdpUnbound { reuse } = &mut entry.kind {
@@ -362,7 +372,7 @@ impl Files {
     }
 
     pub fn console_target(&self, fd: i32) -> Option<usize> {
-        match self.entries.get(&fd)?.kind {
+        match self.entries.get(fd as usize)?.kind {
             Kind::Console(target) => Some(target),
             _ => None,
         }
@@ -371,7 +381,7 @@ impl Files {
     #[cfg(feature = "network")]
     pub fn is_udp(&self, fd: i32) -> bool {
         self.entries
-            .get(&fd)
+            .get(fd as usize)
             .is_some_and(|entry| matches!(entry.kind, Kind::Udp(_)))
     }
 
@@ -397,7 +407,7 @@ impl Files {
                 Err(_) => -14,
             };
         }
-        let Some(entry) = self.entries.get_mut(&fd) else {
+        let Some(entry) = self.entries.get_mut(fd as usize) else {
             return -9;
         };
         let Ok(mut writer) = space.writer(addr, len) else {
@@ -477,7 +487,7 @@ impl Files {
         flags: usize,
         source: [usize; 2],
     ) -> isize {
-        let Some(entry) = self.entries.get(&fd) else {
+        let Some(entry) = self.entries.get(fd as usize) else {
             return -9;
         };
         let Kind::Udp(socket) = &entry.kind else {
@@ -493,26 +503,9 @@ impl Files {
     }
 
     fn insert(&mut self, kind: Kind, flags: usize, start: i32) -> i32 {
-        let Some(fd) = self.free_slots(start).next() else {
-            return -24;
-        };
-        self.insert_at(fd, kind, flags);
-        fd
-    }
-
-    fn free_slots(&self, start: i32) -> impl Iterator<Item = i32> + '_ {
-        (start..self.limit).filter(|fd| !self.entries.contains_key(fd))
-    }
-
-    fn insert_at(&mut self, fd: i32, kind: Kind, flags: usize) {
-        self.entries.insert(
-            fd,
-            Entry {
-                kind,
-                nonblocking: flags & NONBLOCK != 0,
-                cloexec: flags & CLOEXEC != 0,
-            },
-        );
+        self.entries
+            .install(Entry::new(kind, flags), start as usize..self.limit as usize)
+            .map_or(-24, |fd| fd as i32)
     }
 
     pub fn set_limit(&mut self, limit: i32) {
@@ -527,24 +520,43 @@ impl Files {
         self.insert(Kind::Counter(u64::from(initial)), flags, 3)
     }
 
-    pub fn pipe(&mut self, space: &VmSpace, addr: usize, flags: usize) -> isize {
-        let (read, write) = {
-            let mut slots = self.free_slots(3);
-            let (Some(read), Some(write)) = (slots.next(), slots.next()) else {
+    pub fn pipe(table: &Mutex<Self>, space: &VmSpace, addr: usize, flags: usize) -> isize {
+        // No published endpoints until copyout succeeds. Only the numbers
+        // matter here, not the identity of any intervening occupant.
+        loop {
+            let preview = {
+                let files = table.lock();
+                files.entries.vacant::<2>(3..files.limit as usize)
+            };
+            let Some(pair) = preview else {
                 return -24;
             };
-            (read, write)
-        };
-        let Ok(mut writer) = space.writer(addr, 8) else {
-            return -14;
-        };
-        if writer.write_val(&[read, write]).is_err() {
-            return -14;
+            let Ok(mut writer) = space.writer(addr, 8) else {
+                return -14;
+            };
+            if writer.write_val(&pair.map(|fd| fd as i32)).is_err() {
+                return -14;
+            }
+            let bytes = Arc::new(Mutex::new(VecDeque::new()));
+            let endpoints = [
+                Entry::new(Kind::PipeRead(bytes.clone()), flags),
+                Entry::new(Kind::PipeWrite(bytes), flags),
+            ];
+            let mut files = table.lock();
+            let range = 3..files.limit as usize;
+            if files.entries.vacant(range.clone()) != Some(pair) {
+                continue;
+            }
+            let installed = files.entries.install_many(endpoints, range);
+            drop(files);
+            return match installed {
+                Ok(actual) => {
+                    debug_assert_eq!(actual, pair);
+                    0
+                }
+                Err(_) => -24,
+            };
         }
-        let bytes = Arc::new(Mutex::new(VecDeque::new()));
-        self.insert_at(read, Kind::PipeRead(bytes.clone()), flags);
-        self.insert_at(write, Kind::PipeWrite(bytes), flags);
-        0
     }
 
     pub fn ctl(
@@ -558,10 +570,10 @@ impl Files {
         if fd == epoll {
             return -22;
         }
-        if !self.entries.contains_key(&fd) {
+        if self.entries.get(fd as usize).is_none() {
             return -9;
         }
-        let Some(poll) = self.entries.get_mut(&epoll) else {
+        let Some(poll) = self.entries.get_mut(epoll as usize) else {
             return -9;
         };
         let Kind::Epoll(events) = &mut poll.kind else {
@@ -600,16 +612,16 @@ impl Files {
     pub fn close(table: &Mutex<Self>, fd: i32) -> isize {
         let mut files = table.lock();
         #[cfg(feature = "sqlite-ext2")]
-        if let Some(entry) = files.entries.get_mut(&fd)
+        if let Some(entry) = files.entries.get_mut(fd as usize)
             && let Kind::Sqlite(handle) = &mut entry.kind
             && let Err(error) = handle.lock().flush_pending()
         {
             return error;
         }
-        let Some(retired) = files.entries.remove(&fd) else {
+        let Some(retired) = files.entries.remove(fd as usize) else {
             return -9;
         };
-        for entry in files.entries.values_mut() {
+        for entry in files.entries.iter_mut() {
             if let Kind::Epoll(interests) = &mut entry.kind {
                 interests.remove(&fd);
             }
@@ -620,7 +632,7 @@ impl Files {
     }
 
     pub fn flags(&mut self, fd: i32, command: usize, value: usize) -> isize {
-        let Some(entry) = self.entries.get_mut(&fd) else {
+        let Some(entry) = self.entries.get_mut(fd as usize) else {
             return -9;
         };
         match command {
@@ -657,7 +669,7 @@ impl Files {
         len: usize,
         changes: &ReadinessNotifier,
     ) -> isize {
-        let Some(entry) = self.entries.get_mut(&fd) else {
+        let Some(entry) = self.entries.get_mut(fd as usize) else {
             return -9;
         };
         let Ok(mut reader) = space.reader(addr, len) else {
@@ -735,7 +747,7 @@ impl Files {
         let Some(Entry {
             kind: Kind::Epoll(interests),
             ..
-        }) = self.entries.get(&epoll)
+        }) = self.entries.get(epoll as usize)
         else {
             return Vec::new();
         };
@@ -746,7 +758,7 @@ impl Files {
     }
 
     pub fn readiness_source(&self, fd: i32) -> Option<ReadinessSource> {
-        match &self.entries.get(&fd)?.kind {
+        match &self.entries.get(fd as usize)?.kind {
             #[cfg(feature = "network")]
             Kind::Listener(listener, _) => Some(listener.readiness_source()),
             #[cfg(feature = "network")]
@@ -758,7 +770,7 @@ impl Files {
     }
 
     pub fn blocking_io_source(&self, fd: i32) -> Option<ReadinessSource> {
-        let entry = self.entries.get(&fd)?;
+        let entry = self.entries.get(fd as usize)?;
         if entry.nonblocking {
             return None;
         }
@@ -775,7 +787,7 @@ impl Files {
         if (0..=2).contains(&fd) {
             return Some((fd == 0, fd != 0));
         }
-        let entry = self.entries.get(&fd)?;
+        let entry = self.entries.get(fd as usize)?;
         Some(match &entry.kind {
             Kind::Console(target) => (*target == 0, *target != 0),
             Kind::Counter(value) => (*value > 0, *value < u64::MAX - 1),
@@ -792,7 +804,7 @@ impl Files {
     }
 
     pub fn ready(&self, epoll: i32, space: &VmSpace, addr: usize, limit: usize) -> Option<isize> {
-        let Some(entry) = self.entries.get(&epoll) else {
+        let Some(entry) = self.entries.get(epoll as usize) else {
             return Some(-9);
         };
         let Kind::Epoll(interests) = &entry.kind else {
@@ -803,7 +815,7 @@ impl Files {
         };
         let mut written = 0;
         for (fd, interest) in interests {
-            let Some(entry) = self.entries.get(fd) else {
+            let Some(entry) = self.entries.get(*fd as usize) else {
                 continue;
             };
             let observed = match &entry.kind {

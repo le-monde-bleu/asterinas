@@ -1231,7 +1231,7 @@ fn execute(
                     regs.rax = threads.files.lock().eventfd(initial as u32, regs.rsi) as usize;
                 }
                 (293, addr) if regs.rsi & !descriptor::OPEN_FLAGS == 0 => {
-                    regs.rax = threads.files.lock().pipe(&space, addr, regs.rsi) as usize;
+                    regs.rax = descriptor::Files::pipe(&threads.files, &space, addr, regs.rsi) as usize;
                 }
                 (233, epoll) => {
                     regs.rax = threads.files.lock().ctl(
