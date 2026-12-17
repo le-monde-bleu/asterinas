@@ -82,14 +82,23 @@ for c in ["1", "4"]:
 for log in races:
     match = re.search(r"RACE pairs=24 wake=(\d+) cancel=(\d+) residual=0 OK", log)
     assert match and sum(map(int, match.groups())) == 24 and int(match[2]) >= 16
-for label, case, checker, tasks in [("Parent", "parent", "stage", 2), ("Roll", "rollback", "stage", 17),
+# Preserve the exploratory counterexample. Its clear-TID observation preceded
+# leader CPU unbind, so it is not evidence for the stronger ordering.
+marker = "MAIN EXIT worker memory=file=clock=ok"
+early = boot("Parent", marker, tasks=2)
+assert early.index(marker) < early.index("SMP leave tid=1 cpu=0")
+for c in ("1", "4"):
+    log = boot("Retired" + c, "PARENT clear=0 target=ESRCH", marker, tasks=2)
+    assert log.index("PARENT clear=0") < log.index(marker) < log.index("SMP leave tid=2")
+parents = [("PF" + str(i), "parent", "stage", 2) for i in range(1, 5)]
+for label, case, checker, tasks in [*parents, ("Roll", "rollback", "stage", 17),
                                     ("Trap", "trap", "smp", 2)]:
     boot(label, tasks=tasks)
     name = "H62" + label
     script = git("show", rev + ":kernel/libos/tests/native-abi/verify-" + checker + ".py")
     sp.run([sys.executable, "-c", script.decode(), case, str(status[name]),
             root / "logs" / (name + ".log")], check=True)
-for name in ("Futex", "Select", "Sleep"):
+for name in ("Futex", "Select", "Sleep", "FF"):
     assert "GROUP ESCAPED" not in boot(name, "GROUP EXIT requested", tasks=2)
 for name in ("mem1b", "mem2", "workers", "finalmem"):
     check(name + ".out", "worker threads 4", "single OK", "disconnect OK",

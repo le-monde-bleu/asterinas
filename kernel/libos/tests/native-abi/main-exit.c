@@ -14,6 +14,13 @@ static int fd;
 static void *work(void *unused) {
     atomic_store(&ready, 1);
     while (atomic_load(&parent)) syscall(SYS_sched_yield);
+#ifdef CHECK_RETIRED_TARGET
+    // Guest leader is TID 1. clear_child_tid, not CPU unbind, publishes exit.
+    if (syscall(SYS_tkill, 1, 0) != -1 || errno != ESRCH)
+        syscall(SYS_exit, 1);
+    static const char retired[] = "PARENT clear=0 target=ESRCH\n";
+    syscall(SYS_write, 1, retired, sizeof(retired)-1);
+#endif
     struct { long sec, nsec; } t;
     unsigned char bytes[16];
     if (atomic_load(&shared) != 42 || syscall(SYS_clock_gettime, 1, &t)
