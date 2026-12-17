@@ -3,81 +3,21 @@
 # Embed a static service ELF into a native Asterinas LibOS image.
 set -euo pipefail
 
-service=memcached
-features=()
+port=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
+source "$port/profiles.sh"
 kernel_args=()
-if [[ "${1:-}" =~ ^--(redis|nginx|nginx-quit-check|sqlite-speedtest)$ ]]; then
-    service=${1#--}
-    features=(--no-default-features --features "$service")
+if [[ ${1:-} == --* ]]; then
+    guest_profile "${1#--}"
     shift
-elif [ "${1:-}" = --dma-check ]; then
-    service=dma-check
-    features=(--no-default-features --features dma-check)
-    shift
-elif [ "${1:-}" = --ipc ]; then
-    service=local-ipc
-    features=(--no-default-features --features ipc)
-    shift
-elif [ "${1:-}" = --clock ]; then
-    service=clock
-    features=(--no-default-features --features clock)
-    shift
-elif [ "${1:-}" = --graph-bfs ]; then
-    service=graph-bfs
-    features=(--features graph-bfs)
-    shift
-elif [ "${1:-}" = --graph-bfs-http ]; then
-    service=graph-bfs-http
-    features=(--features graph-bfs-http)
-    shift
-elif [ "${1:-}" = --thumbnailer-http ]; then
-    service=thumbnailer-http
-    features=(--features thumbnailer-http)
-    shift
-elif [ "${1:-}" = --rollback-check ]; then
-    service=rollback-check
-    features=(--no-default-features --features rollback-check)
-    shift
-elif [ "${1:-}" = --multi-read-check ]; then
-    service=multi-read-check
-    features=(--no-default-features --features multi-read-check)
-    shift
-elif [ "${1:-}" = --exit-read-check ]; then
-    service=exit-read-check
-    features=(--no-default-features --features exit-read-check)
-    shift
-elif [ "${1:-}" = --withdraw-check ]; then
-    service=withdraw-check
-    features=(--no-default-features --features withdraw-check)
-    shift
-elif [ "${1:-}" = --ext2-recovery-check ]; then
-    service=ext2-recovery-check
-    features=(--no-default-features --features ext2-recovery-check)
-    shift
-elif [ "${1:-}" = --sqlite-ext2 ]; then
-    service=sqlite-elf-ext2
-    features=(--no-default-features --features sqlite-ext2)
-    shift
+else
+    guest_profile memcached
+fi
+if [[ $service == sqlite-elf-ext2 ]]; then
     while [[ "${1:-}" == --kcmd-args=* ]]; do
         kernel_args+=("$1")
         shift
     done
-elif [ "${1:-}" = --smp-check ]; then
-    service=smp-check
-    features=(--no-default-features --features smp-check)
-    shift
-elif [ "${1:-}" = --sqlite ]; then
-    service=sqlite-elf
-    features=(--no-default-features --features sqlite)
-    shift
-elif [ "${1:-}" = --iperf3 ]; then
-    service=iperf3
-    features=(--features iperf3)
-    shift
-elif [ "${1:-}" = --thumbnailer ]; then
-    service=thumbnailer
-    features=(--features thumbnailer)
-    shift
+elif [[ $service == thumbnailer ]]; then
     if [ "$#" -ne 3 ]; then
         echo "Usage: $0 --thumbnailer STATIC_ELF INPUT_JPEG NEW_OUTPUT" >&2
         exit 2
@@ -86,11 +26,11 @@ elif [ "${1:-}" = --thumbnailer ]; then
     set -- "$1" "$3"
 fi
 if [ "$#" -ne 2 ]; then
-    echo "Usage: $0 [--nginx|--nginx-quit-check|--redis|--sqlite-speedtest|--iperf3] STATIC_ELF NEW_OUTPUT" >&2
+    echo "Profiles: ${guest_profiles[*]}" >&2
+    echo "Usage: $0 [--PROFILE] STATIC_ELF NEW_OUTPUT" >&2
     exit 2
 fi
 
-port=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
 repo=$(cd -- "$port/../../../.." && pwd -P)
 elf=$(realpath -e -- "$1")
 mkdir -- "$2"

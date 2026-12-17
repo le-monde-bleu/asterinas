@@ -32,6 +32,22 @@ compile_error!("sqlite-common requires a storage backend");
     all(feature = "sqlite-speedtest", feature = "network"),
 ))]
 compile_error!("select one native service per image");
+// graph-bfs constructs argv at runtime. Never let that shadow another
+// service, or allow diagnostic hooks to change a production service.
+#[cfg(any(
+    all(feature = "graph-bfs", any(
+        feature = "worker-http", feature = "thumbnailer", feature = "sqlite-common",
+        feature = "redis", feature = "iperf3", feature = "clock", feature = "ipc",
+    )),
+    all(feature = "sqlite-common", any(
+        feature = "worker-http", feature = "thumbnailer", feature = "iperf3",
+    )),
+    all(feature = "smp-check", any(feature = "nginx", feature = "sqlite-speedtest")),
+    all(feature = "rollback-check", any(feature = "exit-read-check", feature = "multi-read-check")),
+    all(feature = "exit-read-check", feature = "multi-read-check"),
+    all(feature = "withdraw-check", feature = "ext2-recovery-check"),
+))]
+compile_error!("incompatible guest entry points or lifecycle checks");
 mod select;
 mod memory;
 mod signals;
