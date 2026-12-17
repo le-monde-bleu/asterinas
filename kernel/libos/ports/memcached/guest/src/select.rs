@@ -97,7 +97,9 @@ fn select(
                 .iter()
                 .map(|source| source.register(&waker))
                 .collect();
-            let mut ready = [[0; SET_WORDS]; 3];
+            // Keep the Linux word width on output too. An inferred i32
+            // aliases fd 32+n with n and leaves half of a user word stale.
+            let mut ready: [FdSet; 3] = [[0; SET_WORDS]; 3];
             let mut count = 0;
             {
                 for &(fd, ref object) in &pins {

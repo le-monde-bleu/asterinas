@@ -429,16 +429,23 @@ impl Files {
             }
             _ => return -88,
         };
-        let capacity = match (level, option) {
+        // nginx select revalidates descriptors with SO_TYPE. ENOPROTOOPT
+        // would make it permanently remove a live listener from its fd set.
+        let value = match (level, option) {
+            (1, 3) => match &entry.kind {
+                Kind::Udp(..) => 2, // SOCK_DGRAM
+                _ => 1, // SOCK_STREAM, validated above
+            },
             (1, 7) => send,
             (1, 8) => receive,
             _ => return -92,
         };
+        drop(entry);
         write_socket_option(
             space,
             address,
             length,
-            &i32::try_from(capacity).unwrap().to_ne_bytes(),
+            &i32::try_from(value).unwrap().to_ne_bytes(),
         )
     }
 
