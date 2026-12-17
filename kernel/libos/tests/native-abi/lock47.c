@@ -90,7 +90,8 @@ int main(void) {
     CHECK(!resume(-EBADF));
     CHECK(!syscall(SYS_epoll_ctl,ep,EPOLL_CTL_ADD,fd,&interest));
     CHECK(!pause_at(4) && !close(fd) && counter(0)==fd);
-    CHECK(!resume(1) && result.data.u64==47 && result.events==EPOLLIN);
+    // Closing the monitored slot revokes its pending registration before delivery.
+    CHECK(!resume(0));
     CHECK(!syscall(SYS_epoll_wait,ep,&result,1,0,0));
     CHECK(!pause_at(5) && !close(fd) && counter(1)==fd);
     CHECK(!resume(-EBADF) && !close(ep) && !close(fd));

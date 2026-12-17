@@ -538,17 +538,19 @@ impl Threads {
 
     #[cfg(feature = "network")]
     fn send_message(&self, space: &VmSpace, fd: i32, address: usize) -> Result<isize, isize> {
-        let header_address = address.checked_add(16).ok_or(-14isize)?;
-        let mut header = space.reader(header_address, 16).map_err(|_| -14isize)?;
-        let iov = header.read_val::<usize>().map_err(|_| -14isize)?;
-        let count = header.read_val::<usize>().map_err(|_| -14isize)?;
-        if count > 1024 {
+        let mut reader = space.reader(address, size_of::<[usize; 7]>()).map_err(|_| -14isize)?;
+        let msg = aster_io_abi::Message::decode(reader.read_val().map_err(|_| -14isize)?);
+        let file = self.files.pin(fd).ok_or(-9isize)?;
+        if !file.is_tcp_stream() {
+            return Err(-88);
+        }
+        if msg.name != 0 || msg.control_len != 0 {
+            return Err(-95);
+        }
+        if msg.count > aster_io_abi::MAX_IOV {
             return Err(-90);
         }
-        let vectors = read_iovecs(space, iov, count)?;
-
-        // Pin once for the entire vector, including partial transfers.
-        let file = self.files.pin(fd).ok_or(-9isize)?;
+        let vectors = read_iovecs(space, msg.iov, msg.count)?;
         file.write_vectors(space, vectors, &self.changes)
     }
 
@@ -1093,20 +1095,20 @@ fn execute(
                     regs.rax = result.map_or_else(|errno| errno as usize, |()| 0);
                 }
                 #[cfg(feature = "network")]
-                (41, 2) if regs.rsi & !descriptor::OPEN_FLAGS == 1 && matches!(regs.rdx, 0 | 6) => {
-                    regs.rax = threads
-                        .files
-                        .socket(regs.rsi & descriptor::OPEN_FLAGS)
-                        as usize;
-                }
-                #[cfg(feature = "network")]
-                (41, 2)
-                    if regs.rsi & !descriptor::OPEN_FLAGS == 2 && matches!(regs.rdx, 0 | 17) =>
-                {
-                    regs.rax = threads
-                        .files
-                        .udp_socket(regs.rsi & descriptor::OPEN_FLAGS)
-                        as usize;
+                (41, family) => {
+                    let (kind, flags) = aster_io_abi::socket_type(regs.rsi as i32);
+                    let flags = flags as usize;
+                    regs.rax = if family != 2 {
+                        -97
+                    } else if flags & !descriptor::OPEN_FLAGS != 0 {
+                        -22
+                    } else {
+                        match (kind, regs.rdx) {
+                            (1, 0 | 6) => threads.files.socket(flags),
+                            (2, 0 | 17) => threads.files.udp_socket(flags),
+                            _ => -93,
+                        }
+                    } as usize;
                 }
                 #[cfg(feature = "network")]
                 (42, fd) => {
@@ -1184,7 +1186,11 @@ fn execute(
                         ) as usize;
                 }
                 #[cfg(feature = "network")]
-                (46, fd) if fd >= 3 => {
+                (46, _) if regs.rdx & !(0x40 | 0x4000) != 0 => {
+                    regs.rax = -95isize as usize;
+                }
+                #[cfg(feature = "network")]
+                (46, fd) => {
                     regs.rax = match threads.send_message(&space, fd as i32, regs.rsi) {
                         Ok(sent) => sent as usize,
                         Err(errno) => errno as usize,
@@ -1277,6 +1283,15 @@ fn execute(
                     regs.rax = threads
                         .read_vectors(&space, fd as i32, regs.rsi, regs.rdx)
                         .unwrap_or_else(|errno| errno) as usize;
+                }
+                (20, fd) if fd >= 3 => {
+                    let Some(file) = threads.files.pin(fd as i32) else {
+                        regs.rax = -9isize as usize;
+                        continue;
+                    };
+                    regs.rax = read_iovecs(&space, regs.rsi, regs.rdx)
+                        .and_then(|v| file.write_vectors(&space, v, &threads.changes))
+                        .unwrap_or_else(|error| error) as usize;
                 }
                 (1, fd) if fd >= 3 => {
                     let Some(object) = threads.files.pin(fd as i32) else {
@@ -1554,7 +1569,7 @@ fn read_iovecs(
     address: usize,
     count: usize,
 ) -> Result<Vec<(usize, usize)>, isize> {
-    if count > 1024 {
+    if count > aster_io_abi::MAX_IOV {
         return Err(-22);
     }
     let mut vectors = Vec::new();
@@ -1563,14 +1578,13 @@ fn read_iovecs(
     }
     let mut reader = space.reader(address, count * 16).map_err(|_| -14isize)?;
     vectors.try_reserve_exact(count).map_err(|_| -12isize)?;
-    let mut total = 0usize;
+    let mut left = aster_io_abi::MAX_BYTES;
     for _ in 0..count {
         let base = reader.read_val::<usize>().map_err(|_| -14isize)?;
         let len = reader.read_val::<usize>().map_err(|_| -14isize)?;
-        total = total
-            .checked_add(len)
-            .filter(|n| *n <= isize::MAX as usize)
-            .ok_or(-22isize)?;
+        if aster_io_abi::take_length(&mut left, len) != len {
+            return Err(-22);
+        }
         vectors.push((base, len));
     }
     Ok(vectors)
@@ -1581,27 +1595,13 @@ fn worker_vectors(
     space: &VmSpace,
     address: usize,
     count: usize,
-    mut transfer: impl FnMut(usize, usize, bool) -> isize,
+    transfer: impl FnMut(usize, usize, bool) -> isize,
 ) -> isize {
     let vectors = match read_iovecs(space, address, count) {
         Ok(vectors) => vectors,
         Err(error) => return error,
     };
-    let mut total = 0;
-    for (base, len) in vectors {
-        if len == 0 {
-            continue;
-        }
-        let transferred = transfer(base, len, total == 0);
-        if transferred < 0 {
-            return if total == 0 { transferred } else { total };
-        }
-        total += transferred;
-        if transferred as usize != len {
-            break;
-        }
-    }
-    total
+    aster_io_abi::vectors(vectors, transfer).unwrap_or_else(|error| error)
 }
 
 fn read_duration(space: &VmSpace, address: usize) -> Result<Duration, isize> {

@@ -59,7 +59,7 @@ impl IoVec {
 /// The maximum number of buffers in the I/O vector.
 ///
 /// Reference: <https://elixir.bootlin.com/linux/v6.16/source/include/uapi/linux/uio.h#L46>.
-pub(super) const MAX_IO_VECTOR_LENGTH: usize = 1024;
+pub(super) const MAX_IO_VECTOR_LENGTH: usize = aster_io_abi::MAX_IOV;
 /// The maximum bytes of all buffers in the I/O vector.
 ///
 /// According to man pages, the kernel should fail with [`Errno::EINVAL`] if the number of bytes in
@@ -73,7 +73,7 @@ pub(super) const MAX_IO_VECTOR_LENGTH: usize = 1024;
 /// [`MAX_IO_VECTOR_LENGTH`] is relatively small. Therefore, userspace may not be able to supply a
 /// valid I/O vector containing so many bytes. Nevertheless, we should still check against this to
 /// prevent overflows in the future, e.g., when the virtual address space becomes larger.
-const MAX_TOTAL_IOV_BYTES: usize = isize::MAX as usize;
+const MAX_TOTAL_IOV_BYTES: usize = aster_io_abi::MAX_BYTES;
 
 /// The util function for create [`VmReader`]/[`VmWriter`]s.
 fn copy_iovs_and_convert<'a, T: 'a>(
@@ -111,10 +111,7 @@ fn copy_iovs_and_convert<'a, T: 'a>(
 
         // Truncate the buffer if the number of bytes exceeds `MAX_TOTAL_IOV_BYTES`.
         // See comments above the `MAX_TOTAL_IOV_BYTES` constant for more details.
-        if iov.len > max_len {
-            iov.len = max_len;
-        }
-        max_len -= iov.len;
+        iov.len = aster_io_abi::take_length(&mut max_len, iov.len);
 
         if iov.is_empty() {
             continue;
@@ -242,18 +239,10 @@ pub(crate) trait MultiWrite {
 
 impl MultiRead for VmReaderArray<'_> {
     fn read(&mut self, writer: &mut VmWriter<'_, Infallible>) -> Result<usize, (OstdError, usize)> {
-        let mut total_len = 0;
-
-        for reader in &mut self.0 {
-            let copied_len = reader
-                .read_fallible(writer)
-                .map_err(|(err, copied_len)| (err, total_len + copied_len))?;
-            total_len += copied_len;
-            if !writer.has_avail() {
-                break;
-            }
-        }
-        Ok(total_len)
+        aster_io_abi::transfer(&mut self.0, |reader, _| {
+            let copied = reader.read_fallible(writer)?;
+            Ok((copied, writer.has_avail()))
+        })
     }
 
     fn sum_lens(&self) -> usize {
@@ -306,18 +295,10 @@ impl MultiWrite for VmWriterArray<'_> {
         &mut self,
         reader: &mut VmReader<'_, Infallible>,
     ) -> Result<usize, (OstdError, usize)> {
-        let mut total_len = 0;
-
-        for writer in &mut self.0 {
-            let copied_len = writer
-                .write_fallible(reader)
-                .map_err(|(err, copied_len)| (err, total_len + copied_len))?;
-            total_len += copied_len;
-            if !reader.has_remain() {
-                break;
-            }
-        }
-        Ok(total_len)
+        aster_io_abi::transfer(&mut self.0, |writer, _| {
+            let copied = writer.write_fallible(reader)?;
+            Ok((copied, reader.has_remain()))
+        })
     }
 
     fn sum_lens(&self) -> usize {

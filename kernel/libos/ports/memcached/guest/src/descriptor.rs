@@ -516,29 +516,15 @@ impl Files {
         let file = self.pin(fd);
         let mut entry = file.as_ref().map(|o| o.entry.lock());
         let mut stdin = (fd == 0).then(|| self.stdin.lock());
-        let mut transferred = 0;
-        for (base, length) in vectors {
-            if length == 0 {
-                continue;
-            }
-            let received = if let Some(input) = stdin.as_mut() {
+        aster_io_abi::vectors(vectors, |base, length, _| {
+            if let Some(input) = stdin.as_mut() {
                 Self::copy_stdin(input, space, base, length)
+            } else if let Some(entry) = entry.as_mut() {
+                entry.read(space, base, length)
             } else {
-                entry.as_mut().ok_or(-9isize)?.read(space, base, length)
-            };
-            if received < 0 {
-                return if transferred == 0 {
-                    Err(received)
-                } else {
-                    Ok(transferred)
-                };
+                -9
             }
-            transferred += received;
-            if received as usize != length {
-                break;
-            }
-        }
-        Ok(transferred)
+        })
     }
 
     fn copy_stdin(
@@ -896,6 +882,10 @@ impl Object {
 
 impl Object {
     #[cfg(feature = "network")]
+    pub(super) fn is_tcp_stream(&self) -> bool {
+        matches!(self.entry.lock().kind, Kind::Stream(..))
+    }
+
     pub(super) fn write_vectors(
         &self,
         space: &VmSpace,
@@ -903,22 +893,9 @@ impl Object {
         changes: &ReadinessNotifier,
     ) -> Result<isize, isize> {
         let mut entry = self.entry.lock();
-        let mut transferred = 0;
-        for (base, length) in vectors {
-            let sent = entry.write(space, base, length, changes);
-            if sent < 0 {
-                return if transferred == 0 {
-                    Err(sent)
-                } else {
-                    Ok(transferred)
-                };
-            }
-            transferred += sent;
-            if sent as usize != length {
-                break;
-            }
-        }
-        Ok(transferred)
+        aster_io_abi::vectors(vectors, |base, length, _| {
+            entry.write(space, base, length, changes)
+        })
     }
 
     pub fn write(

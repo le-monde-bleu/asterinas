@@ -16,7 +16,7 @@ use crate::{
         unix::{UnixDatagramSocket, UnixStreamSocket},
     },
     prelude::*,
-    util::net::{CSocketAddrFamily, Protocol, SOCK_TYPE_MASK, SockFlags, SockType},
+    util::net::{CSocketAddrFamily, Protocol, SockFlags, SockType},
 };
 
 pub(super) fn sys_socket(
@@ -26,8 +26,9 @@ pub(super) fn sys_socket(
     ctx: &Context,
 ) -> Result<SyscallReturn> {
     let domain = CSocketAddrFamily::try_from(domain)?;
-    let sock_type = SockType::try_from(type_ & SOCK_TYPE_MASK)?;
-    let sock_flags = SockFlags::from_bits_truncate(type_ & !SOCK_TYPE_MASK);
+    let (kind, flags) = aster_io_abi::socket_type(type_);
+    let sock_type = SockType::try_from(kind)?;
+    let sock_flags = SockFlags::from_bits_truncate(flags);
     debug!(
         "domain = {:?}, sock_type = {:?}, sock_flags = {:?}",
         domain, sock_type, sock_flags

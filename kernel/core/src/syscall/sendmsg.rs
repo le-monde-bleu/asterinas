@@ -20,7 +20,18 @@ pub(super) fn sys_sendmsg(
     ctx: &Context,
 ) -> Result<SyscallReturn> {
     let user_space = ctx.user_space();
-    let c_user_msghdr: CUserMsgHdr = user_space.read_val(user_msghdr_ptr)?;
+    // Supported targets use Linux LP64. Keep the kernel's typed header
+    // for address-family and ancillary-message handling after the snapshot.
+    const _: () = assert!(size_of::<CUserMsgHdr>() == size_of::<[usize; 7]>());
+    let msg = aster_io_abi::Message::decode(user_space.read_val(user_msghdr_ptr)?);
+    let mut c_user_msghdr = CUserMsgHdr::new_zeroed();
+    c_user_msghdr.msg_name = msg.name;
+    c_user_msghdr.msg_namelen = msg.name_len;
+    c_user_msghdr.msg_iov = msg.iov;
+    c_user_msghdr.msg_iovlen = msg.count;
+    c_user_msghdr.msg_control = msg.control;
+    c_user_msghdr.msg_controllen = msg.control_len;
+    c_user_msghdr.msg_flags = msg.flags;
     let flags = SendFlags::from_bits_truncate(flags);
 
     debug!(

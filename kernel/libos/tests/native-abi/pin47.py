@@ -42,7 +42,7 @@ patch("lib.rs", "match (regs.rax, arg0) {", """match (regs.rax, arg0) {
                 (0x7f47, step) => regs.rax = threads.files.test_step(step),""")
 for path, needle, hook in [
     ("descriptor/sqlite_file.rs", "let handle = self.sqlite.lock().open(", "self.test_pause(1);"),
-    ("descriptor.rs", "transferred += received;", "self.test_pause(2);"),
+    ("descriptor.rs", "entry.read(space, base, length)", "self.test_pause(2);"),
     ("descriptor.rs", "let event = if operation == 2 {", "self.test_pause(3);"),
     ("lib.rs", "let ready = self.files.ready(", "self.files.test_pause(4);"),
     ("select.rs", "let sources: Vec<_> =", "threads.files.test_pause(5);"),

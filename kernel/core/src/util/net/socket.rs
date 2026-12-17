@@ -66,7 +66,7 @@ pub(crate) enum SockType {
     SOCK_PACKET = 10,
 }
 
-pub(crate) const SOCK_TYPE_MASK: i32 = 0xf;
+pub(crate) const SOCK_TYPE_MASK: i32 = aster_io_abi::TYPE_MASK;
 
 bitflags! {
     #[derive(Clone, Copy, Debug)]
