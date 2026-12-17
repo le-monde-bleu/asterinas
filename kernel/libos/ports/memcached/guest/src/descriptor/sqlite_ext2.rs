@@ -188,12 +188,28 @@ impl File {
         // Keep the inode batch locked through the actual size change.
         let mut batch = self.batch.as_ref().map(|shared| shared.lock());
         if let Some(batch) = batch.as_mut() {
-            batch.flush(&mut self.file)?;
+            // Writing the entire batch can itself fail with ENOSPC when
+            // shrinking a full filesystem. Persist only the surviving prefix.
+            // Keep the overlay until set_len succeeds, including on retry.
+            if size < batch.end() {
+                let keep = size.saturating_sub(batch.offset);
+                if keep != 0 {
+                    self.file
+                        .write_at(batch.offset, &batch.bytes[..keep], TIME)
+                        .map_err(errno)?;
+                }
+            } else {
+                batch.flush(&mut self.file)?;
+            }
+        }
+        self.file.flush_creation().map_err(errno)?;
+        self.file.set_len(size, TIME).map_err(errno)?;
+        if let Some(mut batch) = batch {
+            batch.bytes.clear();
             batch.header.clear();
             batch.clean_first_block = None;
         }
-        self.file.flush_creation().map_err(errno)?;
-        self.file.set_len(size, TIME).map_err(errno)
+        Ok(())
     }
 
     pub(super) fn sync(&mut self, mode: SyncMode) -> Result<(), isize> {

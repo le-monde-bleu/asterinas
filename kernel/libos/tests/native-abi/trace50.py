@@ -30,9 +30,9 @@ edit(e,'        self.offset = start;', '''        ostd::early_println!("W50 stag
         self.offset = start;''')
 edit(e,'        self.bytes.clear();','''        ostd::early_println!("W50 drain ino={} {}..{}",file.inode(),self.offset,self.end());
         self.bytes.clear();''')
-edit(e,'        self.file.set_len(size, TIME).map_err(errno)','''        self.file.set_len(size, TIME).map_err(errno)?;
+edit(e,'        self.file.set_len(size, TIME).map_err(errno)?;','''        self.file.set_len(size, TIME).map_err(errno)?;
         ostd::early_println!("W50 resized ino={} size={}",self.file.inode(),size);
-        Ok(())''')
+''')
 d=root/"kernel/core/comps/virtio/src/device/block/device.rs"
 edit(d,'            match RespStatus::try_from(resp.status) {','''            ostd::early_println!("W50 used {:?} status={}",complete_request.bio_request.type_(),resp.status);
             match RespStatus::try_from(resp.status) {''')
