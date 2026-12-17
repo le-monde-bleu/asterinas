@@ -75,11 +75,16 @@ const WORKER_LIMIT: u32 = 32;
 #[cfg(feature = "network")]
 const UDP_SEND_BUDGET: usize = 32;
 const REALTIME_EPOCH: u64 = 1_700_000_000;
+#[cfg(all(feature = "ipc", any(feature = "network", feature = "sqlite-common", feature = "clock")))]
+compile_error!("local IPC requires an image without network, storage or clock workload");
+#[cfg(feature = "ipc")]
+const APP_ARGS: &[&[u8]] = &[b"ipc\0"];
 #[cfg(feature = "clock")]
 const APP_ARGS: &[&[u8]] = &[b"clock\0"];
 const IMAGE_SIZE: usize = include_bytes!("../memcached").len();
 
 #[cfg(not(any(
+    feature = "ipc",
     feature = "clock",
     feature = "graph-bfs",
     feature = "iperf3",
@@ -537,7 +542,7 @@ impl Threads {
     }
 
     #[cfg(feature = "network")]
-    fn send_message(&self, space: &VmSpace, fd: i32, address: usize) -> Result<isize, isize> {
+    fn send_message(&self, space: &VmSpace, fd: i32, address: usize, flags: usize) -> Result<isize, isize> {
         let mut reader = space.reader(address, size_of::<[usize; 7]>()).map_err(|_| -14isize)?;
         let msg = aster_io_abi::Message::decode(reader.read_val().map_err(|_| -14isize)?);
         let file = self.files.pin(fd).ok_or(-9isize)?;
@@ -551,7 +556,15 @@ impl Threads {
             return Err(-90);
         }
         let vectors = read_iovecs(space, msg.iov, msg.count)?;
-        file.write_vectors(space, vectors, &self.changes)
+        let send = |socket: &descriptor::Object| {
+            socket.write_vectors(space, &vectors, &self.changes).unwrap_or_else(|e| e)
+        };
+        // MSG_DONTWAIT is per call. Never change the shared open flags.
+        Ok(if flags & 0x40 != 0 {
+            send(&file)
+        } else {
+            self.socket_io(fd, &file, send)
+        })
     }
 
     fn read_vectors(
@@ -562,7 +575,13 @@ impl Threads {
         count: usize,
     ) -> Result<isize, isize> {
         let vectors = read_iovecs(space, iov, count)?;
-        let transferred = self.files.read_vectors(fd, space, vectors)?;
+        let file = self.files.pin(fd);
+        let transferred = match file {
+            Some(file) => self.socket_io(fd, &file, |object| {
+                self.files.read_vectors(Some(object), fd, space, &vectors).unwrap_or_else(|e| e)
+            }),
+            None => self.files.read_vectors(None, fd, space, &vectors)?,
+        };
         if transferred > 0 {
             self.changes.notify();
         }
@@ -1191,7 +1210,7 @@ fn execute(
                 }
                 #[cfg(feature = "network")]
                 (46, fd) => {
-                    regs.rax = match threads.send_message(&space, fd as i32, regs.rsi) {
+                    regs.rax = match threads.send_message(&space, fd as i32, regs.rsi, regs.rdx) {
                         Ok(sent) => sent as usize,
                         Err(errno) => errno as usize,
                     };
@@ -1290,7 +1309,9 @@ fn execute(
                         continue;
                     };
                     regs.rax = read_iovecs(&space, regs.rsi, regs.rdx)
-                        .and_then(|v| file.write_vectors(&space, v, &threads.changes))
+                        .map(|v| threads.socket_io(fd as i32, &file, |object| {
+                            object.write_vectors(&space, &v, &threads.changes).unwrap_or_else(|e| e)
+                        }))
                         .unwrap_or_else(|error| error) as usize;
                 }
                 (1, fd) if fd >= 3 => {

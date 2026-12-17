@@ -36,8 +36,8 @@ s = p.read_text()
 for i, (key, name) in enumerate([
     ("let result = operation(object);", "socket_io"),
     ("let ready = self.files.ready(", "epoll_wait"),
-    ("file.write_vectors(space, vectors,", "sendmsg"),
-    ("let transferred = self.files.read_vectors(", "readv"),
+    ("socket.write_vectors(space, &vectors,", "sendmsg"),
+    ("self.files.read_vectors(Some(object),", "readv"),
 ], start=4):
     assert key in s
     s = s.replace(key, f'self.files.test_net({i}, "{name}");\n        ' + key)

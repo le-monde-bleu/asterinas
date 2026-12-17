@@ -504,19 +504,19 @@ impl Files {
 
     pub(super) fn read_vectors(
         &self,
+        file: Option<&Object>,
         fd: i32,
         space: &VmSpace,
-        vectors: Vec<(usize, usize)>,
+        vectors: &[(usize, usize)],
     ) -> Result<isize, isize> {
         // Keep competing readers out of the middle of a single vector, even
         // when close detaches our object. Empty vectors need no descriptor.
         if vectors.iter().all(|&(_, len)| len == 0) {
             return Ok(0);
         }
-        let file = self.pin(fd);
-        let mut entry = file.as_ref().map(|o| o.entry.lock());
+        let mut entry = file.map(|o| o.entry.lock());
         let mut stdin = (fd == 0).then(|| self.stdin.lock());
-        aster_io_abi::vectors(vectors, |base, length, _| {
+        aster_io_abi::vectors(vectors.iter().copied(), |base, length, _| {
             if let Some(input) = stdin.as_mut() {
                 Self::copy_stdin(input, space, base, length)
             } else if let Some(entry) = entry.as_mut() {
@@ -603,10 +603,10 @@ impl Entry {
                 match stream.recv(&mut buffer) {
                     Ok(Some(received)) => {
                         let mut source = ostd::mm::VmReader::from(&buffer[..received]);
-                        if writer.write_fallible(&mut source).is_ok() {
-                            received as isize
-                        } else {
-                            -14
+                        match writer.write_fallible(&mut source) {
+                            Ok(n) => n as isize,
+                            Err((_, 0)) => -14,
+                            Err((_, n)) => n as isize,
                         }
                     }
                     Ok(None) => -11,
@@ -889,11 +889,11 @@ impl Object {
     pub(super) fn write_vectors(
         &self,
         space: &VmSpace,
-        vectors: Vec<(usize, usize)>,
+        vectors: &[(usize, usize)],
         changes: &ReadinessNotifier,
     ) -> Result<isize, isize> {
         let mut entry = self.entry.lock();
-        aster_io_abi::vectors(vectors, |base, length, _| {
+        aster_io_abi::vectors(vectors.iter().copied(), |base, length, _| {
             entry.write(space, base, length, changes)
         })
     }
