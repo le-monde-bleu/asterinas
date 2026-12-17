@@ -111,12 +111,14 @@ impl Table {
 
 // A successful reservation consumes capacity before any irreversible
 // backend operation. A concurrent limit reduction only affects later calls.
+#[cfg(any(feature = "network", feature = "sqlite-common"))]
 struct Reservation<'a> {
     table: &'a Mutex<Table>,
     fd: usize,
     published: bool,
 }
 
+#[cfg(any(feature = "network", feature = "sqlite-common"))]
 impl Reservation<'_> {
     fn publish(mut self, slot: Slot) -> usize {
         let mut table = self.table.lock();
@@ -128,6 +130,7 @@ impl Reservation<'_> {
     }
 }
 
+#[cfg(any(feature = "network", feature = "sqlite-common"))]
 impl Drop for Reservation<'_> {
     fn drop(&mut self) {
         if !self.published {
@@ -167,6 +170,7 @@ impl Files {
         self.reserve_locked(&mut self.table.lock())
     }
 
+    #[cfg(any(feature = "network", feature = "sqlite-common"))]
     fn reserve_locked(&self, table: &mut Table) -> Result<Reservation<'_>, isize> {
         let limit = table.limit as usize;
         let fd = table
@@ -509,7 +513,54 @@ impl Object {
 
 impl Files {
     pub fn read_stdin(&self, space: &VmSpace, addr: usize, len: usize) -> isize {
-        let mut stdin = self.stdin.lock();
+        Self::copy_stdin(&mut self.stdin.lock(), space, addr, len)
+    }
+
+    pub(super) fn read_vectors(
+        &self,
+        fd: i32,
+        space: &VmSpace,
+        vectors: Vec<(usize, usize)>,
+    ) -> Result<isize, isize> {
+        // Keep competing readers out of the middle of a single vector, even
+        // when close detaches our object. Empty vectors need no descriptor.
+        if vectors.iter().all(|&(_, len)| len == 0) {
+            return Ok(0);
+        }
+        let file = self.pin(fd);
+        let mut entry = file.as_ref().map(|o| o.entry.lock());
+        let mut stdin = (fd == 0).then(|| self.stdin.lock());
+        let mut transferred = 0;
+        for (base, length) in vectors {
+            if length == 0 {
+                continue;
+            }
+            let received = if let Some(input) = stdin.as_mut() {
+                Self::copy_stdin(input, space, base, length)
+            } else {
+                entry.as_mut().ok_or(-9isize)?.read(space, base, length)
+            };
+            if received < 0 {
+                return if transferred == 0 {
+                    Err(received)
+                } else {
+                    Ok(transferred)
+                };
+            }
+            transferred += received;
+            if received as usize != length {
+                break;
+            }
+        }
+        Ok(transferred)
+    }
+
+    fn copy_stdin(
+        stdin: &mut Option<&'static [u8]>,
+        space: &VmSpace,
+        addr: usize,
+        len: usize,
+    ) -> isize {
         let Some(input) = stdin.as_mut() else {
             return -9;
         };
@@ -534,7 +585,13 @@ impl Files {
 
 impl Object {
     pub fn read(&self, space: &VmSpace, addr: usize, len: usize) -> isize {
-        let mut entry = self.entry.lock();
+        self.entry.lock().read(space, addr, len)
+    }
+}
+
+impl Entry {
+    fn read(&mut self, space: &VmSpace, addr: usize, len: usize) -> isize {
+        let entry = self;
         let Ok(mut writer) = space.writer(addr, len) else {
             return -14;
         };
@@ -601,8 +658,10 @@ impl Object {
             _ => -22,
         }
     }
+}
 
-    #[cfg(feature = "network")]
+#[cfg(feature = "network")]
+impl Object {
     pub fn recvfrom(
         &self,
         space: &VmSpace,
@@ -851,6 +910,32 @@ impl Object {
 }
 
 impl Object {
+    #[cfg(feature = "network")]
+    pub(super) fn write_vectors(
+        &self,
+        space: &VmSpace,
+        vectors: Vec<(usize, usize)>,
+        changes: &ReadinessNotifier,
+    ) -> Result<isize, isize> {
+        let mut entry = self.entry.lock();
+        let mut transferred = 0;
+        for (base, length) in vectors {
+            let sent = entry.write(space, base, length, changes);
+            if sent < 0 {
+                return if transferred == 0 {
+                    Err(sent)
+                } else {
+                    Ok(transferred)
+                };
+            }
+            transferred += sent;
+            if sent as usize != length {
+                break;
+            }
+        }
+        Ok(transferred)
+    }
+
     pub fn write(
         &self,
         space: &VmSpace,
@@ -858,7 +943,19 @@ impl Object {
         len: usize,
         changes: &ReadinessNotifier,
     ) -> isize {
-        let mut entry = self.entry.lock();
+        self.entry.lock().write(space, addr, len, changes)
+    }
+}
+
+impl Entry {
+    fn write(
+        &mut self,
+        space: &VmSpace,
+        addr: usize,
+        len: usize,
+        changes: &ReadinessNotifier,
+    ) -> isize {
+        let entry = self;
         let Ok(mut reader) = space.reader(addr, len) else {
             return -14;
         };
@@ -929,7 +1026,9 @@ impl Object {
         }
         result
     }
+}
 
+impl Object {
     pub fn readiness_source(&self) -> Option<ReadinessSource> {
         match &self.entry.lock().kind {
             #[cfg(feature = "network")]

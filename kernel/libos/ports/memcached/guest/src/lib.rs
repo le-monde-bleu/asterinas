@@ -504,7 +504,9 @@ impl Threads {
         limit: usize,
         timeout_ms: i32,
     ) -> isize {
-        let Some(poll) = self.files.pin(epoll) else { return -9 };
+        let Some(poll) = self.files.pin(epoll) else {
+            return -9;
+        };
         let deadline = (timeout_ms >= 0)
             .then(|| aster_libos::time::monotonic() + Duration::from_millis(timeout_ms as u64));
         let (waiter, waker) = Waiter::new_pair();
@@ -517,7 +519,10 @@ impl Threads {
                 Ok(snapshot) => snapshot,
                 Err(error) => return error,
             };
-            let notifiers: Vec<_> = snapshot.iter().filter_map(|(o, _)| o.readiness_source()).collect();
+            let notifiers: Vec<_> = snapshot
+                .iter()
+                .filter_map(|(o, _)| o.readiness_source())
+                .collect();
             let _sockets: Vec<_> = notifiers
                 .iter()
                 .map(|source| source.register(&waker))
@@ -546,22 +551,7 @@ impl Threads {
 
         // Pin once for the entire vector, including partial transfers.
         let file = self.files.pin(fd).ok_or(-9isize)?;
-        let mut transferred = 0;
-        for (base, length) in vectors {
-            let sent = file.write(space, base, length, &self.changes);
-            if sent < 0 {
-                return if transferred == 0 {
-                    Err(sent)
-                } else {
-                    Ok(transferred)
-                };
-            }
-            transferred += sent;
-            if sent as usize != length {
-                break;
-            }
-        }
-        Ok(transferred)
+        file.write_vectors(space, vectors, &self.changes)
     }
 
     fn read_vectors(
@@ -572,29 +562,7 @@ impl Threads {
         count: usize,
     ) -> Result<isize, isize> {
         let vectors = read_iovecs(space, iov, count)?;
-        let file = self.files.pin(fd);
-        let mut transferred = 0;
-        for (base, length) in vectors {
-            if length == 0 {
-                continue;
-            }
-            let received = if fd == 0 {
-                self.files.read_stdin(space, base, length)
-            } else {
-                file.as_ref().ok_or(-9isize)?.read(space, base, length)
-            };
-            if received < 0 {
-                return if transferred == 0 {
-                    Err(received)
-                } else {
-                    Ok(transferred)
-                };
-            }
-            transferred += received;
-            if received as usize != length {
-                break;
-            }
-        }
+        let transferred = self.files.read_vectors(fd, space, vectors)?;
         if transferred > 0 {
             self.changes.notify();
         }
