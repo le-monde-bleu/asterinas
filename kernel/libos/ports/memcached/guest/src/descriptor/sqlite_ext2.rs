@@ -11,6 +11,7 @@ use aster_libos::{
     block,
     ext2::{Access, CleanPolicy, Error, Ext2, SharedExt2, SharedFile},
 };
+use aster_linux_ops::writeback::{Capability, SyncMode};
 use ostd::sync::Mutex;
 use spin::Once;
 
@@ -18,6 +19,10 @@ use super::{Metadata, Stat};
 
 // The ELF fixture supplies its own time, as does the SQLite Wasm probe.
 const TIME: u32 = 1_700_000_000;
+// Buffered and journal modes share a per-inode batch. Both sync intents
+// require a complete commit. Directories additionally drain the volume.
+pub(super) const FILE_SYNC: Capability = Capability::FullOnly;
+pub(super) const DIRECTORY_SYNC: Capability = Capability::Volume;
 const MAX_BATCH: usize = 64 * 1024;
 const FILE_BLOCK: usize = 4096;
 static MOUNT: Once<Result<SharedExt2, Error>> = Once::new();
@@ -188,12 +193,13 @@ impl File {
         self.file.set_len(size, TIME).map_err(errno)
     }
 
-    pub(super) fn sync(&mut self) -> Result<(), isize> {
+    pub(super) fn sync(&mut self, mode: SyncMode) -> Result<(), isize> {
+        debug_assert_eq!(mode, SyncMode::Full);
         if let Some(batch) = &self.batch
             && batch.lock().flush(&mut self.file)?
         {
             // The ext2 write commits its data and any prerequisite creation
-            // before returning, while the descriptor table is still locked.
+            // before returning. No descriptor table lock spans the device wait.
             return Ok(());
         }
         self.file.sync().map_err(errno)
@@ -237,6 +243,8 @@ impl File {
                 batch.header.clear();
             }
             batch.clean_first_block = None;
+            // Keep the inode batch serialized with truncate through direct I/O.
+            return self.file.write_at(offset, buf, TIME).map_err(errno);
         }
         self.file.write_at(offset, buf, TIME).map_err(errno)
     }

@@ -68,6 +68,11 @@ impl Volume {
     }
 }
 
+// No dirty batch, device or durable directory on the memory backend.
+pub(super) const FILE_SYNC: aster_linux_ops::writeback::Capability =
+    aster_linux_ops::writeback::Capability::Volatile;
+pub(super) const DIRECTORY_SYNC: aster_linux_ops::writeback::Capability = FILE_SYNC;
+
 pub(crate) struct File {
     data: ramfs::File<'static>,
     attrs: Arc<Attributes>,
@@ -89,8 +94,9 @@ impl File {
         self.data.set_len(size).map_err(errno)
     }
 
-    pub(super) fn sync(&self) -> Result<(), isize> {
-        Ok(())
+    pub(super) fn sync(&self, _mode: aster_linux_ops::writeback::SyncMode) -> Result<(), isize> {
+        // Volatile requests complete in the shared dispatcher.
+        Err(-95)
     }
 
     pub(super) fn chmod(&self, mode: u32) -> Result<(), isize> {

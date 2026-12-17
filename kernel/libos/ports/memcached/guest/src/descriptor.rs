@@ -871,8 +871,7 @@ impl Files {
                 interests.remove(&fd);
             }
         }
-        drop(files);
-        drop(retired);
+        aster_linux_ops::writeback::retire(files, retired);
         #[cfg(feature = "sqlite-ext2")]
         drop(reservation);
         0

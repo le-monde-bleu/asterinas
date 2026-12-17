@@ -2,7 +2,10 @@
 
 use alloc::sync::Arc;
 
-use aster_linux_ops::path_lock::{self, LockCommand, RangeError};
+use aster_linux_ops::{
+    path_lock::{self, LockCommand, RangeError},
+    writeback::{self, LengthError, Removal, SyncMode, Target},
+};
 use aster_open_file::{Access, OpenState, Position, copied};
 use ostd::{
     mm::{FallibleVmRead, FallibleVmWrite, VmReader, VmSpace, VmWriter},
@@ -124,6 +127,13 @@ impl Volume {
     }
 
     fn unlink(&mut self, path: &str) -> Result<usize, isize> {
+        if let Some(base) = path.strip_suffix('/') {
+            if directory(path).is_some() {
+                return Err(-21);
+            }
+            self.lookup(file_name(base)?)?.ok_or(-2isize)?;
+            return Err(writeback::trailing_slash(false, -21, -20));
+        }
         self.remove(file_name(path)?)?;
         Ok(0)
     }
@@ -290,15 +300,24 @@ impl Files {
             262 => with_path(space, b, |path| {
                 self.stat_at(a as i32, path, d as u32, space, c)
             }),
-            263 if c as u32 == 0 => with_path(space, b, |path| {
-                let path = self.resolve_at(a as i32, path)?;
-                self.sqlite.lock().unlink(&path)
-            }),
-            263 if c as u32 == path_lock::REMOVE_DIR => Err(-95),
-            87 => with_path(space, a, |path| self.sqlite.lock().unlink(path)),
+            263 => match writeback::removal(c as u32) {
+                Some(Removal::File) => with_path(space, b, |path| self.unlink_at(a as i32, path)),
+                Some(Removal::Directory) => Err(-95),
+                None => Err(-22),
+            },
+            87 => with_path(space, a, |path| self.unlink_at(-100, path)),
             5 | 72 | 74 | 75 | 77 | 91 | 93 | 306 => {
                 if number == 72 && matches!(b, 1 | 2) {
                     return None;
+                }
+                // Linux checks the signed length before fd resolution.
+                if number == 77
+                    && let Err(error) = writeback::truncate_length(b as isize, MAX_FILE_SIZE)
+                {
+                    return Some(match error {
+                        LengthError::Negative => -22,
+                        LengthError::TooLarge => -27,
+                    });
                 }
                 let Some(object) = self.pin(a as i32) else {
                     return Some(-9);
@@ -310,6 +329,14 @@ impl Files {
                         Some(-22)
                     };
                 };
+                if matches!(number, 74 | 75) {
+                    let mode = if number == 74 {
+                        SyncMode::Full
+                    } else {
+                        SyncMode::Data
+                    };
+                    return Some(self.sync_handle(file, mode).map_or_else(|e| e, |()| 0));
+                }
                 if number == 306 {
                     return Some(self.sync_sqlite().map_or_else(|e| e, |()| 0));
                 }
@@ -346,21 +373,13 @@ impl Files {
                         }
                         _ => Err(-22),
                     },
-                    74 | 75 => match handle {
-                        Handle::Regular { data, .. } => data.sync().map(|()| 0),
-                        Handle::Directory(_) => {
-                            drop(guard);
-                            self.sync_sqlite().map(|()| 0)
-                        }
-                    },
-
                     91 => match handle {
                         Handle::Regular { data, .. } => data.chmod(b as u32).map(|()| 0),
                         Handle::Directory(_) => Err(-1),
                     },
                     77 => match handle {
                         Handle::Regular { data, state, .. } if state.access.writable() => {
-                            check_size(b).and_then(|()| data.set_len(b).map(|()| 0))
+                            data.set_len(b).map(|()| 0)
                         }
                         _ => Err(-22),
                     },
@@ -373,6 +392,16 @@ impl Files {
             _ => Err(-22),
         };
         Some(result.map_or_else(|error| error, |value| value as isize))
+    }
+
+    fn unlink_at(&self, fd: i32, path: &str) -> Result<usize, isize> {
+        // Preserve the slash for the backend's existence and type checks.
+        let base = path.strip_suffix('/').filter(|_| !path.starts_with('/'));
+        let mut resolved = self.resolve_at(fd, base.unwrap_or(path))?;
+        if base.is_some() {
+            resolved.push('/');
+        }
+        self.sqlite.lock().unlink(&resolved)
     }
 
     fn stat_at(
@@ -440,6 +469,30 @@ impl Files {
             Arc::new(Mutex::new(handle)),
             flags,
         ))
+    }
+
+    fn sync_handle(&self, file: &Mutex<Handle>, mode: SyncMode) -> Result<(), isize> {
+        let mut guard = file.lock();
+        match &mut *guard {
+            Handle::Regular { data, .. } => {
+                writeback::synchronize(mode, storage::FILE_SYNC, -95, |target| {
+                    let Target::File(effective) = target else {
+                        return Err(-95);
+                    };
+                    data.sync(effective)
+                })
+            }
+            Handle::Directory(_) => {
+                // Volume sync snapshots all handles, including this one.
+                drop(guard);
+                writeback::synchronize(mode, storage::DIRECTORY_SYNC, -95, |target| {
+                    if target != Target::Volume {
+                        return Err(-95);
+                    }
+                    self.sync_sqlite()
+                })
+            }
+        }
     }
 
     fn sync_sqlite(&self) -> Result<(), isize> {
