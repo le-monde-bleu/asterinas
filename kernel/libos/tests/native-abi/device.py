@@ -9,7 +9,7 @@ import hashlib
 
 p = argparse.ArgumentParser()
 p.add_argument("iso", type=pathlib.Path)
-p.add_argument("mode", choices=["disk", "close", "race", "crash", "recover", "fault", "full", "speed", "lifetime", "withdraw", "reopen", "network", "shutdown", "graceful", "ram"])
+p.add_argument("mode", choices=["disk", "locks", "close", "race", "crash", "recover", "fault", "full", "speed", "lifetime", "withdraw", "reopen", "network", "shutdown", "graceful", "ram"])
 p.add_argument("out", type=pathlib.Path)
 p.add_argument("--reuse-disk", type=pathlib.Path)
 p.add_argument("--cpus", type=int, default=1)
@@ -25,7 +25,7 @@ cmd = ["qemu-system-x86_64", "-machine", "q35,accel=kvm,kernel-irqchip=split",
        "-device","ioh3420,id=pcie.0,chassis=1","-display","none",
        "-monitor","none","-no-reboot","-serial","file:"+str(serial),
        "-device","isa-debug-exit,iobase=0xf4,iosize=0x04","-cdrom",str(a.iso)]
-disk = a.mode in ("disk", "close", "race", "crash", "recover", "fault", "full", "speed", "lifetime", "withdraw", "reopen")
+disk = a.mode in ("disk", "locks", "close", "race", "crash", "recover", "fault", "full", "speed", "lifetime", "withdraw", "reopen")
 net = not disk and a.mode != "ram"
 if net:
     with socket.socket() as r:
@@ -123,6 +123,15 @@ if disk:
         state=sp.check_output(["dumpe2fs","-h",str(raw)],text=True)
         assert any(line.startswith("Filesystem state:") and "not clean" in line for line in state.splitlines())
         print("unclean after EIO")
+    elif a.mode == "locks":
+        for step in range(1, 8):
+            assert log.count(f"LOCK free step={step}") == 1
+        assert "LOCK FAIL" not in log and "LOCK barrier timeout" not in log
+        assert log.count("LOCK result=") == 7
+        marker = "LOCK reservation vector ctl snapshot select sync stat OK"
+        assert log.index(marker) < log.index("EXT2 final owner finished")
+        assert log.count("EXT2 final owner finished") == 1
+        assert "SMP released space=true threads=true" in log
     elif a.mode == "close":
         assert log.count("CLOSE injected EIO after contention") == 1
         assert log.index("CLOSE reinstalled same handle") < log.index("CLOSE stale ticket rejected")
