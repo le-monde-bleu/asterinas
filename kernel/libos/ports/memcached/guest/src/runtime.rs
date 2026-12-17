@@ -37,8 +37,13 @@ pub(super) fn context(
     }
     stack.resize(args_offset, 0);
     stack.extend(args.iter().flat_map(|arg| arg.iter().copied()));
+    let stack_pages = if cfg!(any(feature = "nginx", feature = "redis", feature = "sqlite-speedtest")) {
+        256
+    } else {
+        8
+    };
     if map_page(space, STACK, &stack, 0, PageFlags::RW).is_err()
-        || map_zeroed(space, STACK - 8 * PAGE, STACK, PageFlags::RW).is_err()
+        || map_zeroed(space, STACK - stack_pages * PAGE, STACK, PageFlags::RW).is_err()
     {
         return Err(());
     }

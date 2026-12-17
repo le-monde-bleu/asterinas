@@ -184,9 +184,23 @@ pub(crate) fn positioned_sqlite(
                 flush_if_detached(files, fd, handle, written)?;
                 return Ok(written);
             }
-            handle
-                .lock()
-                .transfer(false, space, address, length, Some(start))
+            // Pin one description across bounded copies. An artificial 4 KiB
+            // short read makes nginx treat a larger file as truncated.
+            let mut file = handle.lock();
+            let mut done = 0;
+            loop {
+                let result = address.checked_add(done).zip(start.checked_add(done))
+                    .ok_or(-14isize)
+                    .and_then(|(addr, offset)| file.transfer(false, space, addr, length - done, Some(offset)));
+                let n = match result {
+                    Ok(n) => n,
+                    Err(_) if done > 0 => break,
+                    Err(e) => return Err(e),
+                };
+                done += n;
+                if !cfg!(feature = "nginx") || n < 4096 || done == length { break; }
+            }
+            Ok(done)
         },
         // This guest has no VFS access-event subscribers.
         |_| {},
@@ -241,13 +255,18 @@ pub(crate) fn sequential_sqlite(
 }
 
 pub(crate) fn handles_syscall(number: usize) -> bool {
-    matches!(
+    (cfg!(feature = "nginx") && number == 83) || matches!(
         number,
         2 | 4..=6 | 72 | 74 | 75 | 77 | 87 | 91 | 93 | 257 | 262 | 263 | 306
     )
 }
 
 impl Files {
+    #[cfg(feature = "nginx")]
+    pub(crate) fn prepare_nginx(&self) -> Result<(), isize> {
+        self.sqlite.lock().prepare_nginx()
+    }
+
     fn install_sqlite(
         reservation: super::Reservation<'_>,
         handle: Arc<Mutex<Handle>>,
@@ -279,6 +298,11 @@ impl Files {
         [a, b, c, d]: [usize; 4],
     ) -> Option<isize> {
         let result = match number {
+            #[cfg(feature = "nginx")]
+            83 => with_path(space, a, |path| {
+                Err(if directory(path).is_some() { -17 } else { -30 })
+            }),
+
             2 => {
                 let path = match UserPath::read(space, a) {
                     Ok(path) => path,
@@ -483,7 +507,13 @@ impl Files {
         let handle = self.sqlite.lock().open(
             path,
             flags,
-            u32::from(aster_linux_ops::creation_mode(mode as u16, 0o022)),
+            u32::from(aster_linux_ops::creation_mode(mode as u16, {
+                #[cfg(feature = "nginx")]
+                let mask = self.umask.load(core::sync::atomic::Ordering::Acquire) as u16;
+                #[cfg(not(feature = "nginx"))]
+                let mask = 0o022;
+                mask
+            })),
         )?;
         Ok(Self::install_sqlite(
             reserved,

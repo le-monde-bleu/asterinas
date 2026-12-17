@@ -41,6 +41,8 @@ const GUEST_IPV4: Ipv4Address = Ipv4Address::new(10, 0, 2, 15);
 const GATEWAY: Ipv4Address = Ipv4Address::new(10, 0, 2, 2);
 
 pub struct Files {
+    #[cfg(any(feature = "redis", feature = "nginx"))]
+    pub(super) umask: core::sync::atomic::AtomicU32,
     table: Mutex<Table>,
     stream_files: Mutex<BTreeMap<Vec<u8>, Arc<Mutex<StreamFile>>>>,
     stdin: Mutex<Option<&'static [u8]>>,
@@ -136,6 +138,8 @@ impl Files {
                 entries: aster_fd_table::FdTable::new(),
                 limit: FD_LIMIT,
             }),
+            #[cfg(any(feature = "redis", feature = "nginx"))]
+            umask: core::sync::atomic::AtomicU32::new(0o022),
             stream_files: Mutex::new(BTreeMap::new()),
             stdin: Mutex::new(stdin),
             #[cfg(feature = "sqlite-common")]
@@ -176,7 +180,7 @@ enum Kind {
     #[cfg(feature = "network")]
     TcpSocket(Option<u16>),
     #[cfg(feature = "network")]
-    Listener(TcpIpv4Listener, u16),
+    Listener(TcpIpv4Listener, u16, usize),
     #[cfg(feature = "network")]
     Stream(TcpStream, IpEndpoint, u16),
     #[cfg(feature = "network")]
@@ -301,14 +305,21 @@ impl Files {
             return -9;
         };
         let mut entry = object.entry.lock();
+        #[cfg(feature = "nginx")]
+        if matches!(entry.kind, Kind::Listener(_, _, previous) if previous == backlog) {
+            // Repeating listen must retain the existing accept queue.
+            return 0;
+        }
         let Kind::TcpSocket(Some(port)) = entry.kind else {
             return -22;
         };
         let local = Ipv4Cidr::new(GUEST_IPV4, 24);
-        let Ok(listener) = TcpIpv4Listener::bind(local, GATEWAY, port, backlog.max(1)) else {
+        let Ok(listener) = TcpIpv4Listener::bind_with_buffers(
+            local, GATEWAY, port, backlog.max(1), tcp_buffers()
+        ) else {
             return -98;
         };
-        entry.kind = Kind::Listener(listener, port);
+        entry.kind = Kind::Listener(listener, port, backlog);
         0
     }
 
@@ -349,7 +360,7 @@ impl Files {
         };
         let Some(object) = object else { return -9 };
         let entry = object.entry.lock();
-        let Kind::Listener(listener, port) = &entry.kind else {
+        let Kind::Listener(listener, port, _) = &entry.kind else {
             return -22;
         };
         let Some((stream, peer)) = listener.accept_with_peer() else {
@@ -388,7 +399,7 @@ impl Files {
         };
         let entry = object.entry.lock();
         let endpoint = match &entry.kind {
-            Kind::TcpSocket(Some(port)) | Kind::Listener(_, port) | Kind::Stream(_, _, port) => {
+            Kind::TcpSocket(Some(port)) | Kind::Listener(_, port, _) | Kind::Stream(_, _, port) => {
                 IpEndpoint::new(GUEST_IPV4.into(), *port)
             }
             Kind::Udp(socket) => socket.local_endpoint(),
@@ -413,7 +424,7 @@ impl Files {
         let (receive, send) = match &entry.kind {
             Kind::Udp(socket) => socket.buffer_sizes(),
             Kind::TcpSocket(_) | Kind::Listener(..) | Kind::Stream(..) => {
-                let sizes = TcpBufferSizes::default();
+                let sizes = tcp_buffers();
                 (sizes.receive(), sizes.send())
             }
             _ => return -88,
@@ -643,6 +654,11 @@ impl Object {
         source: [usize; 2],
     ) -> isize {
         let entry = self.entry.lock();
+        #[cfg(feature = "nginx")]
+        if matches!(entry.kind, Kind::Stream(..)) && flags == 0 && source == [0, 0] {
+            drop(entry);
+            return self.read(space, addr, len);
+        }
         let Kind::Udp(socket) = &entry.kind else {
             return -95;
         };
@@ -994,7 +1010,7 @@ impl Object {
     pub fn readiness_source(&self) -> Option<ReadinessSource> {
         match &self.entry.lock().kind {
             #[cfg(feature = "network")]
-            Kind::Listener(listener, _) => Some(listener.readiness_source()),
+            Kind::Listener(listener, ..) => Some(listener.readiness_source()),
             #[cfg(feature = "network")]
             Kind::Stream(stream, ..) => Some(stream.readiness_source()),
             #[cfg(feature = "network")]
@@ -1025,7 +1041,7 @@ impl Object {
             Kind::PipeRead(bytes) => (!bytes.lock().is_empty(), false),
             Kind::PipeWrite(bytes) => (false, bytes.lock().len() < PIPE_CAPACITY),
             #[cfg(feature = "network")]
-            Kind::Listener(listener, _) => (listener.has_pending_connection(), false),
+            Kind::Listener(listener, ..) => (listener.has_pending_connection(), false),
             #[cfg(feature = "network")]
             Kind::Stream(stream, ..) => stream.readiness(),
             #[cfg(feature = "network")]
@@ -1086,7 +1102,7 @@ impl Files {
                     }
                 }
                 #[cfg(feature = "network")]
-                Kind::Listener(listener, _) => u32::from(listener.has_pending_connection()),
+                Kind::Listener(listener, ..) => u32::from(listener.has_pending_connection()),
                 #[cfg(feature = "network")]
                 Kind::Stream(stream, ..) => {
                     let (read, write) = stream.readiness();
@@ -1241,5 +1257,21 @@ impl Files {
         guard.mark_mapped();
         drop(guard);
         Ok(pages)
+    }
+}
+
+#[cfg(feature = "network")]
+fn tcp_buffers() -> TcpBufferSizes {
+    // Static HTTP connections retain their queues while TCP finishes closing.
+    // Match the WASI port's budget for short-lived connections.
+    if cfg!(feature = "nginx") {
+        use core::num::NonZeroUsize;
+        TcpBufferSizes::new(
+            NonZeroUsize::new(16 * 1024).unwrap(),
+            NonZeroUsize::new(32 * 1024).unwrap(),
+        )
+        .unwrap()
+    } else {
+        TcpBufferSizes::default()
     }
 }

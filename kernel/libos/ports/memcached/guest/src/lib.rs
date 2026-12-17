@@ -26,9 +26,14 @@ compile_error!("clock must be assembled without storage and network");
 compile_error!("select a single SQLite backend");
 #[cfg(all(feature = "sqlite-common", not(any(feature = "sqlite", feature = "sqlite-ext2"))))]
 compile_error!("sqlite-common requires a storage backend");
+#[cfg(any(
+    all(feature = "redis", feature = "sqlite-common"),
+    all(feature = "nginx", feature = "sqlite-speedtest"),
+    all(feature = "sqlite-speedtest", feature = "network"),
+))]
+compile_error!("select one native service per image");
 mod select;
 mod memory;
-use memory::Memory;
 mod signals;
 #[cfg(feature = "smp-check")]
 mod smp_check;
@@ -41,6 +46,7 @@ mod transport;
 #[cfg(feature = "worker-http")]
 mod worker;
 
+use memory::Memory;
 use alloc::{
     collections::BTreeMap,
     sync::Arc,
@@ -90,6 +96,7 @@ const IMAGE_SIZE: usize = include_bytes!("../memcached").len();
     feature = "ipc",
     feature = "clock",
     feature = "graph-bfs",
+    feature = "redis",
     feature = "iperf3",
     feature = "sqlite-common",
     feature = "thumbnailer",
@@ -104,6 +111,21 @@ const APP_ARGS: &[&[u8]] = &[
     b"-U\0",
     b"0\0",
 ];
+#[cfg(feature = "redis")]
+const APP_ARGS: &[&[u8]] = &[
+    b"redis-server\0",
+    b"--bind\0",
+    b"10.0.2.15\0",
+    // Test-only guest network. The runner binds the forwarded port to loopback.
+    b"--protected-mode\0",
+    b"no\0",
+    b"--save\0",
+    b"\0",
+    b"--appendonly\0",
+    b"no\0",
+    b"--maxclients\0",
+    b"128\0",
+];
 #[cfg(feature = "iperf3")]
 const APP_ARGS: &[&[u8]] = &[
     b"iperf3\0",
@@ -116,6 +138,13 @@ const APP_ARGS: &[&[u8]] = &[
 
 #[cfg(feature = "sqlite-common")]
 fn sqlite_args() -> &'static [&'static [u8]] {
+    if cfg!(feature = "nginx") {
+        return &[b"nginx\0", b"-c\0", b"/volume/nginx.conf\0"];
+    }
+    if cfg!(feature = "sqlite-speedtest") {
+        return &[b"speedtest1\0", b"1\0", b"65536\0", b"/volume/probe.db\0"];
+    }
+
     if ostd::boot::boot_info()
         .kernel_cmdline
         .split_ascii_whitespace()
@@ -254,6 +283,12 @@ fn run() -> AppExitCode {
     let worker_failed = Arc::new(core::sync::atomic::AtomicBool::new(false));
     #[cfg(feature = "exit-read-check")]
     let orphan = Arc::new(Mutex::new(None));
+    let files = descriptor::Files::new(APP_STDIN);
+    #[cfg(feature = "nginx")]
+    if files.prepare_nginx().is_err() {
+        ostd::early_println!("NGINX RAMFS initialization failed");
+        return AppExitCode::Failure;
+    }
     let threads = Arc::new(Threads {
         #[cfg(feature = "multi-read-check")]
         withdrawn: Mutex::new(None),
@@ -267,7 +302,7 @@ fn run() -> AppExitCode {
         memory: Mutex::new(Memory::new()),
         signals: Mutex::new(signals::State::new()),
         nofile: Mutex::new([descriptor::FD_LIMIT as u64; 2]),
-        files: descriptor::Files::new(APP_STDIN),
+        files,
         changes: ReadinessNotifier::default(),
         deadlines: deadlines::Deadlines::new(),
         #[cfg(feature = "worker-http")]
@@ -376,6 +411,7 @@ fn run() -> AppExitCode {
 }
 
 struct Threads {
+
     #[cfg(feature = "multi-read-check")]
     withdrawn: Mutex<Option<multi_read::Pair>>,
     #[cfg(feature = "exit-read-check")]
@@ -764,6 +800,65 @@ fn execute(
                     ostd::early_println!("JOINT published tid=2 segment=live");
                     regs.rax = 0;
                 }
+                #[cfg(any(feature = "redis", feature = "nginx"))]
+                (95, new_mask) => regs.rax = threads.files.umask.swap((new_mask & 0o777) as u32, Ordering::AcqRel) as usize,
+                #[cfg(any(feature = "redis", feature = "nginx"))]
+                (79, address) => {
+                    if regs.rsi < 2 {
+                        regs.rax = (-34isize) as usize;
+                    } else {
+                        user_access!(
+                            space
+                                .writer(address, 2)
+                                .and_then(|mut writer| writer.write_val(b"/\0"))
+                        );
+                        regs.rax = 2;
+                    }
+                }
+                #[cfg(feature = "redis")]
+                (4 | 6, _) => regs.rax = (-2isize) as usize,
+                #[cfg(feature = "redis")]
+                (8, _) => regs.rax = (-29isize) as usize,
+                #[cfg(feature = "nginx")]
+                (110, _) => regs.rax = 0,
+                #[cfg(feature = "nginx")]
+                (63, address) => {
+                    let mut uts = [0u8; 65 * 6];
+                    for (field, value) in uts.chunks_exact_mut(65).zip([
+                        "Asterinas",
+                        "libos",
+                        "0.19",
+                        "LibOS",
+                        "x86_64",
+                        "",
+                    ]) {
+                        field[..value.len()].copy_from_slice(value.as_bytes());
+                    }
+                    user_access!(
+                        space
+                            .writer(address, uts.len())
+                            .and_then(|mut w| w.write_val(&uts))
+                    );
+                    regs.rax = 0;
+                }
+                #[cfg(feature = "nginx")]
+                (16, fd) if regs.rsi == 0x5421 => {
+                    let on = user_access!(
+                        space
+                            .reader(regs.rdx, 4)
+                            .and_then(|mut r| r.read_val::<i32>())
+                    );
+                    regs.rax = threads.files.pin(fd as i32).map_or(-9, |object| object.flags(
+                        4,
+                        if on != 0 { descriptor::NONBLOCK } else { 0 },
+                    )) as usize;
+                }
+                #[cfg(feature = "redis")]
+                (99 | 38 | 157, _) => regs.rax = (-38isize) as usize,
+                #[cfg(feature = "nginx")]
+                (204, _) => {
+                    regs.rax = (-38isize) as usize;
+                }
                 (24, _) => {
                     ostd::task::Task::yield_now();
                     regs.rax = 0;
@@ -918,7 +1013,7 @@ fn execute(
                         continue;
                     }
                     // musl falls back to UTC without a local timezone file.
-                    if path == "/etc/localtime"
+                    if cfg!(any(feature = "nginx", feature = "redis")) || path == "/etc/localtime"
                         || (path.starts_with("/proc/self/task/") && path.ends_with("/comm"))
                     {
                         regs.rax = (-2isize) as usize;
