@@ -50,17 +50,13 @@ fn do_rt_sigprocmask(
 
     if set_ptr.addr() != 0 {
         let read_mask = set_ptr.read_val()?;
-        match mask_op {
-            MaskOp::Block => {
-                ctx.set_sig_mask(old_sig_mask_value + read_mask);
-            }
-            MaskOp::Unblock => {
-                ctx.set_sig_mask(old_sig_mask_value - read_mask);
-            }
-            MaskOp::SetMask => {
-                ctx.set_sig_mask(read_mask);
-            }
-        }
+        let updated = aster_task_abi::sync::mask(
+            mask_op as u32,
+            u64::from(old_sig_mask_value),
+            u64::from(read_mask),
+        )
+        .ok_or_else(|| errno!(EINVAL))?;
+        ctx.set_sig_mask(SigSet::from(updated));
     }
     debug!("new set = {:x?}", ctx.posix_thread.sig_mask());
 

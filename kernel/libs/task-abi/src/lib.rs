@@ -3,6 +3,8 @@
 #![no_std]
 #![forbid(unsafe_code)]
 
+pub mod sync;
+
 pub const VM: u32 = 0x100;
 pub const FS: u32 = 0x200;
 pub const FILES: u32 = 0x400;

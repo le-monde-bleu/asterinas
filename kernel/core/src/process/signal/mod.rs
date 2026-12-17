@@ -143,9 +143,10 @@ pub(crate) fn handle_pending_signal(user_ctx: &mut UserContext, ctx: &Context) {
                 sig_dispositions.set_default(sig_num);
             }
 
-            if let Some(orig_syscall_ret) = syscall_restart
-                && flags.contains(SigActionFlags::SA_RESTART)
-            {
+            if let Some(orig_syscall_ret) = aster_task_abi::sync::restart(
+                syscall_restart,
+                flags.contains(SigActionFlags::SA_RESTART),
+            ) {
                 #[cfg(target_arch = "x86_64")]
                 const SYSCALL_INSTR_LEN: usize = 2; // syscall
                 #[cfg(target_arch = "riscv64")]

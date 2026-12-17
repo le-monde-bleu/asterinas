@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
+use aster_task_abi::sync as rules;
 use int_to_c_enum::TryFromInt;
 use ostd::{
     cpu::num_cpus,
@@ -104,14 +105,17 @@ pub(crate) fn futex_wait_bitset(
             })?;
     };
 
-    if val != futex_val.cast_unsigned() {
+    if !rules::register(
+        &mut futex_bucket.items,
+        val,
+        futex_val.cast_unsigned(),
+        futex_item,
+    ) {
         return Err(errno!(
             EAGAIN,
             "the futex word does not contain the expected value"
         ));
     }
-
-    futex_bucket.add_item(futex_item);
 
     // Release the lock.
     drop(futex_bucket);
@@ -120,7 +124,9 @@ pub(crate) fn futex_wait_bitset(
     let result = waiter
         .pause_timeout(&timeout.into())
         .map_err(|err| match err.error() {
-            Errno::ERESTARTSYS if has_timeout => errno!(EINTR, "futex wait was interrupted"),
+            Errno::ERESTARTSYS if !rules::restartable_wait(has_timeout) => {
+                errno!(EINTR, "futex wait was interrupted")
+            }
             _ => err,
         });
 
@@ -478,26 +484,13 @@ impl FutexBucket {
     }
 
     pub(self) fn remove_by_waker(&mut self, waker: &Arc<Waker>) -> Option<FutexItem> {
-        let idx = self
-            .items
-            .iter()
-            .position(|item| Arc::ptr_eq(&item.waker, waker))?;
-        Some(self.items.swap_remove(idx))
+        rules::cancel(&mut self.items, |item| Arc::ptr_eq(&item.waker, waker))
     }
 
     pub(self) fn remove_and_wake_items(&mut self, key: &FutexKey, max_count: usize) -> usize {
-        let mut count = 0;
-
-        self.items.retain(|item| {
-            if item.key.match_up(key) && count < max_count && item.wake() {
-                count += 1;
-                false
-            } else {
-                true
-            }
-        });
-
-        count
+        rules::wake(&mut self.items, max_count, |item| {
+            item.key.match_up(key) && item.wake()
+        })
     }
 
     /// Updates matching items' futex identity while preserving each item's bitset;
@@ -604,7 +597,7 @@ impl FutexKey {
         // "On all platforms, futexes are four-byte integers that must be aligned on a four-byte
         // boundary."
         // Reference: <https://man7.org/linux/man-pages/man2/futex.2.html>.
-        if !addr.is_multiple_of(align_of::<u32>()) {
+        if !rules::aligned(addr) {
             return Err(errno!(
                 EINVAL,
                 "the futex word is not aligned on a four-byte boundary"
