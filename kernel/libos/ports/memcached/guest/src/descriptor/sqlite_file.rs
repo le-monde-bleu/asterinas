@@ -136,7 +136,8 @@ pub(crate) fn positioned_sqlite(
                 if written != 0 {
                     let attached = {
                         let table = files.lock();
-                        matches!(table.entries.get(fd as usize).map(|e| &e.kind),
+                        // A closer may have completed its flush but not detached yet.
+                        matches!(table.entries.get(fd as usize).filter(|e| e.closing.is_none()).map(|e| &e.kind),
                             Some(Kind::Sqlite(current)) if Arc::ptr_eq(current, handle))
                     };
                     if !attached {

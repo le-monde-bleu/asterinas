@@ -28,6 +28,12 @@ int main(void) {
     int retry=fsync(fd);
     printf("RETRY result=%d errno=%d\n",retry,retry?errno:0);
     int closed=close(fd);
-    printf("CLOSE result=%d errno=%d\n",closed,closed?errno:0);
+    int close_error=errno;
+    printf("CLOSE result=%d errno=%d\n",closed,closed?close_error:0);
+#ifdef CHECK_CLOSE_ROLLBACK
+    if(closed!=-1 || close_error!=EIO || fcntl(fd,F_GETFD)<0) return 4;
+    if(close(fd)!=-1 || errno!=EIO || fcntl(fd,F_GETFD)<0) return 5;
+    puts("CLOSE real EIO retained twice");
+#endif
     return 0;
 }

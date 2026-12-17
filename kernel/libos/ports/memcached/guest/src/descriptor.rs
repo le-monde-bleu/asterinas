@@ -63,6 +63,9 @@ impl Files {
 }
 
 struct Entry {
+    // Each close attempt owns a distinct reservation, even for the same Arc.
+    #[cfg(feature = "sqlite-ext2")]
+    closing: Option<Arc<()>>,
     kind: Kind,
     nonblocking: bool,
     cloexec: bool,
@@ -71,6 +74,8 @@ struct Entry {
 impl Entry {
     fn new(kind: Kind, flags: usize) -> Self {
         Self {
+            #[cfg(feature = "sqlite-ext2")]
+            closing: None,
             kind,
             nonblocking: flags & NONBLOCK != 0,
             cloexec: flags & CLOEXEC != 0,
@@ -612,12 +617,40 @@ impl Files {
     pub fn close(table: &Mutex<Self>, fd: i32) -> isize {
         let mut files = table.lock();
         #[cfg(feature = "sqlite-ext2")]
-        if let Some(entry) = files.entries.get_mut(fd as usize)
-            && let Kind::Sqlite(handle) = &mut entry.kind
-            && let Err(error) = handle.lock().flush_pending()
+        let reservation = if let Some(entry) = files.entries.get_mut(fd as usize)
+            && let Kind::Sqlite(handle) = &entry.kind
         {
-            return error;
-        }
+            if entry.closing.is_some() {
+                return -9;
+            }
+            let ticket = Arc::new(());
+            entry.closing = Some(ticket.clone());
+            let pin = handle.clone();
+            drop(files);
+
+            // Never hold the table lock during writeback or the handle
+            // lock during revalidation. Other slots can progress meanwhile.
+            let result = pin.lock().flush_pending();
+            files = table.lock();
+            let Some(entry) = files.entries.get_mut(fd as usize) else {
+                drop(files);
+                return -9;
+            };
+            if !entry.closing.as_ref().is_some_and(|t| Arc::ptr_eq(t, &ticket))
+                || !matches!(&entry.kind, Kind::Sqlite(h) if Arc::ptr_eq(h, &pin))
+            {
+                drop(files);
+                return -9;
+            }
+            if let Err(error) = result {
+                entry.closing = None;
+                drop(files);
+                return error;
+            }
+            Some((pin, ticket))
+        } else {
+            None
+        };
         let Some(retired) = files.entries.remove(fd as usize) else {
             return -9;
         };
@@ -628,6 +661,8 @@ impl Files {
         }
         drop(files);
         drop(retired);
+        #[cfg(feature = "sqlite-ext2")]
+        drop(reservation);
         0
     }
 

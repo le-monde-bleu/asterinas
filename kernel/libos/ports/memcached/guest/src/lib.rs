@@ -310,8 +310,9 @@ fn run() -> AppExitCode {
                 {
                     match Arc::try_unwrap(owner) {
                         Err(owner) => shutdown = Some(owner),
-                        Ok(state) => {
-                            if let Err(error) = state.files.lock().finish_sqlite() {
+                        Ok(mut state) => {
+                            // Unique ownership after try_unwrap permits lock-free final retirement.
+                            if let Err(error) = state.files.get_mut().finish_sqlite() {
                                 ostd::early_println!("SQLite ext2 shutdown failed: {}", error);
                                 return AppExitCode::Failure;
                             }
