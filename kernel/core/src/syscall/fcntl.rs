@@ -23,6 +23,14 @@ pub(super) fn sys_fcntl(
     ctx: &Context,
 ) -> Result<SyscallReturn> {
     let fd = FileDesc::try_from(raw_fd)?;
+    use aster_linux_ops::path_lock::{LockCommand, lock_command};
+    if let Some(command) = lock_command(cmd) {
+        return match command {
+            LockCommand::Query => handle_getlk(fd, arg, ctx),
+            LockCommand::Try => handle_setlk(fd, arg, true, ctx),
+            LockCommand::Wait => handle_setlk(fd, arg, false, ctx),
+        };
+    }
     let fcntl_cmd = FcntlCmd::try_from(cmd)?;
     debug!("fd = {}, cmd = {:?}, arg = {}", fd, fcntl_cmd, arg);
     match fcntl_cmd {
@@ -32,9 +40,6 @@ pub(super) fn sys_fcntl(
         FcntlCmd::F_SETFD => handle_setfd(fd, arg, ctx),
         FcntlCmd::F_GETFL => handle_getfl(fd, ctx),
         FcntlCmd::F_SETFL => handle_setfl(fd, arg, ctx),
-        FcntlCmd::F_GETLK => handle_getlk(fd, arg, ctx),
-        FcntlCmd::F_SETLK => handle_setlk(fd, arg, true, ctx),
-        FcntlCmd::F_SETLKW => handle_setlk(fd, arg, false, ctx),
         FcntlCmd::F_GETOWN => handle_getown(fd, ctx),
         FcntlCmd::F_SETOWN => handle_setown(fd, arg, ctx),
         FcntlCmd::F_ADD_SEALS => handle_addseal(fd, arg, ctx),
@@ -238,9 +243,6 @@ enum FcntlCmd {
     F_SETFD = 2,
     F_GETFL = 3,
     F_SETFL = 4,
-    F_GETLK = 5,
-    F_SETLK = 6,
-    F_SETLKW = 7,
     F_SETOWN = 8,
     F_GETOWN = 9,
     F_DUPFD_CLOEXEC = 1030,
@@ -295,43 +297,15 @@ impl c_flock {
 
 /// Create the file range through C flock and opened file reference
 fn from_c_flock_and_file(lock: &c_flock, file: &dyn FileLike) -> Result<FileRange> {
-    let start = {
-        let whence = RangeLockWhence::try_from(lock.l_whence)?;
-        match whence {
-            RangeLockWhence::SEEK_SET => lock.l_start,
-            RangeLockWhence::SEEK_CUR => (file.as_inode_handle_or_err()?.offset() as off_t)
-                .checked_add(lock.l_start)
-                .ok_or_else(|| errno!(EOVERFLOW, "start overflow"))?,
-
-            RangeLockWhence::SEEK_END => (file.path().inode().metadata()?.size as off_t)
-                .checked_add(lock.l_start)
-                .ok_or_else(|| errno!(EOVERFLOW, "start overflow"))?,
-        }
+    use aster_linux_ops::path_lock::{RangeError, lock_range};
+    let base = match RangeLockWhence::try_from(lock.l_whence)? {
+        RangeLockWhence::SEEK_SET => 0,
+        RangeLockWhence::SEEK_CUR => file.as_inode_handle_or_err()?.offset() as off_t,
+        RangeLockWhence::SEEK_END => file.path().inode().metadata()?.size as off_t,
     };
-
-    if start < 0 {
-        return Err(errno!(EINVAL, "invalid start"));
-    }
-
-    let (start, end) = match lock.l_len {
-        len if len > 0 => {
-            let end = start
-                .checked_add(len)
-                .ok_or_else(|| errno!(EOVERFLOW, "end overflow"))?;
-            (start as usize, end as usize)
-        }
-        0 => (start as usize, OFFSET_MAX),
-        len if len < 0 => {
-            let end = start;
-            // `start + len` won't overflow because `start >= 0` and `len < 0`.
-            let new_start = start + len;
-            if new_start < 0 {
-                return Err(errno!(EINVAL, "invalid len"));
-            }
-            (new_start as usize, end as usize)
-        }
-        _ => unreachable!(),
-    };
-
+    let (start, end) = lock_range(base, lock.l_start, lock.l_len).map_err(|e| match e {
+        RangeError::Invalid => errno!(EINVAL, "invalid lock interval"),
+        RangeError::Overflow => errno!(EOVERFLOW, "lock offset overflow"),
+    })?;
     FileRange::new(start, end)
 }

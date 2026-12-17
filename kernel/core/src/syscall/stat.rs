@@ -3,6 +3,8 @@
 use ostd::mm::VmIo;
 
 use super::SyscallReturn;
+#[cfg(not(target_arch = "x86_64"))]
+use crate::time::timespec_t;
 use crate::{
     fs::{
         file::file_table::{RawFileDesc, get_file_fast},
@@ -13,7 +15,6 @@ use crate::{
     },
     prelude::*,
     syscall::constants::MAX_FILENAME_LEN,
-    time::timespec_t,
 };
 
 pub(super) fn sys_fstat(
@@ -49,7 +50,7 @@ pub(super) fn sys_lstat(
         AT_FDCWD,
         filename_ptr,
         stat_buf_ptr,
-        StatFlags::AT_SYMLINK_NOFOLLOW.bits(),
+        aster_linux_ops::path_lock::NOFOLLOW,
         ctx,
     )
 }
@@ -63,7 +64,9 @@ pub(super) fn sys_fstatat(
 ) -> Result<SyscallReturn> {
     let user_space = ctx.user_space();
     let filename = user_space.read_cstring(filename_ptr, MAX_FILENAME_LEN)?;
-    let flags = StatFlags::from_bits(flags).ok_or_else(|| errno!(EINVAL, "invalid flags"))?;
+    if !aster_linux_ops::path_lock::valid_stat_flags(flags) {
+        return Err(errno!(EINVAL, "invalid stat flags"));
+    }
     debug!(
         "dirfd = {}, filename = {:?}, stat_buf_ptr = 0x{:x}, flags = {:?}",
         dirfd, filename, stat_buf_ptr, flags
@@ -71,12 +74,11 @@ pub(super) fn sys_fstatat(
 
     let path = {
         let filename = filename.to_string_lossy();
-        let fs_path =
-            FsPath::from_fd_at(dirfd, &filename, EmptyPathStr::AllowIfFlag(flags.bits()))?;
+        let fs_path = FsPath::from_fd_at(dirfd, &filename, EmptyPathStr::AllowIfFlag(flags))?;
 
         let fs_ref = ctx.thread_local.borrow_fs();
         let path_resolver = fs_ref.resolver().read();
-        if flags.contains(StatFlags::AT_SYMLINK_NOFOLLOW) {
+        if flags & aster_linux_ops::path_lock::NOFOLLOW != 0 {
             path_resolver.lookup_no_follow(&fs_path)?
         } else {
             path_resolver.lookup(&fs_path)?
@@ -88,54 +90,37 @@ pub(super) fn sys_fstatat(
     Ok(SyscallReturn::Return(0))
 }
 
-bitflags::bitflags! {
-    #[derive(Clone, Copy, Debug)]
-    struct StatFlags: u32 {
-        const AT_EMPTY_PATH       = 1 << 12;
-        const AT_NO_AUTOMOUNT     = 1 << 11;
-        const AT_SYMLINK_NOFOLLOW = 1 << 8;
-    }
-}
-
-/// File status; `struct stat` in Linux.
-///
-/// This is the x86_64-specific version.
-///
-/// Reference: <https://elixir.bootlin.com/linux/v6.16.9/source/arch/x86/include/uapi/asm/stat.h#L83>.
 #[cfg(target_arch = "x86_64")]
-#[repr(C)]
-#[derive(Clone, Copy, Debug, Default, Pod)]
-struct Stat {
-    /// Device.
-    st_dev: u64,
-    /// File serial number.
-    st_ino: u64,
-    /// Link count.
-    st_nlink: u64,
-    /// File mode.
-    st_mode: u32,
-    /// User ID of the file's owner.
-    st_uid: u32,
-    /// Group ID of the file's group.
-    st_gid: u32,
-    /// Padding bytes.
-    __pad0: u32,
-    /// Device number, if device.
-    st_rdev: u64,
-    /// Total size, in bytes
-    st_size: i64,
-    /// Optimal block size for I/O.
-    st_blksize: i64,
-    /// Number 512-byte blocks allocated.
-    st_blocks: i64,
-    /// Time of last access.
-    st_atime: timespec_t,
-    /// Time of last modification.
-    st_mtime: timespec_t,
-    /// Time of last status change.
-    st_ctime: timespec_t,
-    /// Unused fields.
-    __unused: [i64; 3],
+#[repr(transparent)]
+#[derive(Clone, Copy, Debug, Pod)]
+struct Stat([u64; 18]);
+
+#[cfg(target_arch = "x86_64")]
+impl From<Metadata> for Stat {
+    fn from(info: Metadata) -> Self {
+        let times = [
+            info.last_access_at,
+            info.last_modify_at,
+            info.last_meta_change_at,
+        ]
+        .map(|t| [t.as_secs(), u64::from(t.subsec_nanos())]);
+        Self(
+            aster_linux_ops::path_lock::Stat64 {
+                dev: info.container_dev_id.as_encoded_u64(),
+                ino: info.ino,
+                links: info.nr_hard_links as u64,
+                mode: info.type_ as u32 | info.mode.bits() as u32,
+                uid: info.uid.into(),
+                gid: info.gid.into(),
+                rdev: info.self_dev_id.map_or(0, |id| id.as_encoded_u64()),
+                size: info.size as u64,
+                block_size: info.optimal_block_size as u64,
+                blocks: info.nr_sectors_allocated as u64,
+                times,
+            }
+            .x86_64(),
+        )
+    }
 }
 
 /// File status; `struct stat` in Linux.
@@ -183,6 +168,7 @@ struct Stat {
     __unused5: u32,
 }
 
+#[cfg(not(target_arch = "x86_64"))]
 impl From<Metadata> for Stat {
     #[cfg_attr(
         not(target_arch = "x86_64"),

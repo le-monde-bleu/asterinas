@@ -21,31 +21,14 @@ impl OpenArgs {
         let status_flags = StatusFlags::from_bits_truncate(flags);
         let access_mode = AccessMode::from_u32(flags)?;
 
-        // When `O_PATH` is set, all other flags (including `O_TMPFILE`) are
-        // ignored, so the `O_TMPFILE` validations are skipped.
-        // Reference: <https://man7.org/linux/man-pages/man2/open.2.html>.
-        if creation_flags.contains(CreationFlags::O_TMPFILE)
-            && !status_flags.contains(StatusFlags::O_PATH)
-        {
-            if !creation_flags.contains(CreationFlags::O_DIRECTORY) {
-                return Err(errno!(EINVAL, "O_TMPFILE requires O_DIRECTORY"));
-            }
-            if !access_mode.is_writable() {
-                return Err(errno!(EINVAL, "O_TMPFILE requires O_RDWR or O_WRONLY"));
-            }
-            if creation_flags.contains(CreationFlags::O_CREAT) {
-                return Err(errno!(
-                    EINVAL,
-                    "O_TMPFILE and O_CREAT are mutually exclusive"
-                ));
-            }
-        } else if creation_flags.contains(CreationFlags::O_CREAT)
-            && creation_flags.contains(CreationFlags::O_DIRECTORY)
-        {
-            return Err(errno!(
-                EINVAL,
-                "O_CREAT and O_DIRECTORY cannot be specified together"
-            ));
+        if !aster_linux_ops::path_lock::valid_open(
+            creation_flags.contains(CreationFlags::O_CREAT),
+            creation_flags.contains(CreationFlags::O_DIRECTORY),
+            creation_flags.contains(CreationFlags::O_TMPFILE),
+            status_flags.contains(StatusFlags::O_PATH),
+            access_mode.is_writable(),
+        ) {
+            return Err(errno!(EINVAL, "incompatible creation flags or access mode"));
         }
 
         Ok(Self {

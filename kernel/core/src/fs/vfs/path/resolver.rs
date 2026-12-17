@@ -24,9 +24,6 @@ use crate::{
 /// The file descriptor of the current working directory.
 pub(crate) const AT_FDCWD: RawFileDesc = -100;
 
-/// The `AT_EMPTY_PATH` flag bit, as defined by Linux.
-pub(crate) const AT_EMPTY_PATH: u32 = 0x1000;
-
 /// Policy for how [`FsPath::from_fd_at`] treats an empty `path_str`.
 ///
 /// [`FsPath::from_fd_at`] is the entry point that
@@ -69,7 +66,7 @@ pub(crate) const AT_EMPTY_PATH: u32 = 0x1000;
 ///    to create, remove, rename, or open.
 ///
 /// 2. **ABI.** Does the syscall carry a `flags` argument
-///    that can hold the [`AT_EMPTY_PATH`] opt-in bit?
+///    that can hold the `AT_EMPTY_PATH` opt-in bit?
 ///    `AT_EMPTY_PATH` post-dates most `*at` syscalls,
 ///    and callers historically passed `""` by accident (and received `ENOENT`),
 ///    so the accept-empty behaviour is opt-in —
@@ -93,26 +90,26 @@ pub(crate) enum EmptyPathStr {
     /// Also the right choice for the 3-argument forms
     /// `faccessat`, `fchmodat`, and `futimesat`:
     /// they are inode ops,
-    /// but they predate [`AT_EMPTY_PATH`] and
+    /// but they predate `AT_EMPTY_PATH` and
     /// have no `flags` word to carry the opt-in.
     /// Newer code should prefer `faccessat2` / `fchmodat2` with
     /// [`AllowIfFlag`](Self::AllowIfFlag).
     Reject,
 
     /// Accept an empty `path_str`
-    /// iff [`AT_EMPTY_PATH`] is set in the enclosed raw flag bits;
+    /// iff `AT_EMPTY_PATH` is set in the enclosed raw flag bits;
     /// otherwise behave like [`Reject`](Self::Reject).
     ///
     /// Callers pass their syscall's raw flag bits —
     /// typically `flags.bits()` after parsing the flag word into a typed `BitFlags`.
-    /// Only the [`AT_EMPTY_PATH`] bit is inspected; the rest are ignored.
+    /// Only the `AT_EMPTY_PATH` bit is inspected; the rest are ignored.
     ///
     /// Use for **inode-target** syscalls that carry a `flags` argument —
     /// the common case for attribute queries and modifications on the inode behind `dirfd`.
     /// Examples: `faccessat2`, `fchmodat2`, `fchownat`, `fstatat` / `newfstatat`,
     /// `statx`, `utimensat`, `name_to_handle_at`, `execveat`, and `linkat`'s *oldname*.
     ///
-    /// Any additional gating on top of [`AT_EMPTY_PATH`]
+    /// Any additional gating on top of `AT_EMPTY_PATH`
     /// (for instance, `linkat` also requires `CAP_DAC_READ_SEARCH`)
     /// stays in the syscall implementation;
     /// this enum only decides whether an empty `path_str` is syntactically acceptable.
@@ -127,7 +124,7 @@ pub(crate) enum EmptyPathStr {
     /// Use only for inode-target syscalls
     /// that Linux has chosen to accept an empty `path_str` unconditionally,
     /// because they have no `flags` argument
-    /// in which [`AT_EMPTY_PATH`] could live.
+    /// in which `AT_EMPTY_PATH` could live.
     /// This is deliberately rare:
     /// as of Linux 6.8 the sole such syscall is **`readlinkat`**.
     Allow,
@@ -975,7 +972,7 @@ impl<'a> FsPath<'a> {
         if path.is_empty() {
             let allowed = match policy {
                 EmptyPathStr::Reject => false,
-                EmptyPathStr::AllowIfFlag(f) => f & AT_EMPTY_PATH != 0,
+                EmptyPathStr::AllowIfFlag(f) => aster_linux_ops::path_lock::empty_allowed(f),
                 EmptyPathStr::Allow => dirfd != AT_FDCWD,
             };
             if !allowed {
@@ -1154,7 +1151,14 @@ mod test {
             FsPath::from_fd_at(3, "", EmptyPathStr::AllowIfFlag(0))
                 .is_err_and(|e| e.error() == Errno::ENOENT)
         );
-        assert!(FsPath::from_fd_at(3, "", EmptyPathStr::AllowIfFlag(AT_EMPTY_PATH)).is_ok());
+        assert!(
+            FsPath::from_fd_at(
+                3,
+                "",
+                EmptyPathStr::AllowIfFlag(aster_linux_ops::path_lock::EMPTY_PATH)
+            )
+            .is_ok()
+        );
         // Unrelated bits do not opt in.
         assert!(
             FsPath::from_fd_at(3, "", EmptyPathStr::AllowIfFlag(0x100))

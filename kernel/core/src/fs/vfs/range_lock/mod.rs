@@ -108,19 +108,12 @@ impl RangeLockItem {
     /// Checks if this lock conflicts with another lock
     /// Returns true if there is a conflict, otherwise false
     pub(crate) fn conflict_with(&self, other: &Self) -> bool {
-        // If locks are owned by the same file table, they do not conflict
-        if self.owner() == other.owner() {
-            return false;
-        }
-        // If the ranges do not overlap, they do not conflict
-        if self.overlap_with(other).is_none() {
-            return false;
-        }
-        // Write locks are exclusive and conflict with any other lock
-        if self.type_() == RangeLockType::WriteLock || other.type_() == RangeLockType::WriteLock {
-            return true;
-        }
-        false
+        aster_linux_ops::path_lock::conflicts(
+            self.owner(),
+            other.owner(),
+            self.overlap_with(other).is_some(),
+            self.type_() == RangeLockType::WriteLock || other.type_() == RangeLockType::WriteLock,
+        )
     }
 
     /// Checks if this lock overlaps with another lock

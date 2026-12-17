@@ -64,6 +64,6 @@ pub(super) fn sys_unlink(path_addr: Vaddr, ctx: &Context) -> Result<SyscallRetur
 bitflags::bitflags! {
     #[derive(Clone, Copy, Debug)]
     struct UnlinkFlags: u32 {
-        const AT_REMOVEDIR = 0x200;
+        const AT_REMOVEDIR = aster_linux_ops::path_lock::REMOVE_DIR;
     }
 }

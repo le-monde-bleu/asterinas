@@ -182,26 +182,14 @@ impl InodeHandle {
     }
 
     pub(crate) fn set_range_lock(&self, lock: &RangeLockItem, is_nonblocking: bool) -> Result<()> {
-        match lock.type_() {
-            RangeLockType::ReadLock => {
-                if self.status_flags().contains(StatusFlags::O_PATH)
-                    || !self.access_mode().is_readable()
-                {
-                    return Err(errno!(EBADF, "the file is not opened readable"));
-                }
-            }
-            RangeLockType::WriteLock => {
-                if self.status_flags().contains(StatusFlags::O_PATH)
-                    || !self.access_mode().is_writable()
-                {
-                    return Err(errno!(EBADF, "the file is not opened writable"));
-                }
-            }
-            RangeLockType::Unlock => {
-                if self.status_flags().contains(StatusFlags::O_PATH) {
-                    return Err(errno!(EBADF, "the file is opened as a path"));
-                }
-            }
+        if self.status_flags().contains(StatusFlags::O_PATH)
+            || !aster_linux_ops::path_lock::can_set_lock(
+                lock.type_() as u16,
+                self.access_mode().is_readable(),
+                self.access_mode().is_writable(),
+            )
+        {
+            return Err(errno!(EBADF, "file access does not allow this lock"));
         }
 
         if RangeLockType::Unlock == lock.type_() {
