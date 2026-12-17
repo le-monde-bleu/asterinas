@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: MPL-2.0
 
 use alloc::sync::Arc;
-use ostd::mm::{FallibleVmRead, FallibleVmWrite, VmReader, VmSpace, VmWriter};
-use ostd::sync::Mutex;
+
+use ostd::{
+    mm::{FallibleVmRead, FallibleVmWrite, VmReader, VmSpace, VmWriter},
+    sync::Mutex,
+};
 
 use super::{CLOEXEC, Files, Kind};
 
@@ -108,7 +111,7 @@ impl Volume {
 /// stays locked while copying the result to the current user address space.
 pub(crate) fn positioned_sqlite(
     write: bool,
-    files: &Mutex<Files>,
+    files: &Files,
     space: &VmSpace,
     fd: i32,
     address: usize,
@@ -120,9 +123,11 @@ pub(crate) fn positioned_sqlite(
         count,
         || -22isize,
         || {
-            let files = files.lock();
-            match &files.entries.get(fd as usize).ok_or(-9isize)?.kind {
-                Kind::Sqlite(handle) => Ok(handle.clone()),
+            let object = files.pin(fd).ok_or(-9isize)?;
+            if let Some(handle) = &object.sqlite {
+                return Ok(handle.clone());
+            }
+            match &object.entry.lock().kind {
                 Kind::PipeRead(_) | Kind::PipeWrite(_) => Err(-29),
                 _ => Err(-22),
             }
@@ -135,10 +140,13 @@ pub(crate) fn positioned_sqlite(
                 #[cfg(feature = "sqlite-ext2")]
                 if written != 0 {
                     let attached = {
-                        let table = files.lock();
-                        // A closer may have completed its flush but not detached yet.
-                        matches!(table.entries.get(fd as usize).filter(|e| e.closing.is_none()).map(|e| &e.kind),
-                            Some(Kind::Sqlite(current)) if Arc::ptr_eq(current, handle))
+                        let table = files.table.lock();
+                        table
+                            .entries
+                            .get(fd as usize)
+                            .filter(|s| s.closing.is_none())
+                            .and_then(|s| s.object.as_ref()?.sqlite.as_ref())
+                            .is_some_and(|current| Arc::ptr_eq(current, handle))
                     };
                     if !attached {
                         handle.lock().flush_pending()?;
@@ -179,19 +187,12 @@ pub(crate) fn positioned_sqlite(
 // the fallible copy, so a failed read never advances a shared position.
 // The descriptor table is released before touching storage or user pages.
 pub(crate) fn read_sqlite(
-    files: &Mutex<Files>,
+    object: &super::Object,
     space: &VmSpace,
-    fd: i32,
     address: usize,
     count: usize,
 ) -> Option<Result<usize, isize>> {
-    let handle = {
-        let table = files.lock();
-        let Kind::Sqlite(file) = &table.entries.get(fd as usize)?.kind else {
-            return None;
-        };
-        file.clone()
-    };
+    let handle = object.sqlite.as_ref()?;
     Some((|| {
         let mut guard = handle.lock();
         let Handle::Regular {
@@ -232,16 +233,31 @@ pub(crate) fn handles_syscall(number: usize) -> bool {
 }
 
 impl Files {
-    pub(crate) fn dup_sqlite(&mut self, fd: i32) -> isize {
-        match self.entries.get(fd as usize).map(|e| &e.kind) {
-            Some(Kind::Sqlite(file)) => self.insert(Kind::Sqlite(file.clone()), 0, 3) as isize,
-            Some(_) => -22,
-            None => -9,
+    fn install_sqlite(
+        reservation: super::Reservation<'_>,
+        handle: Arc<Mutex<Handle>>,
+        flags: usize,
+    ) -> usize {
+        let mut slot = super::Slot::new(Kind::Sqlite, flags);
+        Arc::get_mut(slot.object.as_mut().unwrap()).unwrap().sqlite = Some(handle);
+        reservation.publish(slot)
+    }
+
+    pub(crate) fn dup_sqlite(&self, fd: i32) -> isize {
+        let Some(object) = self.pin(fd) else {
+            return -9;
+        };
+        let Some(handle) = &object.sqlite else {
+            return -22;
+        };
+        match self.reserve() {
+            Ok(reservation) => Self::install_sqlite(reservation, handle.clone(), 0) as isize,
+            Err(error) => error,
         }
     }
 
     pub fn sqlite_syscall(
-        &mut self,
+        &self,
         space: &VmSpace,
         number: usize,
         [a, b, c, d]: [usize; 4],
@@ -265,31 +281,33 @@ impl Files {
                 let path = self.resolve_at(a as i32, path)?;
                 self.open_sqlite(&path, c, d)
             }),
-            4 | 6 => with_path(space, a, |path| self.sqlite.stat(path, space, b)),
+            4 | 6 => with_path(space, a, |path| self.sqlite.lock().stat(path, space, b)),
             262 if d & !0x100 == 0 => with_path(space, b, |path| {
                 let path = self.resolve_at(a as i32, path)?;
-                self.sqlite.stat(&path, space, c)
+                self.sqlite.lock().stat(&path, space, c)
             }),
             263 if c == 0 => with_path(space, b, |path| {
                 let path = self.resolve_at(a as i32, path)?;
-                self.sqlite.unlink(&path)
+                self.sqlite.lock().unlink(&path)
             }),
-            87 => with_path(space, a, |path| self.sqlite.unlink(path)),
-            306 if self
-                .entries
-                .get(a as i32 as usize)
-                .is_some_and(|e| matches!(e.kind, Kind::Sqlite(_))) =>
-            {
-                self.sync_sqlite().map(|()| 0)
-            }
+            87 => with_path(space, a, |path| self.sqlite.lock().unlink(path)),
             5 | 72 | 74 | 75 | 77 | 91 | 93 | 306 => {
-                let Some(entry) = self.entries.get_mut(a as i32 as usize) else {
-                    return if number == 72 { None } else { Some(-9) };
+                if number == 72 && matches!(b, 1 | 2) {
+                    return None;
+                }
+                let Some(object) = self.pin(a as i32) else {
+                    return Some(-9);
                 };
-                let Kind::Sqlite(handle) = &mut entry.kind else {
-                    return if number == 72 { None } else { Some(-22) };
+                let Some(file) = &object.sqlite else {
+                    return if number == 72 {
+                        Some(object.flags(b, c))
+                    } else {
+                        Some(-22)
+                    };
                 };
-                let file = handle.clone();
+                if number == 306 {
+                    return Some(self.sync_sqlite().map_or_else(|e| e, |()| 0));
+                }
                 let mut guard = file.lock();
                 let handle = &mut *guard;
                 match number {
@@ -301,7 +319,6 @@ impl Files {
                     },
                     72 if (5..=7).contains(&b) => handle.lock(space, b, c),
                     72 if b == 3 => Ok(handle.access()),
-                    72 if b == 1 || b == 2 => return None,
                     74 | 75 => match handle {
                         Handle::Regular { data, .. } => data.sync().map(|()| 0),
                         Handle::Directory(_) => {
@@ -342,8 +359,10 @@ impl Files {
             PathBase::Root => return Ok(path.into()),
             PathBase::Cwd => {}
             PathBase::Directory(fd) => {
-                let entry = self.entries.get(fd as usize).ok_or(-9isize)?;
-                let Kind::Sqlite(handle) = &entry.kind else { return Err(-20) };
+                let object = self.pin(fd).ok_or(-9isize)?;
+                let Some(handle) = &object.sqlite else {
+                    return Err(-20);
+                };
                 match &*handle.lock() {
                     Handle::Directory(meta) if meta.inode == 2 => {}
                     _ => return Err(-20),
@@ -356,26 +375,39 @@ impl Files {
         Ok(alloc::format!("/volume/{path}"))
     }
 
-    fn open_sqlite(&mut self, path: &str, flags: usize, mode: usize) -> Result<usize, isize> {
-        let range = 3..self.limit as usize;
-        self.entries.vacant::<1>(range.clone()).ok_or(-24isize)?;
-        let handle = self.sqlite.open(path, flags, u32::from(aster_linux_ops::creation_mode(mode as u16, 0o022)))?;
-        let entry = super::Entry::new(Kind::Sqlite(Arc::new(Mutex::new(handle))), flags);
-        self.entries.install(entry, range).map_err(|_| -24isize)
+    fn open_sqlite(&self, path: &str, flags: usize, mode: usize) -> Result<usize, isize> {
+        let reserved = self.reserve()?;
+        let handle = self.sqlite.lock().open(
+            path,
+            flags,
+            u32::from(aster_linux_ops::creation_mode(mode as u16, 0o022)),
+        )?;
+        Ok(Self::install_sqlite(
+            reserved,
+            Arc::new(Mutex::new(handle)),
+            flags,
+        ))
     }
 
-    fn sync_sqlite(&mut self) -> Result<(), isize> {
+    fn sync_sqlite(&self) -> Result<(), isize> {
         #[cfg(feature = "sqlite-ext2")]
         self.flush_sqlite_files()?;
-        self.sqlite.sync()
+        self.sqlite.lock().sync()
     }
 
     #[cfg(feature = "sqlite-ext2")]
-    fn flush_sqlite_files(&mut self) -> Result<(), isize> {
-        for entry in self.entries.iter_mut() {
-            if let Kind::Sqlite(handle) = &mut entry.kind {
-                handle.lock().flush_pending()?;
-            }
+    fn flush_sqlite_files(&self) -> Result<(), isize> {
+        // Snapshot membership, then serialize each handle outside the table.
+        let handles: alloc::vec::Vec<_> = {
+            let table = self.table.lock();
+            table
+                .entries
+                .idxes_and_items()
+                .filter_map(|(_, slot)| slot.object.as_ref()?.sqlite.clone())
+                .collect()
+        };
+        for handle in handles {
+            handle.lock().flush_pending()?;
         }
         Ok(())
     }
@@ -383,12 +415,13 @@ impl Files {
     #[cfg(feature = "sqlite-ext2")]
     pub fn finish_sqlite(&mut self) -> Result<(), isize> {
         self.flush_sqlite_files()?;
-        for fd in 0..self.entries.slots_len() {
-            if matches!(self.entries.get(fd).map(|entry| &entry.kind), Some(Kind::Sqlite(_))) {
-                self.entries.remove(fd);
+        let table = self.table.get_mut();
+        for fd in 0..table.entries.slots_len() {
+            if table.live(fd as i32).is_some_and(|o| o.sqlite.is_some()) {
+                table.entries.remove(fd);
             }
         }
-        self.sqlite.finish()
+        self.sqlite.get_mut().finish()
     }
 }
 

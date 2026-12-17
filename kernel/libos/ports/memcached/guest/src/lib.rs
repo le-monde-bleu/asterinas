@@ -260,7 +260,7 @@ fn run() -> AppExitCode {
         }),
         signal_actions: Mutex::new([[0; 4]; 65]),
         nofile: Mutex::new([descriptor::FD_LIMIT as u64; 2]),
-        files: Mutex::new(descriptor::Files::new(APP_STDIN)),
+        files: descriptor::Files::new(APP_STDIN),
         changes: ReadinessNotifier::default(),
         deadlines: deadlines::Deadlines::new(),
         #[cfg(feature = "worker-http")]
@@ -312,7 +312,7 @@ fn run() -> AppExitCode {
                         Err(owner) => shutdown = Some(owner),
                         Ok(mut state) => {
                             // Unique ownership after try_unwrap permits lock-free final retirement.
-                            if let Err(error) = state.files.get_mut().finish_sqlite() {
+                            if let Err(error) = state.files.finish_sqlite() {
                                 ostd::early_println!("SQLite ext2 shutdown failed: {}", error);
                                 return AppExitCode::Failure;
                             }
@@ -381,7 +381,7 @@ struct Threads {
     memory: Mutex<Memory>,
     signal_actions: Mutex<[[u64; 4]; 65]>,
     nofile: Mutex<[u64; 2]>,
-    files: Mutex<descriptor::Files>,
+    files: descriptor::Files,
     changes: ReadinessNotifier,
     deadlines: deadlines::Deadlines,
     #[cfg(feature = "worker-http")]
@@ -465,17 +465,16 @@ impl Threads {
     fn socket_io(
         &self,
         fd: i32,
-        mut operation: impl FnMut(&mut descriptor::Files) -> isize,
+        object: &Arc<descriptor::Object>,
+        mut operation: impl FnMut(&descriptor::Object) -> isize,
     ) -> isize {
-        let mut files = self.files.lock();
-        let result = operation(&mut files);
+        let result = operation(object);
         if result != -11 {
             return result;
         }
-        let Some(source) = files.blocking_io_source(fd) else {
+        let Some(source) = object.blocking_io_source() else {
             return result;
         };
-        drop(files);
 
         let (waiter, waker) = Waiter::new_pair();
         loop {
@@ -484,15 +483,12 @@ impl Threads {
                 return -4;
             }
             let _socket = source.register(&waker);
-            let mut files = self.files.lock();
-            if !files
-                .blocking_io_source(fd)
-                .is_some_and(|current| source.same_source(&current))
+            if !self.files.attached(fd, object)
+                || !object.blocking_io_source().is_some_and(|current| source.same_source(&current))
             {
                 return -11;
             }
-            let result = operation(&mut files);
-            drop(files);
+            let result = operation(object);
             if result != -11 {
                 return result;
             }
@@ -508,6 +504,7 @@ impl Threads {
         limit: usize,
         timeout_ms: i32,
     ) -> isize {
+        let Some(poll) = self.files.pin(epoll) else { return -9 };
         let deadline = (timeout_ms >= 0)
             .then(|| aster_libos::time::monotonic() + Duration::from_millis(timeout_ms as u64));
         let (waiter, waker) = Waiter::new_pair();
@@ -516,14 +513,19 @@ impl Threads {
             if self.group_exit.load(Ordering::Acquire) != 0 {
                 return -4;
             }
-            let notifiers = self.files.lock().notifiers(epoll);
+            let snapshot = match self.files.interests(epoll, &poll) {
+                Ok(snapshot) => snapshot,
+                Err(error) => return error,
+            };
+            let notifiers: Vec<_> = snapshot.iter().filter_map(|(o, _)| o.readiness_source()).collect();
             let _sockets: Vec<_> = notifiers
                 .iter()
                 .map(|source| source.register(&waker))
                 .collect();
-            if let Some(ready) = self.files.lock().ready(epoll, space, address, limit) {
+            if let Some(ready) = descriptor::Files::ready(&snapshot, space, address, limit) {
                 return ready;
             }
+            drop(snapshot);
             if deadline.is_some_and(|deadline| aster_libos::time::monotonic() >= deadline) {
                 return 0;
             }
@@ -542,12 +544,11 @@ impl Threads {
         }
         let vectors = read_iovecs(space, iov, count)?;
 
-        // Keep the descriptor table locked so a close and re-open cannot
-        // redirect the remaining vectors to a different connection.
-        let mut files = self.files.lock();
+        // Pin once for the entire vector, including partial transfers.
+        let file = self.files.pin(fd).ok_or(-9isize)?;
         let mut transferred = 0;
         for (base, length) in vectors {
-            let sent = files.write(space, fd, base, length, &self.changes);
+            let sent = file.write(space, base, length, &self.changes);
             if sent < 0 {
                 return if transferred == 0 {
                     Err(sent)
@@ -571,13 +572,17 @@ impl Threads {
         count: usize,
     ) -> Result<isize, isize> {
         let vectors = read_iovecs(space, iov, count)?;
-        let mut files = self.files.lock();
+        let file = self.files.pin(fd);
         let mut transferred = 0;
         for (base, length) in vectors {
             if length == 0 {
                 continue;
             }
-            let received = files.read(space, fd, base, length);
+            let received = if fd == 0 {
+                self.files.read_stdin(space, base, length)
+            } else {
+                file.as_ref().ok_or(-9isize)?.read(space, base, length)
+            };
             if received < 0 {
                 return if transferred == 0 {
                     Err(received)
@@ -750,7 +755,7 @@ fn execute(
             }
             #[cfg(feature = "sqlite-common")]
             if descriptor::handles_sqlite_syscall(regs.rax)
-                && let Some(result) = threads.files.lock().sqlite_syscall(
+                && let Some(result) = threads.files.sqlite_syscall(
                     &space,
                     regs.rax,
                     [regs.rdi, regs.rsi, regs.rdx, regs.r10],
@@ -878,7 +883,7 @@ fn execute(
                         && regs.rdx & !3 == 0 =>
                 {
                     let result = (|| {
-                        let file = threads.files.lock().stream_file(regs.r8 as i32)?;
+                        let file = threads.files.stream_file(regs.r8 as i32)?;
                         let mut file = file.lock();
                         let mut flags = PageFlags::empty();
                         flags.set(PageFlags::R, regs.rdx & 1 != 0);
@@ -1078,7 +1083,7 @@ fn execute(
                     });
                     if is_unlink {
                         regs.rax = if is_stream_file {
-                            threads.files.lock().unlink_stream_file(path.as_bytes())
+                            threads.files.unlink_stream_file(path.as_bytes())
                         } else {
                             -2
                         } as usize;
@@ -1091,7 +1096,6 @@ fn execute(
                     {
                         regs.rax = threads
                             .files
-                            .lock()
                             .create_stream_file(path.as_bytes(), regs.rsi)
                             as usize;
                         continue;
@@ -1099,7 +1103,7 @@ fn execute(
                     if path == "/dev/urandom"
                         && regs.rsi & !(LARGEFILE | descriptor::OPEN_FLAGS) == 0
                     {
-                        regs.rax = threads.files.lock().open_random(regs.rsi) as usize;
+                        regs.rax = threads.files.open_random(regs.rsi) as usize;
                         continue;
                     }
                     // musl falls back to UTC without a local timezone file.
@@ -1113,7 +1117,7 @@ fn execute(
                     }
                 }
                 (77, fd) => {
-                    let file = threads.files.lock().stream_file(fd as i32);
+                    let file = threads.files.stream_file(fd as i32);
                     let result = file.and_then(|file| {
                         if (regs.rsi as i64) < 0 {
                             return Err(-22);
@@ -1126,7 +1130,6 @@ fn execute(
                 (41, 2) if regs.rsi & !descriptor::OPEN_FLAGS == 1 && matches!(regs.rdx, 0 | 6) => {
                     regs.rax = threads
                         .files
-                        .lock()
                         .socket(regs.rsi & descriptor::OPEN_FLAGS)
                         as usize;
                 }
@@ -1136,7 +1139,6 @@ fn execute(
                 {
                     regs.rax = threads
                         .files
-                        .lock()
                         .udp_socket(regs.rsi & descriptor::OPEN_FLAGS)
                         as usize;
                 }
@@ -1144,7 +1146,6 @@ fn execute(
                 (42, fd) => {
                     regs.rax = threads
                         .files
-                        .lock()
                         .connect_datagram(fd as i32, &space, regs.rsi, regs.rdx)
                         as usize;
                 }
@@ -1152,20 +1153,18 @@ fn execute(
                 (49, fd) => {
                     regs.rax = threads
                         .files
-                        .lock()
                         .bind(fd as i32, &space, regs.rsi, regs.rdx)
                         as usize;
                 }
                 #[cfg(feature = "network")]
                 (50, fd) => {
-                    regs.rax = threads.files.lock().listen(fd as i32, regs.rsi) as usize;
+                    regs.rax = threads.files.listen(fd as i32, regs.rsi) as usize;
                 }
                 #[cfg(feature = "network")]
                 (43 | 288, fd) => {
                     let flags = if regs.rax == 288 { regs.r10 } else { 0 };
                     regs.rax = threads
                         .files
-                        .lock()
                         .accept(fd as i32, &space, regs.rsi, regs.rdx, flags)
                         as usize;
                 }
@@ -1173,7 +1172,6 @@ fn execute(
                 (51, fd) => {
                     regs.rax = threads
                         .files
-                        .lock()
                         .local(fd as i32, &space, regs.rsi, regs.rdx)
                         as usize;
                 }
@@ -1181,7 +1179,6 @@ fn execute(
                 (52, fd) => {
                     regs.rax = threads
                         .files
-                        .lock()
                         .peer(fd as i32, &space, regs.rsi, regs.rdx)
                         as usize;
                 }
@@ -1189,16 +1186,18 @@ fn execute(
                 (54, fd) => {
                     regs.rax = threads
                         .files
-                        .lock()
                         .socket_option(fd as i32, regs.rsi, regs.rdx, &space, regs.r10, regs.r8)
                         as usize;
                 }
                 #[cfg(feature = "network")]
                 (45, fd) => {
-                    let recv = |files: &mut descriptor::Files| {
-                        files.recvfrom(
+                    let Some(object) = threads.files.pin(fd as i32) else {
+                        regs.rax = -9isize as usize;
+                        continue;
+                    };
+                    let recv = |object: &descriptor::Object| {
+                        object.recvfrom(
                             &space,
-                            fd as i32,
                             regs.rsi,
                             regs.rdx,
                             regs.r10,
@@ -1206,15 +1205,15 @@ fn execute(
                         )
                     };
                     regs.rax = if regs.r10 & 0x40 != 0 {
-                        recv(&mut threads.files.lock())
+                        recv(&object)
                     } else {
-                        threads.socket_io(fd as i32, recv)
+                        threads.socket_io(fd as i32, &object, recv)
                     } as usize;
                 }
                 #[cfg(feature = "network")]
                 (55, fd) => {
                     regs.rax =
-                        threads.files.lock().get_socket_option(
+                        threads.files.get_socket_option(
                             fd as i32, &space, regs.rsi, regs.rdx, regs.r10, regs.r8,
                         ) as usize;
                 }
@@ -1226,16 +1225,16 @@ fn execute(
                     };
                 }
                 (291, flags) if flags & !descriptor::CLOEXEC == 0 => {
-                    regs.rax = threads.files.lock().epoll(flags) as usize;
+                    regs.rax = threads.files.epoll(flags) as usize;
                 }
                 (290, initial) if regs.rsi & !descriptor::OPEN_FLAGS == 0 => {
-                    regs.rax = threads.files.lock().eventfd(initial as u32, regs.rsi) as usize;
+                    regs.rax = threads.files.eventfd(initial as u32, regs.rsi) as usize;
                 }
                 (293, addr) if regs.rsi & !descriptor::OPEN_FLAGS == 0 => {
-                    regs.rax = descriptor::Files::pipe(&threads.files, &space, addr, regs.rsi) as usize;
+                    regs.rax = threads.files.pipe(&space, addr, regs.rsi) as usize;
                 }
                 (233, epoll) => {
-                    regs.rax = threads.files.lock().ctl(
+                    regs.rax = threads.files.ctl(
                         epoll as i32,
                         regs.rsi,
                         regs.rdx as i32,
@@ -1256,18 +1255,18 @@ fn execute(
                     ) as usize;
                 }
                 (72, fd) => {
-                    regs.rax = threads.files.lock().flags(fd as i32, regs.rsi, regs.rdx) as usize;
+                    regs.rax = threads.files.pin(fd as i32).map_or(-9, |o| o.flags(regs.rsi, regs.rdx)) as usize;
                 }
                 (3, fd) => {
-                    regs.rax = descriptor::Files::close(&threads.files, fd as i32) as usize;
+                    regs.rax = threads.files.close(fd as i32) as usize;
                     threads.changes.notify();
                 }
                 #[cfg(feature = "sqlite-common")]
                 (32, fd) if fd as i32 != 1 && fd as i32 != 2 => {
-                    regs.rax = threads.files.lock().dup_sqlite(fd as i32) as usize;
+                    regs.rax = threads.files.dup_sqlite(fd as i32) as usize;
                 }
                 (32, fd @ (1 | 2)) => {
-                    regs.rax = threads.files.lock().dup_console(fd) as usize;
+                    regs.rax = threads.files.dup_console(fd) as usize;
                 }
                 #[cfg(feature = "worker-http")]
                 (0, 0) => {
@@ -1281,22 +1280,25 @@ fn execute(
                 }
                 #[cfg(not(feature = "worker-http"))]
                 (0, 0) if APP_STDIN.is_some() => {
-                    regs.rax = threads.files.lock().read(&space, 0, regs.rsi, regs.rdx) as usize;
+                    regs.rax = threads.files.read_stdin(&space, regs.rsi, regs.rdx) as usize;
                 }
                 (0, fd) if fd >= 3 => {
+                    let Some(object) = threads.files.pin(fd as i32) else {
+                        regs.rax = -9isize as usize;
+                        continue;
+                    };
                     #[cfg(feature = "sqlite-common")]
                     if let Some(result) = descriptor::read_sqlite(
-                        &threads.files,
+                        &object,
                         &space,
-                        fd as i32,
                         regs.rsi,
                         regs.rdx,
                     ) {
                         regs.rax = result.unwrap_or_else(|error| error as usize);
                         continue;
                     }
-                    regs.rax = threads.socket_io(fd as i32, |files| {
-                        files.read(&space, fd as i32, regs.rsi, regs.rdx)
+                    regs.rax = threads.socket_io(fd as i32, &object, |files| {
+                        files.read(&space, regs.rsi, regs.rdx)
                     }) as usize;
                     if (regs.rax as isize) > 0 {
                         threads.changes.notify();
@@ -1308,15 +1310,19 @@ fn execute(
                         .unwrap_or_else(|errno| errno) as usize;
                 }
                 (1, fd) if fd >= 3 => {
-                    let console_target = threads.files.lock().console_target(fd as i32);
+                    let Some(object) = threads.files.pin(fd as i32) else {
+                        regs.rax = -9isize as usize;
+                        continue;
+                    };
+                    let console_target = object.console_target();
                     if let Some(target) = console_target {
                         regs.rax = user_access!(output(&space, target, regs.rsi, regs.rdx));
                     } else {
-                        regs.rax = threads.socket_io(fd as i32, |files| {
-                            files.write(&space, fd as i32, regs.rsi, regs.rdx, &threads.changes)
+                        regs.rax = threads.socket_io(fd as i32, &object, |files| {
+                            files.write(&space, regs.rsi, regs.rdx, &threads.changes)
                         }) as usize;
                         #[cfg(feature = "network")]
-                        if (regs.rax as isize) > 0 && threads.files.lock().is_udp(fd as i32) {
+                        if (regs.rax as isize) > 0 && object.is_udp() {
                             udp_writes += 1;
                             if udp_writes == UDP_SEND_BUDGET {
                                 udp_writes = 0;
@@ -1438,7 +1444,7 @@ fn execute(
                             continue;
                         }
                         *nofile = [current, max];
-                        threads.files.lock().set_limit(current as i32);
+                        threads.files.set_limit(current as i32);
                     }
                     if regs.r10 != 0 {
                         let mut writer = user_access!(space.writer(regs.r10, 16));

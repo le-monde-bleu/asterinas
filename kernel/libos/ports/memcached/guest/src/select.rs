@@ -65,6 +65,15 @@ fn select(
     };
 
     let monitored = (0..nfds).filter(|fd| requested.iter().any(|set| has_fd(set, *fd)));
+    let mut pins = Vec::new();
+    for fd in monitored.clone() {
+        let object = if fd < 3 {
+            None
+        } else {
+            Some(threads.files.pin(fd as i32).ok_or(BAD_FD)?)
+        };
+        pins.push((fd, object));
+    }
     let (waiter, waker) = Waiter::new_pair();
     let (count, ready) = loop {
         let _changes = threads.changes.register(&waker);
@@ -75,13 +84,10 @@ fn select(
         {
             return Err(-4);
         }
-        let sources: Vec<_> = {
-            let files = threads.files.lock();
-            monitored
-                .clone()
-                .filter_map(|fd| files.readiness_source(fd as i32))
-                .collect()
-        };
+        let sources: Vec<_> = pins
+            .iter()
+            .filter_map(|(_, o)| o.as_ref()?.readiness_source())
+            .collect();
         let _registrations: Vec<_> = sources
             .iter()
             .map(|source| source.register(&waker))
@@ -89,9 +95,12 @@ fn select(
         let mut ready = [[0; SET_WORDS]; 3];
         let mut count = 0;
         {
-            let files = threads.files.lock();
-            for fd in monitored.clone() {
-                let (readable, writable) = files.readiness(fd as i32).ok_or(BAD_FD)?;
+            for &(fd, ref object) in &pins {
+                let (readable, writable) = match object {
+                    Some(o) if threads.files.attached(fd as i32, o) => o.readiness(),
+                    Some(_) => return Err(BAD_FD),
+                    None => (fd == 0, fd != 0),
+                };
                 // The supported descriptors have no out-of-band data.
                 for (index, is_ready) in [readable, writable].into_iter().enumerate() {
                     if is_ready && has_fd(&requested[index], fd) {

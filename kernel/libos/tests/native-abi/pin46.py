@@ -6,8 +6,8 @@ import sys
 p = Path(sys.argv[1]) / "guest/src/descriptor.rs"
 s = p.read_text()
 for needle, replacement in [
-    ("pub fn close(table: &Mutex<Self>, fd: i32) -> isize {", """
-    pub fn close(table: &Mutex<Self>, fd: i32) -> isize {
+    ("pub fn close(&self, fd: i32) -> isize {", """
+    pub fn close(&self, fd: i32) -> isize {
         use core::sync::atomic::{AtomicUsize, Ordering};
         static STEP: AtomicUsize = AtomicUsize::new(0);"""),
     ("if entry.closing.is_some() {", """if entry.closing.is_some() {
@@ -25,7 +25,7 @@ for needle, replacement in [
                 if STEP.fetch_add(1, Ordering::SeqCst) == 3 {
                     // Model a future replacement hook. Same descriptor and
                     // same open object, but the old closer owns no reservation.
-                    let mut guard = table.lock();
+                    let mut guard = self.table.lock();
                     let mut same = guard.entries.remove(fd as usize).unwrap();
                     same.closing = None;
                     let key = fd as usize;
