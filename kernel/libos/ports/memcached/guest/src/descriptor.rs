@@ -238,7 +238,7 @@ impl Files {
         addrlen: usize,
         flags: usize,
     ) -> isize {
-        if self.free_slots(3).next().is_none() {
+        if self.entries.vacant::<1>(3..self.limit as usize).is_none() {
             return -24;
         }
         let Some(entry) = self.entries.get(fd as usize) else {
