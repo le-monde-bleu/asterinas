@@ -55,17 +55,16 @@ pub(super) fn sys_socketpair(
         }
     };
 
-    let socket_fds = {
-        let file_table = ctx.thread_local.borrow_file_table();
-        let fd_flags = if sock_flags.contains(SockFlags::SOCK_CLOEXEC) {
-            FdFlags::CLOEXEC
-        } else {
-            FdFlags::empty()
-        };
-        let [fd_a, fd_b] = file_table.lock_and_insert_multiple([socket_a, socket_b], fd_flags)?;
-        SocketFds(fd_a.into(), fd_b.into())
+    let file_table = ctx.thread_local.borrow_file_table();
+    let fd_flags = if sock_flags.contains(SockFlags::SOCK_CLOEXEC) {
+        FdFlags::CLOEXEC
+    } else {
+        FdFlags::empty()
     };
-    ctx.user_space().write_val(sv, &socket_fds)?;
+    file_table.insert_pair_with_copyout([socket_a, socket_b], fd_flags, |[a, b]| {
+        ctx.user_space().write_val(sv, &SocketFds(a, b))?;
+        Ok(())
+    })?;
 
     Ok(SyscallReturn::Return(0))
 }

@@ -5,6 +5,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <sys/resource.h>
+#include <sys/socket.h>
+#include <sys/epoll.h>
 #include <sys/syscall.h>
 #include <sys/wait.h>
 #include <unistd.h>
@@ -28,6 +30,19 @@ int main(int argc, char **argv) {
     CHECK(close(pair[1]) < 0 && errno == EBADF);
     puts("FD pipe EFAULT reuse OK");
 #ifdef KERNEL_TEST
+    CHECK(syscall(SYS_socketpair,AF_UNIX,SOCK_STREAM,0,0)<0 && errno==EFAULT);
+    CHECK(!socketpair(AF_UNIX,SOCK_STREAM,0,pair));
+    printf("FD socketpair after EFAULT %d %d\n",pair[0],pair[1]);
+    CHECK(pair[0]==f+1 && pair[1]==f+2);
+    int ep = epoll_create1(0);
+    struct epoll_event event = {.events=EPOLLIN,.data.u64=42};
+    CHECK(ep>=0 && !epoll_ctl(ep,EPOLL_CTL_ADD,pair[0],&event));
+    CHECK(write(pair[1],"X",1)==1 && epoll_wait(ep,&event,1,0)==1 && event.data.u64==42);
+    CHECK(!close(pair[0]) && !close(pair[1]));
+    CHECK(!pipe(pair) && pair[0]==f+1 && pair[1]==f+2);
+    CHECK(write(pair[1],"Y",1)==1 && epoll_wait(ep,&event,1,0)==0);
+    CHECK(!close(pair[0]) && !close(pair[1]) && !close(ep));
+    puts("FD socketpair epoll reuse OK");
     int d = fcntl(f, F_DUPFD_CLOEXEC, f+4);
     CHECK(d == f+4);
     struct rlimit limit;

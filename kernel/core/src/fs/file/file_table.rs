@@ -310,6 +310,15 @@ pub(crate) trait FileTableInsert {
         files: [Arc<dyn FileLike>; N],
         flags: FdFlags,
     ) -> Result<[FileDesc; N]>;
+
+    /// Copy two numbers out before publication. The callback may be retried
+    /// after contention and must not assume the slots are already installed.
+    fn insert_pair_with_copyout(
+        &self,
+        files: [Arc<dyn FileLike>; 2],
+        flags: FdFlags,
+        copyout: impl Fn([RawFileDesc; 2]) -> Result<()>,
+    ) -> Result<()>;
 }
 
 impl FileTableInsert for RwArc<FileTable> {
@@ -337,6 +346,42 @@ impl FileTableInsert for RwArc<FileTable> {
                 }
                 Err(errno!(EMFILE, "no file descriptor is available in the range"))
             }
+        }
+    }
+
+    fn insert_pair_with_copyout(
+        &self,
+        files: [Arc<dyn FileLike>; 2],
+        flags: FdFlags,
+        copyout: impl Fn([RawFileDesc; 2]) -> Result<()>,
+    ) -> Result<()> {
+        let limit = || {
+            current!()
+                .resource_limits()
+                .get_rlimit(ResourceType::RLIMIT_NOFILE)
+                .get_cur() as usize
+        };
+        let entries = files.map(|file| FileTableEntry::new(file, flags));
+        loop {
+            let pair = self
+                .read()
+                .table
+                .vacant::<2>(0..limit())
+                .ok_or_else(|| errno!(EMFILE, "no descriptor pair available"))?;
+            copyout(pair.map(|fd| fd as RawFileDesc))?;
+
+            // No published files to undo on EFAULT. A concurrent close or
+            // replacement cannot cause cleanup of a different occupant.
+            let mut table = self.write();
+            let range = 0..limit();
+            if table.table.vacant(range.clone()) != Some(pair) {
+                continue;
+            }
+            let installed = table.table.install_many(entries, range);
+            drop(table);
+            let actual = installed.map_err(|_| errno!(EMFILE, "no descriptor pair available"))?;
+            debug_assert_eq!(actual, pair);
+            return Ok(());
         }
     }
 }
