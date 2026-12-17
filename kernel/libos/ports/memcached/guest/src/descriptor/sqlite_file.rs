@@ -2,6 +2,7 @@
 
 use alloc::sync::Arc;
 
+use aster_linux_ops::path_lock::{self, LockCommand, RangeError};
 use aster_open_file::{Access, OpenState, Position, copied};
 use ostd::{
     mm::{FallibleVmRead, FallibleVmWrite, VmReader, VmSpace, VmWriter},
@@ -69,6 +70,15 @@ impl Volume {
         {
             return Err(-22);
         }
+        if !path_lock::valid_open(
+            flags & CREATE != 0,
+            flags & DIRECTORY != 0,
+            false,
+            false,
+            access.writable(),
+        ) {
+            return Err(-22);
+        }
         if let Some(metadata) = directory(path) {
             return if access.writable() || flags & (CREATE | TRUNCATE) != 0 {
                 Err(-21)
@@ -86,7 +96,17 @@ impl Volume {
         }
         let mut data = match existing {
             Some(_) if flags & (CREATE | EXCLUSIVE) == (CREATE | EXCLUSIVE) => return Err(-17),
-            Some(file) => file,
+            Some(file) => {
+                // All regular files belong to the guest's single unprivileged owner.
+                // Check on reopen, before truncation. Existing descriptions retain access.
+                let mode = file.stat()?.metadata.mode;
+                if (access.readable() && mode & 0o400 == 0)
+                    || (access.writable() && mode & 0o200 == 0)
+                {
+                    return Err(-13);
+                }
+                file
+            }
             None if flags & CREATE != 0 => self.create_file(name, mode)?,
             None => return Err(-2),
         };
@@ -108,13 +128,15 @@ impl Volume {
         Ok(0)
     }
 
-    fn stat(&self, path: &str, space: &VmSpace, address: usize) -> Result<usize, isize> {
+    fn stat(&self, path: &str) -> Result<Stat, isize> {
         if let Some(metadata) = directory(path) {
-            return write_stat(space, address, metadata, 0, 2);
+            return Ok(Stat {
+                metadata,
+                size: 0,
+                links: 2,
+            });
         }
-        let name = file_name(path)?;
-        let stat = self.lookup(name)?.ok_or(-2isize)?.stat()?;
-        write_stat(space, address, stat.metadata, stat.size, stat.links)
+        self.lookup(file_name(path)?)?.ok_or(-2isize)?.stat()
     }
 }
 
@@ -264,15 +286,15 @@ impl Files {
                 let path = self.resolve_at(a as i32, path)?;
                 self.open_sqlite(&path, c, d)
             }),
-            4 | 6 => with_path(space, a, |path| self.sqlite.lock().stat(path, space, b)),
-            262 if d & !0x100 == 0 => with_path(space, b, |path| {
-                let path = self.resolve_at(a as i32, path)?;
-                self.sqlite.lock().stat(&path, space, c)
+            4 | 6 => with_path(space, a, |path| self.stat_at(-100, path, 0, space, b)),
+            262 => with_path(space, b, |path| {
+                self.stat_at(a as i32, path, d as u32, space, c)
             }),
-            263 if c == 0 => with_path(space, b, |path| {
+            263 if c as u32 == 0 => with_path(space, b, |path| {
                 let path = self.resolve_at(a as i32, path)?;
                 self.sqlite.lock().unlink(&path)
             }),
+            263 if c as u32 == path_lock::REMOVE_DIR => Err(-95),
             87 => with_path(space, a, |path| self.sqlite.lock().unlink(path)),
             5 | 72 | 74 | 75 | 77 | 91 | 93 | 306 => {
                 if number == 72 && matches!(b, 1 | 2) {
@@ -291,16 +313,26 @@ impl Files {
                 if number == 306 {
                     return Some(self.sync_sqlite().map_or_else(|e| e, |()| 0));
                 }
+                if number == 5 {
+                    let snapshot = file.lock().snapshot();
+                    return Some(
+                        snapshot
+                            .and_then(|stat| write_stat(space, b, stat))
+                            .map_or_else(|e| e, |n| n as isize),
+                    );
+                }
+                if number == 72
+                    && let Some(cmd) = path_lock::lock_command(b as i32)
+                {
+                    let access = file.lock().access();
+                    return Some(
+                        Handle::record_lock(access, space, cmd, c)
+                            .map_or_else(|e| e, |n| n as isize),
+                    );
+                }
                 let mut guard = file.lock();
                 let handle = &mut *guard;
                 match number {
-                    5 => match handle {
-                        Handle::Directory(metadata) => write_stat(space, b, *metadata, 0, 2),
-                        Handle::Regular { data, .. } => data.stat().and_then(|stat| {
-                            write_stat(space, b, stat.metadata, stat.size, stat.links)
-                        }),
-                    },
-                    72 if (5..=7).contains(&b) => handle.lock(space, b, c),
                     72 if b == 3 => Ok(handle.status()),
                     72 if b == 4 => match handle {
                         Handle::Regular { state, .. } => {
@@ -341,6 +373,32 @@ impl Files {
             _ => Err(-22),
         };
         Some(result.map_or_else(|error| error, |value| value as isize))
+    }
+
+    fn stat_at(
+        &self,
+        fd: i32,
+        path: &str,
+        flags: u32,
+        space: &VmSpace,
+        address: usize,
+    ) -> Result<usize, isize> {
+        if !path_lock::valid_stat_flags(flags) {
+            return Err(-22);
+        }
+        let stat = if path.is_empty() && path_lock::empty_allowed(flags) {
+            if fd == -100 {
+                self.sqlite.lock().stat("/volume")?
+            } else {
+                let object = self.pin(fd).ok_or(-9isize)?;
+                object.sqlite.as_ref().ok_or(-22isize)?.lock().snapshot()?
+            }
+        } else {
+            let resolved = self.resolve_at(fd, path)?;
+            self.sqlite.lock().stat(&resolved)?
+        };
+        // Do not fault on a user address under a table, handle or volume lock.
+        write_stat(space, address, stat)
     }
 
     // This single-volume guest has a fixed cwd of /volume. Relative
@@ -487,32 +545,43 @@ impl Handle {
         }
     }
 
-    fn lock(&self, space: &VmSpace, command: usize, address: usize) -> Result<usize, isize> {
+    fn snapshot(&self) -> Result<Stat, isize> {
+        match self {
+            Self::Directory(metadata) => Ok(Stat {
+                metadata: *metadata,
+                size: 0,
+                links: 2,
+            }),
+            Self::Regular { data, .. } => data.stat(),
+        }
+    }
+
+    fn record_lock(
+        access: Access,
+        space: &VmSpace,
+        command: LockCommand,
+        address: usize,
+    ) -> Result<usize, isize> {
         let mut reader = space.reader(address, 32).map_err(|_| -14isize)?;
         let header = reader.read_val::<[i16; 2]>().map_err(|_| -14isize)?;
         let _padding = reader.read_val::<u32>().map_err(|_| -14isize)?;
         let [start, length] = reader.read_val::<[i64; 2]>().map_err(|_| -14isize)?;
         let [kind, whence] = header;
-        if whence != 0
-            || start < 0
-            || length < 0
-            || start.checked_add(length).is_none()
-            || !(0..=2).contains(&kind)
-        {
+        // This image only advertises SEEK_SET record locks.
+        if whence != 0 || !(0..=2).contains(&kind) || (command == LockCommand::Query && kind == 2) {
             return Err(-22);
         }
-        if command == 5 {
-            if kind == 2 {
-                return Err(-22);
-            }
+        path_lock::lock_range(0, start, length).map_err(|e| match e {
+            RangeError::Invalid => -22isize,
+            RangeError::Overflow => -75isize,
+        })?;
+        if command == LockCommand::Query {
             // POSIX record locks are process-owned. This image has one process.
             space
                 .writer(address, 2)
                 .and_then(|mut writer| writer.write_val(&2i16))
                 .map_err(|_| -14isize)?;
-        } else if (kind == 0 && !self.access().readable())
-            || (kind == 1 && !self.access().writable())
-        {
+        } else if !path_lock::can_set_lock(kind as u16, access.readable(), access.writable()) {
             return Err(-9);
         }
         Ok(0)
@@ -580,23 +649,20 @@ fn file_name(path: &str) -> Result<&str, isize> {
     Ok(name)
 }
 
-fn write_stat(
-    space: &VmSpace,
-    address: usize,
-    metadata: Metadata,
-    size: usize,
-    links: u64,
-) -> Result<usize, isize> {
-    // x86-64 Linux struct stat ABI, including zeroed timestamps and padding.
-    let mut stat = [0u64; 18];
-    stat[..4].copy_from_slice(&[
-        1,
-        metadata.inode,
-        links,
-        u64::from(metadata.mode) | (u64::from(OWNER) << 32),
-    ]);
-    stat[4] = u64::from(OWNER);
-    stat[6..9].copy_from_slice(&[size as u64, 4096, size.div_ceil(512) as u64]);
+fn write_stat(space: &VmSpace, address: usize, stat: Stat) -> Result<usize, isize> {
+    let stat = path_lock::Stat64 {
+        dev: 1,
+        ino: stat.metadata.inode,
+        links: stat.links,
+        mode: stat.metadata.mode,
+        uid: OWNER,
+        gid: OWNER,
+        size: stat.size as u64,
+        block_size: 4096,
+        blocks: stat.size.div_ceil(512) as u64,
+        ..Default::default()
+    }
+    .x86_64();
     space
         .writer(address, size_of_val(&stat))
         .and_then(|mut writer| writer.write_val(&stat))

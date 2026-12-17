@@ -47,6 +47,6 @@ for path, needle, hook in [
     ("lib.rs", "if let Some(ready) = descriptor::Files::ready(", "self.files.test_pause(4);"),
     ("select.rs", "let sources: Vec<_> =", "threads.files.test_pause(5);"),
     ("descriptor/sqlite_file.rs", "for handle in handles {", "self.test_pause(6);"),
-    ("descriptor/sqlite_file.rs", "let mut guard = file.lock();", "self.test_pause(7);"),
+    ("descriptor/sqlite_file.rs", "let snapshot = file.lock().snapshot();", "self.test_pause(7);"),
 ]:
     patch(path, needle, hook + "\n        " + needle)
