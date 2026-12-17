@@ -31,6 +31,7 @@ mod signals;
 #[cfg(feature = "smp-check")]
 mod smp_check;
 mod stream_file;
+mod task;
 #[cfg(feature = "thumbnailer-http")]
 mod thumbnail_http;
 #[cfg(feature = "worker-http")]
@@ -70,7 +71,6 @@ const MMAP: usize = 0x2000_0000;
 const MMAP_END: usize = 0x3000_0000;
 const STACK: usize = 0x7000_0000;
 const ARCH_SET_FS: usize = 0x1002;
-const CLONE_MEMCACHED_THREAD: usize = 0x7d0f00;
 const WORKER_LIMIT: u32 = 32;
 #[cfg(feature = "network")]
 const UDP_SEND_BUDGET: usize = 32;
@@ -464,7 +464,7 @@ struct WorkerSlot(Arc<Threads>);
 
 impl Drop for WorkerSlot {
     fn drop(&mut self) {
-        self.0.live_workers.fetch_sub(1, Ordering::Relaxed);
+        self.0.live_workers.fetch_sub(1, Ordering::Release);
     }
 }
 
@@ -967,69 +967,18 @@ fn execute(
                     cursor.flusher().dispatch_tlb_flush();
                     regs.rax = 0;
                 }
-                (56, CLONE_MEMCACHED_THREAD)
-                    if regs.rsi < MAX_USERSPACE_VADDR && regs.r8 < MAX_USERSPACE_VADDR =>
-                {
-                    if threads
-                        .live_workers
-                        .try_update(Ordering::Relaxed, Ordering::Relaxed, |count| {
-                            (count < WORKER_LIMIT).then_some(count + 1)
-                        })
-                        .is_err()
-                    {
-                        regs.rax = (-11isize) as usize;
-                        continue;
-                    }
-                    let slot = WorkerSlot(threads.clone());
-                    let tid = threads.next_id.fetch_add(1, Ordering::Relaxed) + 2;
-                    let mut child_context = parent_context.unwrap();
-                    child_context.set_stack_pointer(regs.rsi);
-                    child_context.general_regs_mut().rax = 0;
-                    let child_space = space.clone();
-                    let child_threads = threads.clone();
-                    let child_tls = FsBase::new(regs.r8);
-                    let child_clear = regs.r10;
-                    let task = TaskOptions::new(move || {
-                        let _slot = slot;
-                        let _ = execute(
-                            child_space,
-                            child_threads,
-                            child_context,
-                            child_tls,
-                            tid,
-                            Some(child_clear),
-                            signal_mask,
-                        );
-                    })
-                    .local_data(cpu::UserCpu::inherit());
-                    #[cfg(feature = "smp-check")]
-                    let task = smp_check::place(task, tid);
-                    #[cfg(feature = "rollback-check")]
-                    if fault_check::reject_task(false) {
-                        drop(task);
-                        regs.rax = (-11isize) as usize;
-                        continue;
-                    }
-                    let task = task.build();
-                    let Ok(task) = task else {
-                        regs.rax = (-11isize) as usize;
-                        continue;
+                (56, flags) => {
+                    let request = task::Request {
+                        flags,
+                        stack: regs.rsi,
+                        parent_tid: regs.rdx,
+                        child_tid: regs.r10,
+                        tls: regs.r8,
                     };
-                    #[cfg(feature = "rollback-check")]
-                    if fault_check::reject_task(true) {
-                        drop(task);
-                        regs.rax = (-11isize) as usize;
-                        continue;
-                    }
-                    user_access!(
-                        space
-                            .writer(regs.rdx, 4)
-                            .and_then(|mut writer| writer.write_val(&tid))
-                    );
-                    Arc::new(task).start();
-                    regs.rax = tid as usize;
+                    regs.rax = task::spawn(
+                        &threads, &space, parent_context.unwrap(), signal_mask, request,
+                    ).map_or_else(|errno| errno as usize, |tid| tid as usize);
                 }
-                (56, _) => regs.rax = (-22isize) as usize,
                 // musl realloc falls back to allocating and copying on mremap failure.
                 #[cfg(any(feature = "graph-bfs", feature = "graph-bfs-http"))]
                 (25, _) => regs.rax = (-38isize) as usize,
@@ -1556,12 +1505,14 @@ fn execute(
     if thread_id != 1 && matches!(status, AppExitCode::Failure) {
         threads.worker_failed.store(true, Ordering::Release);
     }
-    if let Some(address) = clear_child_tid {
-        let _ = space
-            .writer(address, 4)
-            .and_then(|mut writer| writer.write_val(&0u32));
-        threads.wake(address, 1);
-    }
+    aster_task_abi::retire_tid(
+        clear_child_tid.take(),
+        |addr, zero| {
+            let _ = space.writer(addr, size_of::<u32>())
+                .and_then(|mut writer| writer.write_val(&zero));
+        },
+        |addr| { threads.wake(addr, 1); },
+    );
     // The current CPU pins the last activated VmSpace. In the single-CPU
     // guest, detach a quiescent application before reporting its exit.
     // Keep the old Arc alive until after the IRQ-disabled switch. A live

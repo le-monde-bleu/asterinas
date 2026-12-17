@@ -16,3 +16,9 @@ p.write_text(s.replace(key, """static SENT: AtomicU32 = AtomicU32::new(0);
                         smp_check::record(thread_id, "sendmsg");
                     }
                     """ + key))
+
+# The placement decision moved into the task adapter in H6.1.
+adapter = p.with_name("task.rs")
+source = adapter.read_text()
+assert source.count('feature = "smp-check"') == 1
+adapter.write_text(source.replace('feature = "smp-check"', 'feature = "network"'))
