@@ -15,7 +15,11 @@ p.add_argument("--reuse-disk", type=pathlib.Path)
 p.add_argument("--failure", choices=["data","inode","flush"],default="data")
 p.add_argument("--cpus", type=int, default=1)
 p.add_argument("--firmware", default="/root/ovmf/release/OVMF.fd")
+p.add_argument("--expect-storage-error",type=int,choices=(-5,-22),
+               help="verify a rejected recovery mount before any user task")
 a = p.parse_args()
+if a.expect_storage_error and a.mode!="recover":
+    p.error("storage rejection is only valid for a recovery clone")
 d = a.out
 d.mkdir()
 serial = d/"serial"
@@ -107,7 +111,7 @@ with sp.Popen(cmd) as vm:
         elif a.mode!="network":
             code=vm.wait(timeout=230 if disk else 45)
             print("exit",code)
-            assert code==(65 if a.mode=="fault" else 33)
+            assert code==(65 if a.mode=="fault" or a.expect_storage_error else 33)
     finally:
         if vm.poll() is None:
             vm.terminate()
@@ -119,6 +123,12 @@ log=serial.read_text(errors="replace")
 assert "panic" not in log.lower()
 for marker in ("DMA remapping enabled","Interrupt remapping enabled"):
     assert marker in log, marker
+if a.expect_storage_error:
+    assert f"guest storage rejected: {a.expect_storage_error}" in log
+    assert "TASK begin" not in log and "EXT2 final owner" not in log
+    assert raw.read_bytes()==a.reuse_disk.read_bytes(), "rejected mount changed the clone"
+    print("PASS rejected",a.expect_storage_error)
+    raise SystemExit(0)
 if disk:
     if a.mode=="crash":
         assert "EXT2 final owner" not in log

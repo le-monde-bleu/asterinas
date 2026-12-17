@@ -22,10 +22,14 @@ for i, (key, name) in enumerate([
     ("let Ok(listener) = TcpIpv4Listener::bind", "listen"),
     ("let Some((stream, peer)) = listener.accept_with_peer()", "accept"),
     ("let event = if operation == 2 {", "epoll_ctl"),
-    ("drop(retired);", "retire"),
+
 ]):
     assert s.count(key) == 1, key
     s = s.replace(key, f'self.test_net({i}, "{name}");\n        ' + key)
+# H4.8 consumes both values in retire. Probe only after it has released the lock.
+key = "aster_linux_ops::writeback::retire(files, retired);"
+assert s.count(key) == 1
+s = s.replace(key, key + '\n        self.test_net(3, "retire");')
 p.write_text(s)
 p = src / "lib.rs"
 s = p.read_text()
