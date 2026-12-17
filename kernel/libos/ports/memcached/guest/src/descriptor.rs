@@ -58,7 +58,7 @@ struct Table {
 struct Slot {
     // Only published entries inhabit the table. Claims live in FdTable.
     object: Arc<Object>,
-    interests: Option<BTreeMap<i32, Event>>,
+    interests: Option<BTreeMap<i32, Arc<Event>>>,
     #[cfg(feature = "sqlite-ext2")]
     closing: Option<Arc<()>>,
 }
@@ -144,7 +144,7 @@ impl Files {
     }
 
     pub(super) fn pin(&self, fd: i32) -> Option<Arc<Object>> {
-        self.table.lock().live(fd).cloned()
+        aster_event_wait::resolve(Some(fd), |fd| self.table.lock().live(fd).cloned())
     }
 
     pub(super) fn attached(&self, fd: i32, object: &Arc<Object>) -> bool {
@@ -795,7 +795,7 @@ impl Files {
             return if operation == 1 { -17 } else { -2 };
         }
         if let Some(event) = event {
-            events.insert(fd, event);
+            events.insert(fd, Arc::new(event));
         } else {
             events.remove(&fd);
         }
@@ -1063,7 +1063,7 @@ impl Files {
         &self,
         epoll: i32,
         poll: &Arc<Object>,
-    ) -> Result<Vec<(Arc<Object>, Event)>, isize> {
+    ) -> Result<Vec<(i32, Arc<Object>, Arc<Event>)>, isize> {
         let table = self.table.lock();
         if !table.live(epoll).is_some_and(|o| Arc::ptr_eq(o, poll)) {
             return Err(-9);
@@ -1077,12 +1077,15 @@ impl Files {
             .ok_or(-22isize)?;
         Ok(events
             .iter()
-            .filter_map(|(&fd, &event)| Some((table.live(fd)?.clone(), event)))
+            .filter_map(|(&fd, event)| Some((fd, table.live(fd)?.clone(), event.clone())))
             .collect())
     }
 
     pub(super) fn ready(
-        snapshot: &[(Arc<Object>, Event)],
+        &self,
+        epoll: i32,
+        poll: &Arc<Object>,
+        snapshot: &[(i32, Arc<Object>, Arc<Event>)],
         space: &VmSpace,
         addr: usize,
         limit: usize,
@@ -1091,7 +1094,7 @@ impl Files {
             return Some(-14);
         };
         let mut written = 0;
-        for (object, interest) in snapshot {
+        for (fd, object, interest) in snapshot {
             let entry = object.entry.lock();
             let observed = match &entry.kind {
                 Kind::Counter(value) => {
@@ -1122,6 +1125,22 @@ impl Files {
             drop(entry);
             if observed == 0 {
                 continue;
+            }
+            // Delivery linearizes here, before lock-free user copy. DEL/ADD
+            // and MOD replace the token even with identical fd, data and file.
+            {
+                let table = self.table.lock();
+                if !table.live(epoll).is_some_and(|o| Arc::ptr_eq(o, poll)) {
+                    return Some(if written == 0 { -9 } else { written as isize });
+                }
+                let current = table.entries.get(epoll as usize)
+                    .and_then(|slot| slot.interests.as_ref())
+                    .and_then(|events| events.get(fd));
+                if !current.is_some_and(|e| Arc::ptr_eq(e, interest))
+                    || !table.live(*fd).is_some_and(|o| Arc::ptr_eq(o, object))
+                {
+                    continue;
+                }
             }
             if writer.write_val(&observed).is_err() || writer.write_val(&interest.data).is_err() {
                 return Some(-14);

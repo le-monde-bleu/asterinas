@@ -2,7 +2,7 @@
 
 use core::{cell::Cell, mem::offset_of, time::Duration};
 
-use aster_event_wait::{ProbeMode, retry, scan_ready};
+use aster_event_wait::{ProbeMode, poll_until, resolve, scan_ready};
 use ostd::mm::VmIo;
 
 use super::SyscallReturn;
@@ -109,18 +109,15 @@ pub(super) fn do_poll(
     };
 
     let mut poller = Poller::new(timeout);
-    let num_events = poll_files.count_events(Some(poller.as_handle_mut()));
-    if num_events > 0 {
-        return Ok(num_events);
-    }
-
-    match retry(
+    match poll_until(
+        &mut poller,
         false,
-        || {
-            let num_events = poll_files.count_events(None);
-            (num_events > 0).then_some(num_events)
+        |poller, mode| {
+            let handle = (mode == ProbeMode::Register).then(|| poller.as_handle_mut());
+            let count = poll_files.count_events(handle);
+            Ok(((count > 0).then_some(count), ()))
         },
-        || poller.wait(),
+        |poller| poller.wait(),
     ) {
         Err(err) if err.error() == Errno::ETIME => Ok(0),
         Err(err) if err.error() == Errno::ERESTARTSYS => {
@@ -154,9 +151,7 @@ impl<'a> PollFiles<'a> {
         let files = poll_fds
             .iter()
             .map(|poll_fd| {
-                poll_fd
-                    .fd()
-                    .and_then(|fd| file_table.get_file(fd).ok().cloned())
+                resolve(poll_fd.fd(), |fd| file_table.get_file(fd).ok().cloned())
             })
             .collect();
         Self {

@@ -6,6 +6,7 @@ edition = "2024"
 [workspace]
 
 [dependencies]
+aster-event-wait = { path = "@ASTERINAS@/kernel/libs/event-wait" }
 aster-fd-table = { path = "@ASTERINAS@/kernel/libs/fd-table" }
 aster-linux-ops = { path = "@ASTERINAS@/kernel/libs/linux-ops" }
 aster-open-file = { path = "@ASTERINAS@/kernel/libs/open-file", optional = true }

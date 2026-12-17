@@ -75,46 +75,52 @@ fn select(
         pins.push((fd, object));
     }
     let (waiter, waker) = Waiter::new_pair();
-    let (count, ready) = loop {
-        let _changes = threads.changes.register(&waker);
-        if threads
-            .group_exit
-            .load(core::sync::atomic::Ordering::Acquire)
-            != 0
-        {
-            return Err(-4);
-        }
-        let sources: Vec<_> = pins
-            .iter()
-            .filter_map(|(_, o)| o.as_ref()?.readiness_source())
-            .collect();
-        let _registrations: Vec<_> = sources
-            .iter()
-            .map(|source| source.register(&waker))
-            .collect();
-        let mut ready = [[0; SET_WORDS]; 3];
-        let mut count = 0;
-        {
-            for &(fd, ref object) in &pins {
-                let (readable, writable) = match object {
-                    Some(o) if threads.files.attached(fd as i32, o) => o.readiness(),
-                    Some(_) => return Err(BAD_FD),
-                    None => (fd == 0, fd != 0),
-                };
-                // The supported descriptors have no out-of-band data.
-                for (index, is_ready) in [readable, writable].into_iter().enumerate() {
-                    if is_ready && has_fd(&requested[index], fd) {
-                        ready[index][fd / WORD_BITS] |= 1 << (fd % WORD_BITS);
-                        count += 1;
+    let (count, ready) = aster_event_wait::poll_until(
+        &mut (),
+        true,
+        |_, _| {
+            let _changes = threads.changes.register(&waker);
+            if threads
+                .group_exit
+                .load(core::sync::atomic::Ordering::Acquire)
+                != 0
+            {
+                return Err(-4);
+            }
+            let sources: Vec<_> = pins
+                .iter()
+                .filter_map(|(_, o)| o.as_ref()?.readiness_source())
+                .collect();
+            let _registrations: Vec<_> = sources
+                .iter()
+                .map(|source| source.register(&waker))
+                .collect();
+            let mut ready = [[0; SET_WORDS]; 3];
+            let mut count = 0;
+            {
+                for &(fd, ref object) in &pins {
+                    let (readable, writable) = match object {
+                        Some(o) if threads.files.attached(fd as i32, o) => o.readiness(),
+                        Some(_) => return Err(BAD_FD),
+                        None => (fd == 0, fd != 0),
+                    };
+                    // The supported descriptors have no out-of-band data.
+                    for (index, is_ready) in [readable, writable].into_iter().enumerate() {
+                        if is_ready && has_fd(&requested[index], fd) {
+                            ready[index][fd / WORD_BITS] |= 1 << (fd % WORD_BITS);
+                            count += 1;
+                        }
                     }
                 }
             }
-        }
-        if count != 0 || deadline.is_some_and(|when| monotonic() >= when) {
-            break (count, ready);
-        }
-        threads.deadlines.wait(&waiter, &waker, deadline);
-    };
+            let done = count != 0 || deadline.is_some_and(|when| monotonic() >= when);
+            Ok((done.then_some((count, ready)), (_changes, _registrations)))
+        },
+        |_| {
+            threads.deadlines.wait(&waiter, &waker, deadline);
+            Ok(())
+        },
+    )?;
 
     for (address, set) in addresses.into_iter().zip(&ready) {
         if address == 0 || words == 0 {

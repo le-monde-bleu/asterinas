@@ -44,7 +44,7 @@ for path, needle, hook in [
     ("descriptor/sqlite_file.rs", "let handle = self.sqlite.lock().open(", "self.test_pause(1);"),
     ("descriptor.rs", "transferred += received;", "self.test_pause(2);"),
     ("descriptor.rs", "let event = if operation == 2 {", "self.test_pause(3);"),
-    ("lib.rs", "if let Some(ready) = descriptor::Files::ready(", "self.files.test_pause(4);"),
+    ("lib.rs", "let ready = self.files.ready(", "self.files.test_pause(4);"),
     ("select.rs", "let sources: Vec<_> =", "threads.files.test_pause(5);"),
     ("descriptor/sqlite_file.rs", "for handle in handles {", "self.test_pause(6);"),
     ("descriptor/sqlite_file.rs", "let snapshot = file.lock().snapshot();", "self.test_pause(7);"),

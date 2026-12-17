@@ -73,14 +73,15 @@ impl ReadinessSource {
     /// Subscribes to one readiness change. Dropping the guard cancels this subscription.
     /// Check the readiness predicate after registering and register again after a wake
     /// if the predicate still requires waiting.
-    pub fn register<'a>(&'a self, waker: &Arc<Waker>) -> impl Drop + use<'a> {
+    pub fn register(&self, waker: &Arc<Waker>) -> impl Drop + use<> {
+        let source = self.clone();
         let registration = Arc::new(());
         self.0.lock().push(ReadinessWaiter {
             waker: waker.clone(),
             registration: Some(registration.clone()),
         });
         Registration::new(move || {
-            self.0.lock().retain(|item| {
+            source.0.lock().retain(|item| {
                 !item
                     .registration
                     .as_ref()

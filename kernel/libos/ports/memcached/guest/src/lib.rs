@@ -512,32 +512,28 @@ impl Threads {
         let deadline = (timeout_ms >= 0)
             .then(|| aster_libos::time::monotonic() + Duration::from_millis(timeout_ms as u64));
         let (waiter, waker) = Waiter::new_pair();
-        loop {
-            let _changes = self.changes.register(&waker);
-            if self.group_exit.load(Ordering::Acquire) != 0 {
-                return -4;
-            }
-            let snapshot = match self.files.interests(epoll, &poll) {
-                Ok(snapshot) => snapshot,
-                Err(error) => return error,
-            };
-            let notifiers: Vec<_> = snapshot
-                .iter()
-                .filter_map(|(o, _)| o.readiness_source())
-                .collect();
-            let _sockets: Vec<_> = notifiers
-                .iter()
-                .map(|source| source.register(&waker))
-                .collect();
-            if let Some(ready) = descriptor::Files::ready(&snapshot, space, address, limit) {
-                return ready;
-            }
-            drop(snapshot);
-            if deadline.is_some_and(|deadline| aster_libos::time::monotonic() >= deadline) {
-                return 0;
-            }
-            self.deadlines.wait(&waiter, &waker, deadline);
-        }
+        aster_event_wait::poll_until(
+            &mut (),
+            true,
+            |_, _| {
+                let changes = self.changes.register(&waker);
+                if self.group_exit.load(Ordering::Acquire) != 0 {
+                    return Err(-4);
+                }
+                let snapshot = self.files.interests(epoll, &poll)?;
+                let sockets: Vec<_> = snapshot.iter()
+                    .filter_map(|(_, o, _)| o.readiness_source())
+                    .map(|source| source.register(&waker))
+                    .collect();
+                let ready = self.files.ready(epoll, &poll, &snapshot, space, address, limit);
+                let expired = deadline.is_some_and(|d| aster_libos::time::monotonic() >= d);
+                Ok((ready.or_else(|| expired.then_some(0)), (changes, sockets)))
+            },
+            |_| {
+                self.deadlines.wait(&waiter, &waker, deadline);
+                Ok(())
+            },
+        ).unwrap_or_else(|error| error)
     }
 
     #[cfg(feature = "network")]
@@ -1214,7 +1210,7 @@ fn execute(
                     threads.changes.notify();
                 }
                 (232 | 281, epoll)
-                    if regs.r8 == 0 && (1..=i32::MAX as usize / 12).contains(&regs.rdx) =>
+                    if (regs.rax == 232 || regs.r8 == 0) && (1..=i32::MAX as usize / 12).contains(&regs.rdx) =>
                 {
                     regs.rax = threads.wait_events(
                         &space,

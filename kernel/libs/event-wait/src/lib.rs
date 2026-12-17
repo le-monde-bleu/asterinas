@@ -5,6 +5,34 @@
 #![no_std]
 #![forbid(unsafe_code)]
 
+/// Resolve the descriptor now, keeping the resulting owner rather than the number.
+pub fn resolve<F, O>(fd: Option<F>, lookup: impl FnOnce(F) -> Option<O>) -> Option<O> {
+    fd.and_then(lookup)
+}
+
+/// K poll registers once and queries thereafter. One-shot sources must rearm
+/// on every scan. Keep the returned subscription alive through the park,
+/// including notifications between probe and sleep. Errors unwind the guard.
+pub fn poll_until<S, T, G, E>(
+    state: &mut S,
+    rearm: bool,
+    mut scan: impl FnMut(&mut S, ProbeMode) -> Result<(Option<T>, G), E>,
+    mut park: impl FnMut(&mut S) -> Result<(), E>,
+) -> Result<T, E> {
+    let mut mode = ProbeMode::Register;
+    loop {
+        let (result, guard) = scan(state, mode)?;
+        if let Some(value) = result {
+            return Ok(value);
+        }
+        park(state)?;
+        drop(guard);
+        if !rearm {
+            mode = ProbeMode::Query;
+        }
+    }
+}
+
 /// Retries the operation after notifications until it returns a result.
 /// The caller must subscribe before the initial readiness check and supply a
 /// wait operation that observes any notifications delivered before it sleeps.
@@ -168,5 +196,37 @@ mod tests {
             },
         );
         assert_eq!(ready, Ok(1));
+    }
+}
+
+#[cfg(test)]
+mod poll_tests {
+    use super::*;
+    use core::cell::Cell;
+
+    #[test]
+    fn wake_between_scan_and_sleep_and_cancel() {
+        for rearm in [false, true] {
+            let live = Cell::new(false);
+            let pending = Cell::new(false);
+            let mut round = 0;
+            let result = poll_until(
+                &mut round,
+                rearm,
+                |n, mode| {
+                    assert!(!live.replace(true));
+                    assert_eq!(mode == ProbeMode::Register, *n == 0 || rearm);
+                    pending.set(true);
+                    Ok((None::<usize>, Registration::new(|| live.set(false))))
+                },
+                |n| {
+                    assert!(live.get() && pending.replace(false));
+                    *n += 1;
+                    if *n == 2 { Err(-4) } else { Ok(()) }
+                },
+            );
+            assert_eq!(result, Err(-4));
+            assert!(!live.get());
+        }
     }
 }

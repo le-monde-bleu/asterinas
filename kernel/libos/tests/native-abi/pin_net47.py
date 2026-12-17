@@ -35,7 +35,7 @@ p = src / "lib.rs"
 s = p.read_text()
 for i, (key, name) in enumerate([
     ("let result = operation(object);", "socket_io"),
-    ("if let Some(ready) = descriptor::Files::ready(", "epoll_wait"),
+    ("let ready = self.files.ready(", "epoll_wait"),
     ("file.write_vectors(space, vectors,", "sendmsg"),
     ("let transferred = self.files.read_vectors(", "readv"),
 ], start=4):
