@@ -125,6 +125,7 @@ if disk:
         print("unclean after EIO")
     elif a.mode == "close":
         assert log.count("CLOSE injected EIO after contention") == 1
+        assert log.index("CLOSE reinstalled same handle") < log.index("CLOSE stale ticket rejected")
         assert log.count("CLOSE rollback retry reuse epoll OK") == 1
         assert "CLOSE errno=5,9" in log or "CLOSE errno=9,5" in log
         assert log.index("CLOSE rollback retry reuse epoll OK") < log.index("EXT2 final owner finished")

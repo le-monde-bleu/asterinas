@@ -38,6 +38,9 @@ int main(void) {
     CHECK(!close(fd));
     int next = open("/volume/reused",O_CREAT|O_RDWR,0600);
     CHECK(next == fd && pread(next,&c,1,0)==0);
+    CHECK(syscall(SYS_close,next)<0 && errno==EBADF);
+    CHECK(pwrite(next,"Z",1,0)==1 && pread(next,&c,1,0)==1 && c=='Z');
+    puts("CLOSE stale ticket rejected");
     CHECK(!syscall(SYS_epoll_ctl,ep,EPOLL_CTL_ADD,next,&event));
     CHECK(!close(next) && !close(ep) && !close(other));
     puts("CLOSE rollback retry reuse epoll OK");
