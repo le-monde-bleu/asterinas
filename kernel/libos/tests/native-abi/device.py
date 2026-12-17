@@ -9,9 +9,10 @@ import hashlib
 
 p = argparse.ArgumentParser()
 p.add_argument("iso", type=pathlib.Path)
-p.add_argument("mode", choices=["disk", "alias48", "path49", "open48", "prefix48", "locks", "close", "race", "crash", "recover", "fault", "full", "speed", "lifetime", "withdraw", "reopen", "network", "shutdown", "graceful", "ram"])
+p.add_argument("mode", choices=["disk", "alias48", "write50", "path49", "open48", "prefix48", "locks", "close", "race", "crash", "recover", "fault", "full", "speed", "lifetime", "withdraw", "reopen", "network", "shutdown", "graceful", "ram"])
 p.add_argument("out", type=pathlib.Path)
 p.add_argument("--reuse-disk", type=pathlib.Path)
+p.add_argument("--failure", choices=["data","inode","flush"],default="data")
 p.add_argument("--cpus", type=int, default=1)
 p.add_argument("--firmware", default="/root/ovmf/release/OVMF.fd")
 a = p.parse_args()
@@ -25,7 +26,7 @@ cmd = ["qemu-system-x86_64", "-machine", "q35,accel=kvm,kernel-irqchip=split",
        "-device","ioh3420,id=pcie.0,chassis=1","-display","none",
        "-monitor","none","-no-reboot","-serial","file:"+str(serial),
        "-device","isa-debug-exit,iobase=0xf4,iosize=0x04","-cdrom",str(a.iso)]
-disk = a.mode in ("disk", "alias48", "path49", "open48", "prefix48", "locks", "close", "race", "crash", "recover", "fault", "full", "speed", "lifetime", "withdraw", "reopen")
+disk = a.mode in ("disk", "alias48", "write50", "path49", "open48", "prefix48", "locks", "close", "race", "crash", "recover", "fault", "full", "speed", "lifetime", "withdraw", "reopen")
 net = not disk and a.mode != "ram"
 if net:
     with socket.socket() as r:
@@ -51,7 +52,15 @@ if disk:
         sp.run(["debugfs","-w","-R",f"write {seed} /check-journal",str(raw)],check=True)
         block=int(sp.check_output(["debugfs","-R","blocks /check-journal",str(raw)]))
         config=d/"failure.conf"
-        config.write_text(f'[inject-error]\nevent = "write_aio"\nsector = "{block*8}"\nerrno = "5"\nonce = "on"\n')
+        event="write_aio"
+        if a.failure=="inode":
+            location=sp.check_output(["debugfs","-R","imap /check-journal",str(raw)],text=True)
+            block=int(location.split("located at block ")[1].split(",")[0])
+        elif a.failure=="flush":
+            event="flush_to_disk"
+        sector="" if a.failure=="flush" else f'sector = "{block*8}"\n'
+        config.write_text(f'[inject-error]\nevent = "{event}"\n{sector}errno = "5"\nonce = "on"\n')
+        print("failure",a.failure,config.read_text(),flush=True)
         backend=f"blkdebug:{config}:{raw}"
     print("initial",hashlib.sha256(raw.read_bytes()).hexdigest())
     cmd += ["-drive",f"file={backend},format=raw,if=none,id=data,cache=none,aio=threads",
@@ -123,6 +132,20 @@ if disk:
         state=sp.check_output(["dumpe2fs","-h",str(raw)],text=True)
         assert any(line.startswith("Filesystem state:") and "not clean" in line for line in state.splitlines())
         print("unclean after EIO")
+    elif a.mode == "write50":
+        assert "WRITE FAIL" not in log
+        assert "WRITE two writers truncate reuse last-close OK" in log
+        assert "WRITE full data directory volume OK" in log
+        assert "WRITE negative=22 invalid-fd-negative=22" in log
+        assert log.index("WRITE boundaries OK") < log.index("EXT2 final owner finished")
+        assert log.count("EXT2 final owner finished")==1
+        assert "SMP released space=true threads=true" in log
+        for name, expected in (("shared50",b"Ab\x00\x00T"),("reuse50",b"N")):
+            data=sp.check_output(["debugfs","-R","cat /"+name,str(raw)])
+            assert data==expected,(name,data)
+            stat=sp.check_output(["debugfs","-R","stat /"+name,str(raw)],text=True)
+            assert "Mode:  0600" in stat and "Links: 1" in stat,stat
+            print(name,data.hex(),stat,flush=True)
     elif a.mode == "alias48":
         assert log.count("ALIAS resumed old handle") == 1
         assert log.index("ALIAS old=BAC new=N! OK") < log.index("EXT2 final owner finished")
