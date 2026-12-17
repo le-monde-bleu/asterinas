@@ -149,5 +149,5 @@ fn futex_val_to_max_count(futex_val: u32) -> usize {
     // Linux wakes one waiter even if `futex_val` is 0 or negative. To be
     // consistent with Linux, we set `max_count` to 1 if it is 0 or negative.
     // Reference: <https://elixir.bootlin.com/linux/v7.2/source/kernel/futex/waitwake.c#L219>
-    (futex_val as i32).max(1) as usize
+    aster_task_abi::sync::wake_limit(futex_val)
 }

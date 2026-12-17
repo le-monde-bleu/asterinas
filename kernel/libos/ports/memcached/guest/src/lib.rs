@@ -385,7 +385,7 @@ struct Threads {
     group_exit: AtomicU32,
     next_id: AtomicU32,
     live_workers: AtomicU32,
-    futexes: Mutex<BTreeMap<usize, Vec<Arc<Waker>>>>,
+    futexes: Mutex<BTreeMap<rules::LocalKey, Vec<Arc<Waker>>>>,
     memory: Mutex<Memory>,
     signals: Mutex<signals::State>,
     nofile: Mutex<[u64; 2]>,
@@ -608,7 +608,7 @@ impl Threads {
         }
     }
 
-    fn futex_wait(&self, target: signals::Target, space: &VmSpace, address: usize, expected: u32, timeout: usize) -> isize {
+    fn futex_wait(&self, target: signals::Target, space: &VmSpace, key: rules::LocalKey, expected: u32, timeout: usize) -> isize {
         let deadline = if timeout == 0 {
             None
         } else {
@@ -624,7 +624,7 @@ impl Threads {
         {
             let mut table = self.futexes.lock();
             let Ok(word) = space
-                .reader(address, 4)
+                .reader(key.address, 4)
                 .and_then(|reader| reader.atomic_load::<u32>())
             else {
                 return -14;
@@ -632,9 +632,9 @@ impl Threads {
             if self.group_exit.load(Ordering::Acquire) != 0 {
                 return -4;
             }
-            let queue = table.entry(address).or_default();
+            let queue = table.entry(key).or_default();
             if !rules::register(queue, word, expected, waker.clone()) {
-                if queue.is_empty() { table.remove(&address); }
+                if queue.is_empty() { table.remove(&key); }
                 return -11;
             }
         }
@@ -644,11 +644,11 @@ impl Threads {
         }
         let interrupted = self.signals.lock().disarm(target);
         let mut table = self.futexes.lock();
-        let Some(queue) = table.get_mut(&address) else { return 0 };
+        let Some(queue) = table.get_mut(&key) else { return 0 };
         if rules::cancel(queue, |item| Arc::ptr_eq(item, &waker)).is_none() {
             return 0;
         }
-        if queue.is_empty() { table.remove(&address); }
+        if queue.is_empty() { table.remove(&key); }
         if interrupted || deadline.is_none_or(|d| aster_libos::time::monotonic() < d) {
             -4
         } else {
@@ -656,10 +656,10 @@ impl Threads {
         }
     }
 
-    fn wake(&self, address: usize, limit: usize) -> usize {
+    fn wake(&self, key: rules::LocalKey, limit: usize) -> usize {
         let wakes = {
             let mut table = self.futexes.lock();
-            let Some(queue) = table.get_mut(&address) else {
+            let Some(queue) = table.get_mut(&key) else {
                 return 0;
             };
             let mut wakes = Vec::new();
@@ -668,7 +668,7 @@ impl Threads {
                 true
             });
             if queue.is_empty() {
-                table.remove(&address);
+                table.remove(&key);
             }
             wakes
         };
@@ -1002,14 +1002,16 @@ fn execute(
                 (25, _) => regs.rax = (-38isize) as usize,
                 (202, address) if !rules::aligned(address) => regs.rax = (-22isize) as usize,
                 (202, address) if regs.rsi & !128 == 0 => {
-                    let result = threads.futex_wait(target, &space, address, regs.rdx as u32, regs.r10);
+                    let key = rules::LocalKey { address, private: regs.rsi & 128 != 0 };
+                    let result = threads.futex_wait(target, &space, key, regs.rdx as u32, regs.r10);
                     if result == -4 && rules::restartable_wait(regs.r10 != 0) {
                         delivery.interrupted = Some(202);
                     }
                     regs.rax = result as usize;
                 }
                 (202, address) if regs.rsi & !128 == 1 => {
-                    regs.rax = threads.wake(address, regs.rdx);
+                    let key = rules::LocalKey { address, private: regs.rsi & 128 != 0 };
+                    regs.rax = threads.wake(key, rules::wake_limit(regs.rdx as u32));
                 }
                 (202, _) => regs.rax = (-38isize) as usize,
                 (11, address)
@@ -1521,7 +1523,7 @@ fn execute(
             let _ = space.writer(addr, size_of::<u32>())
                 .and_then(|mut writer| writer.write_val(&zero));
         },
-        |addr| { threads.wake(addr, 1); },
+        |addr| { threads.wake(rules::LocalKey { address: addr, private: false }, 1); },
     );
     // The current CPU pins the last activated VmSpace. In the single-CPU
     // guest, detach a quiescent application before reporting its exit.

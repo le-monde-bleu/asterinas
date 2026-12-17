@@ -56,3 +56,51 @@ pub fn restart<T>(interrupted: Option<T>, sa_restart: bool) -> Option<T> {
 pub fn restartable_wait(has_timeout: bool) -> bool {
     !has_timeout
 }
+
+/// Local to one address-space owner. Shared file aliases require K's VMO key.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct LocalKey {
+    pub address: usize,
+    pub private: bool,
+}
+
+pub fn wake_limit(value: u32) -> usize {
+    value.cast_signed().max(1) as usize
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn namespaces_and_wake_count() {
+        let key = LocalKey { address: 4, private: true };
+        assert_ne!(key, LocalKey { private: false, ..key });
+        assert!(aligned(key.address) && !aligned(5));
+        assert_eq!([0, 2, u32::MAX].map(wake_limit), [1, 2, 1]);
+    }
+
+    #[test]
+    fn only_one_remover() {
+        let mut q = Vec::new();
+        assert!(!register(&mut q, 0, 1, 3));
+        assert!(q.is_empty());
+        for i in 0..3 {
+            assert!(register(&mut q, 1, 1, i));
+        }
+        assert_eq!(wake(&mut q, 1, |i| *i != 0), 1);
+        assert_eq!(cancel(&mut q, |i| *i == 1), None);
+        assert_eq!(cancel(&mut q, |i| *i == 2), Some(2));
+        assert_eq!(q, [0]);
+    }
+
+    #[test]
+    fn interruption() {
+        assert_eq!(mask(2, 0, u64::MAX), Some(!UNBLOCKABLE));
+        assert_eq!(mask(1, 3, 2), Some(1));
+        assert_eq!(mask(3, 0, 0), None);
+        assert_eq!(restart(Some(202), true), Some(202));
+        assert_eq!(restart(Some(202), false), None);
+        assert!(!restartable_wait(true));
+    }
+}
