@@ -898,6 +898,21 @@ impl Object {
 
 impl Object {
     #[cfg(feature = "network")]
+    #[cfg(feature = "nginx-quit-check")]
+    pub(super) fn stop_listening(&self) -> bool {
+        let mut entry = self.entry.lock();
+        if !matches!(entry.kind, Kind::Listener(..)) {
+            return false;
+        }
+        // Keep the fd valid for select and nginx's own close. Drop the
+        // listening endpoint outside both locks, leaving accepted streams live.
+        let listener = core::mem::replace(&mut entry.kind, Kind::TcpSocket(None));
+        drop(entry);
+        drop(listener);
+        true
+    }
+
+    #[cfg(feature = "network")]
     pub(super) fn is_tcp_stream(&self) -> bool {
         matches!(self.entry.lock().kind, Kind::Stream(..))
     }

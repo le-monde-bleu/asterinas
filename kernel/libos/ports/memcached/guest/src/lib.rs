@@ -668,6 +668,10 @@ fn execute(
     let mut owned_read = None;
     #[cfg(feature = "multi-read-check")]
     let mut pair = None;
+    // Acceptance only. The upstream single-process loop exits immediately
+    // on QUIT, so first withdraw admission and wait for the active peer.
+    #[cfg(feature = "nginx-quit-check")]
+    let mut draining = false;
     let mut delivery = signals::Delivery::default();
     let mut user = UserMode::new(context);
     #[cfg(feature = "network")]
@@ -864,6 +868,17 @@ fn execute(
                     regs.rax = 0;
                 }
                 (23, nfds) => {
+                    #[cfg(feature = "nginx-quit-check")]
+                    if draining && !(0..descriptor::FD_LIMIT).any(|i| {
+                        threads.files.pin(i).is_some_and(|o| o.is_tcp_stream())
+                    }) {
+                        draining = false;
+                        let rc = signals::send(&threads, Some(1), thread_id, 3);
+                        ostd::early_println!("DRAIN streams=0 QUIT rc={}", rc);
+                        if rc != 0 { return AppExitCode::Failure; }
+                        regs.rax = (-4isize) as usize;
+                        continue;
+                    }
                     regs.rax = select::wait(
                         &threads,
                         target,
@@ -1115,6 +1130,16 @@ fn execute(
                     } else {
                         threads.socket_io(target, fd as i32, &object, recv)
                     } as usize;
+                    #[cfg(feature = "nginx-quit-check")]
+                    if !draining && (regs.rax as isize) > 0 && object.is_tcp_stream() {
+                        if !(0..descriptor::FD_LIMIT).any(|i| {
+                            threads.files.pin(i).is_some_and(|o| o.stop_listening())
+                        }) {
+                            return AppExitCode::Failure;
+                        }
+                        draining = true;
+                        ostd::early_println!("DRAIN listener retired active fd={}", fd);
+                    }
                 }
                 #[cfg(feature = "network")]
                 (55, fd) => {

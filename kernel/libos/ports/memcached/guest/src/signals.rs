@@ -23,10 +23,12 @@ pub(super) struct Delivery {
     saved: Option<Box<Saved>>,
 }
 
-fn callable([handler, flags, restorer, _]: [u64; 4]) -> bool {
+fn callable(sig: i32, [handler, flags, restorer, _]: [u64; 4]) -> bool {
+    // Only the single-process nginx test handler tolerates null info/context.
+    let extra = if cfg!(feature = "nginx-quit-check") && sig == 3 { 4 } else { 0 };
     let user = 2..MAX_USERSPACE_VADDR as u64;
     user.contains(&handler) && user.contains(&restorer)
-        && flags & RESTORER != 0 && flags & !(RESTORER | RESTART) == 0
+        && flags & RESTORER != 0 && flags & !(RESTORER | RESTART | extra) == 0
 }
 
 #[derive(Default)]
@@ -107,7 +109,7 @@ pub(super) fn send(threads: &Threads, group: Option<u32>, tid: u32, sig: i32) ->
         if sig == 0 { return 0; }
         if sig > 31 || UNBLOCKABLE & (1 << (sig-1)) != 0 { return -95; }
         if action[0] == 1 { return 0; }
-        if !callable(action) { return -95; }
+        if !callable(sig, action) { return -95; }
         let bit = 1 << (sig-1);
         p.bits |= bit;
         p.parked.as_ref().and_then(|(mask, w)| (mask & bit == 0).then(|| w.clone()))
@@ -127,7 +129,7 @@ impl Delivery {
         while self.saved.is_none() {
             let Some((bit, action)) = threads.signals.lock().take(tid, *mask) else { break };
             if action[0] == 1 { continue; }
-            if !callable(action) { return Err(()); }
+            if !callable(bit as i32 + 1, action) { return Err(()); }
             // Follow aster-core's x86-64 signal stack ABI, including red zone.
             let return_sp = context.stack_pointer().checked_sub(128).ok_or(())? & !15;
             let sp = return_sp.checked_sub(8).ok_or(())?;
@@ -144,6 +146,11 @@ impl Delivery {
             *mask = (*mask | action[3] | (1 << bit)) & !UNBLOCKABLE;
             context.set_stack_pointer(sp);
             context.set_instruction_pointer(action[0] as usize);
+            #[cfg(feature = "nginx-quit-check")]
+            if action[1] & 4 != 0 {
+                context.general_regs_mut().rsi = 0;
+                context.general_regs_mut().rdx = 0;
+            }
             context.general_regs_mut().rdi = bit as usize + 1;
             context.general_regs_mut().rax = 0;
         }

@@ -6,7 +6,7 @@ set -euo pipefail
 service=memcached
 features=()
 kernel_args=()
-if [[ "${1:-}" =~ ^--(redis|nginx|sqlite-speedtest)$ ]]; then
+if [[ "${1:-}" =~ ^--(redis|nginx|nginx-quit-check|sqlite-speedtest)$ ]]; then
     service=${1#--}
     features=(--no-default-features --features "$service")
     shift
@@ -86,7 +86,7 @@ elif [ "${1:-}" = --thumbnailer ]; then
     set -- "$1" "$3"
 fi
 if [ "$#" -ne 2 ]; then
-    echo "Usage: $0 [--nginx|--redis|--sqlite-speedtest|--iperf3] STATIC_ELF NEW_OUTPUT" >&2
+    echo "Usage: $0 [--nginx|--nginx-quit-check|--redis|--sqlite-speedtest|--iperf3] STATIC_ELF NEW_OUTPUT" >&2
     exit 2
 fi
 
