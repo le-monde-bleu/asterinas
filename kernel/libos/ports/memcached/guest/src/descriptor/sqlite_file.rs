@@ -211,7 +211,7 @@ fn flush_if_detached(
             .entries
             .get(fd as usize)
             .filter(|s| s.closing.is_none())
-            .and_then(|s| s.object.as_ref()?.sqlite.as_ref())
+            .and_then(|s| s.object.sqlite.as_ref())
             .is_some_and(|current| Arc::ptr_eq(current, handle))
     };
     if !attached {
@@ -254,7 +254,7 @@ impl Files {
         flags: usize,
     ) -> usize {
         let mut slot = super::Slot::new(Kind::Sqlite, flags);
-        Arc::get_mut(slot.object.as_mut().unwrap()).unwrap().sqlite = Some(handle);
+        Arc::get_mut(&mut slot.object).unwrap().sqlite = Some(handle);
         reservation.publish(slot)
     }
 
@@ -509,7 +509,7 @@ impl Files {
             table
                 .entries
                 .idxes_and_items()
-                .filter_map(|(_, slot)| slot.object.as_ref()?.sqlite.clone())
+                .filter_map(|(_, slot)| slot.object.sqlite.clone())
                 .collect()
         };
         for handle in handles {

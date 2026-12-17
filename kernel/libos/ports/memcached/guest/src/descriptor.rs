@@ -56,8 +56,8 @@ struct Table {
 }
 
 struct Slot {
-    // None is an unpublished reservation, owned exclusively by Reservation.
-    object: Option<Arc<Object>>,
+    // Only published entries inhabit the table. Claims live in FdTable.
+    object: Arc<Object>,
     interests: Option<BTreeMap<i32, Event>>,
     #[cfg(feature = "sqlite-ext2")]
     closing: Option<Arc<()>>,
@@ -76,36 +76,28 @@ struct Entry {
 }
 
 impl Slot {
-    fn reserved() -> Self {
+    fn new(kind: Kind, flags: usize) -> Self {
+        let interests = matches!(kind, Kind::Epoll).then(BTreeMap::new);
         Self {
-            object: None,
-            interests: None,
+            object: Arc::new(Object {
+                #[cfg(feature = "sqlite-common")]
+                sqlite: None,
+                entry: Mutex::new(Entry {
+                    kind,
+                    nonblocking: flags & NONBLOCK != 0,
+                    cloexec: flags & CLOEXEC != 0,
+                }),
+            }),
+            interests,
             #[cfg(feature = "sqlite-ext2")]
             closing: None,
         }
-    }
-
-    fn new(kind: Kind, flags: usize) -> Self {
-        let mut slot = Self::reserved();
-        if matches!(kind, Kind::Epoll) {
-            slot.interests = Some(BTreeMap::new());
-        }
-        slot.object = Some(Arc::new(Object {
-            #[cfg(feature = "sqlite-common")]
-            sqlite: None,
-            entry: Mutex::new(Entry {
-                kind,
-                nonblocking: flags & NONBLOCK != 0,
-                cloexec: flags & CLOEXEC != 0,
-            }),
-        }));
-        slot
     }
 }
 
 impl Table {
     fn live(&self, fd: i32) -> Option<&Arc<Object>> {
-        self.entries.get(fd as usize)?.object.as_ref()
+        Some(&self.entries.get(fd as usize)?.object)
     }
 }
 
@@ -122,9 +114,7 @@ struct Reservation<'a> {
 impl Reservation<'_> {
     fn publish(mut self, slot: Slot) -> usize {
         let mut table = self.table.lock();
-        let dest = table.entries.get_mut(self.fd).unwrap();
-        debug_assert!(dest.object.is_none());
-        *dest = slot;
+        table.entries.publish(self.fd, slot);
         self.published = true;
         self.fd
     }
@@ -134,8 +124,7 @@ impl Reservation<'_> {
 impl Drop for Reservation<'_> {
     fn drop(&mut self) {
         if !self.published {
-            let empty = self.table.lock().entries.remove(self.fd);
-            debug_assert!(empty.is_some_and(|slot| slot.object.is_none()));
+            self.table.lock().entries.cancel(self.fd);
         }
     }
 }
@@ -173,10 +162,7 @@ impl Files {
     #[cfg(any(feature = "network", feature = "sqlite-common"))]
     fn reserve_locked(&self, table: &mut Table) -> Result<Reservation<'_>, isize> {
         let limit = table.limit as usize;
-        let fd = table
-            .entries
-            .install(Slot::reserved(), 3..limit)
-            .map_err(|_| -24isize)?;
+        let fd = table.entries.reserve(3..limit).ok_or(-24isize)?;
         Ok(Reservation {
             table: &self.table,
             fd,
@@ -823,7 +809,7 @@ impl Files {
         }
         #[cfg(feature = "sqlite-ext2")]
         let reservation = if let Some(entry) = files.entries.get_mut(fd as usize)
-            && let Some(handle) = entry.object.as_ref().and_then(|o| o.sqlite.as_ref())
+            && let Some(handle) = entry.object.sqlite.as_ref()
         {
             if entry.closing.is_some() {
                 return -9;
@@ -847,8 +833,8 @@ impl Files {
                 .is_some_and(|t| Arc::ptr_eq(t, &ticket))
                 || !entry
                     .object
+                    .sqlite
                     .as_ref()
-                    .and_then(|o| o.sqlite.as_ref())
                     .is_some_and(|h| Arc::ptr_eq(h, &pin))
             {
                 drop(files);
