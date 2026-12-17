@@ -5,10 +5,8 @@ use core::{
     sync::atomic::{AtomicU8, Ordering},
 };
 
-mod slots;
-
+use aster_fd_table::{DupError, FdTable};
 use aster_util::ranged_integer::RangedU32;
-use slots::{DupError, FdTable};
 use ostd::sync::RwArc;
 
 use super::file_handle::FileLike;

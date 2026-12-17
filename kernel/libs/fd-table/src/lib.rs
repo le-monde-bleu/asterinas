@@ -3,8 +3,12 @@
 //! Descriptor slots. The caller serializes mutations and owns retirement.
 //! Limits restrict installation only, never lookup or removal.
 
-use aster_util::slot_vec::SlotVec;
+#![no_std]
+#![forbid(unsafe_code)]
+
 use core::ops::Range;
+
+use aster_util::slot_vec::SlotVec;
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum DupError {
@@ -48,6 +52,20 @@ impl<T> FdTable<T> {
 
     pub fn idxes_and_items(&self) -> impl Iterator<Item = (usize, &T)> {
         self.0.idxes_and_items()
+    }
+
+    pub fn iter_mut(&mut self) -> impl Iterator<Item = &mut T> {
+        self.0.iter_mut()
+    }
+
+    /// Preview only. After unlocking, revalidate the result before publishing.
+    pub fn vacant<const N: usize>(&self, range: Range<usize>) -> Option<[usize; N]> {
+        let mut free = range.filter(|&fd| self.get(fd).is_none());
+        let mut fds = [0; N];
+        for fd in &mut fds {
+            *fd = free.next()?;
+        }
+        Some(fds)
     }
 
     pub fn remove(&mut self, fd: usize) -> Option<T> {

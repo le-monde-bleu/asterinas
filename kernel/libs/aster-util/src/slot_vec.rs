@@ -129,6 +129,11 @@ impl<T> SlotVec<T> {
         del_item
     }
 
+    /// Iterates over occupied entries without exposing vacant slots.
+    pub fn iter_mut(&mut self) -> impl Iterator<Item = &mut T> {
+        self.slots.iter_mut().filter_map(Option::as_mut)
+    }
+
     /// Creates an iterator which gives both the index and the item.
     ///
     /// The indices may not be continuous.

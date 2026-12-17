@@ -145,6 +145,7 @@ dependencies = [
  "aster-deadline-queue",
  "aster-device",
  "aster-event-wait",
+ "aster-fd-table",
  "aster-framebuffer",
  "aster-fuse",
  "aster-input",
@@ -253,6 +254,13 @@ dependencies = [
  "aster-block",
  "io-util",
  "ostd",
+]
+
+[[package]]
+name = "aster-fd-table"
+version = "0.1.0"
+dependencies = [
+ "aster-util",
 ]
 
 [[package]]
