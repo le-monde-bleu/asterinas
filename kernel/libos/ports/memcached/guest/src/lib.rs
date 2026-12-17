@@ -1256,8 +1256,11 @@ fn execute(
                         continue;
                     };
                     #[cfg(feature = "sqlite-common")]
-                    if let Some(result) = descriptor::read_sqlite(
+                    if let Some(result) = descriptor::sequential_sqlite(
+                        &threads.files,
+                        fd as i32,
                         &object,
+                        false,
                         &space,
                         regs.rsi,
                         regs.rdx,
@@ -1282,6 +1285,19 @@ fn execute(
                         regs.rax = -9isize as usize;
                         continue;
                     };
+                    #[cfg(feature = "sqlite-common")]
+                    if let Some(result) = descriptor::sequential_sqlite(
+                        &threads.files,
+                        fd as i32,
+                        &object,
+                        true,
+                        &space,
+                        regs.rsi,
+                        regs.rdx,
+                    ) {
+                        regs.rax = result.unwrap_or_else(|error| error as usize);
+                        continue;
+                    }
                     let console_target = object.console_target();
                     if let Some(target) = console_target {
                         regs.rax = user_access!(output(&space, target, regs.rsi, regs.rdx));

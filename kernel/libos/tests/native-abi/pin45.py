@@ -4,7 +4,7 @@ from pathlib import Path
 import sys
 p=Path(sys.argv[1])/"guest/src/descriptor/sqlite_file.rs"
 s=p.read_text()
-key="            if write {"
+key="        |handle, start, length| {\n            if write {"
 assert s.count(key)==1
 p.write_text(s.replace(key,key+"""
                 if start == 123 && length == 1 {

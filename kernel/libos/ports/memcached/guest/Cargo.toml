@@ -8,6 +8,7 @@ edition = "2024"
 [dependencies]
 aster-fd-table = { path = "@ASTERINAS@/kernel/libs/fd-table" }
 aster-linux-ops = { path = "@ASTERINAS@/kernel/libs/linux-ops" }
+aster-open-file = { path = "@ASTERINAS@/kernel/libs/open-file" }
 aster-deadline-queue = { path = "@ASTERINAS@/kernel/libs/deadline-queue" }
 aster-libos = { path = "@ASTERINAS@/kernel/libos", features = ["console", "readiness"] }
 ostd = { path = "@ASTERINAS@/ostd" }
