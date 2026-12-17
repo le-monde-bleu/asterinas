@@ -17,12 +17,13 @@ type FdSet = [u64; SET_WORDS];
 
 pub(super) fn wait(
     threads: &Threads,
+    target: super::signals::Target,
     space: &VmSpace,
     nfds: usize,
     addresses: [usize; 3],
     timeout: usize,
 ) -> isize {
-    match select(threads, space, nfds, addresses, timeout) {
+    match select(threads, target, space, nfds, addresses, timeout) {
         Ok(count) => count as isize,
         Err(errno) => errno,
     }
@@ -30,6 +31,7 @@ pub(super) fn wait(
 
 fn select(
     threads: &Threads,
+    target: super::signals::Target,
     space: &VmSpace,
     nfds: usize,
     addresses: [usize; 3],
@@ -80,7 +82,7 @@ fn select(
         true,
         |_, _| {
             let _changes = threads.changes.register(&waker);
-            if threads
+            if threads.signals.lock().interrupted(target) || threads
                 .group_exit
                 .load(core::sync::atomic::Ordering::Acquire)
                 != 0

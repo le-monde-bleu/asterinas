@@ -90,6 +90,7 @@ pub(super) fn spawn(
             .and_then(|mut writer| writer.write_val(&value))
             .map_err(|_| -14isize)
     })?;
+    threads.signals.lock().publish(tid);
     Arc::new(task).start();
     Ok(tid)
 }

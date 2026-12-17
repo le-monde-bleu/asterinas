@@ -40,7 +40,7 @@ mod transport;
 mod worker;
 
 use alloc::{
-    collections::{BTreeMap, VecDeque},
+    collections::BTreeMap,
     sync::Arc,
     vec::Vec,
 };
@@ -49,6 +49,7 @@ use core::{
     time::Duration,
 };
 
+use aster_task_abi::sync as rules;
 use aster_libos::{AppExitCode, readiness::ReadinessNotifier};
 #[cfg(not(feature = "worker-http"))]
 use ostd::sync::WaitQueue;
@@ -265,7 +266,7 @@ fn run() -> AppExitCode {
             heap: HEAP,
             free_mappings: BTreeMap::from([(MMAP, MMAP_END)]),
         }),
-        signal_actions: Mutex::new([[0; 4]; 65]),
+        signals: Mutex::new(signals::State::new()),
         nofile: Mutex::new([descriptor::FD_LIMIT as u64; 2]),
         files: descriptor::Files::new(APP_STDIN),
         changes: ReadinessNotifier::default(),
@@ -384,9 +385,9 @@ struct Threads {
     group_exit: AtomicU32,
     next_id: AtomicU32,
     live_workers: AtomicU32,
-    futexes: Mutex<BTreeMap<usize, VecDeque<Arc<Waker>>>>,
+    futexes: Mutex<BTreeMap<usize, Vec<Arc<Waker>>>>,
     memory: Mutex<Memory>,
-    signal_actions: Mutex<[[u64; 4]; 65]>,
+    signals: Mutex<signals::State>,
     nofile: Mutex<[u64; 2]>,
     files: descriptor::Files,
     changes: ReadinessNotifier,
@@ -471,6 +472,7 @@ impl Drop for WorkerSlot {
 impl Threads {
     fn socket_io(
         &self,
+        target: signals::Target,
         fd: i32,
         object: &Arc<descriptor::Object>,
         mut operation: impl FnMut(&descriptor::Object) -> isize,
@@ -486,7 +488,7 @@ impl Threads {
         let (waiter, waker) = Waiter::new_pair();
         loop {
             let _changes = self.changes.register(&waker);
-            if self.group_exit.load(Ordering::Acquire) != 0 {
+            if self.group_exit.load(Ordering::Acquire) != 0 || self.signals.lock().interrupted(target) {
                 return -4;
             }
             let _socket = source.register(&waker);
@@ -505,6 +507,7 @@ impl Threads {
 
     fn wait_events(
         &self,
+        target: signals::Target,
         space: &VmSpace,
         epoll: i32,
         address: usize,
@@ -522,7 +525,7 @@ impl Threads {
             true,
             |_, _| {
                 let changes = self.changes.register(&waker);
-                if self.group_exit.load(Ordering::Acquire) != 0 {
+                if self.group_exit.load(Ordering::Acquire) != 0 || self.signals.lock().interrupted(target) {
                     return Err(-4);
                 }
                 let snapshot = self.files.interests(epoll, &poll)?;
@@ -542,7 +545,7 @@ impl Threads {
     }
 
     #[cfg(feature = "network")]
-    fn send_message(&self, space: &VmSpace, fd: i32, address: usize, flags: usize) -> Result<isize, isize> {
+    fn send_message(&self, target: signals::Target, space: &VmSpace, fd: i32, address: usize, flags: usize) -> Result<isize, isize> {
         let mut reader = space.reader(address, size_of::<[usize; 7]>()).map_err(|_| -14isize)?;
         let msg = aster_io_abi::Message::decode(reader.read_val().map_err(|_| -14isize)?);
         let file = self.files.pin(fd).ok_or(-9isize)?;
@@ -563,12 +566,13 @@ impl Threads {
         Ok(if flags & 0x40 != 0 {
             send(&file)
         } else {
-            self.socket_io(fd, &file, send)
+            self.socket_io(target, fd, &file, send)
         })
     }
 
     fn read_vectors(
         &self,
+        target: signals::Target,
         space: &VmSpace,
         fd: i32,
         iov: usize,
@@ -577,7 +581,7 @@ impl Threads {
         let vectors = read_iovecs(space, iov, count)?;
         let file = self.files.pin(fd);
         let transferred = match file {
-            Some(file) => self.socket_io(fd, &file, |object| {
+            Some(file) => self.socket_io(target, fd, &file, |object| {
                 self.files.read_vectors(Some(object), fd, space, &vectors).unwrap_or_else(|e| e)
             }),
             None => self.files.read_vectors(None, fd, space, &vectors)?,
@@ -588,7 +592,23 @@ impl Threads {
         Ok(transferred)
     }
 
-    fn futex_wait(&self, space: &VmSpace, address: usize, expected: u32, timeout: usize) -> isize {
+    fn sleep(&self, target: signals::Target, deadline: Duration, space: &VmSpace, rem: usize) -> usize {
+        let (waiter, waker) = Waiter::new_pair();
+        loop {
+            let _changes = self.changes.register(&waker);
+            let left = deadline.saturating_sub(aster_libos::time::monotonic());
+            if left.is_zero() { return 0; }
+            if self.group_exit.load(Ordering::Acquire) != 0 || self.signals.lock().interrupted(target) {
+                if rem != 0 && space.writer(rem, 16).and_then(|mut w| {
+                    w.write_val(&[left.as_secs(), u64::from(left.subsec_nanos())])
+                }).is_err() { return (-14isize) as usize; }
+                return (-4isize) as usize;
+            }
+            self.deadlines.wait(&waiter, &waker, Some(deadline));
+        }
+    }
+
+    fn futex_wait(&self, target: signals::Target, space: &VmSpace, address: usize, expected: u32, timeout: usize) -> isize {
         let deadline = if timeout == 0 {
             None
         } else {
@@ -609,31 +629,31 @@ impl Threads {
             else {
                 return -14;
             };
-            if word != expected {
-                return -11;
-            }
             if self.group_exit.load(Ordering::Acquire) != 0 {
                 return -4;
             }
-            table.entry(address).or_default().push_back(waker.clone());
+            let queue = table.entry(address).or_default();
+            if !rules::register(queue, word, expected, waker.clone()) {
+                if queue.is_empty() { table.remove(&address); }
+                return -11;
+            }
         }
 
-        self.deadlines.wait(&waiter, &waker, deadline);
-        let mut table = self.futexes.lock();
-        let Some(queue) = table.get_mut(&address) else {
-            return 0;
-        };
-        if let Some(index) = queue
-            .iter()
-            .position(|registered| Arc::ptr_eq(registered, &waker))
-        {
-            queue.remove(index);
-            if queue.is_empty() {
-                table.remove(&address);
-            }
-            return -110;
+        if self.signals.lock().arm(target, &waker) {
+            self.deadlines.wait(&waiter, &waker, deadline);
         }
-        0
+        let interrupted = self.signals.lock().disarm(target);
+        let mut table = self.futexes.lock();
+        let Some(queue) = table.get_mut(&address) else { return 0 };
+        if rules::cancel(queue, |item| Arc::ptr_eq(item, &waker)).is_none() {
+            return 0;
+        }
+        if queue.is_empty() { table.remove(&address); }
+        if interrupted || deadline.is_none_or(|d| aster_libos::time::monotonic() < d) {
+            -4
+        } else {
+            -110
+        }
     }
 
     fn wake(&self, address: usize, limit: usize) -> usize {
@@ -642,8 +662,11 @@ impl Threads {
             let Some(queue) = table.get_mut(&address) else {
                 return 0;
             };
-            let count = limit.min(queue.len());
-            let wakes: Vec<_> = queue.drain(..count).collect();
+            let mut wakes = Vec::new();
+            rules::wake(queue, limit, |w| {
+                wakes.push(w.clone());
+                true
+            });
             if queue.is_empty() {
                 table.remove(&address);
             }
@@ -689,6 +712,7 @@ fn execute(
             if delivery
                 .deliver(
                     &threads,
+                    thread_id,
                     &space,
                     user.context_mut(),
                     fs_base,
@@ -714,6 +738,7 @@ fn execute(
             }
             let parent_context =
                 (user.context().general_regs().rax == 56).then(|| user.context().clone());
+            let target = delivery.target(thread_id, signal_mask);
             let regs = user.context_mut().general_regs_mut();
             macro_rules! user_access {
                 ($operation:expr) => {
@@ -801,6 +826,7 @@ fn execute(
                 (23, nfds) => {
                     regs.rax = select::wait(
                         &threads,
+                        target,
                         &space,
                         nfds,
                         [regs.rsi, regs.rdx, regs.r10],
@@ -898,12 +924,7 @@ fn execute(
                         None
                     };
                     let old_action = {
-                        let mut actions = threads.signal_actions.lock();
-                        let old = actions[signal];
-                        if let Some(action) = updated {
-                            actions[signal] = action;
-                        }
-                        old
+                        threads.signals.lock().action(signal, updated)
                     };
                     if regs.rdx != 0 {
                         let mut writer = user_access!(space.writer(regs.rdx, 32));
@@ -913,7 +934,8 @@ fn execute(
                     }
                     regs.rax = 0;
                 }
-                (14, how) if regs.r10 == 8 => {
+                (13, _) => regs.rax = (-22isize) as usize,
+                (14, how) if regs.r10 == 8 && how <= 2 => {
                     let old_mask = signal_mask;
                     if regs.rsi != 0 {
                         let updated = user_access!(
@@ -921,12 +943,7 @@ fn execute(
                                 .reader(regs.rsi, 8)
                                 .and_then(|mut reader| reader.read_val::<u64>())
                         );
-                        signal_mask = match how {
-                            0 => old_mask | updated,
-                            1 => old_mask & !updated,
-                            2 => updated,
-                            _ => return AppExitCode::Failure,
-                        } & !((1 << 8) | (1 << 18));
+                        signal_mask = rules::mask(how as u32, old_mask, updated).unwrap();
                     }
                     if regs.rdx != 0 {
                         user_access!(
@@ -937,6 +954,7 @@ fn execute(
                     }
                     regs.rax = 0;
                 }
+                (14, _) => regs.rax = (-22isize) as usize,
                 (10, address)
                     if address >= MMAP
                         && address % PAGE == 0
@@ -982,13 +1000,18 @@ fn execute(
                 // musl realloc falls back to allocating and copying on mremap failure.
                 #[cfg(any(feature = "graph-bfs", feature = "graph-bfs-http"))]
                 (25, _) => regs.rax = (-38isize) as usize,
-                (202, address) if regs.rsi & !128 == 0 && address % 4 == 0 => {
-                    regs.rax =
-                        threads.futex_wait(&space, address, regs.rdx as u32, regs.r10) as usize;
+                (202, address) if !rules::aligned(address) => regs.rax = (-22isize) as usize,
+                (202, address) if regs.rsi & !128 == 0 => {
+                    let result = threads.futex_wait(target, &space, address, regs.rdx as u32, regs.r10);
+                    if result == -4 && rules::restartable_wait(regs.r10 != 0) {
+                        delivery.interrupted = Some(202);
+                    }
+                    regs.rax = result as usize;
                 }
                 (202, address) if regs.rsi & !128 == 1 => {
                     regs.rax = threads.wake(address, regs.rdx);
                 }
+                (202, _) => regs.rax = (-38isize) as usize,
                 (11, address)
                     if address >= MMAP
                         && address % PAGE == 0
@@ -1143,7 +1166,7 @@ fn execute(
                     regs.rax = if regs.r10 & 0x40 != 0 {
                         recv(&object)
                     } else {
-                        threads.socket_io(fd as i32, &object, recv)
+                        threads.socket_io(target, fd as i32, &object, recv)
                     } as usize;
                 }
                 #[cfg(feature = "network")]
@@ -1159,7 +1182,7 @@ fn execute(
                 }
                 #[cfg(feature = "network")]
                 (46, fd) => {
-                    regs.rax = match threads.send_message(&space, fd as i32, regs.rsi, regs.rdx) {
+                    regs.rax = match threads.send_message(target, &space, fd as i32, regs.rsi, regs.rdx) {
                         Ok(sent) => sent as usize,
                         Err(errno) => errno as usize,
                     };
@@ -1187,6 +1210,7 @@ fn execute(
                     if (regs.rax == 232 || regs.r8 == 0) && (1..=i32::MAX as usize / 12).contains(&regs.rdx) =>
                 {
                     regs.rax = threads.wait_events(
+                        target,
                         &space,
                         epoll as i32,
                         regs.rsi,
@@ -1240,7 +1264,7 @@ fn execute(
                         regs.rax = result.unwrap_or_else(|error| error as usize);
                         continue;
                     }
-                    regs.rax = threads.socket_io(fd as i32, &object, |files| {
+                    regs.rax = threads.socket_io(target, fd as i32, &object, |files| {
                         files.read(&space, regs.rsi, regs.rdx)
                     }) as usize;
                     if (regs.rax as isize) > 0 {
@@ -1249,7 +1273,7 @@ fn execute(
                 }
                 (19, fd) if fd >= 3 || (fd == 0 && APP_STDIN.is_some()) => {
                     regs.rax = threads
-                        .read_vectors(&space, fd as i32, regs.rsi, regs.rdx)
+                        .read_vectors(target, &space, fd as i32, regs.rsi, regs.rdx)
                         .unwrap_or_else(|errno| errno) as usize;
                 }
                 (20, fd) if fd >= 3 => {
@@ -1258,7 +1282,7 @@ fn execute(
                         continue;
                     };
                     regs.rax = read_iovecs(&space, regs.rsi, regs.rdx)
-                        .map(|v| threads.socket_io(fd as i32, &file, |object| {
+                        .map(|v| threads.socket_io(target, fd as i32, &file, |object| {
                             object.write_vectors(&space, &v, &threads.changes).unwrap_or_else(|e| e)
                         }))
                         .unwrap_or_else(|error| error) as usize;
@@ -1285,7 +1309,7 @@ fn execute(
                     if let Some(target) = console_target {
                         regs.rax = user_access!(output(&space, target, regs.rsi, regs.rdx));
                     } else {
-                        regs.rax = threads.socket_io(fd as i32, &object, |files| {
+                        regs.rax = threads.socket_io(target, fd as i32, &object, |files| {
                             files.write(&space, regs.rsi, regs.rdx, &threads.changes)
                         }) as usize;
                         #[cfg(feature = "network")]
@@ -1303,16 +1327,7 @@ fn execute(
                     regs.rax = match read_duration(&space, address) {
                         Ok(duration) => {
                             match aster_libos::time::monotonic().checked_add(duration) {
-                                Some(deadline) => {
-                                    let (waiter, waker) = Waiter::new_pair();
-                                    {
-                                        let _changes = threads.changes.register(&waker);
-                                        if threads.group_exit.load(Ordering::Acquire) == 0 {
-                                            threads.deadlines.wait(&waiter, &waker, Some(deadline));
-                                        }
-                                    }
-                                    0
-                                }
+                                Some(deadline) => threads.sleep(target, deadline, &space, regs.rsi),
                                 None => (-22isize) as usize,
                             }
                         }
@@ -1354,16 +1369,8 @@ fn execute(
                         }
                     });
                     regs.rax = match deadline {
-                        Ok(deadline) => {
-                            let (waiter, waker) = Waiter::new_pair();
-                            {
-                                let _changes = threads.changes.register(&waker);
-                                if threads.group_exit.load(Ordering::Acquire) == 0 {
-                                    threads.deadlines.wait(&waiter, &waker, Some(deadline));
-                                }
-                            }
-                            0
-                        }
+                        Ok(deadline) => threads.sleep(target, deadline, &space,
+                            if regs.rsi == 0 { regs.r10 } else { 0 }),
                         Err(errno) => errno as usize,
                     };
                 }
@@ -1379,8 +1386,10 @@ fn execute(
                 (102 | 104 | 107 | 108, _) => regs.rax = 1000,
                 (186, _) => regs.rax = thread_id as usize,
                 (200, tid) => {
-                    regs.rax =
-                        delivery.send(&threads, thread_id, tid as u32, regs.rsi as i32) as usize
+                    regs.rax = signals::send(&threads, None, tid as u32, regs.rsi as i32) as usize;
+                }
+                (234, pid) => {
+                    regs.rax = signals::send(&threads, Some(pid as u32), regs.rsi as u32, regs.rdx as i32) as usize;
                 }
                 (39, _) => regs.rax = 1,
                 (98, 0) => {
@@ -1481,6 +1490,7 @@ fn execute(
             }
         }
     })();
+    threads.signals.lock().retire(thread_id);
     #[cfg(feature = "exit-read-check")]
     if let Some((owner, read)) = owned_read {
         let pending = read.pending();
