@@ -19,11 +19,11 @@ pub(super) fn sys_ftruncate(
 ) -> Result<SyscallReturn> {
     debug!("raw_fd = {}, length = {}", raw_fd, len);
 
-    check_length(len, ctx)?;
+    let size = check_length(len, ctx)?;
 
     let mut file_table = ctx.thread_local.borrow_file_table_mut();
     let file = get_file_fast!(&mut file_table, raw_fd.try_into()?);
-    file.resize(len as usize)?;
+    file.resize(size)?;
     fs::vfs::notify::on_change(file.path());
     Ok(SyscallReturn::Return(0))
 }
@@ -32,7 +32,7 @@ pub(super) fn sys_truncate(path_ptr: Vaddr, len: isize, ctx: &Context) -> Result
     let path_name = ctx.user_space().read_cstring(path_ptr, PATH_MAX)?;
     debug!("path = {:?}, length = {}", path_name, len);
 
-    check_length(len, ctx)?;
+    let size = check_length(len, ctx)?;
 
     let dir_path = {
         let path_name = path_name.to_string_lossy();
@@ -43,24 +43,21 @@ pub(super) fn sys_truncate(path_ptr: Vaddr, len: isize, ctx: &Context) -> Result
             .read()
             .lookup(&fs_path)?
     };
-    dir_path.resize(len as usize)?;
+    dir_path.resize(size)?;
     fs::vfs::notify::on_change(&dir_path);
     Ok(SyscallReturn::Return(0))
 }
 
-fn check_length(len: isize, ctx: &Context) -> Result<()> {
-    if len < 0 {
-        return Err(errno!(EINVAL, "the length to truncate is negative"));
-    }
-
+fn check_length(len: isize, ctx: &Context) -> Result<usize> {
+    use aster_linux_ops::writeback::{LengthError, truncate_length};
     let max_file_size = {
         let resource_limits = ctx.process.resource_limits();
         resource_limits
             .get_rlimit(ResourceType::RLIMIT_FSIZE)
             .get_cur() as usize
     };
-    if len as usize > max_file_size {
-        return Err(errno!(EFBIG, "the length to truncate is too large"));
-    }
-    Ok(())
+    truncate_length(len, max_file_size).map_err(|e| match e {
+        LengthError::Negative => errno!(EINVAL, "negative length"),
+        LengthError::TooLarge => errno!(EFBIG, "file size limit exceeded"),
+    })
 }

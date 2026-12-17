@@ -391,11 +391,4 @@ impl dyn MappedObject {
     }
 }
 
-/// Specifies the extent of a file synchronization operation.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum SyncMode {
-    /// Synchronizes file data and the metadata required to retrieve it.
-    Data,
-    /// Synchronizes file data and all associated metadata.
-    Full,
-}
+pub use aster_linux_ops::writeback::SyncMode;

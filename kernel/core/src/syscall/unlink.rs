@@ -16,8 +16,9 @@ pub(super) fn sys_unlinkat(
     flags: u32,
     ctx: &Context,
 ) -> Result<SyscallReturn> {
-    let flags = UnlinkFlags::from_bits(flags).ok_or_else(|| errno!(EINVAL, "invalid flags"))?;
-    if flags.contains(UnlinkFlags::AT_REMOVEDIR) {
+    use aster_linux_ops::writeback::{Removal, removal, trailing_slash};
+    let how = removal(flags).ok_or_else(|| errno!(EINVAL, "invalid flags"))?;
+    if how == Removal::Directory {
         return super::rmdir::do_rmdirat(dirfd, path_addr, ctx);
     }
 
@@ -40,14 +41,11 @@ pub(super) fn sys_unlinkat(
         // `dir/` with `EISDIR`, `file/` with `ENOTDIR`.
         if path_name.ends_with('/') {
             let target = path_resolver.lookup_at_path(&dir_path, target_name)?;
-            if target.type_() == InodeType::Dir {
-                return Err(errno!(EISDIR, "a directory cannot be unlinked"));
-            } else {
-                return Err(errno!(
-                    ENOTDIR,
-                    "the path ends with a slash but is not a directory"
-                ));
-            }
+            return Err(trailing_slash(
+                target.type_() == InodeType::Dir,
+                errno!(EISDIR, "a directory cannot be unlinked"),
+                errno!(ENOTDIR, "the path ends with a slash but is not a directory"),
+            ));
         }
 
         (dir_path, target_name)
@@ -59,11 +57,4 @@ pub(super) fn sys_unlinkat(
 
 pub(super) fn sys_unlink(path_addr: Vaddr, ctx: &Context) -> Result<SyscallReturn> {
     sys_unlinkat(AT_FDCWD, path_addr, 0, ctx)
-}
-
-bitflags::bitflags! {
-    #[derive(Clone, Copy, Debug)]
-    struct UnlinkFlags: u32 {
-        const AT_REMOVEDIR = aster_linux_ops::path_lock::REMOVE_DIR;
-    }
 }
