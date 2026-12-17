@@ -61,6 +61,7 @@ const IMAGE_SIZE: usize = include_bytes!("../memcached").len();
 #[cfg(not(any(
     feature = "graph-bfs",
     feature = "iperf3",
+    feature = "redis",
     feature = "sqlite",
     feature = "thumbnailer",
     feature = "worker-http"
@@ -74,6 +75,20 @@ const APP_ARGS: &[&[u8]] = &[
     b"-U\0",
     b"0\0",
 ];
+#[cfg(feature = "redis")]
+const APP_ARGS: &[&[u8]] = &[
+    b"redis-server\0",
+    b"--bind\0",
+    b"10.0.2.15\0",
+    b"--protected-mode\0",
+    b"no\0",
+    b"--save\0",
+    b"\0",
+    b"--appendonly\0",
+    b"no\0",
+    b"--maxclients\0",
+    b"128\0",
+];
 #[cfg(feature = "iperf3")]
 const APP_ARGS: &[&[u8]] = &[
     b"iperf3\0",
@@ -85,7 +100,13 @@ const APP_ARGS: &[&[u8]] = &[
 ];
 
 #[cfg(feature = "sqlite")]
-fn sqlite_args() -> &'static [&'static [u8]] {
+fn volume_args() -> &'static [&'static [u8]] {
+    if cfg!(feature = "nginx") {
+        return &[b"nginx\0", b"-c\0", b"/volume/nginx.conf\0"];
+    }
+    if cfg!(feature = "sqlite-speedtest") {
+        return &[b"speedtest1\0", b"1\0", b"65536\0", b"/volume/probe.db\0"];
+    }
     if ostd::boot::boot_info()
         .kernel_cmdline
         .split_ascii_whitespace()
@@ -251,7 +272,7 @@ fn run() -> AppExitCode {
     #[cfg(not(any(feature = "graph-bfs", feature = "sqlite")))]
     let args = APP_ARGS;
     #[cfg(feature = "sqlite")]
-    let args = sqlite_args();
+    let args = volume_args();
     #[cfg(feature = "graph-bfs")]
     let graph_args: [&[u8]; 3] = {
         let size: &[u8] = match ostd::boot::boot_info()
@@ -285,8 +306,17 @@ fn run() -> AppExitCode {
     let mut stack: Vec<u8> = words.into_iter().flat_map(usize::to_ne_bytes).collect();
     stack.resize(args_offset, 0);
     stack.extend(args.iter().flat_map(|arg| arg.iter().copied()));
+    let stack_pages = if cfg!(any(
+        feature = "redis",
+        feature = "nginx",
+        feature = "sqlite-speedtest"
+    )) {
+        256
+    } else {
+        8
+    };
     if map_page(&space, STACK, &stack, 0, PageFlags::RW).is_err()
-        || map_zeroed(&space, STACK - 8 * PAGE, STACK, PageFlags::RW).is_err()
+        || map_zeroed(&space, STACK - stack_pages * PAGE, STACK, PageFlags::RW).is_err()
     {
         return AppExitCode::Failure;
     }
@@ -295,6 +325,16 @@ fn run() -> AppExitCode {
     context.set_stack_pointer(STACK);
     #[cfg(feature = "worker-http")]
     let worker = Arc::new(worker::Worker::new());
+    let files = descriptor::Files::new(APP_STDIN);
+    #[cfg(feature = "nginx")]
+    let files = {
+        let mut files = files;
+        if let Err(error) = files.prepare_nginx() {
+            ostd::early_println!("NGINX RAMFS initialization failed: {}", error);
+            return AppExitCode::Failure;
+        }
+        files
+    };
     let threads = Arc::new(Threads {
         next_id: AtomicU32::new(0),
         live_workers: AtomicU32::new(0),
@@ -305,7 +345,7 @@ fn run() -> AppExitCode {
         }),
         signal_actions: Mutex::new([[0; 4]; 65]),
         nofile: Mutex::new([descriptor::FD_LIMIT as u64; 2]),
-        files: Mutex::new(descriptor::Files::new(APP_STDIN)),
+        files: Mutex::new(files),
         changes: ReadinessNotifier::default(),
         deadlines: deadlines::Deadlines::new(),
         #[cfg(feature = "worker-http")]
@@ -503,6 +543,16 @@ impl Threads {
         if count > 1024 {
             return Err(-90);
         }
+        self.write_vectors(space, fd, iov, count)
+    }
+
+    fn write_vectors(
+        &self,
+        space: &VmSpace,
+        fd: i32,
+        iov: usize,
+        count: usize,
+    ) -> Result<isize, isize> {
         let vectors = read_iovecs(space, iov, count)?;
 
         // Keep the descriptor table locked so a close and re-open cannot
@@ -636,6 +686,8 @@ fn execute(
 ) -> AppExitCode {
     let mut user = UserMode::new(context);
     let mut udp_writes = 0;
+    #[cfg(any(feature = "redis", feature = "nginx"))]
+    let mut mask = 0o022;
     let status = (|| {
         'dispatch: loop {
             let reason = user.execute(&Activate(&space, fs_base));
@@ -670,6 +722,66 @@ fn execute(
                 continue;
             }
             match (regs.rax, regs.rdi) {
+                #[cfg(any(feature = "redis", feature = "nginx"))]
+                (95, new_mask) => regs.rax = core::mem::replace(&mut mask, new_mask & 0o777),
+                #[cfg(any(feature = "redis", feature = "nginx"))]
+                (79, address) => {
+                    if regs.rsi < 2 {
+                        regs.rax = (-34isize) as usize;
+                    } else {
+                        user_access!(
+                            space
+                                .writer(address, 2)
+                                .and_then(|mut writer| writer.write_val(b"/\0"))
+                        );
+                        regs.rax = 2;
+                    }
+                }
+                #[cfg(feature = "redis")]
+                (4 | 6, _) => regs.rax = (-2isize) as usize,
+                #[cfg(feature = "redis")]
+                (8, _) => regs.rax = (-29isize) as usize,
+                #[cfg(any(feature = "redis", feature = "nginx"))]
+                (20, fd) if fd >= 3 => {
+                    regs.rax = threads
+                        .write_vectors(&space, fd as i32, regs.rsi, regs.rdx)
+                        .unwrap_or_else(|errno| errno) as usize;
+                }
+                #[cfg(feature = "nginx")]
+                (110, _) => regs.rax = 0,
+                #[cfg(feature = "nginx")]
+                (63, address) => {
+                    let mut uts = [0u8; 65 * 6];
+                    for (field, value) in uts.chunks_exact_mut(65).zip([
+                        "Asterinas",
+                        "libos",
+                        "0.19",
+                        "LibOS",
+                        "x86_64",
+                        "",
+                    ]) {
+                        field[..value.len()].copy_from_slice(value.as_bytes());
+                    }
+                    user_access!(
+                        space
+                            .writer(address, uts.len())
+                            .and_then(|mut w| w.write_val(&uts))
+                    );
+                    regs.rax = 0;
+                }
+                #[cfg(feature = "nginx")]
+                (16, fd) if regs.rsi == 0x5421 => {
+                    let on = user_access!(
+                        space
+                            .reader(regs.rdx, 4)
+                            .and_then(|mut r| r.read_val::<i32>())
+                    );
+                    regs.rax = threads.files.lock().flags(
+                        fd as i32,
+                        4,
+                        if on != 0 { descriptor::NONBLOCK } else { 0 },
+                    ) as usize;
+                }
                 (23, nfds) => {
                     regs.rax = select::wait(
                         &threads,
@@ -947,7 +1059,8 @@ fn execute(
                         continue;
                     }
                     // musl falls back to UTC without a local timezone file.
-                    if path == "/etc/localtime"
+                    if cfg!(any(feature = "redis", feature = "nginx"))
+                        || path == "/etc/localtime"
                         || (path.starts_with("/proc/self/task/") && path.ends_with("/comm"))
                     {
                         regs.rax = (-2isize) as usize;
@@ -1282,6 +1395,13 @@ fn execute(
                     } else {
                         AppExitCode::Failure
                     };
+                }
+                // Optional host queries and process controls are unavailable.
+                #[cfg(feature = "redis")]
+                (99 | 38 | 157, _) => regs.rax = (-38isize) as usize,
+                #[cfg(feature = "nginx")]
+                (204, _) => {
+                    regs.rax = (-38isize) as usize;
                 }
                 _ => {
                     ostd::early_println!("unsupported syscall {} in task {}", regs.rax, thread_id);

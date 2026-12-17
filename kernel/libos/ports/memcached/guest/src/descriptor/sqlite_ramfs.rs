@@ -29,6 +29,15 @@ impl Volume {
         }
     }
 
+    #[cfg(feature = "nginx")]
+    pub(crate) fn prepare_nginx(&mut self) -> Result<(), isize> {
+        let config = include_bytes!("../../nginx.conf");
+        self.create_file("/nginx.conf", 0o644)?
+            .write_at(0, config)?;
+        static BODY: [u8; 32768] = [b'N'; 32768];
+        self.create_file("/index.html", 0o644)?.write_at(0, &BODY)
+    }
+
     pub(super) fn lookup(&self, name: &str) -> Result<Option<File>, isize> {
         let Some(attrs) = self.files.get(name) else {
             return Ok(None);

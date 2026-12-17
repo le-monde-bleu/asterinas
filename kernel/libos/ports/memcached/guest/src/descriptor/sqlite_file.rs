@@ -40,6 +40,9 @@ pub(super) enum Handle {
 
 impl Volume {
     fn open(&mut self, path: &str, flags: usize, mode: u32) -> Result<Handle, isize> {
+        // O_NONBLOCK has no effect on regular RAMFS files.
+        #[cfg(feature = "nginx")]
+        let flags = flags & !super::NONBLOCK;
         let access = flags & 3;
         if access == 3
             || flags
@@ -91,10 +94,11 @@ impl Volume {
 }
 
 pub(crate) fn handles_syscall(number: usize) -> bool {
-    matches!(
-        number,
-        2 | 4..=6 | 17 | 18 | 72 | 74 | 75 | 77 | 87 | 91 | 93 | 257 | 262 | 263 | 306
-    )
+    (cfg!(feature = "nginx") && number == 83)
+        || matches!(
+            number,
+            2 | 4..=6 | 17 | 18 | 72 | 74 | 75 | 77 | 87 | 91 | 93 | 257 | 262 | 263 | 306
+        )
 }
 
 impl Files {
@@ -105,6 +109,10 @@ impl Files {
         [a, b, c, d]: [usize; 4],
     ) -> Option<isize> {
         let result = match number {
+            #[cfg(feature = "nginx")]
+            83 => with_path(space, a, |path| {
+                Err(if directory(path).is_some() { -17 } else { -30 })
+            }),
             2 => {
                 let path = match UserPath::read(space, a) {
                     Ok(path) => path,
@@ -239,7 +247,8 @@ impl Handle {
         if write {
             check_size(offset.checked_add(count).ok_or(-27isize)?)?;
         }
-        // Bound the staging buffer and permit a short transfer for larger requests.
+        // Keep the staging buffer bounded. NGINX treats a short pread of
+        // a known-length file as truncation, so fill its request up to EOF.
         let mut bytes = [0u8; 4096];
         let len = count.min(bytes.len());
         if write {
@@ -251,15 +260,35 @@ impl Handle {
             data.write_at(offset, &bytes[..len])?;
             Ok(len)
         } else {
-            let len = data.read_at(offset, &mut bytes[..len])?;
-            if len != 0 {
-                space
-                    .writer(address, len)
-                    .map_err(|_| -14isize)?
-                    .write_fallible(&mut VmReader::from(&bytes[..len]))
-                    .map_err(|_| -14isize)?;
+            let mut done = 0;
+            loop {
+                let len = (count - done).min(bytes.len());
+                let read = data.read_at(offset + done, &mut bytes[..len])?;
+                if read == 0 {
+                    break;
+                }
+                let target = address.checked_add(done).ok_or(-14isize)?;
+                let result =
+                    space
+                        .writer(target, read)
+                        .map_err(|_| -14isize)
+                        .and_then(|mut writer| {
+                            writer
+                                .write_fallible(&mut VmReader::from(&bytes[..read]))
+                                .map_err(|_| -14isize)
+                        });
+                if let Err(error) = result {
+                    if done == 0 {
+                        return Err(error);
+                    }
+                    break;
+                }
+                done += read;
+                if !cfg!(feature = "nginx") || done == count || read < len {
+                    break;
+                }
             }
-            Ok(len)
+            Ok(done)
         }
     }
 

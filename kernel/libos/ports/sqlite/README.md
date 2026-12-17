@@ -1,5 +1,8 @@
 # SQLite on native Asterinas LibOS
 
+For the RAMFS `speedtest1` static ELF and verification check, see the
+[native ELF profiles](../static-services.md).
+
 ## Static x86-64 ELF RAMFS probe
 
 Build the short probe inside the project container with a musl cross compiler

@@ -1,5 +1,8 @@
 # NGINX static HTTP on Asterinas LibOS
 
+For the static musl ELF server and ApacheBench, see the
+[native ELF profiles](../static-services.md). The instructions below use WASI.
+
 This profile builds upstream NGINX 1.30.4 for a foreground single process
 with an IPv4 TCP listener and a RAMFS document root. NGINX parses its
 configuration and HTTP requests, drives its own event loop, and reads the

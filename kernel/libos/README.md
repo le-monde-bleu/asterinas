@@ -24,6 +24,11 @@ profile takes a boot archive. The storage example takes a VirtIO disk image.
 See the [capability and contract catalog](CAPABILITIES.md) for shared providers,
 Linux ABI choices and the out-of-tree assembly check.
 
+## Static ELF services
+
+See [Redis, NGINX and SQLite on the native ELF runner](ports/static-services.md)
+for image builds, QEMU networking and benchmark checks.
+
 ## Run the examples
 
 Use the Asterinas development container. Build OSDK from the repository root

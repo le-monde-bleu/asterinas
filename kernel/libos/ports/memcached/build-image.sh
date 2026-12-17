@@ -6,7 +6,11 @@ set -euo pipefail
 service=memcached
 features=()
 kernel_args=()
-if [ "${1:-}" = --graph-bfs ]; then
+if [[ "${1:-}" =~ ^--(redis|nginx|sqlite-speedtest)$ ]]; then
+    service=${1#--}
+    features=(--features "$service")
+    shift
+elif [ "${1:-}" = --graph-bfs ]; then
     service=graph-bfs
     features=(--features graph-bfs)
     shift
@@ -46,7 +50,7 @@ elif [ "${1:-}" = --thumbnailer ]; then
     set -- "$1" "$3"
 fi
 if [ "$#" -ne 2 ]; then
-    echo "Usage: $0 [--iperf3] STATIC_ELF NEW_OUTPUT" >&2
+    echo "Usage: $0 [--redis|--nginx|--sqlite-speedtest|--sqlite|--sqlite-ext2|--iperf3] STATIC_ELF NEW_OUTPUT" >&2
     exit 2
 fi
 

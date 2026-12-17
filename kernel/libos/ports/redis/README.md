@@ -1,5 +1,9 @@
 # Redis on Asterinas LibOS
 
+For the static musl ELF server and `redis-benchmark`, see the
+[native ELF profiles](../static-services.md). The WASI profile below also
+supports the separate RDB experiments.
+
 This x86_64 QEMU port runs Redis 8.8.0 as a WASI Preview 1 module.
 Wasmi runs inside the native LibOS guest. The guest adapts TCP sockets,
 readiness notifications, Redis's notification pipe, and Lua error recovery

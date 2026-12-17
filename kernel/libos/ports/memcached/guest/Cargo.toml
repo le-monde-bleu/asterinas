@@ -10,7 +10,7 @@ aster-deadline-queue = { path = "@ASTERINAS@/kernel/libs/deadline-queue" }
 aster-libos = { path = "@ASTERINAS@/kernel/libos", features = ["console", "tcp", "background-net"] }
 ostd = { path = "@ASTERINAS@/ostd" }
 picoserve = { version = "=0.19.0", default-features = false, features = ["json"], optional = true }
-serde = { version = "=1.0.229", default-features = false, features = ["alloc", "derive"], optional = true }
+serde = { version = "=1.0.228", default-features = false, features = ["alloc", "derive"], optional = true }
 spin = { version = "0.9.9", optional = true }
 xmas-elf = "=0.10.0"
 
@@ -18,6 +18,9 @@ xmas-elf = "=0.10.0"
 graph-bfs = []
 graph-bfs-http = ["worker-http"]
 iperf3 = []
+redis = []
+nginx = ["sqlite"]
+sqlite-speedtest = ["sqlite"]
 sqlite = ["aster-libos/ramfs"]
 sqlite-ext2 = ["sqlite", "aster-libos/ext2", "dep:spin"]
 thumbnailer = []

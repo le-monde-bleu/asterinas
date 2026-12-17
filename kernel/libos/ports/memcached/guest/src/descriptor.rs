@@ -21,6 +21,21 @@ mod sqlite_file;
 #[cfg(feature = "sqlite")]
 pub(crate) use sqlite_file::handles_syscall as handles_sqlite_syscall;
 
+fn tcp_buffers() -> TcpBufferSizes {
+    // Static HTTP connections retain their queues while TCP finishes closing.
+    // Match the WASI port's budget for short-lived connections.
+    if cfg!(feature = "nginx") {
+        use core::num::NonZeroUsize;
+        TcpBufferSizes::new(
+            NonZeroUsize::new(16 * 1024).unwrap(),
+            NonZeroUsize::new(32 * 1024).unwrap(),
+        )
+        .unwrap()
+    } else {
+        TcpBufferSizes::default()
+    }
+}
+
 pub const NONBLOCK: usize = 0x800;
 pub const CLOEXEC: usize = 0x8_0000;
 pub const OPEN_FLAGS: usize = NONBLOCK | CLOEXEC;
@@ -40,6 +55,11 @@ pub struct Files {
 }
 
 impl Files {
+    #[cfg(feature = "nginx")]
+    pub fn prepare_nginx(&mut self) -> Result<(), isize> {
+        self.sqlite.prepare_nginx()
+    }
+
     pub fn new(stdin: Option<&'static [u8]>) -> Self {
         Self {
             entries: BTreeMap::new(),
@@ -61,7 +81,7 @@ struct Entry {
 enum Kind {
     Console(usize),
     TcpSocket(Option<u16>),
-    Listener(TcpIpv4Listener, u16),
+    Listener(TcpIpv4Listener, u16, usize),
     Stream(TcpStream, IpEndpoint, u16),
     UdpUnbound {
         reuse: bool,
@@ -173,14 +193,20 @@ impl Files {
         let Some(entry) = self.entries.get_mut(&fd) else {
             return -9;
         };
+        // NGINX repeats listen with its configured backlog after binding.
+        if matches!(entry.kind, Kind::Listener(_, _, previous) if previous == backlog) {
+            return 0;
+        }
         let Kind::TcpSocket(Some(port)) = entry.kind else {
             return -22;
         };
         let local = Ipv4Cidr::new(GUEST_IPV4, 24);
-        let Ok(listener) = TcpIpv4Listener::bind(local, GATEWAY, port, backlog.max(1)) else {
+        let Ok(listener) =
+            TcpIpv4Listener::bind_with_buffers(local, GATEWAY, port, backlog.max(1), tcp_buffers())
+        else {
             return -98;
         };
-        entry.kind = Kind::Listener(listener, port);
+        entry.kind = Kind::Listener(listener, port, backlog);
         0
     }
 
@@ -216,7 +242,7 @@ impl Files {
         let Some(entry) = self.entries.get(&fd) else {
             return -9;
         };
-        let Kind::Listener(listener, port) = &entry.kind else {
+        let Kind::Listener(listener, port, _) = &entry.kind else {
             return -22;
         };
         let Some((stream, peer)) = listener.accept_with_peer() else {
@@ -251,7 +277,7 @@ impl Files {
             return -9;
         };
         let endpoint = match &entry.kind {
-            Kind::TcpSocket(Some(port)) | Kind::Listener(_, port) | Kind::Stream(_, _, port) => {
+            Kind::TcpSocket(Some(port)) | Kind::Listener(_, port, _) | Kind::Stream(_, _, port) => {
                 IpEndpoint::new(GUEST_IPV4.into(), *port)
             }
             Kind::Udp(socket) => socket.local_endpoint(),
@@ -275,7 +301,7 @@ impl Files {
         let (receive, send) = match &entry.kind {
             Kind::Udp(socket) => socket.buffer_sizes(),
             Kind::TcpSocket(_) | Kind::Listener(..) | Kind::Stream(..) => {
-                let sizes = TcpBufferSizes::default();
+                let sizes = tcp_buffers();
                 (sizes.receive(), sizes.send())
             }
             _ => return -88,
@@ -445,7 +471,7 @@ impl Files {
     }
 
     pub fn recvfrom(
-        &self,
+        &mut self,
         space: &VmSpace,
         fd: i32,
         addr: usize,
@@ -456,6 +482,10 @@ impl Files {
         let Some(entry) = self.entries.get(&fd) else {
             return -9;
         };
+        #[cfg(feature = "nginx")]
+        if matches!(entry.kind, Kind::Stream(..)) && flags == 0 && source == [0, 0] {
+            return self.read(space, fd, addr, len);
+        }
         let Kind::Udp(socket) = &entry.kind else {
             return -95;
         };
@@ -716,7 +746,7 @@ impl Files {
 
     pub fn readiness_source(&self, fd: i32) -> Option<ReadinessSource> {
         match &self.entries.get(&fd)?.kind {
-            Kind::Listener(listener, _) => Some(listener.readiness_source()),
+            Kind::Listener(listener, ..) => Some(listener.readiness_source()),
             Kind::Stream(stream, ..) => Some(stream.readiness_source()),
             Kind::Udp(socket) => Some(socket.readiness_source()),
             _ => None,
@@ -745,7 +775,7 @@ impl Files {
             Kind::Counter(value) => (*value > 0, *value < u64::MAX - 1),
             Kind::PipeRead(bytes) => (!bytes.lock().is_empty(), false),
             Kind::PipeWrite(bytes) => (false, bytes.lock().len() < PIPE_CAPACITY),
-            Kind::Listener(listener, _) => (listener.has_pending_connection(), false),
+            Kind::Listener(listener, ..) => (listener.has_pending_connection(), false),
             Kind::Stream(stream, ..) => stream.readiness(),
             Kind::Udp(socket) => socket.readiness(),
             _ => (false, false),
@@ -779,7 +809,7 @@ impl Files {
                         0
                     }
                 }
-                Kind::Listener(listener, _) => u32::from(listener.has_pending_connection()),
+                Kind::Listener(listener, ..) => u32::from(listener.has_pending_connection()),
                 Kind::Stream(stream, ..) => {
                     let (read, write) = stream.readiness();
                     u32::from(read) | (u32::from(write) << 2)
