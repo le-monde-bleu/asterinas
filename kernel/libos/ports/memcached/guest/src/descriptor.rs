@@ -1202,3 +1202,44 @@ fn write_socket_option(space: &VmSpace, address: usize, length: usize, value: &[
     })();
     result.map_or(-14, |_| 0)
 }
+
+struct StreamLease(Arc<Mutex<StreamFile>>);
+
+impl super::memory::Lease for StreamLease {}
+
+impl Drop for StreamLease {
+    fn drop(&mut self) {
+        self.0.lock().release_mapping();
+    }
+}
+
+impl Files {
+    pub(super) fn mapping(&self, fd: i32, offset: usize, size: usize, shared: bool, write: bool)
+        -> Result<Vec<super::memory::Page>, isize>
+    {
+        // Resolve once. The descriptor number can be reused immediately afterwards.
+        let object = self.pin(fd).ok_or(-9isize)?;
+        #[cfg(feature = "sqlite-common")]
+        if let Some(handle) = &object.sqlite {
+            return sqlite_file::mapping(handle, offset, size, shared, write);
+        }
+        let file = match &object.entry.lock().kind {
+            Kind::StreamFile(file) => file.clone(),
+            _ => return Err(-19),
+        };
+        if offset != 0 || !shared { return Err(-95); }
+        let mut guard = file.lock();
+        let frames = guard.frames(size)?;
+        let mut pages = Vec::new();
+        pages.try_reserve_exact(frames.len()).map_err(|_| -12isize)?;
+        let lease = Arc::new(StreamLease(file.clone()));
+        for frame in frames {
+            pages.push(super::memory::Page {
+                frame: frame.clone(), may_write: true, lease: Some(lease.clone()),
+            });
+        }
+        guard.mark_mapped();
+        drop(guard);
+        Ok(pages)
+    }
+}

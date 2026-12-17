@@ -22,6 +22,9 @@ pub(super) fn reject_task(post_build: bool) -> bool {
     )
     .is_ok()
 }
+pub(super) fn arm_map(after: usize) {
+    MAP.store(after as _, Ordering::SeqCst);
+}
 pub(super) fn arm_task(post_build: bool) {
     TASK.store(if post_build { 2 } else { 1 }, Ordering::Release);
 }
@@ -58,4 +61,14 @@ pub(super) fn boot(image: &[u8]) -> bool {
     }
     ostd::early_println!("ROLLBACK image=16 stack=16 spaces=released");
     true
+}
+
+static WRITEBACK: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(false);
+
+pub(super) fn arm_writeback() {
+    WRITEBACK.store(true, Ordering::Release);
+}
+
+pub(super) fn reject_writeback() -> bool {
+    WRITEBACK.swap(false, Ordering::AcqRel)
 }

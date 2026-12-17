@@ -27,6 +27,8 @@ compile_error!("select a single SQLite backend");
 #[cfg(all(feature = "sqlite-common", not(any(feature = "sqlite", feature = "sqlite-ext2"))))]
 compile_error!("sqlite-common requires a storage backend");
 mod select;
+mod memory;
+use memory::Memory;
 mod signals;
 #[cfg(feature = "smp-check")]
 mod smp_check;
@@ -262,10 +264,7 @@ fn run() -> AppExitCode {
         next_id: AtomicU32::new(0),
         live_workers: AtomicU32::new(0),
         futexes: Mutex::new(BTreeMap::new()),
-        memory: Mutex::new(Memory {
-            heap: HEAP,
-            free_mappings: BTreeMap::from([(MMAP, MMAP_END)]),
-        }),
+        memory: Mutex::new(Memory::new()),
         signals: Mutex::new(signals::State::new()),
         nofile: Mutex::new([descriptor::FD_LIMIT as u64; 2]),
         files: descriptor::Files::new(APP_STDIN),
@@ -394,71 +393,6 @@ struct Threads {
     deadlines: deadlines::Deadlines,
     #[cfg(feature = "worker-http")]
     worker: Arc<worker::Worker>,
-}
-
-struct Memory {
-    heap: usize,
-    free_mappings: BTreeMap<usize, usize>,
-}
-
-impl Memory {
-    fn map(&mut self, space: &VmSpace, length: usize, flags: PageFlags) -> Result<usize, ()> {
-        self.allocate_mapping(length, |start| {
-            map_zeroed(space, start, start + length, flags)
-        })
-    }
-
-    fn map_shared(
-        &mut self,
-        space: &VmSpace,
-        frames: &[UFrame],
-        flags: PageFlags,
-    ) -> Result<usize, ()> {
-        self.allocate_mapping(frames.len() * PAGE, |start| {
-            for (index, frame) in frames.iter().enumerate() {
-                let address = start + index * PAGE;
-                if map_frame(space, address, frame.clone(), flags).is_err() {
-                    if index != 0 {
-                        unmap(space, start, address);
-                    }
-                    return Err(());
-                }
-            }
-            Ok(())
-        })
-    }
-
-    fn allocate_mapping(
-        &mut self,
-        length: usize,
-        map: impl FnOnce(usize) -> Result<(), ()>,
-    ) -> Result<usize, ()> {
-        let (&start, &end) = self
-            .free_mappings
-            .iter()
-            .find(|(start, end)| **end - **start >= length)
-            .ok_or(())?;
-        map(start)?;
-        self.free_mappings.remove(&start);
-        if start + length < end {
-            self.free_mappings.insert(start + length, end);
-        }
-        Ok(start)
-    }
-
-    fn release(&mut self, mut start: usize, mut end: usize) {
-        while let Some((&free_start, &free_end)) = self
-            .free_mappings
-            .range(..=end)
-            .rev()
-            .find(|(_, free_end)| **free_end >= start)
-        {
-            self.free_mappings.remove(&free_start);
-            start = start.min(free_start);
-            end = end.max(free_end);
-        }
-        self.free_mappings.insert(start, end);
-    }
 }
 
 struct WorkerSlot(Arc<Threads>);
@@ -784,6 +718,16 @@ fn execute(
             };
             match (regs.rax, arg0) {
                 #[cfg(feature = "rollback-check")]
+                (0x7f04, 5) => {
+                    fault_check::arm_writeback();
+                    regs.rax = 0;
+                }
+                #[cfg(feature = "rollback-check")]
+                (0x7f04, after @ 0..=4) => {
+                    fault_check::arm_map(after);
+                    regs.rax = 0;
+                }
+                #[cfg(feature = "rollback-check")]
                 (0x7f03, op @ (0 | 2)) => {
                     fault_check::arm_task(op == 2);
                     regs.rax = 0;
@@ -841,75 +785,15 @@ fn execute(
                     clear_child_tid = Some(address);
                     regs.rax = thread_id as usize;
                 }
-                (12, requested) => {
-                    let mut memory = threads.memory.lock();
-                    if (memory.heap..=HEAP_END).contains(&requested)
-                        && map_zeroed(
-                            &space,
-                            memory.heap.next_multiple_of(PAGE),
-                            requested,
-                            PageFlags::RW,
-                        )
-                        .is_ok()
-                    {
-                        memory.heap = requested;
-                    }
-                    regs.rax = memory.heap;
+                (12, requested) => regs.rax = threads.memory.lock().brk(&space, requested),
+                (9, requested) => {
+                    regs.rax = threads.memory.lock().mmap(&space, &threads.files,
+                        [requested, regs.rsi, regs.rdx, regs.r10, regs.r8, regs.r9])
+                        .unwrap_or_else(|e| e as usize);
                 }
-                (9, requested)
-                    if regs.rsi != 0
-                        && regs.rsi <= 64 * 1024 * 1024
-                        && regs.r8 == usize::MAX
-                        && regs.r9 == 0
-                        && regs.rdx & !3 == 0 =>
-                {
-                    let mut memory = threads.memory.lock();
-                    let length = regs.rsi.next_multiple_of(PAGE);
-                    let mut flags = PageFlags::empty();
-                    flags.set(PageFlags::R, regs.rdx & 1 != 0);
-                    flags.set(PageFlags::W, regs.rdx & 2 != 0);
-                    if regs.r10 == 0x22 && requested == 0 {
-                        regs.rax = memory
-                            .map(&space, length, flags)
-                            .unwrap_or((-12isize) as usize);
-                    } else if regs.r10 == 0x32
-                        && requested % PAGE == 0
-                        && requested >= HEAP
-                        && requested <= memory.heap
-                        && length <= memory.heap - requested
-                    {
-                        // musl protects the break's guard page with an anonymous fixed PROT_NONE mapping.
-                        if regs.rdx != 0 {
-                            regs.rax = (-22isize) as usize;
-                            continue;
-                        }
-                        unmap(&space, requested, requested + length);
-                        regs.rax = requested;
-                    } else {
-                        regs.rax = (-22isize) as usize;
-                    }
-                }
-                (9, 0)
-                    if (1..=stream_file::MAX_LEN).contains(&regs.rsi)
-                        && regs.r10 == 1
-                        && regs.r9 == 0
-                        && regs.rdx & !3 == 0 =>
-                {
-                    let result = (|| {
-                        let file = threads.files.stream_file(regs.r8 as i32)?;
-                        let mut file = file.lock();
-                        let mut flags = PageFlags::empty();
-                        flags.set(PageFlags::R, regs.rdx & 1 != 0);
-                        flags.set(PageFlags::W, regs.rdx & 2 != 0);
-                        let address = threads
-                            .memory
-                            .lock()
-                            .map_shared(&space, file.frames(regs.rsi)?, flags)
-                            .map_err(|_| -12isize)?;
-                        file.mark_mapped();
-                        Ok::<usize, isize>(address)
-                    })();
-                    regs.rax = result.unwrap_or_else(|errno| errno as usize);
+                (26, addr) => {
+                    regs.rax = threads.memory.lock().sync(addr, regs.rsi, regs.rdx)
+                        .unwrap_or_else(|e| e as usize);
                 }
                 (13, signal)
                     if (1..=64).contains(&signal)
@@ -955,35 +839,9 @@ fn execute(
                     regs.rax = 0;
                 }
                 (14, _) => regs.rax = (-22isize) as usize,
-                (10, address)
-                    if address >= MMAP
-                        && address % PAGE == 0
-                        && regs.rdx == 3
-                        && regs.rsi != 0
-                        && regs.rsi % PAGE == 0
-                        && address <= MMAP_END
-                        && regs.rsi <= MMAP_END - address =>
-                {
-                    let end = address + regs.rsi;
-                    let range = address..end;
-                    let preempt = disable_preempt();
-                    let mut cursor = user_access!(space.cursor_mut(&preempt, &range));
-                    for page in (address..end).step_by(PAGE) {
-                        user_access!(cursor.jump(page));
-                        if user_access!(cursor.query()).1.is_none() {
-                            regs.rax = (-12isize) as usize;
-                            continue 'dispatch;
-                        }
-                    }
-                    for page in (address..end).step_by(PAGE) {
-                        user_access!(cursor.jump(page));
-                        cursor.protect_next(PAGE, |flags, _| *flags = PageFlags::RW);
-                    }
-                    cursor
-                        .flusher()
-                        .issue_tlb_flush(TlbFlushOp::for_range(range));
-                    cursor.flusher().dispatch_tlb_flush();
-                    regs.rax = 0;
+                (10, address) => {
+                    regs.rax = threads.memory.lock().protect(&space, address, regs.rsi, regs.rdx)
+                        .unwrap_or_else(|e| e as usize);
                 }
                 (56, flags) => {
                     let request = task::Request {
@@ -1014,18 +872,9 @@ fn execute(
                     regs.rax = threads.wake(key, rules::wake_limit(regs.rdx as u32));
                 }
                 (202, _) => regs.rax = (-38isize) as usize,
-                (11, address)
-                    if address >= MMAP
-                        && address % PAGE == 0
-                        && regs.rsi != 0
-                        && address <= MMAP_END
-                        && regs.rsi <= MMAP_END - address =>
-                {
-                    let length = regs.rsi.next_multiple_of(PAGE);
-                    let mut memory = threads.memory.lock();
-                    unmap(&space, address, address + length);
-                    memory.release(address, address + length);
-                    regs.rax = 0;
+                (11, address) => {
+                    regs.rax = threads.memory.lock().remove(&space, address, regs.rsi)
+                        .unwrap_or_else(|e| e as usize);
                 }
                 (2 | 87, path_addr) => {
                     let is_unlink = regs.rax == 87;

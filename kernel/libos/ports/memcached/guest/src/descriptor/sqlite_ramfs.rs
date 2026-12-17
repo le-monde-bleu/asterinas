@@ -10,7 +10,16 @@ use super::{Metadata, Stat};
 static RAMFS: SharedRamFs = SharedRamFs::new();
 const MAX_FILES: usize = 32;
 
+use ostd::{mm::{FrameAllocOptions, UFrame, VmIo}, sync::Mutex};
+use super::super::super::PAGE;
+
+struct Cached {
+    frame: UFrame,
+    users: usize,
+}
+
 struct Attributes {
+    pages: Mutex<BTreeMap<usize, Cached>>,
     inode: u64,
     mode: AtomicU32,
     linked: AtomicBool,
@@ -46,6 +55,7 @@ impl Volume {
         let next_inode = self.next_inode.checked_add(1).ok_or(-28isize)?;
         let data = RAMFS.create(name).map_err(errno)?;
         let attrs = Arc::new(Attributes {
+            pages: Mutex::new(BTreeMap::new()),
             inode: self.next_inode,
             mode: AtomicU32::new(0o100000 | (mode & 0o7777)),
             linked: AtomicBool::new(true),
@@ -91,6 +101,12 @@ impl File {
     }
 
     pub(super) fn set_len(&mut self, size: usize) -> Result<(), isize> {
+        let pages = self.attrs.pages.lock();
+        // A shrink through a shared page would require reverse mapping and
+        // synchronous revocation. Reject it before changing any bytes.
+        if pages.keys().next_back().is_some_and(|at| *at + PAGE > size) {
+            return Err(-16);
+        }
         self.data.set_len(size).map_err(errno)
     }
 
@@ -107,11 +123,60 @@ impl File {
     }
 
     pub(super) fn read_at(&self, offset: usize, buf: &mut [u8]) -> Result<usize, isize> {
-        Ok(self.data.read_at(offset, buf))
+        let pages = self.attrs.pages.lock();
+        let n = self.data.read_at(offset, buf);
+        for (&at, cached) in pages.range(offset / PAGE * PAGE..offset.saturating_add(n)) {
+            let start = offset.max(at);
+            let end = (offset + n).min(at + PAGE);
+            cached.frame.read_bytes(start - at, &mut buf[start - offset..end - offset])
+                .map_err(|_| -5isize)?;
+        }
+        Ok(n)
     }
 
     pub(super) fn write_at(&mut self, offset: usize, buf: &[u8]) -> Result<(), isize> {
-        self.data.write_at(offset, buf).map_err(errno)
+        let pages = self.attrs.pages.lock();
+        self.data.write_at(offset, buf).map_err(errno)?;
+        for (&at, cached) in pages.range(offset / PAGE * PAGE..offset.saturating_add(buf.len())) {
+            let start = offset.max(at);
+            let end = (offset + buf.len()).min(at + PAGE);
+            cached.frame.write_bytes(start - at, &buf[start - offset..end - offset])
+                .map_err(|_| -5isize)?;
+        }
+        Ok(())
+    }
+
+    pub(super) fn acquire_page(&self, at: usize) -> Result<UFrame, isize> {
+        let mut pages = self.attrs.pages.lock();
+        if at + PAGE > self.data.size() { return Err(-22); }
+        if let Some(page) = pages.get_mut(&at) {
+            page.users += 1;
+            return Ok(page.frame.clone());
+        }
+        let frame: UFrame = FrameAllocOptions::new().alloc_frame().map_err(|_| -12isize)?.into();
+        let mut bytes = [0; PAGE];
+        if self.data.read_at(at, &mut bytes) != PAGE { return Err(-5); }
+        frame.write_bytes(0, &bytes).map_err(|_| -5isize)?;
+        pages.insert(at, Cached { frame: frame.clone(), users: 1 });
+        Ok(frame)
+    }
+
+    pub(super) fn flush_page(&mut self, at: usize, release: bool) -> Result<(), isize> {
+        let mut pages = self.attrs.pages.lock();
+        let page = pages.get_mut(&at).ok_or(-5isize)?;
+        if release {
+            page.users -= 1;
+            if page.users != 0 { return Ok(()); }
+        }
+        let mut bytes = [0; PAGE];
+        page.frame.read_bytes(0, &mut bytes).map_err(|_| -5isize)?;
+        #[cfg(feature = "rollback-check")]
+        if super::super::super::fault_check::reject_writeback() {
+            return Err(-5);
+        }
+        self.data.write_at(at, &bytes).map_err(errno)?;
+        if release { pages.remove(&at); }
+        Ok(())
     }
 }
 

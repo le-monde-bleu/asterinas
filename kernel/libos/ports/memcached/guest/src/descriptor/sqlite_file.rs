@@ -734,3 +734,66 @@ fn check_size(size: usize) -> Result<(), isize> {
         Ok(())
     }
 }
+
+#[cfg(not(feature = "sqlite-ext2"))]
+struct CacheLease {
+    handle: Arc<Mutex<Handle>>,
+    offset: usize,
+}
+
+#[cfg(not(feature = "sqlite-ext2"))]
+impl super::super::memory::Lease for CacheLease {
+    fn sync(&self) -> Result<(), isize> {
+        let mut handle = self.handle.lock();
+        let Handle::Regular { data, .. } = &mut *handle else { return Err(-5) };
+        data.flush_page(self.offset, false)
+    }
+}
+
+#[cfg(not(feature = "sqlite-ext2"))]
+impl Drop for CacheLease {
+    fn drop(&mut self) {
+        if let Handle::Regular { data, .. } = &mut *self.handle.lock() {
+            // On writeback failure the cache remains authoritative and retryable.
+            let _ = data.flush_page(self.offset, true);
+        }
+    }
+}
+
+pub(super) fn mapping(handle: &Arc<Mutex<Handle>>, offset: usize, size: usize, shared: bool, write: bool)
+    -> Result<alloc::vec::Vec<super::super::memory::Page>, isize>
+{
+    use super::super::{PAGE, memory::Page};
+    use ostd::mm::{FrameAllocOptions, UFrame, VmIo};
+    let mut pages = alloc::vec::Vec::new();
+    pages.try_reserve_exact(size.div_ceil(PAGE)).map_err(|_| -12isize)?;
+    // Declare guard after pages so partial acquisition releases the lock before Drop.
+    let mut guard = handle.lock();
+    let Handle::Regular { data, state, .. } = &mut *guard else { return Err(-19) };
+    let may_write = aster_vm_abi::may_write(state.access.readable(), state.access.writable(),
+        shared, write).map_err(|_| -13isize)?;
+    if offset + size > data.stat()?.size { return Err(-22); }
+    #[cfg(feature = "sqlite-ext2")]
+    if shared { return Err(-95); }
+    for rel in (0..size).step_by(PAGE) {
+        let page = aster_vm_abi::fetch(offset, rel, |at| {
+            #[cfg(not(feature = "sqlite-ext2"))]
+            if shared {
+                let frame = data.acquire_page(at)?;
+                return Ok(Page {
+                    frame, may_write,
+                    lease: Some(Arc::new(CacheLease { handle: handle.clone(), offset: at })),
+                });
+            }
+            // Private mapping is an eager copy with no writeback authority.
+            let frame: UFrame = FrameAllocOptions::new().alloc_frame().map_err(|_| -12isize)?.into();
+            let mut bytes = [0u8; PAGE];
+            let got = data.read_at(at, &mut bytes)?;
+            if got < (size - rel).min(PAGE) { return Err(-5); }
+            frame.write_bytes(0, &bytes).map_err(|_| -5isize)?;
+            Ok(Page { frame, may_write, lease: None })
+        }, || -75isize)?;
+        pages.push(page);
+    }
+    Ok(pages)
+}

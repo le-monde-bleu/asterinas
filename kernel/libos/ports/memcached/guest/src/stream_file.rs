@@ -14,7 +14,7 @@ pub(super) const MAX_LEN: usize = 64 * 1024 * 1024;
 pub(super) struct StreamFile {
     frames: Vec<UFrame>,
     len: usize,
-    mapped: bool,
+    mapped: usize,
 }
 
 impl StreamFile {
@@ -23,7 +23,7 @@ impl StreamFile {
             return Err(-27);
         }
         // This adapter only supports preparing a stream buffer before mapping it.
-        if self.mapped && len != self.len {
+        if self.mapped != 0 && len != self.len {
             return Err(-16);
         }
         let count = len.div_ceil(PAGE);
@@ -44,6 +44,11 @@ impl StreamFile {
         } else {
             self.frames.truncate(count);
         }
+        if len < self.len && !len.is_multiple_of(PAGE) {
+            use ostd::mm::VmIo;
+            self.frames[count - 1].write_bytes(len % PAGE, &[0; PAGE][len % PAGE..])
+                .map_err(|_| -5isize)?;
+        }
         self.len = len;
         Ok(())
     }
@@ -56,6 +61,10 @@ impl StreamFile {
     }
 
     pub(super) fn mark_mapped(&mut self) {
-        self.mapped = true;
+        self.mapped += 1;
+    }
+
+    pub(super) fn release_mapping(&mut self) {
+        self.mapped -= 1;
     }
 }
