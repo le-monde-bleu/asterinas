@@ -14,12 +14,12 @@ use ostd::{
 
 use super::{CLOEXEC, Files, Kind, NONBLOCK};
 
-#[cfg_attr(feature = "sqlite-ext2", path = "sqlite_ext2.rs")]
-#[cfg_attr(not(feature = "sqlite-ext2"), path = "sqlite_ramfs.rs")]
+#[cfg_attr(feature = "disk-file", path = "ext_backend.rs")]
+#[cfg_attr(not(feature = "disk-file"), path = "ram_backend.rs")]
 mod storage;
 
 use storage::File;
-#[cfg(feature = "sqlite-ext2")]
+#[cfg(feature = "disk-file")]
 pub(crate) fn check_storage() -> Result<(), isize> {
     storage::check_storage()
 }
@@ -156,7 +156,7 @@ impl Volume {
 
 /// Pin the open file under the table lock. Neither the table nor the file
 /// stays locked while copying the result to the current user address space.
-pub(crate) fn positioned_sqlite(
+pub(crate) fn positioned_vfs(
     write: bool,
     files: &Files,
     space: &VmSpace,
@@ -171,7 +171,7 @@ pub(crate) fn positioned_sqlite(
         || -22isize,
         || {
             let object = files.pin(fd).ok_or(-9isize)?;
-            if let Some(handle) = &object.sqlite {
+            if let Some(handle) = &object.vfs {
                 return Ok(handle.clone());
             }
             match &object.entry.lock().kind {
@@ -184,12 +184,12 @@ pub(crate) fn positioned_sqlite(
                 let written = handle
                     .lock()
                     .transfer(true, space, address, length, Some(start))?;
-                #[cfg(feature = "sqlite-ext2")]
+                #[cfg(feature = "disk-file")]
                 flush_if_detached(files, fd, handle, written)?;
                 return Ok(written);
             }
             // Pin one description across bounded copies. An artificial 4 KiB
-            // short read makes nginx treat a larger file as truncated.
+            // short read makes a static file server treat a larger file as truncated.
             let mut file = handle.lock();
             let mut done = 0;
             loop {
@@ -202,7 +202,7 @@ pub(crate) fn positioned_sqlite(
                     Err(e) => return Err(e),
                 };
                 done += n;
-                if !cfg!(feature = "nginx") || n < 4096 || done == length { break; }
+                if !cfg!(feature = "static-assets") || n < 4096 || done == length { break; }
             }
             Ok(done)
         },
@@ -213,7 +213,7 @@ pub(crate) fn positioned_sqlite(
 
 // An operation that was pinned before close may finish after its flush.
 // Drop the handle guard before taking the table lock. Reuse cannot redirect I/O.
-#[cfg(feature = "sqlite-ext2")]
+#[cfg(feature = "disk-file")]
 fn flush_if_detached(
     files: &Files,
     fd: i32,
@@ -229,7 +229,7 @@ fn flush_if_detached(
             .entries
             .get(fd as usize)
             .filter(|s| s.closing.is_none())
-            .and_then(|s| s.object.sqlite.as_ref())
+            .and_then(|s| s.object.vfs.as_ref())
             .is_some_and(|current| Arc::ptr_eq(current, handle))
     };
     if !attached {
@@ -238,7 +238,7 @@ fn flush_if_detached(
     Ok(())
 }
 
-pub(crate) fn sequential_sqlite(
+pub(crate) fn sequential_vfs(
     _files: &Files,
     _fd: i32,
     object: &super::Object,
@@ -247,10 +247,10 @@ pub(crate) fn sequential_sqlite(
     address: usize,
     count: usize,
 ) -> Option<Result<usize, isize>> {
-    let handle = object.sqlite.as_ref()?;
+    let handle = object.vfs.as_ref()?;
     Some((|| {
         let n = handle.lock().transfer(write, space, address, count, None)?;
-        #[cfg(feature = "sqlite-ext2")]
+        #[cfg(feature = "disk-file")]
         if write {
             flush_if_detached(_files, _fd, handle, n)?;
         }
@@ -259,41 +259,41 @@ pub(crate) fn sequential_sqlite(
 }
 
 pub(crate) fn handles_syscall(number: usize) -> bool {
-    (cfg!(feature = "nginx") && number == 83) || matches!(
+    (cfg!(feature = "static-assets") && number == 83) || matches!(
         number,
-        2 | 4..=6 | 72 | 74 | 75 | 77 | 87 | 91 | 93 | 257 | 262 | 263 | 306
+        2 | 4..=6 | 8 | 72 | 74 | 75 | 77 | 87 | 91 | 93 | 257 | 262 | 263 | 306
     )
 }
 
 impl Files {
     #[cfg(feature = "object-read")]
     pub(crate) fn prepare_fixture(&self) -> Result<(), isize> {
-        self.sqlite.lock().create_file("/fixture", 0o444)?;
+        self.vfs.lock().create_file("/fixture", 0o444)?;
         Ok(())
     }
 
-    #[cfg(feature = "nginx")]
-    pub(crate) fn prepare_nginx(&self) -> Result<(), isize> {
-        self.sqlite.lock().prepare_nginx()
+    #[cfg(feature = "static-assets")]
+    pub(crate) fn install_asset(&self, name: &str, bytes: &[u8]) -> Result<(), isize> {
+        self.vfs.lock().create_file(file_name(name)?, 0o644)?.write_at(0, bytes)
     }
 
-    fn install_sqlite(
+    fn install_vfs(
         reservation: super::Reservation<'_>,
         handle: Arc<Mutex<Handle>>,
         flags: usize,
     ) -> usize {
         let mut slot = super::Slot::new(Kind::Sqlite, flags);
-        Arc::get_mut(&mut slot.object).unwrap().sqlite = Some(handle);
+        Arc::get_mut(&mut slot.object).unwrap().vfs = Some(handle);
         reservation.publish(slot)
     }
 
-    pub(crate) fn dup_sqlite(&self, fd: i32) -> isize {
+    pub(crate) fn dup_vfs(&self, fd: i32) -> isize {
         let mut table = self.table.lock();
         let limit = table.limit as usize;
         let Some(object) = table.live(fd) else {
             return -9;
         };
-        if object.sqlite.is_none() {
+        if object.vfs.is_none() {
             return -22;
         }
         table.entries.dup_lowest(fd as usize, 3..limit, |object| super::Slot {
@@ -301,12 +301,12 @@ impl Files {
             cloexec: false,
             #[cfg(feature = "epoll")]
             interests: None,
-            #[cfg(feature = "sqlite-ext2")]
+            #[cfg(feature = "disk-file")]
             closing: None,
         }).map_or(-24, |n| n as isize)
     }
 
-    pub fn sqlite_syscall(
+    pub fn vfs_syscall(
         &self,
         space: &VmSpace,
         _memory: &Mutex<super::super::Memory>,
@@ -318,7 +318,7 @@ impl Files {
             return Some(-30);
         }
         let result = match number {
-            #[cfg(feature = "nginx")]
+            #[cfg(feature = "static-assets")]
             83 => with_path(space, a, |path| {
                 Err(if directory(path).is_some() { -17 } else { -30 })
             }),
@@ -334,12 +334,12 @@ impl Files {
                 {
                     return None;
                 }
-                path.as_str().and_then(|path| self.open_sqlite(path, b, c))
+                path.as_str().and_then(|path| self.open_vfs(path, b, c))
             }
 
             257 => with_path(space, b, |path| {
                 let path = self.resolve_at(a as i32, path)?;
-                self.open_sqlite(&path, c, d)
+                self.open_vfs(&path, c, d)
             }),
             4 | 6 => with_path(space, a, |path| self.stat_at(-100, path, 0, space, b)),
             262 => with_path(space, b, |path| {
@@ -351,7 +351,7 @@ impl Files {
                 None => Err(-22),
             },
             87 => with_path(space, a, |path| self.unlink_at(-100, path)),
-            5 | 72 | 74 | 75 | 77 | 91 | 93 | 306 => {
+            5 | 8 | 72 | 74 | 75 | 77 | 91 | 93 | 306 => {
                 if number == 72 && matches!(b, 1..=4) {
                     return None;
                 }
@@ -367,13 +367,18 @@ impl Files {
                 let Some(object) = self.pin(a as i32) else {
                     return Some(-9);
                 };
-                let Some(file) = &object.sqlite else {
+                let Some(file) = &object.vfs else {
                     return if number == 72 {
                         Some(object.flags(b, c))
+                    } else if number == 8 {
+                        Some(-29)
                     } else {
                         Some(-22)
                     };
                 };
+                if number == 8 {
+                    return Some(file.lock().seek(b, c).map_or_else(|e| e, |n| n as isize));
+                }
                 #[cfg(feature = "ram-file")]
                 if number == 77 {
                     // Pin once. Never hold the handle lock during page retirement:
@@ -403,7 +408,7 @@ impl Files {
                     return Some(self.sync_handle(file, mode).map_or_else(|e| e, |()| 0));
                 }
                 if number == 306 {
-                    return Some(self.sync_sqlite().map_or_else(|e| e, |()| 0));
+                    return Some(self.sync_vfs().map_or_else(|e| e, |()| 0));
                 }
                 if number == 5 {
                     let snapshot = file.lock().snapshot();
@@ -453,7 +458,7 @@ impl Files {
         if base.is_some() {
             resolved.push('/');
         }
-        self.sqlite.lock().unlink(&resolved)
+        self.vfs.lock().unlink(&resolved)
     }
 
     fn stat_at(
@@ -469,14 +474,14 @@ impl Files {
         }
         let stat = if path.is_empty() && path_lock::empty_allowed(flags) {
             if fd == -100 {
-                self.sqlite.lock().stat("/volume")?
+                self.vfs.lock().stat("/volume")?
             } else {
                 let object = self.pin(fd).ok_or(-9isize)?;
-                object.sqlite.as_ref().ok_or(-22isize)?.lock().snapshot()?
+                object.vfs.as_ref().ok_or(-22isize)?.lock().snapshot()?
             }
         } else {
             let resolved = self.resolve_at(fd, path)?;
-            self.sqlite.lock().stat(&resolved)?
+            self.vfs.lock().stat(&resolved)?
         };
         // Do not fault on a user address under a table, handle or volume lock.
         write_stat(space, address, stat)
@@ -494,7 +499,7 @@ impl Files {
             PathBase::Cwd => {}
             PathBase::Directory(fd) => {
                 let object = self.pin(fd).ok_or(-9isize)?;
-                let Some(handle) = &object.sqlite else {
+                let Some(handle) = &object.vfs else {
                     return Err(-20);
                 };
                 match &*handle.lock() {
@@ -509,20 +514,20 @@ impl Files {
         Ok(alloc::format!("/volume/{path}"))
     }
 
-    fn open_sqlite(&self, path: &str, flags: usize, mode: usize) -> Result<usize, isize> {
+    fn open_vfs(&self, path: &str, flags: usize, mode: usize) -> Result<usize, isize> {
         let reserved = self.reserve()?;
-        let handle = self.sqlite.lock().open(
+        let handle = self.vfs.lock().open(
             path,
             flags,
             u32::from(aster_linux_ops::creation_mode(mode as u16, {
-                #[cfg(feature = "nginx")]
+                #[cfg(feature = "static-assets")]
                 let mask = self.umask.load(core::sync::atomic::Ordering::Acquire) as u16;
-                #[cfg(not(feature = "nginx"))]
+                #[cfg(not(feature = "static-assets"))]
                 let mask = 0o022;
                 mask
             })),
         )?;
-        Ok(Self::install_sqlite(
+        Ok(Self::install_vfs(
             reserved,
             Arc::new(Mutex::new(handle)),
             flags,
@@ -547,50 +552,57 @@ impl Files {
                     if target != Target::Volume {
                         return Err(-95);
                     }
-                    self.sync_sqlite()
+                    self.sync_vfs()
                 })
             }
         }
     }
 
-    fn sync_sqlite(&self) -> Result<(), isize> {
-        #[cfg(feature = "sqlite-ext2")]
-        self.flush_sqlite_files()?;
-        self.sqlite.lock().sync()
+    fn sync_vfs(&self) -> Result<(), isize> {
+        #[cfg(feature = "disk-file")]
+        self.flush_vfs_files()?;
+        self.vfs.lock().sync()
     }
 
-    #[cfg(feature = "sqlite-ext2")]
-    fn flush_sqlite_files(&self) -> Result<(), isize> {
+    #[cfg(feature = "disk-file")]
+    fn flush_vfs_files(&self) -> Result<(), isize> {
         // Snapshot membership, then serialize each handle outside the table.
         let handles: alloc::vec::Vec<_> = {
             let table = self.table.lock();
             table
                 .entries
                 .idxes_and_items()
-                .filter_map(|(_, slot)| slot.object.sqlite.clone())
+                .filter_map(|(_, slot)| slot.object.vfs.clone())
                 .collect()
         };
-        for handle in handles {
-            handle.lock().flush_pending()?;
+        // Retain every Arc until the snapshot is drained. Identity is the
+        // description, never a recycled fd or a newly opened inode number.
+        let mut visited = alloc::collections::BTreeSet::new();
+        for handle in &handles {
+            aster_vfs::writeback::once(
+                Arc::as_ptr(handle),
+                |key| visited.insert(key),
+                || handle.lock().flush_pending(),
+            )?;
         }
         Ok(())
     }
 
-    #[cfg(feature = "sqlite-ext2")]
-    pub fn finish_sqlite(&mut self) -> Result<(), isize> {
-        self.flush_sqlite_files()?;
+    #[cfg(feature = "disk-file")]
+    pub fn finish_vfs(&mut self) -> Result<(), isize> {
+        self.flush_vfs_files()?;
         let table = self.table.get_mut();
         for fd in 0..table.entries.slots_len() {
-            if table.live(fd as i32).is_some_and(|o| o.sqlite.is_some()) {
+            if table.live(fd as i32).is_some_and(|o| o.vfs.is_some()) {
                 drop(table.entries.detach(fd, ()));
             }
         }
-        self.sqlite.get_mut().finish()
+        self.vfs.get_mut().finish()
     }
 }
 
 impl Handle {
-    #[cfg(feature = "sqlite-ext2")]
+    #[cfg(feature = "disk-file")]
     pub(super) fn flush_pending(&mut self) -> Result<(), isize> {
         if let Self::Regular { data, .. } = self {
             data.flush_pending()?;
@@ -684,6 +696,19 @@ impl Handle {
         plan.run(operation, |op| position.transfer(count, None, || -75isize, op))
     }
 
+    // Same offset arithmetic as InodeHandle::do_seek_util. The open
+    // description lock protects both the old value and the commit.
+    fn seek(&mut self, offset: usize, whence: usize) -> Result<usize, isize> {
+        let Self::Regular { data, position, .. } = self else { return Err(-29); };
+        let next = match whence {
+            0 => offset,
+            1 => position.get().wrapping_add_signed(offset as isize),
+            2 => data.stat()?.size.wrapping_add_signed(offset as isize),
+            _ => return Err(-22),
+        };
+        position.set(next, || -22)
+    }
+
     fn snapshot(&self) -> Result<Stat, isize> {
         match self {
             Self::Directory(metadata) => Ok(Stat {
@@ -771,21 +796,21 @@ fn directory(path: &str) -> Option<Metadata> {
 }
 
 fn file_name(path: &str) -> Result<&str, isize> {
-    let name = path.strip_prefix("/volume").ok_or(-2isize)?;
-    if name.is_empty() || name == "/" {
-        return Err(-21);
-    }
-    let component = name.strip_prefix('/').ok_or(-2isize)?;
-    if component.contains('/') {
-        return Err(-2);
-    }
-    if matches!(component, "." | "..") {
-        return Err(-21);
-    }
-    if component.len() > 255 {
-        return Err(-36);
-    }
-    Ok(name)
+    use aster_vfs::path::{check_name, component, lookup};
+    let relative = path.strip_prefix('/').ok_or(-2isize)?;
+    let (mount, tail, slash) = component(relative);
+    let root = lookup(mount, || Ok(()), || Err(-2isize), || Err(-2isize), |name| {
+        if name != "volume" { return Err(-2isize); }
+        directory("/volume").ok_or(-2isize)
+    })?;
+    if !slash || tail.is_empty() { return Err(-21); }
+    let (leaf, _, nested) = component(tail);
+    if nested { return Err(-2); }
+    // One trusted owner and one immutable directory. Parent traversal is denied.
+    lookup(leaf, || {
+        if root.mode & 0o100 != 0 { Ok(()) } else { Err(-13isize) }
+    }, || Err(-21), || Err(-21), |name| check_name(name, 255, -36))?;
+    Ok(&path[path.len() - tail.len() - 1..])
 }
 
 fn write_stat(space: &VmSpace, address: usize, stat: Stat) -> Result<usize, isize> {
@@ -821,14 +846,14 @@ fn check_size(size: usize) -> Result<(), isize> {
     }
 }
 
-#[cfg(all(feature = "file-map", not(feature = "sqlite-ext2")))]
+#[cfg(all(feature = "file-map", not(feature = "disk-file")))]
 struct CacheLease {
     inode: u64,
     handle: Arc<Mutex<Handle>>,
     offset: usize,
 }
 
-#[cfg(all(feature = "file-map", not(feature = "sqlite-ext2")))]
+#[cfg(all(feature = "file-map", not(feature = "disk-file")))]
 impl super::super::memory::Lease for CacheLease {
     fn shared_key(&self) -> Option<(u64, usize)> { Some((self.inode, self.offset)) }
     fn sync(&self) -> Result<(), isize> {
@@ -838,7 +863,7 @@ impl super::super::memory::Lease for CacheLease {
     }
 }
 
-#[cfg(all(feature = "file-map", not(feature = "sqlite-ext2")))]
+#[cfg(all(feature = "file-map", not(feature = "disk-file")))]
 impl Drop for CacheLease {
     fn drop(&mut self) {
         if let Handle::Regular { data, .. } = &mut *self.handle.lock() {
@@ -863,11 +888,11 @@ pub(super) fn mapping(handle: &Arc<Mutex<Handle>>, offset: usize, size: usize, s
         shared, write).map_err(|_| -13isize)?;
     let stat = data.stat()?;
     if offset + size > stat.size { return Err(-22); }
-    #[cfg(feature = "sqlite-ext2")]
+    #[cfg(feature = "disk-file")]
     if shared { return Err(-95); }
     for rel in (0..size).step_by(PAGE) {
         let page = aster_vm_abi::fetch(offset, rel, |at| {
-            #[cfg(all(feature = "file-map", not(feature = "sqlite-ext2")))]
+            #[cfg(all(feature = "file-map", not(feature = "disk-file")))]
             if shared {
                 let frame = data.acquire_page(at)?;
                 return Ok(Page {

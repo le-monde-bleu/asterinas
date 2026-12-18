@@ -13,17 +13,17 @@ def edit(p, old, new, count=1):
     p.write_text(src.replace(old, new))
 
 # Reuse the existing diagnostic scheduler for actual two-CPU placement.
-edit(guest/"lib.rs", '#[cfg(feature = "smp-check")]', '#[cfg(feature = "sqlite-ext2")]', 5)
+edit(guest/"lib.rs", '#[cfg(feature = "smp-check")]', '#[cfg(feature = "disk-file")]', 5)
 key='            if matches!(regs.rax, 17 | 18) {'
 edit(guest/"lib.rs", key, '''            if matches!(regs.rax, 1|3|17|18|74|75|77|306) && regs.rdi>=3 {
                 ostd::early_println!("W50 tid={} cpu={} syscall={} fd={}",thread_id,u32::from(ostd::cpu::CpuId::current_racy()),regs.rax,regs.rdi);
             }
-            #[cfg(feature = "sqlite-common")]
+            #[cfg(feature = "file-service")]
 ''' + key)
-f=guest/"descriptor/sqlite_file.rs"
-edit(f,'        let mut operation = |offset: usize| {','''        ostd::early_println!("W50 cursor={} positioned={:?} write={}",position.get(),explicit,write);
-        let mut operation = |offset: usize| {''')
-e=guest/"descriptor/sqlite_ext2.rs"
+f=guest/"descriptor/vfs_file.rs"
+edit(f,'        let operation = |offset: usize| {','''        ostd::early_println!("W50 cursor={} positioned={:?} write={}",position.get(),explicit,write);
+        let operation = |offset: usize| {''')
+e=guest/"descriptor/ext_backend.rs"
 edit(e,'        Ok(File { file, batch })','''        ostd::early_println!("W50 open ino={} holders={}",file.inode(),batch.as_ref().map_or(0,Arc::strong_count));
         Ok(File { file, batch })''')
 edit(e,'        self.offset = start;', '''        ostd::early_println!("W50 stage {}..{}",start,stop);

@@ -6,7 +6,7 @@ root=Path(sys.argv[1])
 if not (root/".native-abi-test-copy").exists() or (root/".git").exists():
     raise SystemExit("expected a disposable marked test copy")
 g=root/"kernel/libos/ports/memcached/guest/src"
-p=g/"descriptor/sqlite_file.rs"
+p=g/"descriptor/vfs_file.rs"
 s=p.read_text()
 assert s.count("aster_linux_ops::pread64(")==1
 s=s.replace("aster_linux_ops::pread64(", """let weak = core::cell::RefCell::new(None);

@@ -54,6 +54,6 @@ if sys.argv[2] == "K":
          """|file| { fs::vfs::notify::on_access(file);
              ostd::early_println!("AUDIT notify offset={}", offset); },""")
 else:
-    p=guest/"descriptor/sqlite_file.rs"
+    p=guest/"descriptor/vfs_file.rs"
     edit(p,"|handle, start, length| {","|handle, start, length| {"+barrier.replace("FD","fd").replace("len);","length);").replace("len ==","length =="))
     edit(p,"|_| {},", """|_| { ostd::early_println!("AUDIT trigger offset={}", offset); },""")

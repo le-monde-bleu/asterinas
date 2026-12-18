@@ -41,6 +41,6 @@ for side, source, key in [
                     ".load(core::sync::atomic::Ordering::Relaxed)" for n in sites)
     emit = f'ostd::early_println!("H85 {side} {fmt}", {args});'
     change(source, key, emit + key if side == "K" else "(39, _) => { " + emit + " regs.rax = 1; }")
-change(guest / "descriptor/sqlite_file.rs", "for chunk in bytes[..n].chunks(batch) {",
+change(guest / "descriptor/vfs_file.rs", "for chunk in bytes[..n].chunks(batch) {",
        'for chunk in bytes[..n].chunks(batch) {\n'
        'ostd::early_println!("COPY85 n={} chunk={} staging={}", n, chunk.len(), bytes.len());')

@@ -31,23 +31,28 @@ for mode in "${guest_profiles[@]}"; do
         *) net=0 ;;
     esac
     case "$mode" in
-        sqlite*|smp-check|multi-read-check|exit-read-check|rollback-check|withdraw-check|ext2-recovery-check|nginx*) file=1 ;;
+        object-event) file=0 ;;
+        object-*|sqlite*|smp-check|multi-read-check|exit-read-check|rollback-check|withdraw-check|ext2-recovery-check|nginx*) file=1 ;;
         *) file=0 ;;
     esac
     [[ $(grep -m1 -c '^aster-bigtcp ' "$tree" || :) == "$net" ]]
     [[ $(grep -m1 -c '^aster-open-file ' "$tree" || :) == "$file" ]]
+    [[ $(grep -m1 -c '^aster-vfs ' "$tree" || :) == "$file" ]]
+    if [[ $mode == nginx* ]]; then
+        ! grep -Eq '(^|[ ,])sqlite([, ]|$)|sqlite-common|disk-file' "$out/$mode.features" || exit 1
+    fi
     cargo osdk check -- --locked "${features[@]}" >"$out/$mode.check" 2>&1 || {
         tail -12 "$out/$mode.check"; exit 1
     }
     echo "PASS $mode network=$net file=$file"
 done
-for pair in ipc,network sqlite-common clock,sqlite sqlite,sqlite-ext2 nginx,redis \
+for pair in ipc,network file-service clock,sqlite sqlite,sqlite-ext2 nginx,redis \
     graph-bfs,redis graph-bfs,sqlite nginx,smp-check sqlite-speedtest,rollback-check \
     multi-read-check,exit-read-check withdraw-check,ext2-recovery-check; do
     log="$out/reject-$pair.log"
     if cargo osdk check -- --locked --no-default-features --features "$pair" >"$log" 2>&1; then
         echo "unexpected success $pair"; exit 1
     fi
-    grep -Eq '^error: (local IPC requires|sqlite-common requires|clock must|select a single SQLite|select one native|incompatible guest)' "$log" || { tail "$log"; exit 1; }
+    grep -Eq '^error: (local IPC requires|file-service requires|clock must|select a single SQLite|select one native|incompatible guest)' "$log" || { tail "$log"; exit 1; }
     echo "REJECT $pair"
 done

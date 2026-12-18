@@ -9,6 +9,7 @@ edition = "2024"
 aster-task-abi = { path = "@ASTERINAS@/kernel/libs/task-abi" }
 aster-vm-abi = { path = "@ASTERINAS@/kernel/libs/vm-abi" }
 aster-event-wait = { path = "@ASTERINAS@/kernel/libs/event-wait" }
+aster-vfs = { path = "@ASTERINAS@/kernel/libs/vfs", optional = true }
 aster-file = { path = "@ASTERINAS@/kernel/libs/file" }
 aster-fd-table = { path = "@ASTERINAS@/kernel/libs/fd-table" }
 aster-io-abi = { path = "@ASTERINAS@/kernel/libs/io-abi" }
@@ -28,7 +29,7 @@ epoll = []
 file-map = []
 file-write = []
 classic = ["eventfd", "epoll", "file-map", "file-write"]
-ram-file = ["sqlite-common", "aster-libos/ramfs"]
+ram-file = ["file-service", "aster-libos/ramfs"]
 object-read = ["ram-file"]
 object-file = ["object-read", "file-write"]
 object-map = ["object-file", "file-map"]
@@ -38,7 +39,8 @@ object-poll = ["object-both", "epoll"]
 object-batch = ["object-both", "small-batch"]
 small-batch = []
 nginx-quit-check = ["nginx"]
-nginx = ["network", "sqlite"]
+nginx = ["network", "ram-file", "static-assets"]
+static-assets = []
 redis = ["network"]
 sqlite-speedtest = ["sqlite"]
 rollback-check = ["smp-check"]
@@ -54,10 +56,11 @@ network = ["classic", "aster-libos/tcp", "aster-libos/background-net"]
 graph-bfs = ["classic"]
 graph-bfs-http = ["worker-http"]
 iperf3 = ["classic"]
-sqlite-common = ["dep:aster-open-file", "aster-file/regular"]
+file-service = ["dep:aster-vfs", "dep:aster-open-file", "aster-file/regular"]
 smp-check = ["sqlite"]
 sqlite = ["ram-file", "classic"]
-sqlite-ext2 = ["classic", "sqlite-common", "aster-libos/ext2", "dep:spin"]
+sqlite-ext2 = ["disk-file"]
+disk-file = ["classic", "file-service", "aster-libos/ext2", "dep:spin"]
 thumbnailer = ["classic"]
 thumbnailer-http = ["worker-http", "aster-libos/ext2", "aster-libos/files", "aster-libos/virtiofs"]
 worker-http = ["network", "dep:picoserve", "dep:serde"]

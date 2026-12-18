@@ -3,9 +3,9 @@
 from pathlib import Path
 import sys
 
-p = Path(sys.argv[1]) / "guest/src/descriptor/sqlite_file.rs"
+p = Path(sys.argv[1]) / "guest/src/descriptor/vfs_file.rs"
 s = p.read_text()
-key = "    let handle = object.sqlite.as_ref()?;"
+key = "    let handle = object.vfs.as_ref()?;"
 assert s.count(key) == 1
 p.write_text(s.replace(key, key + """
     static FIRST: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(true);

@@ -8,6 +8,8 @@ extern crate alloc;
 mod cpu;
 mod deadlines;
 mod descriptor;
+#[cfg(feature = "nginx")]
+mod nginx_assets;
 #[cfg(feature = "dma-check")]
 mod dma_check;
 #[cfg(feature = "rollback-check")]
@@ -20,14 +22,14 @@ mod image;
 #[cfg(feature = "multi-read-check")]
 mod multi_read;
 mod runtime;
-#[cfg(all(feature = "clock", any(feature = "network", feature = "sqlite-common")))]
+#[cfg(all(feature = "clock", any(feature = "network", feature = "file-service")))]
 compile_error!("clock must be assembled without storage and network");
-#[cfg(all(feature = "ram-file", feature = "sqlite-ext2"))]
+#[cfg(all(feature = "ram-file", feature = "disk-file"))]
 compile_error!("select a single SQLite backend");
-#[cfg(all(feature = "sqlite-common", not(any(feature = "ram-file", feature = "sqlite-ext2"))))]
-compile_error!("sqlite-common requires a storage backend");
+#[cfg(all(feature = "file-service", not(any(feature = "ram-file", feature = "disk-file"))))]
+compile_error!("file-service requires a storage backend");
 #[cfg(any(
-    all(feature = "redis", feature = "sqlite-common"),
+    all(feature = "redis", feature = "file-service"),
     all(feature = "nginx", feature = "sqlite-speedtest"),
     all(feature = "sqlite-speedtest", feature = "network"),
 ))]
@@ -36,10 +38,10 @@ compile_error!("select one native service per image");
 // service, or allow diagnostic hooks to change a production service.
 #[cfg(any(
     all(feature = "graph-bfs", any(
-        feature = "worker-http", feature = "thumbnailer", feature = "sqlite-common",
+        feature = "worker-http", feature = "thumbnailer", feature = "file-service",
         feature = "redis", feature = "iperf3", feature = "clock", feature = "ipc",
     )),
-    all(feature = "sqlite-common", any(
+    all(feature = "file-service", any(
         feature = "worker-http", feature = "thumbnailer", feature = "iperf3",
     )),
     all(feature = "smp-check", any(feature = "nginx", feature = "sqlite-speedtest")),
@@ -100,7 +102,7 @@ const WORKER_LIMIT: u32 = 32;
 #[cfg(feature = "network")]
 const UDP_SEND_BUDGET: usize = 32;
 const REALTIME_EPOCH: u64 = 1_700_000_000;
-#[cfg(all(feature = "ipc", any(feature = "network", feature = "sqlite-common", feature = "clock")))]
+#[cfg(all(feature = "ipc", any(feature = "network", feature = "file-service", feature = "clock")))]
 compile_error!("local IPC requires an image without network, storage or clock workload");
 #[cfg(feature = "ipc")]
 const APP_ARGS: &[&[u8]] = &[b"ipc\0"];
@@ -114,7 +116,7 @@ const IMAGE_SIZE: usize = include_bytes!("../memcached").len();
     feature = "graph-bfs",
     feature = "redis",
     feature = "iperf3",
-    feature = "sqlite-common",
+    feature = "file-service",
     feature = "thumbnailer",
     feature = "worker-http"
 )))]
@@ -152,11 +154,8 @@ const APP_ARGS: &[&[u8]] = &[
     b"--forceflush\0",
 ];
 
-#[cfg(feature = "sqlite-common")]
+#[cfg(all(feature = "file-service", not(feature = "nginx")))]
 fn sqlite_args() -> &'static [&'static [u8]] {
-    if cfg!(feature = "nginx") {
-        return &[b"nginx\0", b"-c\0", b"/volume/nginx.conf\0"];
-    }
     if cfg!(feature = "sqlite-speedtest") {
         return &[b"speedtest1\0", b"1\0", b"65536\0", b"/volume/probe.db\0"];
     }
@@ -260,10 +259,12 @@ fn run() -> AppExitCode {
         ostd::early_println!("cannot map the embedded static ELF");
         return AppExitCode::Failure;
     };
-    #[cfg(not(any(feature = "graph-bfs", feature = "sqlite-common")))]
+    #[cfg(not(any(feature = "graph-bfs", feature = "file-service")))]
     let args = APP_ARGS;
-    #[cfg(feature = "sqlite-common")]
+    #[cfg(all(feature = "file-service", not(feature = "nginx")))]
     let args = sqlite_args();
+    #[cfg(feature = "nginx")]
+    let args: &[&[u8]] = &[b"nginx\0", b"-c\0", b"/volume/nginx.conf\0"];
     #[cfg(feature = "graph-bfs")]
     let graph_args: [&[u8]; 3] = {
         let size: &[u8] = match ostd::boot::boot_info()
@@ -287,7 +288,7 @@ fn run() -> AppExitCode {
         ostd::early_println!("guest stack rejected");
         return AppExitCode::Failure;
     };
-    #[cfg(feature = "sqlite-ext2")]
+    #[cfg(feature = "disk-file")]
     if let Err(error) = descriptor::check_storage() {
         ostd::early_println!("guest storage rejected: {}", error);
         return AppExitCode::Failure;
@@ -305,7 +306,7 @@ fn run() -> AppExitCode {
         return AppExitCode::Failure;
     }
     #[cfg(feature = "nginx")]
-    if files.prepare_nginx().is_err() {
+    if nginx_assets::prepare(&files).is_err() {
         ostd::early_println!("NGINX RAMFS initialization failed");
         return AppExitCode::Failure;
     }
@@ -338,7 +339,7 @@ fn run() -> AppExitCode {
     #[cfg(not(feature = "worker-http"))]
     let observed = (Arc::downgrade(&space), Arc::downgrade(&threads));
     // Keep the volume alive until all user tasks relinquish their handles.
-    #[cfg(feature = "sqlite-ext2")]
+    #[cfg(feature = "disk-file")]
     let mut shutdown = Some(threads.clone());
     let task = TaskOptions::new(move || {
         let status = execute(space, threads, context, FsBase::default(), 1, None, 0);
@@ -366,7 +367,7 @@ fn run() -> AppExitCode {
             // Allow quiescing tasks to drop their last strong references.
             let deadlines = deadlines::Deadlines::new();
             loop {
-                #[cfg(feature = "sqlite-ext2")]
+                #[cfg(feature = "disk-file")]
                 if observed.0.upgrade().is_none()
                     && let Some(owner) = shutdown.take()
                 {
@@ -374,7 +375,7 @@ fn run() -> AppExitCode {
                         Err(owner) => shutdown = Some(owner),
                         Ok(mut state) => {
                             // Unique ownership after try_unwrap permits lock-free final retirement.
-                            if let Err(error) = state.files.finish_sqlite() {
+                            if let Err(error) = state.files.finish_vfs() {
                                 ostd::early_println!("SQLite ext2 shutdown failed: {}", error);
                                 return AppExitCode::Failure;
                             }
@@ -747,9 +748,9 @@ fn execute(
                     }
                 };
             }
-            #[cfg(feature = "sqlite-common")]
+            #[cfg(feature = "file-service")]
             if matches!(regs.rax, 17 | 18) {
-                let result = descriptor::positioned_sqlite(
+                let result = descriptor::positioned_vfs(
                     regs.rax == 18,
                     &threads.files,
                     &space,
@@ -761,9 +762,9 @@ fn execute(
                 regs.rax = result.unwrap_or_else(|error| error as usize);
                 continue;
             }
-            #[cfg(feature = "sqlite-common")]
-            if descriptor::handles_sqlite_syscall(regs.rax)
-                && let Some(result) = threads.files.sqlite_syscall(
+            #[cfg(feature = "file-service")]
+            if descriptor::handles_vfs_syscall(regs.rax)
+                && let Some(result) = threads.files.vfs_syscall(
                     &space,
                     &threads.memory,
                     regs.rax,
@@ -1240,9 +1241,9 @@ fn execute(
                     regs.rax = threads.files.close(fd as i32) as usize;
                     threads.changes.notify();
                 }
-                #[cfg(feature = "sqlite-common")]
+                #[cfg(feature = "file-service")]
                 (32, fd) if fd as i32 != 1 && fd as i32 != 2 => {
-                    regs.rax = threads.files.dup_sqlite(fd as i32) as usize;
+                    regs.rax = threads.files.dup_vfs(fd as i32) as usize;
                 }
                 (32, fd @ (1 | 2)) => {
                     regs.rax = threads.files.dup_console(fd) as usize;
@@ -1266,8 +1267,8 @@ fn execute(
                         regs.rax = -9isize as usize;
                         continue;
                     };
-                    #[cfg(feature = "sqlite-common")]
-                    if let Some(result) = descriptor::sequential_sqlite(
+                    #[cfg(feature = "file-service")]
+                    if let Some(result) = descriptor::sequential_vfs(
                         &threads.files,
                         fd as i32,
                         &object,
@@ -1307,8 +1308,8 @@ fn execute(
                         regs.rax = -9isize as usize;
                         continue;
                     };
-                    #[cfg(feature = "sqlite-common")]
-                    if let Some(result) = descriptor::sequential_sqlite(
+                    #[cfg(feature = "file-service")]
+                    if let Some(result) = descriptor::sequential_vfs(
                         &threads.files,
                         fd as i32,
                         &object,

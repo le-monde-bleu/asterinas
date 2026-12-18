@@ -20,13 +20,13 @@ use ostd::{
 
 use super::stream_file::StreamFile;
 
-#[cfg(feature = "sqlite-common")]
-mod sqlite_file;
-#[cfg(feature = "sqlite-ext2")]
-pub(crate) use sqlite_file::check_storage;
-#[cfg(feature = "sqlite-common")]
-pub(crate) use sqlite_file::{
-    handles_syscall as handles_sqlite_syscall, positioned_sqlite, sequential_sqlite,
+#[cfg(feature = "file-service")]
+mod vfs_file;
+#[cfg(feature = "disk-file")]
+pub(crate) use vfs_file::check_storage;
+#[cfg(feature = "file-service")]
+pub(crate) use vfs_file::{
+    handles_syscall as handles_vfs_syscall, positioned_vfs, sequential_vfs,
 };
 
 pub const NONBLOCK: usize = 0x800;
@@ -46,8 +46,8 @@ pub struct Files {
     table: Mutex<Table>,
     stream_files: Mutex<BTreeMap<Vec<u8>, Arc<Mutex<StreamFile>>>>,
     stdin: Mutex<Option<&'static [u8]>>,
-    #[cfg(feature = "sqlite-common")]
-    sqlite: Mutex<sqlite_file::Volume>,
+    #[cfg(feature = "file-service")]
+    vfs: Mutex<vfs_file::Volume>,
 }
 
 // Only numbering, publication, close tickets and interest membership live
@@ -63,14 +63,14 @@ struct Slot {
     cloexec: bool,
     #[cfg(feature = "epoll")]
     interests: Option<BTreeMap<i32, Arc<Event>>>,
-    #[cfg(feature = "sqlite-ext2")]
+    #[cfg(feature = "disk-file")]
     closing: Option<Arc<()>>,
 }
 
 pub(super) struct Object {
     entry: Mutex<Entry>,
-    #[cfg(feature = "sqlite-common")]
-    sqlite: Option<Arc<Mutex<sqlite_file::Handle>>>,
+    #[cfg(feature = "file-service")]
+    vfs: Option<Arc<Mutex<vfs_file::Handle>>>,
 }
 
 struct Entry {
@@ -96,8 +96,8 @@ impl Slot {
         let interests = matches!(kind, Kind::Epoll).then(BTreeMap::new);
         Self {
             object: Arc::new(Object {
-                #[cfg(feature = "sqlite-common")]
-                sqlite: None,
+                #[cfg(feature = "file-service")]
+                vfs: None,
                 entry: Mutex::new(Entry {
                     kind,
                     nonblocking: flags & NONBLOCK != 0,
@@ -106,7 +106,7 @@ impl Slot {
             cloexec: flags & CLOEXEC != 0,
             #[cfg(feature = "epoll")]
             interests,
-            #[cfg(feature = "sqlite-ext2")]
+            #[cfg(feature = "disk-file")]
             closing: None,
         }
     }
@@ -118,10 +118,10 @@ impl Table {
     }
 }
 
-#[cfg(any(feature = "network", feature = "sqlite-common"))]
+#[cfg(any(feature = "network", feature = "file-service"))]
 struct OpenTable<'a>(&'a Mutex<Table>);
 
-#[cfg(any(feature = "network", feature = "sqlite-common"))]
+#[cfg(any(feature = "network", feature = "file-service"))]
 impl aster_fd_table::Access for OpenTable<'_> {
     type Entry = Slot;
 
@@ -132,7 +132,7 @@ impl aster_fd_table::Access for OpenTable<'_> {
     }
 }
 
-#[cfg(any(feature = "network", feature = "sqlite-common"))]
+#[cfg(any(feature = "network", feature = "file-service"))]
 type Reservation<'a> = aster_fd_table::Reservation<OpenTable<'a>>;
 
 impl Files {
@@ -146,8 +146,8 @@ impl Files {
             umask: core::sync::atomic::AtomicU32::new(0o022),
             stream_files: Mutex::new(BTreeMap::new()),
             stdin: Mutex::new(stdin),
-            #[cfg(feature = "sqlite-common")]
-            sqlite: Mutex::new(sqlite_file::Volume::new()),
+            #[cfg(feature = "file-service")]
+            vfs: Mutex::new(vfs_file::Volume::new()),
         }
     }
 
@@ -166,7 +166,7 @@ impl Files {
             return false;
         }
         let old_object = Arc::downgrade(&object);
-        let Some(handle) = object.sqlite.as_ref() else {
+        let Some(handle) = object.vfs.as_ref() else {
             return false;
         };
         let old_handle = Arc::downgrade(handle);
@@ -183,7 +183,7 @@ impl Files {
             .is_some_and(|o| Arc::ptr_eq(o, object))
     }
 
-    #[cfg(feature = "sqlite-common")]
+    #[cfg(feature = "file-service")]
     fn reserve(&self) -> Result<Reservation<'_>, isize> {
         Reservation::acquire(OpenTable(&self.table)).ok_or(-24isize)
     }
@@ -209,7 +209,7 @@ enum Kind {
     PipeWrite(Arc<Mutex<VecDeque<u8>>>),
     StreamFile(Arc<Mutex<StreamFile>>),
     Random,
-    #[cfg(feature = "sqlite-common")]
+    #[cfg(feature = "file-service")]
     Sqlite,
     #[cfg(feature = "epoll")]
     Epoll,
@@ -833,9 +833,9 @@ impl Files {
         if files.live(fd).is_none() {
             return -9;
         }
-        #[cfg(feature = "sqlite-ext2")]
+        #[cfg(feature = "disk-file")]
         let reservation = if let Some(entry) = files.entries.get_mut(fd as usize)
-            && let Some(handle) = entry.object.sqlite.as_ref()
+            && let Some(handle) = entry.object.vfs.as_ref()
         {
             if entry.closing.is_some() {
                 return -9;
@@ -859,7 +859,7 @@ impl Files {
                 .is_some_and(|t| Arc::ptr_eq(t, &ticket))
                 || !entry
                     .object
-                    .sqlite
+                    .vfs
                     .as_ref()
                     .is_some_and(|h| Arc::ptr_eq(h, &pin))
             {
@@ -885,7 +885,7 @@ impl Files {
             }
         }
         aster_linux_ops::writeback::retire(files, retired);
-        #[cfg(feature = "sqlite-ext2")]
+        #[cfg(feature = "disk-file")]
         drop(reservation);
         0
     }
@@ -910,8 +910,8 @@ impl Files {
 
 impl Object {
     pub fn flags(&self, command: usize, value: usize) -> isize {
-        #[cfg(feature = "sqlite-common")]
-        if let Some(handle) = &self.sqlite {
+        #[cfg(feature = "file-service")]
+        if let Some(handle) = &self.vfs {
             let mut file = handle.lock();
             return match command {
                 3 => file.status() as isize,
@@ -1097,8 +1097,8 @@ impl Object {
     }
 
     pub fn blocking_io_source(&self) -> Option<ReadinessSource> {
-        #[cfg(feature = "sqlite-common")]
-        if self.sqlite.is_some() {
+        #[cfg(feature = "file-service")]
+        if self.vfs.is_some() {
             return None;
         }
         let entry = self.entry.lock();
@@ -1335,9 +1335,9 @@ impl Files {
     {
         // Resolve once. The descriptor number can be reused immediately afterwards.
         let object = self.pin(fd).ok_or(-9isize)?;
-        #[cfg(feature = "sqlite-common")]
-        if let Some(handle) = &object.sqlite {
-            return sqlite_file::mapping(handle, offset, size, shared, write);
+        #[cfg(feature = "file-service")]
+        if let Some(handle) = &object.vfs {
+            return vfs_file::mapping(handle, offset, size, shared, write);
         }
         let file = match &object.entry.lock().kind {
             Kind::StreamFile(file) => file.clone(),

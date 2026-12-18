@@ -2,7 +2,7 @@
 """Instrument a disposable guest source copy only, after stable lookup."""
 from pathlib import Path
 import sys
-p=Path(sys.argv[1])/"guest/src/descriptor/sqlite_file.rs"
+p=Path(sys.argv[1])/"guest/src/descriptor/vfs_file.rs"
 s=p.read_text()
 key="        |handle, start, length| {\n            if write {"
 assert s.count(key)==1
