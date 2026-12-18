@@ -11,7 +11,17 @@ p.add_argument("mode", choices=["rdb", "aof", "none"])
 p.add_argument("directory", type=Path)
 p.add_argument("--boot", type=Path)
 p.add_argument("--restart", action="store_true")
+group = p.add_mutually_exclusive_group()
+group.add_argument("--cut", action="store_true")
+group.add_argument("--background", action="store_true")
+group.add_argument("--save-error", choices=["full","data","replace"])
 a = p.parse_args()
+if a.save_error and (a.mode != "rdb" or a.restart):
+    p.error("use an existing disposable RDB copy for a save fault")
+if a.restart and (a.cut or a.background):
+    p.error("restart must observe the previous run without new writes")
+if a.background and a.mode == "none":
+    p.error("background operation requires persistence")
 d = a.directory.resolve()
 assert a.boot and __debug__
 d.mkdir(exist_ok=True)
@@ -24,11 +34,20 @@ cmd = ["qemu-system-x86_64","-machine","q35,accel=kvm,kernel-irqchip=split","-cp
        "-cdrom",str(a.boot),"-device","intel-iommu,intremap=on,device-iotlb=on"]
 if a.mode != "none":
     disk = d / "test.raw"
-    if not a.restart:
+    if not a.restart and not a.save_error:
         with disk.open("xb") as f:
             f.truncate(24*1024*1024)
         sp.run(["mke2fs","-q","-t","ext2","-b","4096","-I","128","-O","none,filetype",disk],check=True)
-    cmd += ["-drive",f"file={disk},format=raw,if=none,id=d0,cache=none,aio=threads",
+    backend=str(disk)
+    if a.save_error in ("data","replace"):
+        # Use a disposable copy. The fixture has a 4 KiB Ext2 block size.
+        # A preexisting snapshot and temp inode allow a directory-only fault.
+        query = "ffb" if a.save_error=="data" else "blocks /"
+        block=int(sp.check_output(["debugfs","-R",query,disk],text=True).split()[-1])
+        config=d/"injection.conf"
+        config.write_text(f'[inject-error]\nevent = "write_aio"\nsector = "{8*block}"\nerrno = "5"\nonce = "on"\n')
+        backend=f"blkdebug:{config}:{disk}"
+    cmd += ["-drive",f"file={backend},format=raw,if=none,id=d0,cache=none,aio=threads",
             "-device","virtio-blk-pci,drive=d0,disable-legacy=on,iommu_platform=on,ats=on"]
 with socket.socket() as s:
     s.bind(("127.0.0.1",0))
@@ -58,11 +77,37 @@ try:
             print(command,reply,flush=True)
             assert reply == expected
         check(b"PING",b"+PONG\r\n")
+        if a.save_error:
+            check(b"GET h95",b"$2\r\n42\r\n")
+            check(b"SET h95 99",b"+OK\r\n")
+            s.sendall(b"SAVE\r\n")
+            response=buf.readline()
+            print("SAVE failure",a.save_error,response,flush=True)
+            assert response.startswith(b"-")
+            raise SystemExit()
         if not a.restart:
             check(b"SET h95 42",b"+OK\r\n")
             if a.mode=="rdb":
                 check(b"SAVE",b"+OK\r\n")
         check(b"GET h95",b"$-1\r\n" if a.restart and a.mode=="none" else b"$2\r\n42\r\n")
+        if a.background:
+            command = b"BGSAVE" if a.mode == "rdb" else b"BGREWRITEAOF"
+            print("issuing",command,flush=True)
+            s.sendall(command+b"\r\n")
+            response = buf.readline()
+            print("background response",response,flush=True)
+            assert response.startswith(b"-"), response
+            check(b"PING",b"+PONG\r\n")
+            check(b"GET h95",b"$2\r\n42\r\n")
+            check(b"SET live 7",b"+OK\r\n")
+            print("background rejected, parent accessible",flush=True)
+        if a.cut:
+            if a.mode == "rdb":
+                check(b"SET h95 99",b"+OK\r\n")
+            vm.kill()
+            assert vm.wait(timeout=10)==-9
+            print("CUT",a.mode,"after client acknowledgment")
+            raise SystemExit()
         s.sendall(b"SHUTDOWN NOSAVE\r\n")
         assert vm.wait(timeout=35)==33
     assert b"SMP released space=true threads=true" in serial.read_bytes()

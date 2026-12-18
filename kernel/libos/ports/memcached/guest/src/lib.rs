@@ -927,7 +927,9 @@ fn execute(
                     )) as usize;
                 }
                 #[cfg(feature = "redis-runtime")]
-                (99 | 38 | 157 | 221, _) => regs.rax = (-38isize) as usize,
+                // The single-process runtime has no child address space.
+                // Reject fork without terminating the requesting server.
+                (57 | 99 | 38 | 157 | 221, _) => regs.rax = (-38isize) as usize,
                 #[cfg(all(feature = "redis-runtime", feature = "disk-file"))]
                 (16, fd) => {
                     regs.rax = if threads.files.pin(fd as i32).is_some() { -25isize } else { -9isize } as usize;
