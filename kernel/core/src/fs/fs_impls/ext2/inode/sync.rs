@@ -26,13 +26,12 @@ impl Inode {
         // Step 2: flush dirty data pages.
         let fs = self.fs()?;
         let mut inner = self.inner.write();
-        inner.sync_data_pages()?;
-
-        // Step 3: flush inode-local indirect metadata before inode-table state.
-        inner.sync_indirect_blocks()?;
-
-        // Step 4: persist inode metadata to the inode-table page cache.
-        inner.write_back_inode_desc(&fs, self.ino)
+        use aster_vfs::ext2::Phase;
+        aster_vfs::ext2::sync(|phase| match phase {
+            Phase::Data => inner.sync_data_pages(),
+            Phase::Indirect => inner.sync_indirect_blocks(),
+            Phase::Metadata => inner.write_back_inode_desc(&fs, self.ino),
+        })
     }
 
     /// Flushes dirty file data and the metadata required to retrieve it.
@@ -44,14 +43,12 @@ impl Inode {
         let fs = self.fs()?;
         let mut inner = self.inner.write();
 
-        // Step 1: flush dirty data pages.
-        inner.sync_data_pages()?;
-
-        // Step 2: flush inode-local indirect metadata before inode-table state.
-        inner.sync_indirect_blocks()?;
-
-        // Step 3: persist inode metadata to the inode-table page cache.
-        inner.write_back_inode_desc(&fs, self.ino)
+        use aster_vfs::ext2::Phase;
+        aster_vfs::ext2::sync(|phase| match phase {
+            Phase::Data => inner.sync_data_pages(),
+            Phase::Indirect => inner.sync_indirect_blocks(),
+            Phase::Metadata => inner.write_back_inode_desc(&fs, self.ino),
+        })
     }
 
     /// Attempts final reclaim for a deleted inode.

@@ -281,22 +281,10 @@ impl BlockGroup {
 
         let mut metadata = self.metadata.write();
 
-        let mut requested_count = count
-            .min(group_size)
-            .min(metadata.desc.free_blocks_count as u32)
-            .min(sb_free_blocks) as u16;
-
-        // TODO: Improve bitmap allocation to reduce fragmentation (e.g., find the
-        // first free block directly instead of retrying with smaller counts).
-        let mut allocated_range = None;
-        while requested_count > 0 {
-            let candidate_range = metadata.block_bitmap.alloc_consecutive(requested_count);
-            if candidate_range.is_some() {
-                allocated_range = candidate_range;
-                break;
-            }
-            requested_count /= 2;
-        }
+        let allocated_range = aster_vfs::ext2::allocate(
+            count as usize, group_size as usize, metadata.desc.free_blocks_count as usize,
+            sb_free_blocks as usize, |n| metadata.block_bitmap.alloc_consecutive(n as u16),
+        );
 
         let Some(range) = allocated_range else {
             if metadata.desc.free_blocks_count > 0 {

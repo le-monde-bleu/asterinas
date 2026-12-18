@@ -116,11 +116,10 @@ const_assert!(size_of::<DirEntryHeader>() == 8);
 impl DirEntryHeader {
     const REC_LEN_OFFSET: usize = core::mem::offset_of!(DirEntryHeader, rec_len);
     const FILE_TYPE_OFFSET: usize = core::mem::offset_of!(DirEntryHeader, file_type);
-    const ALIGN_MASK: usize = 3;
 
     /// Returns the minimal record length for a given name length.
     pub(super) const fn min_rec_len(name_len: usize) -> u16 {
-        ((name_len + size_of::<Self>()).next_multiple_of(4)) as u16
+        aster_vfs::ext2::minimum(name_len) as u16
     }
 }
 
@@ -180,30 +179,10 @@ impl<'a> DirBlockView<'a> {
 
         let end = self.offset + self.limit;
         let rec_len = header.rec_len as usize;
-        if (rec_len & DirEntryHeader::ALIGN_MASK) != 0 {
-            return Err(errno!(
-                EIO,
-                "invalid dir entry: rec_len is not 4-byte aligned"
-            ));
-        }
-        let name_len = header.name_len as usize;
-        if name_len > NAME_MAX {
-            return Err(errno!(EIO, "invalid dir entry: name_len exceeds NAME_MAX"));
-        }
-        if header.ino != 0 && name_len == 0 {
-            return Err(errno!(EIO, "invalid dir entry: name_len is zero"));
-        }
-        if rec_len < DirEntryHeader::min_rec_len(name_len) as usize {
-            return Err(errno!(
-                EIO,
-                "invalid dir entry: rec_len is smaller than required by name_len"
-            ));
-        }
-        if offset + rec_len > end {
-            return Err(errno!(
-                EIO,
-                "invalid dir entry: entry extends beyond block limit"
-            ));
+        if !aster_vfs::ext2::valid(
+            header.ino != 0, header.name_len, rec_len, end.saturating_sub(offset),
+        ) {
+            return Err(errno!(EIO, "invalid Ext2 directory record"));
         }
         Ok(header)
     }

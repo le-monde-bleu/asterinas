@@ -119,3 +119,103 @@ pub fn read_window(size: usize, offset: usize, count: usize) -> (usize, usize) {
     let start = size.min(offset);
     (start, count.min(size - start))
 }
+
+#[cfg(feature = "record-lock")]
+pub mod record {
+    use super::locks;
+
+    /// The position of a range (say A) relative another overlapping range (say B).
+    #[derive(Debug)]
+    pub enum OverlapWith {
+        /// The position where range A is to the left of B (A.start <= B.start && A.end < B.end).
+        ToLeft,
+        /// The position where range A is to the right of B (A.start > B.start && A.end >= B.end).
+        ToRight,
+        /// The position where range A is in the middle of B (A.start > B.start && A.end < B.end).
+        InMiddle,
+        /// The position where range A includes B (A.start <= B.start && A.end >= B.end).
+        Includes,
+    }
+
+    pub fn relation(a: (usize, usize), b: (usize, usize)) -> Option<OverlapWith> {
+        if !locks::overlaps(a, b) { return None; }
+        Some(match (a.0 <= b.0, a.1 >= b.1) {
+            (true, false) => OverlapWith::ToLeft,
+            (false, false) => OverlapWith::InMiddle,
+            (false, true) => OverlapWith::ToRight,
+            (true, true) => OverlapWith::Includes,
+        })
+    }
+
+    /// Keep both fragments when a new lock replaces the middle of an old one.
+    pub fn subtract(a: (usize, usize), old: (usize, usize)) -> [Option<(usize, usize)>; 2] {
+        use OverlapWith::*;
+        match relation(a, old) {
+            None => [Some(old), None],
+            Some(ToLeft) => [None, Some((a.1, old.1))],
+            Some(ToRight) => [Some((old.0, a.0)), None],
+            Some(InMiddle) => [Some((old.0, a.0)), Some((a.1, old.1))],
+            Some(Includes) => [None, None],
+        }
+    }
+}
+
+#[cfg(feature = "block-layout")]
+pub mod ext2 {
+    #[derive(Clone, Copy)]
+    pub enum Phase { Data, Indirect, Metadata }
+
+    /// Fail before publishing metadata when a prerequisite fails.
+    pub fn sync<E>(mut run: impl FnMut(Phase) -> Result<(), E>) -> Result<(), E> {
+        run(Phase::Data)?;
+        run(Phase::Indirect)?;
+        run(Phase::Metadata)
+    }
+
+    pub const fn minimum(name: usize) -> usize {
+        (8 + name).next_multiple_of(4)
+    }
+
+    /// Validate a header before using any of its lengths to index the block.
+    pub fn valid(used: bool, name: u8, len: usize, remaining: usize) -> bool {
+        len.is_multiple_of(4) && (!used || name != 0)
+            && len >= minimum(usize::from(name)) && len <= remaining
+    }
+
+    /// Cap by the group and superblock, then back off on fragmentation.
+    pub fn allocate<T>(
+        requested: usize, group: usize, free: usize, total: usize,
+        mut reserve: impl FnMut(usize) -> Option<T>,
+    ) -> Option<T> {
+        let mut count = requested.min(group).min(free).min(total);
+        while count != 0 {
+            if let Some(range) = reserve(count) { return Some(range); }
+            count /= 2;
+        }
+        None
+    }
+}
+
+#[cfg(feature = "page-cache")]
+pub mod cache {
+    /// Check again under the provider guard. Only the caller observing a
+    /// vacant page may initialize it, and errors do not publish a page.
+    pub fn acquire<G, T, E>(
+        lock: impl FnOnce() -> G,
+        hit: impl FnOnce(&mut G) -> Option<T>,
+        initialize: impl FnOnce(G) -> Result<T, E>,
+    ) -> Result<T, E> {
+        let mut guard = lock();
+        if let Some(value) = hit(&mut guard) { return Ok(value); }
+        initialize(guard)
+    }
+
+    /// Portion of a partial boundary page whose stale bytes must be cleared.
+    pub fn zero_tail(old: usize, new: usize, page: usize) -> Option<core::ops::Range<usize>> {
+        let lo = old.min(new);
+        let hi = old.max(new);
+        let offset = lo % page;
+        if lo == hi || offset == 0 { return None; }
+        Some(lo..hi.min(lo.saturating_add(page - offset)))
+    }
+}

@@ -26,15 +26,14 @@ pub(super) enum WriteOrder {
 }
 
 impl WriteOrder {
-    // Write indirect leaves before the roots that refer to them.
-    const COMMIT_SEQUENCE: [Self; 6] = [
-        Self::Data,
-        Self::Indirect,
-        Self::DoubleIndirect,
-        Self::Allocation,
-        Self::InodeTable,
-        Self::Directory,
-    ];
+    fn phase(phase: aster_vfs::ext2::Phase) -> &'static [Self] {
+        use aster_vfs::ext2::Phase;
+        match phase {
+            Phase::Data => &[Self::Data],
+            Phase::Indirect => &[Self::Indirect, Self::DoubleIndirect],
+            Phase::Metadata => &[Self::Allocation, Self::InodeTable, Self::Directory],
+        }
+    }
 }
 
 struct LocatedEntry {
@@ -495,8 +494,14 @@ impl<'a> Edit<'a> {
     pub(super) fn allocate_block(&mut self, order: WriteOrder) -> Result<usize> {
         let (_, group) = self.find_free_group(Allocation::Block)?;
         let entries = self.read_allocation_block(group.block_bitmap)?;
-        let bit = layout::first_clear_bit(&entries, 0..group.end - group.start)
-            .ok_or(Error::InvalidVolume)?;
+        let (_, group_at, super_at) = Allocation::Block.locations(group);
+        let desc = self.read_allocation_block(layout::GROUP_DESC_BLOCK)?;
+        let sb = self.read_allocation_block(0)?;
+        let free = usize::from(layout::word(&desc, group_at));
+        let total = layout::dword(&sb, super_at) as usize;
+        let bit = aster_vfs::ext2::allocate(1, group.end - group.start, free, total, |_| {
+            layout::first_clear_bit(&entries, 0..group.end - group.start)
+        }).ok_or(Error::InvalidVolume)?;
         let block = group.start + bit;
         if !group.data_block(block) {
             return Err(Error::InvalidVolume);
@@ -641,22 +646,25 @@ impl<'a> Edit<'a> {
             // releasing its storage. The volume stays marked unclean on error.
             device.flush()?;
         }
-        for order in WriteOrder::COMMIT_SEQUENCE {
-            if order == WriteOrder::Data
-                || (order == WriteOrder::Allocation && self.fs.options.merge_allocation_writes)
-            {
-                self.write_block_runs(order)?;
-                continue;
-            }
-            if sequence == CommitOrder::ReplaceExisting && order == WriteOrder::Directory {
-                continue;
-            }
-            for (&index, (pending_order, data)) in &self.updates {
-                if *pending_order == order {
-                    device.write(index, data)?;
+        aster_vfs::ext2::sync(|phase| -> Result<()> {
+            for &order in WriteOrder::phase(phase) {
+                if order == WriteOrder::Data
+                    || (order == WriteOrder::Allocation && self.fs.options.merge_allocation_writes)
+                {
+                    self.write_block_runs(order)?;
+                    continue;
+                }
+                if sequence == CommitOrder::ReplaceExisting && order == WriteOrder::Directory {
+                    continue;
+                }
+                for (&index, (pending_order, data)) in &self.updates {
+                    if *pending_order == order {
+                        device.write(index, data)?;
+                    }
                 }
             }
-        }
+            Ok(())
+        })?;
         if per_commit {
             device.flush()?;
         }

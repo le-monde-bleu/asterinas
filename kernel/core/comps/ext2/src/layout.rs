@@ -614,21 +614,17 @@ pub(super) struct Entry {
 
 impl Entry {
     pub(super) fn minimum_len(name_len: usize) -> usize {
-        (8 + name_len).next_multiple_of(4)
+        aster_vfs::ext2::minimum(name_len)
     }
 
     pub(super) fn parse(block: &[u8], pos: usize) -> Result<Self> {
-        if BLOCK - pos < 8 {
+        if block.len().min(BLOCK).saturating_sub(pos) < 8 {
             return Err(Error::InvalidVolume);
         }
         let ino = dword(block, pos);
         let len = usize::from(word(block, pos + 4));
         let name_len = usize::from(block[pos + 6]);
-        if len < Self::minimum_len(name_len)
-            || len % 4 != 0
-            || len > BLOCK - pos
-            || (ino != 0 && name_len == 0)
-        {
+        if !aster_vfs::ext2::valid(ino != 0, name_len as u8, len, block.len().min(BLOCK) - pos) {
             return Err(Error::InvalidVolume);
         }
         Ok(Self { ino, len, name_len })

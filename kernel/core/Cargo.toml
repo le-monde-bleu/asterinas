@@ -14,7 +14,7 @@ aster-console.workspace = true
 aster-device.workspace = true
 aster-deadline-queue.workspace = true
 aster-event-wait.workspace = true
-aster-vfs.workspace = true
+aster-vfs = { workspace = true, features = ["record-lock", "block-layout", "page-cache"] }
 aster-file = { workspace = true, features = ["regular", "eventfd"] }
 aster-fd-table.workspace = true
 aster-io-abi.workspace = true

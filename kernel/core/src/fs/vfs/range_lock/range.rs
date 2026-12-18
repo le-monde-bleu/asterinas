@@ -69,20 +69,7 @@ impl FileRange {
     }
 
     pub(crate) fn overlap_with(&self, other: &Self) -> Option<OverlapWith> {
-        if !aster_vfs::locks::overlaps((self.start, self.end), (other.start, other.end)) {
-            return None;
-        }
-
-        let overlap = if self.start <= other.start && self.end < other.end {
-            OverlapWith::ToLeft
-        } else if self.start > other.start && self.end < other.end {
-            OverlapWith::InMiddle
-        } else if self.start > other.start && self.end >= other.end {
-            OverlapWith::ToRight
-        } else {
-            OverlapWith::Includes
-        };
-        Some(overlap)
+        aster_vfs::record::relation((self.start, self.end), (other.start, other.end))
     }
 
     pub(crate) fn merge(&mut self, other: &Self) -> Result<FileRangeChange> {
@@ -110,15 +97,4 @@ pub(crate) enum FileRangeChange {
     Shrunk,
 }
 
-/// The position of a range (say A) relative another overlapping range (say B).
-#[derive(Debug)]
-pub(crate) enum OverlapWith {
-    /// The position where range A is to the left of B (A.start <= B.start && A.end < B.end).
-    ToLeft,
-    /// The position where range A is to the right of B (A.start > B.start && A.end >= B.end).
-    ToRight,
-    /// The position where range A is in the middle of B (A.start > B.start && A.end < B.end).
-    InMiddle,
-    /// The position where range A includes B (A.start <= B.start && A.end >= B.end).
-    Includes,
-}
+pub(crate) use aster_vfs::record::OverlapWith;

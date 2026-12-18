@@ -229,13 +229,11 @@ impl CachePageExt for CachePage {
             return Ok(());
         }
 
-        let locked_page = self.lock_guard();
-        // Check again after acquiring the lock to avoid duplicate initialization.
-        if !locked_page.state().is_uninit() {
-            return Ok(());
-        }
-
-        init_fn(locked_page.into_owned())
+        aster_vfs::cache::acquire(
+            || self.lock_guard(),
+            |page| (!page.state().is_uninit()).then_some(()),
+            |page| init_fn(page.into_owned()),
+        )
     }
 }
 

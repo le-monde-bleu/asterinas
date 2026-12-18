@@ -253,12 +253,8 @@ impl PageCache {
         let vmo = &self.0;
         assert!(vmo.flags.contains(VmoFlags::RESIZABLE));
 
-        if new_file_size < old_file_size && !new_file_size.is_multiple_of(PAGE_SIZE) {
-            let fill_zero_end = old_file_size.min(new_file_size.align_up(PAGE_SIZE));
-            self.fill_zeros(new_file_size..fill_zero_end)?;
-        } else if new_file_size > old_file_size && !old_file_size.is_multiple_of(PAGE_SIZE) {
-            let fill_zero_end = new_file_size.min(old_file_size.align_up(PAGE_SIZE));
-            self.fill_zeros(old_file_size..fill_zero_end)?;
+        if let Some(tail) = aster_vfs::cache::zero_tail(old_file_size, new_file_size, PAGE_SIZE) {
+            self.fill_zeros(tail)?;
         }
 
         let rmap = if new_file_size < old_file_size {
