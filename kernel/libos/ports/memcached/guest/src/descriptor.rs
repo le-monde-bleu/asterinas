@@ -74,6 +74,7 @@ pub(super) struct Object {
 
 struct Entry {
     kind: Kind,
+    // Stream/readiness state only. Regular files use Handle::Regular.state.
     nonblocking: bool,
 }
 
@@ -877,6 +878,15 @@ impl Files {
 
 impl Object {
     pub fn flags(&self, command: usize, value: usize) -> isize {
+        #[cfg(feature = "sqlite-common")]
+        if let Some(handle) = &self.sqlite {
+            let mut file = handle.lock();
+            return match command {
+                3 => file.status() as isize,
+                4 => file.set_status(value).map_or_else(|error| error, |n| n as isize),
+                _ => -22,
+            };
+        }
         let mut entry = self.entry.lock();
         match command {
             3 => {
@@ -1039,6 +1049,10 @@ impl Object {
     }
 
     pub fn blocking_io_source(&self) -> Option<ReadinessSource> {
+        #[cfg(feature = "sqlite-common")]
+        if self.sqlite.is_some() {
+            return None;
+        }
         let entry = self.entry.lock();
         if entry.nonblocking {
             return None;

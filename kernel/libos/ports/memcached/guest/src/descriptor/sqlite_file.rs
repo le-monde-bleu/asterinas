@@ -337,7 +337,7 @@ impl Files {
             },
             87 => with_path(space, a, |path| self.unlink_at(-100, path)),
             5 | 72 | 74 | 75 | 77 | 91 | 93 | 306 => {
-                if number == 72 && matches!(b, 1 | 2) {
+                if number == 72 && matches!(b, 1..=4) {
                     return None;
                 }
                 // Linux checks the signed length before fd resolution.
@@ -410,19 +410,6 @@ impl Files {
                 let mut guard = file.lock();
                 let handle = &mut *guard;
                 match number {
-                    72 if b == 3 => Ok(handle.status()),
-                    72 if b == 4 => match handle {
-                        Handle::Regular { state, .. } => {
-                            // Only O_NONBLOCK is mutable on this adapter.
-                            if c & !(NONBLOCK | LARGEFILE | 3) != 0 {
-                                Err(-22)
-                            } else {
-                                state.flags = c & NONBLOCK != 0;
-                                Ok(0)
-                            }
-                        }
-                        _ => Err(-22),
-                    },
                     91 => match handle {
                         Handle::Regular { data, .. } => data.chmod(b as u32).map(|()| 0),
                         Handle::Directory(_) => Err(-1),
@@ -603,7 +590,19 @@ impl Handle {
         }
     }
 
-    fn status(&self) -> usize {
+    // F_SETFL and FIONBIO must mutate the same open description across dup.
+    pub(super) fn set_status(&mut self, flags: usize) -> Result<usize, isize> {
+        let Self::Regular { state, .. } = self else {
+            return Err(-22);
+        };
+        if flags & !(NONBLOCK | LARGEFILE | 3) != 0 {
+            return Err(-22);
+        }
+        state.flags = flags & NONBLOCK != 0;
+        Ok(0)
+    }
+
+    pub(super) fn status(&self) -> usize {
         let nonblock = matches!(self, Self::Regular { state, .. } if state.flags);
         self.access() as usize | if nonblock { NONBLOCK } else { 0 }
     }
