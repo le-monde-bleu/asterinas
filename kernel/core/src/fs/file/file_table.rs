@@ -104,11 +104,17 @@ pub(crate) struct FileTable {
     table: FdTable<FileTableEntry>,
 }
 
-/// A private claim on one table. No guard is held across VFS resolution.
-pub(crate) struct PendingOpen {
-    table: RwArc<FileTable>,
-    fd: Option<usize>,
+struct OpenTable(RwArc<FileTable>, usize);
+
+impl aster_fd_table::Access for OpenTable {
+    type Entry = FileTableEntry;
+
+    fn with<R>(&self, op: impl FnOnce(&mut FdTable<Self::Entry>, core::ops::Range<usize>) -> R) -> R {
+        op(&mut self.0.write().table, 0..self.1)
+    }
 }
+
+pub(crate) struct PendingOpen(aster_fd_table::Reservation<OpenTable>);
 
 impl PendingOpen {
     pub(crate) fn reserve(table: &RwArc<FileTable>) -> Result<Self> {
@@ -116,30 +122,14 @@ impl PendingOpen {
             .resource_limits()
             .get_rlimit(ResourceType::RLIMIT_NOFILE)
             .get_cur() as usize;
-        let fd = table
-            .write()
-            .table
-            .reserve(0..limit)
-            .ok_or_else(|| errno!(EMFILE, "no free descriptor"))?;
-        Ok(Self {
-            table: table.clone(),
-            fd: Some(fd),
-        })
+        aster_fd_table::Reservation::acquire(OpenTable(table.clone(), limit))
+            .map(Self)
+            .ok_or_else(|| errno!(EMFILE, "no free descriptor"))
     }
 
-    pub(crate) fn publish(mut self, file: Arc<dyn FileLike>, flags: FdFlags) -> FileDesc {
-        let fd = self.fd.take().unwrap();
-        let entry = FileTableEntry::new(file, flags);
-        self.table.write().table.publish(fd, entry);
+    pub(crate) fn publish(self, file: Arc<dyn FileLike>, flags: FdFlags) -> FileDesc {
+        let fd = self.0.publish(FileTableEntry::new(file, flags));
         (fd as RawFileDesc).try_into().unwrap()
-    }
-}
-
-impl Drop for PendingOpen {
-    fn drop(&mut self) {
-        if let Some(fd) = self.fd.take() {
-            self.table.write().table.cancel(fd);
-        }
     }
 }
 

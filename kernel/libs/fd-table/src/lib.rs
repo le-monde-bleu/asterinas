@@ -156,3 +156,50 @@ impl<T> FdTable<T> {
         Ok(fds)
     }
 }
+
+/// Serialize access to the same table for the entire lifetime of a claim.
+/// The range is sampled only on reservation, never on publication.
+pub trait Access {
+    type Entry;
+    fn with<R>(&self, op: impl FnOnce(&mut FdTable<Self::Entry>, Range<usize>) -> R) -> R;
+}
+
+/// One unpublished slot. Never keep a table guard across backend operations.
+#[must_use]
+pub struct Reservation<A: Access> {
+    owner: A,
+    fd: Option<usize>,
+}
+
+impl<A: Access> Reservation<A> {
+    pub fn acquire(owner: A) -> Option<Self> {
+        Self::acquire_with(owner, |_| ()).map(|(claim, ())| claim)
+    }
+
+    /// Snapshot a source under the reservation lock (e.g. an accept listener).
+    /// The callback must not block or re-enter the table.
+    pub fn acquire_with<R>(
+        owner: A,
+        snapshot: impl FnOnce(&FdTable<A::Entry>) -> R,
+    ) -> Option<(Self, R)> {
+        let (fd, source) = owner.with(|table, range| {
+            let source = snapshot(table);
+            (table.reserve(range), source)
+        });
+        Some((Self { owner, fd: Some(fd?) }, source))
+    }
+
+    pub fn publish(mut self, entry: A::Entry) -> usize {
+        let fd = self.fd.take().unwrap();
+        self.owner.with(|table, _| table.publish(fd, entry));
+        fd
+    }
+}
+
+impl<A: Access> Drop for Reservation<A> {
+    fn drop(&mut self) {
+        if let Some(fd) = self.fd.take() {
+            self.owner.with(|table, _| table.cancel(fd));
+        }
+    }
+}

@@ -103,33 +103,22 @@ impl Table {
     }
 }
 
-// A successful reservation consumes capacity before any irreversible
-// backend operation. A concurrent limit reduction only affects later calls.
 #[cfg(any(feature = "network", feature = "sqlite-common"))]
-struct Reservation<'a> {
-    table: &'a Mutex<Table>,
-    fd: usize,
-    published: bool,
-}
+struct OpenTable<'a>(&'a Mutex<Table>);
 
 #[cfg(any(feature = "network", feature = "sqlite-common"))]
-impl Reservation<'_> {
-    fn publish(mut self, slot: Slot) -> usize {
-        let mut table = self.table.lock();
-        table.entries.publish(self.fd, slot);
-        self.published = true;
-        self.fd
+impl aster_fd_table::Access for OpenTable<'_> {
+    type Entry = Slot;
+
+    fn with<R>(&self, op: impl FnOnce(&mut aster_fd_table::FdTable<Slot>, core::ops::Range<usize>) -> R) -> R {
+        let mut table = self.0.lock();
+        let limit = table.limit as usize;
+        op(&mut table.entries, 3..limit)
     }
 }
 
 #[cfg(any(feature = "network", feature = "sqlite-common"))]
-impl Drop for Reservation<'_> {
-    fn drop(&mut self) {
-        if !self.published {
-            self.table.lock().entries.cancel(self.fd);
-        }
-    }
-}
+type Reservation<'a> = aster_fd_table::Reservation<OpenTable<'a>>;
 
 impl Files {
     pub fn new(stdin: Option<&'static [u8]>) -> Self {
@@ -160,18 +149,7 @@ impl Files {
 
     #[cfg(feature = "sqlite-common")]
     fn reserve(&self) -> Result<Reservation<'_>, isize> {
-        self.reserve_locked(&mut self.table.lock())
-    }
-
-    #[cfg(any(feature = "network", feature = "sqlite-common"))]
-    fn reserve_locked(&self, table: &mut Table) -> Result<Reservation<'_>, isize> {
-        let limit = table.limit as usize;
-        let fd = table.entries.reserve(3..limit).ok_or(-24isize)?;
-        Ok(Reservation {
-            table: &self.table,
-            fd,
-            published: false,
-        })
+        Reservation::acquire(OpenTable(&self.table)).ok_or(-24isize)
     }
 }
 
@@ -349,14 +327,10 @@ impl Files {
         addrlen: usize,
         flags: usize,
     ) -> isize {
-        let (reserved, object) = {
-            let mut table = self.table.lock();
-            let reserved = match self.reserve_locked(&mut table) {
-                Ok(reserved) => reserved,
-                Err(error) => return error,
-            };
-            let object = table.live(fd).cloned();
-            (reserved, object)
+        let Some((reserved, object)) = Reservation::acquire_with(OpenTable(&self.table), |entries| {
+            entries.get(fd as usize).map(|slot| slot.object.clone())
+        }) else {
+            return -24;
         };
         let Some(object) = object else { return -9 };
         let entry = object.entry.lock();
