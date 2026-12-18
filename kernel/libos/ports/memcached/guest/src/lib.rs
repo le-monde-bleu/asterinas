@@ -803,7 +803,16 @@ fn execute(
                 }
                 // Private acceptance operation, not a Linux ABI extension.
                 #[cfg(feature = "exit-read-check")]
-                (0x7f01, 0) if thread_id == 2 && owned_read.is_none() => {
+                (0x7f01, mode @ (0 | 1)) if thread_id == 2 && owned_read.is_none() => {
+                    let held = if mode == 1 {
+                        let fd = regs.rsi as i32;
+                        let Some(object) = threads.files.pin(fd) else {
+                            return AppExitCode::Failure;
+                        };
+                        Some((fd, object))
+                    } else {
+                        None
+                    };
                     let owner = Arc::new(());
                     let Some(read) = aster_libos::block::lookup_by_name("vda")
                         .and_then(|d| aster_libos::block::ExitRead::submit(d.as_ref(), &owner))
@@ -816,7 +825,7 @@ fn execute(
                     if !read.pending() {
                         return AppExitCode::Failure;
                     }
-                    owned_read = Some((owner, read));
+                    owned_read = Some((owner, read, held));
                     ostd::early_println!("JOINT published tid=2 segment=live");
                     regs.rax = 0;
                 }
@@ -1480,8 +1489,12 @@ fn execute(
     })();
     threads.signals.lock().retire(thread_id);
     #[cfg(feature = "exit-read-check")]
-    if let Some((owner, read)) = owned_read {
+    if let Some((owner, read, held)) = owned_read {
         let pending = read.pending();
+        if let Some((fd, object)) = held {
+            let released = threads.files.check_exit_pin(fd, object);
+            ostd::early_println!("FD81 retired={} pending={}", released, pending);
+        }
         drop(owner);
         *threads.orphan.lock() = Some(read);
         if pending {

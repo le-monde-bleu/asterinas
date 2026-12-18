@@ -152,6 +152,27 @@ impl Files {
         aster_event_wait::resolve(Some(fd), |fd| self.table.lock().live(fd).cloned())
     }
 
+    // Private exit-read-check proof. The survivor has closed every old alias
+    // and reused the number. No table lock may be held across the last drop.
+    #[cfg(feature = "exit-read-check")]
+    pub(super) fn check_exit_pin(&self, fd: i32, object: Arc<Object>) -> bool {
+        let Some(current) = self.pin(fd) else {
+            return false;
+        };
+        if Arc::ptr_eq(&object, &current) {
+            return false;
+        }
+        let old_object = Arc::downgrade(&object);
+        let Some(handle) = object.sqlite.as_ref() else {
+            return false;
+        };
+        let old_handle = Arc::downgrade(handle);
+        drop(object);
+        old_object.upgrade().is_none()
+            && old_handle.upgrade().is_none()
+            && self.attached(fd, &current)
+    }
+
     pub(super) fn attached(&self, fd: i32, object: &Arc<Object>) -> bool {
         self.table
             .lock()
