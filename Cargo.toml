@@ -60,6 +60,7 @@ members = [
     "kernel/libs/fd-table",
     "kernel/libs/linux-ops",
     "kernel/libs/io-abi",
+    "kernel/libs/file",
     "kernel/libs/open-file",
     "kernel/libs/task-abi",
     "kernel/libs/vm-abi",
@@ -129,6 +130,7 @@ default-members = [
     "kernel/libs/fd-table",
     "kernel/libs/linux-ops",
     "kernel/libs/io-abi",
+    "kernel/libs/file",
     "kernel/libs/open-file",
     "kernel/libs/task-abi",
     "kernel/libs/vm-abi",
@@ -227,6 +229,7 @@ aster-libos = { path = "kernel/libos" }
 # Crates under kernel/libs
 aster-deadline-queue = { path = "kernel/libs/deadline-queue" }
 aster-event-wait = { path = "kernel/libs/event-wait" }
+aster-file = { path = "kernel/libs/file" }
 aster-fd-table = { path = "kernel/libs/fd-table" }
 aster-io-abi = { path = "kernel/libs/io-abi" }
 aster-linux-ops = { path = "kernel/libs/linux-ops" }
