@@ -327,7 +327,7 @@ pub(crate) fn sequential_vfs(
 }
 
 pub(crate) fn handles_syscall(number: usize) -> bool {
-    (cfg!(feature = "disk-file") && number == 82) || (cfg!(any(feature = "static-assets", feature = "redis-aof")) && number == 83) || matches!(
+    (cfg!(feature = "disk-file") && matches!(number, 76 | 82)) || (cfg!(any(feature = "static-assets", feature = "redis-aof")) && number == 83) || matches!(
         number,
         2 | 4..=6 | 8 | 72 | 74 | 75 | 77 | 87 | 91 | 93 | 257 | 262 | 263 | 306
     )
@@ -444,6 +444,21 @@ impl Files {
                 Some(Removal::Directory) => Err(-95),
                 None => Err(-22),
             },
+            #[cfg(feature = "disk-file")]
+            76 => with_path(space, a, |path| {
+                writeback::truncate_length(b as isize, MAX_FILE_SIZE).map_err(|error| match error {
+                    LengthError::Negative => -22isize,
+                    LengthError::TooLarge => -27isize,
+                })?;
+                let path = self.resolve_at(-100, path)?;
+                // O_WRONLY without O_CREAT or O_TRUNC: acquire and authorize
+                // the same object before changing it. No fd is published.
+                let handle = self.vfs.lock().open(&path, 1, 0)?;
+                match handle {
+                    Handle::Regular { mut data, .. } => data.set_len(b).map(|()| 0),
+                    Handle::Directory(_) => Err(-21),
+                }
+            }),
             #[cfg(feature = "disk-file")]
             82 => with_path(space, a, |from| with_path(space, b, |to| {
                 let from = self.resolve_at(-100, from)?;
