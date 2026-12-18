@@ -12,10 +12,13 @@ p.add_argument("directory", type=Path)
 p.add_argument("--boot", type=Path)
 p.add_argument("--restart", action="store_true")
 group = p.add_mutually_exclusive_group()
+group.add_argument("--aof-error", action="store_true")
 group.add_argument("--cut", action="store_true")
 group.add_argument("--background", action="store_true")
 group.add_argument("--save-error", choices=["full","data","replace"])
 a = p.parse_args()
+if a.aof_error and (a.mode != "aof" or a.restart):
+    p.error("use a disposable copy with the default AOF directory")
 if a.save_error and (a.mode != "rdb" or a.restart):
     p.error("use an existing disposable RDB copy for a save fault")
 if a.restart and (a.cut or a.background):
@@ -34,15 +37,17 @@ cmd = ["qemu-system-x86_64","-machine","q35,accel=kvm,kernel-irqchip=split","-cp
        "-cdrom",str(a.boot),"-device","intel-iommu,intremap=on,device-iotlb=on"]
 if a.mode != "none":
     disk = d / "test.raw"
-    if not a.restart and not a.save_error:
+    if not a.restart and not a.save_error and not a.aof_error:
         with disk.open("xb") as f:
             f.truncate(24*1024*1024)
         sp.run(["mke2fs","-q","-t","ext2","-b","4096","-I","128","-O","none,filetype",disk],check=True)
     backend=str(disk)
-    if a.save_error in ("data","replace"):
+    if a.aof_error or a.save_error in ("data","replace"):
         # Use a disposable copy. The fixture has a 4 KiB Ext2 block size.
         # A preexisting snapshot and temp inode allow a directory-only fault.
         query = "ffb" if a.save_error=="data" else "blocks /"
+        if a.aof_error:
+            query = "blocks /appendonlydir/appendonly.aof.1.incr.aof"
         block=int(sp.check_output(["debugfs","-R",query,disk],text=True).split()[-1])
         config=d/"injection.conf"
         config.write_text(f'[inject-error]\nevent = "write_aio"\nsector = "{8*block}"\nerrno = "5"\nonce = "on"\n')
@@ -77,6 +82,17 @@ try:
             print(command,reply,flush=True)
             assert reply == expected
         check(b"PING",b"+PONG\r\n")
+        if a.aof_error:
+            check(b"GET h95",b"$2\r\n42\r\n")
+            s.sendall(b"SET h95 99\r\n")
+            try:
+                response = buf.readline()
+            except ConnectionResetError:
+                response = b""
+            print("AOF failed write response", response, flush=True)
+            assert not response or response.startswith(b"-")
+            print("AOF no positive acknowledgment", flush=True)
+            raise SystemExit()
         if a.save_error:
             check(b"GET h95",b"$2\r\n42\r\n")
             check(b"SET h95 99",b"+OK\r\n")
