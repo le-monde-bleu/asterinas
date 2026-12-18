@@ -69,7 +69,7 @@ impl FileRange {
     }
 
     pub(crate) fn overlap_with(&self, other: &Self) -> Option<OverlapWith> {
-        if self.start >= other.end || self.end <= other.start {
+        if !aster_vfs::locks::overlaps((self.start, self.end), (other.start, other.end)) {
             return None;
         }
 

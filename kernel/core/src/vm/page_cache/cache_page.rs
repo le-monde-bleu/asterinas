@@ -252,11 +252,7 @@ pub(crate) struct LockedCachePage<PageRef: Borrow<CachePage> = CachePage> {
     writeback: Option<WritebackStage>,
 }
 
-#[derive(Clone, Copy)]
-enum WritebackStage {
-    Prepared,
-    Submitting,
-}
+use aster_vfs::writeback::Stage as WritebackStage;
 
 /// A borrowed guard for a locked cache page.
 pub(crate) type LockedCachePageGuard<'a> = LockedCachePage<&'a CachePage>;
@@ -339,10 +335,7 @@ impl<PageRef: Borrow<CachePage>> LockedCachePage<PageRef> {
     /// Restores the pending writeback responsibility before releasing the lock.
     fn rollback_writeback(&self) {
         if let Some(stage) = self.writeback {
-            self.set_dirty();
-            if matches!(stage, WritebackStage::Submitting) {
-                self.clear_writing_back();
-            }
+            stage.rollback(|| self.set_dirty(), || self.clear_writing_back());
         }
     }
 

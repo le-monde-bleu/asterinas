@@ -413,10 +413,11 @@ impl DirDentry<'_> {
 
     fn validate_name_len(&self, name: &str) -> Result<()> {
         let max_namelen = self.inode.fs().max_name_len();
-        if name.len() > max_namelen {
-            return Err(errno!(ENAMETOOLONG, "the path name is too long"));
-        }
-        Ok(())
+        aster_vfs::path::check_name(
+            name,
+            max_namelen,
+            errno!(ENAMETOOLONG, "the path name is too long"),
+        )
     }
 
     /// Validates that `name` is absent and keeps that result stable for creation.

@@ -226,14 +226,12 @@ impl RangeLockList {
         debug!("test_lock with RangeLock: {:?}", lock);
         let mut req_lock = lock.clone();
         let list = self.inner.read();
-        for existing_lock in list.iter() {
-            if lock.conflict_with(existing_lock) {
-                req_lock.set_owner(existing_lock.owner());
-                req_lock.set_pid(existing_lock.pid());
-                req_lock.set_type(existing_lock.type_());
-                req_lock.set_range(existing_lock.range());
-                return req_lock;
-            }
+        if let Some(existing) = aster_vfs::locks::first(list.iter(), |item| lock.conflict_with(item)) {
+            req_lock.set_owner(existing.owner());
+            req_lock.set_pid(existing.pid());
+            req_lock.set_type(existing.type_());
+            req_lock.set_range(existing.range());
+            return req_lock;
         }
         req_lock.set_type(RangeLockType::Unlock);
         req_lock

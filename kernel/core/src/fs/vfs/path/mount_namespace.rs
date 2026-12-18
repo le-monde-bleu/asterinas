@@ -256,11 +256,11 @@ impl MountNamespace {
         self.root().try_walk_tree(|current_mount| {
             let fs_ptr = Arc::as_ptr(current_mount.fs());
             // Only sync each filesystem once.
-            if visited_filesystems.insert(fs_ptr) {
-                current_mount.sync()?;
-            }
-
-            Ok(())
+            aster_vfs::writeback::once(
+                fs_ptr,
+                |key| visited_filesystems.insert(key),
+                || current_mount.sync(),
+            )
         })?;
 
         Ok(())

@@ -624,19 +624,17 @@ impl PathResolver {
     pub(crate) fn lookup_at_path(&self, path: &Path, name: &str) -> Result<Path> {
         let dir_dentry = path.dentry.as_dir_dentry_or_err()?;
 
-        if path.inode().check_permission(Permission::MAY_EXEC).is_err() {
-            return Err(errno!(EACCES, "the path cannot be looked up"));
-        }
-        let target_path = if super::is_dot(name) {
-            return Ok(path.this());
-        } else if super::is_dotdot(name) {
-            self.resolve_parent(path).unwrap_or_else(|| path.this())
-        } else {
-            let target_dentry = dir_dentry.lookup_child(name)?;
-            Path::new(path.mount.clone(), target_dentry)
-        };
-
-        Ok(target_path.get_top_path())
+        aster_vfs::path::lookup(
+            name,
+            || path.inode().check_permission(Permission::MAY_EXEC)
+                .map_err(|_| errno!(EACCES, "the path cannot be looked up")),
+            || Ok(path.this()),
+            || Ok(self.resolve_parent(path).unwrap_or_else(|| path.this()).get_top_path()),
+            |name| {
+                let child = dir_dentry.lookup_child(name)?;
+                Ok(Path::new(path.mount.clone(), child).get_top_path())
+            },
+        )
     }
 
     /// Lookups the target `Path` according to the `fs_path`.
@@ -742,12 +740,7 @@ impl PathResolver {
 
         while !relative_path.is_empty() {
             let (next_name, path_remain, target_is_dir) =
-                if let Some((prefix, suffix)) = relative_path.split_once('/') {
-                    let suffix = suffix.trim_start_matches('/');
-                    (prefix, suffix, true)
-                } else {
-                    (relative_path, "", false)
-                };
+                aster_vfs::path::component(relative_path);
 
             // Iterate next path
             let next_is_tail = path_remain.is_empty();
