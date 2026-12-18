@@ -155,7 +155,29 @@ impl SharedExt2 {
         volume.remove_regular_file(path, unix_time_secs, |ino| open_files.contains_key(&ino))
     }
 
-    /// Renames a regular file within its directory, replacing a closed
+    /// Create one child of the root. Directory removal is not supported.
+    pub fn mkdir_root(&self, path: &str, mode: u16, time: u32) -> Result<()> {
+        let (parent, name) = super::split_path(path)?;
+        if !parent.is_empty() { return Err(Error::Unsupported); }
+        let mut state = self.state.lock();
+        state.check_mounted()?;
+        state.publish_create()?;
+        state.volume.writable()?;
+        super::edit::Edit::new(&mut state.volume)?.mkdir(name, mode, time)
+    }
+
+    /// Return the stable inode and permissions of one root child directory.
+    pub fn child_directory(&self, path: &str) -> Result<(usize, u16)> {
+        let (parent, _) = super::split_path(path)?;
+        if !parent.is_empty() { return Err(Error::Unsupported); }
+        let mut state = self.state.lock();
+        state.check_mounted()?;
+        let edit = super::edit::Edit::new(&mut state.volume)?;
+        let (ino, dir) = edit.directory_with_id(&path[1..])?;
+        Ok((ino, dir.mode()))
+    }
+
+    /// Move a regular file, with optional replacement of a closed
     /// regular file if the destination exists. Source handles pin the inode.
     pub fn rename_file(&self, source: &str, destination: &str, unix_time_secs: u32) -> Result<()> {
         let mut state = self.state.lock();

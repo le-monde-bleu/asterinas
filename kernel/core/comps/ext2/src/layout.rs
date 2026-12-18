@@ -443,6 +443,21 @@ impl Inode {
         inode
     }
 
+    pub(super) fn directory(size: usize, mode: u16, time: u32, block: usize) -> Result<Self> {
+        let mut inode = Self::regular(size, mode, time);
+        put16(&mut inode.0, 0, DIRECTORY | (mode & 0o777));
+        put16(&mut inode.0, 26, 2);
+        inode.add_pointer(0, block)?;
+        inode.set_size(BLOCK);
+        Ok(inode)
+    }
+
+    pub(super) fn add_child_dir(&mut self) -> Result<()> {
+        let links = self.links().checked_add(1).ok_or(Error::TooLarge)?;
+        put16(&mut self.0, 26, links);
+        Ok(())
+    }
+
     pub(super) fn set_size(&mut self, size: usize) {
         put32(&mut self.0, 4, size as u32);
     }

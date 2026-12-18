@@ -429,13 +429,32 @@ impl Ext2 {
         self.writable()?;
         let mut edit = Edit::new(self)?;
         let (dir_ino, mut dir) = edit.directory_with_id(src_parent)?;
-        let (destination_dir, _) = edit.directory_with_id(dst_parent)?;
-        if dir_ino != destination_dir {
-            return Err(Error::Unsupported);
-        }
+        let (destination_dir, mut dest) = edit.directory_with_id(dst_parent)?;
         let incoming = edit.lookup(&dir, src_name)?.ok_or(Error::NotFound)?;
         if edit.load_inode(incoming)?.kind() != REGULAR {
             return Err(Error::NotFile);
+        }
+        if dir_ino != destination_dir {
+            let displaced = edit.lookup(&dest, dst_name)?;
+            if displaced == Some(incoming) { return Ok(()); }
+            if let Some(old) = displaced {
+                if is_open(old) { return Err(Error::Busy); }
+                edit.free_file(old)?;
+                edit.replace_regular_file_entry(&dest, dst_name, incoming)?;
+            } else {
+                edit.insert(&mut dest, dst_name, incoming)?;
+            }
+            edit.remove_entry(&dir, src_name)?;
+            dest.touch(unix_time_secs);
+            dir.touch(unix_time_secs);
+            edit.save_inode(destination_dir, &dest)?;
+            edit.save_inode(dir_ino, &dir)?;
+            // Reclaim an old target only after both directory writes.
+            return if displaced.is_some() {
+                edit.commit_replacement(unix_time_secs)
+            } else {
+                edit.commit(unix_time_secs)
+            };
         }
         let displaced = edit.lookup(&dir, dst_name)?;
         if displaced == Some(incoming) {

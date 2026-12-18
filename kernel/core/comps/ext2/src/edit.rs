@@ -277,6 +277,35 @@ impl<'a> Edit<'a> {
     }
 
     pub(super) fn insert(&mut self, dir: &mut Inode, name: &[u8], ino: usize) -> Result<()> {
+        self.insert_typed(dir, name, ino, 1)
+    }
+
+    // Build all directory state in one edit. No name is visible on failure
+    // before commit. Device failures retain the existing dirty-volume policy.
+    pub(super) fn mkdir(mut self, name: &[u8], mode: u16, time: u32) -> Result<()> {
+        let mut root = self.inode(layout::ROOT)?;
+        if self.lookup(&root, name)?.is_some() { return Err(Error::AlreadyExists); }
+        let ino = self.allocate_inode()?;
+        let (index, _) = self.fs.layout.inode_position(ino).ok_or(Error::InvalidVolume)?;
+        let at = self.fs.layout.groups[index].descriptor + 16;
+        let desc = self.block_mut(layout::GROUP_DESC_BLOCK, WriteOrder::Allocation)?;
+        let count = layout::word(desc, at).checked_add(1).ok_or(Error::InvalidVolume)?;
+        layout::put16(desc, at, count);
+        let block = self.allocate_block(WriteOrder::Directory)?;
+        let child = Inode::directory(self.fs.layout.inode_size, mode, time, block)?;
+        let buf = self.block_mut(block, WriteOrder::Directory)?;
+        buf.fill(0);
+        write_entry(buf, 0, 12, b".", ino, 2);
+        write_entry(buf, 12, layout::BLOCK - 12, b"..", layout::ROOT, 2);
+        self.save_inode(ino, &child)?;
+        self.insert_typed(&mut root, name, ino, 2)?;
+        root.add_child_dir()?;
+        root.touch(time);
+        self.save_inode(layout::ROOT, &root)?;
+        self.commit(time)
+    }
+
+    fn insert_typed(&mut self, dir: &mut Inode, name: &[u8], ino: usize, ty: u8) -> Result<()> {
         let count = dir.size() / layout::BLOCK;
         let needed = Entry::minimum_len(name.len());
         for index in 0..count {
@@ -295,7 +324,7 @@ impl<'a> Edit<'a> {
                     if used != 0 {
                         layout::put16(dest, pos + 4, used as u16);
                     }
-                    write_entry(dest, pos + used, entry.len - used, name, ino);
+                    write_entry(dest, pos + used, entry.len - used, name, ino, ty);
                     return Ok(());
                 }
                 pos += entry.len;
@@ -313,6 +342,7 @@ impl<'a> Edit<'a> {
             layout::BLOCK,
             name,
             ino,
+            ty,
         );
         Ok(())
     }
@@ -698,10 +728,10 @@ impl<'a> Edit<'a> {
     }
 }
 
-fn write_entry(block: &mut [u8], pos: usize, len: usize, name: &[u8], ino: usize) {
+fn write_entry(block: &mut [u8], pos: usize, len: usize, name: &[u8], ino: usize, ty: u8) {
     layout::put32(block, pos, ino as u32);
     layout::put16(block, pos + 4, len as u16);
     block[pos + 6] = name.len() as u8;
-    block[pos + 7] = 1; // EXT2_FT_REG_FILE
+    block[pos + 7] = ty;
     block[pos + 8..pos + 8 + name.len()].copy_from_slice(name);
 }
