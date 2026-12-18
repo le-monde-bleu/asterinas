@@ -168,6 +168,8 @@ pub(crate) struct File {
 }
 
 impl File {
+    #[cfg(feature = "record-lock")]
+    pub(super) fn identity(&self) -> u64 { self.file.inode() as u64 }
     pub(super) fn stat(&self) -> Result<Stat, isize> {
         let batch = self.batch.as_ref().map(|batch| batch.lock());
         let inode = self.file.metadata().map_err(errno)?;

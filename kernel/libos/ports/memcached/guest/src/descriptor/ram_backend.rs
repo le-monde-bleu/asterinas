@@ -89,6 +89,8 @@ pub(crate) struct File {
 }
 
 impl File {
+    #[cfg(feature = "record-lock")]
+    pub(super) fn identity(&self) -> u64 { self.attrs.inode }
     pub(super) fn stat(&self) -> Result<Stat, isize> {
         Ok(Stat {
             metadata: Metadata {
@@ -147,21 +149,28 @@ impl File {
         Ok(())
     }
 
+    #[cfg(feature = "file-map")]
     pub(super) fn acquire_page(&self, at: usize) -> Result<UFrame, isize> {
-        let mut pages = self.attrs.pages.lock();
-        if at + PAGE > self.data.size() { return Err(-22); }
-        if let Some(page) = pages.get_mut(&at) {
-            page.users += 1;
-            return Ok(page.frame.clone());
-        }
-        let frame: UFrame = FrameAllocOptions::new().alloc_frame().map_err(|_| -12isize)?.into();
-        let mut bytes = [0; PAGE];
-        if self.data.read_at(at, &mut bytes) != PAGE { return Err(-5); }
-        frame.write_bytes(0, &bytes).map_err(|_| -5isize)?;
-        pages.insert(at, Cached { frame: frame.clone(), users: 1 });
-        Ok(frame)
+        aster_vfs::cache::acquire(
+            || self.attrs.pages.lock(),
+            |pages| {
+                let page = pages.get_mut(&at)?;
+                page.users += 1;
+                Some(page.frame.clone())
+            },
+            |mut pages| {
+                if at.checked_add(PAGE).is_none_or(|end| end > self.data.size()) { return Err(-22); }
+                let frame: UFrame = FrameAllocOptions::new().alloc_frame().map_err(|_| -12isize)?.into();
+                let mut bytes = [0; PAGE];
+                if self.data.read_at(at, &mut bytes) != PAGE { return Err(-5); }
+                frame.write_bytes(0, &bytes).map_err(|_| -5isize)?;
+                pages.insert(at, Cached { frame: frame.clone(), users: 1 });
+                Ok(frame)
+            },
+        )
     }
 
+    #[cfg(feature = "file-map")]
     pub(super) fn flush_page(&mut self, at: usize, release: bool) -> Result<(), isize> {
         let mut pages = self.attrs.pages.lock();
         let page = pages.get_mut(&at).ok_or(-5isize)?;

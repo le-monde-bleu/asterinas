@@ -48,6 +48,8 @@ pub struct Files {
     stdin: Mutex<Option<&'static [u8]>>,
     #[cfg(feature = "file-service")]
     vfs: Mutex<vfs_file::Volume>,
+    #[cfg(feature = "record-lock")]
+    lock_sets: Mutex<BTreeMap<u64, alloc::sync::Weak<vfs_file::Records>>>,
 }
 
 // Only numbering, publication, close tickets and interest membership live
@@ -71,6 +73,8 @@ pub(super) struct Object {
     entry: Mutex<Entry>,
     #[cfg(feature = "file-service")]
     vfs: Option<Arc<Mutex<vfs_file::Handle>>>,
+    #[cfg(feature = "record-lock")]
+    records: Option<Arc<vfs_file::Records>>,
 }
 
 struct Entry {
@@ -87,7 +91,14 @@ impl aster_fd_table::Descriptor for Slot {
         &self.object
     }
 
-    fn on_close(&self, _: &()) {}
+    fn on_close(&self, _: &()) {
+        // POSIX locks belong to our single process. Closing any descriptor
+        // for this inode releases them, even if another open remains.
+        #[cfg(feature = "record-lock")]
+        if let Some(set) = &self.object.records {
+            set.lock().clear();
+        }
+    }
 }
 
 impl Slot {
@@ -98,6 +109,8 @@ impl Slot {
             object: Arc::new(Object {
                 #[cfg(feature = "file-service")]
                 vfs: None,
+                #[cfg(feature = "record-lock")]
+                records: None,
                 entry: Mutex::new(Entry {
                     kind,
                     nonblocking: flags & NONBLOCK != 0,
@@ -148,6 +161,8 @@ impl Files {
             stdin: Mutex::new(stdin),
             #[cfg(feature = "file-service")]
             vfs: Mutex::new(vfs_file::Volume::new()),
+            #[cfg(feature = "record-lock")]
+            lock_sets: Mutex::new(BTreeMap::new()),
         }
     }
 
@@ -210,7 +225,7 @@ enum Kind {
     StreamFile(Arc<Mutex<StreamFile>>),
     Random,
     #[cfg(feature = "file-service")]
-    Sqlite,
+    RegularFile,
     #[cfg(feature = "epoll")]
     Epoll,
 }

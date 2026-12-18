@@ -288,12 +288,26 @@ impl Files {
     }
 
     fn install_vfs(
+        &self,
         reservation: super::Reservation<'_>,
         handle: Arc<Mutex<Handle>>,
         flags: usize,
     ) -> usize {
-        let mut slot = super::Slot::new(Kind::Sqlite, flags);
-        Arc::get_mut(&mut slot.object).unwrap().vfs = Some(handle);
+        let mut slot = super::Slot::new(Kind::RegularFile, flags);
+        let object = Arc::get_mut(&mut slot.object).unwrap();
+        #[cfg(feature = "record-lock")]
+        if let Handle::Regular { data, .. } = &*handle.lock() {
+            let inode = data.identity();
+            let mut sets = self.lock_sets.lock();
+            sets.retain(|_, set| set.strong_count() != 0);
+            let set = sets.get(&inode).and_then(|w| w.upgrade()).unwrap_or_else(|| {
+                let set = Arc::new(Mutex::new(alloc::vec::Vec::new()));
+                sets.insert(inode, Arc::downgrade(&set));
+                set
+            });
+            object.records = Some(set);
+        }
+        object.vfs = Some(handle);
         reservation.publish(slot)
     }
 
@@ -431,9 +445,13 @@ impl Files {
                 if number == 72
                     && let Some(cmd) = path_lock::lock_command(b as i32)
                 {
+                    #[cfg(not(feature = "record-lock"))]
+                    return Some(-95);
+                    #[cfg(feature = "record-lock")]
                     let access = file.lock().access();
+                    #[cfg(feature = "record-lock")]
                     return Some(
-                        Handle::record_lock(access, space, cmd, c)
+                        Handle::record_lock(access, space, cmd, c, self, a as i32, &object)
                             .map_or_else(|e| e, |n| n as isize),
                     );
                 }
@@ -537,7 +555,7 @@ impl Files {
                 mask
             })),
         )?;
-        Ok(Self::install_vfs(
+        Ok(self.install_vfs(
             reserved,
             Arc::new(Mutex::new(handle)),
             flags,
@@ -610,6 +628,9 @@ impl Files {
         self.vfs.get_mut().finish()
     }
 }
+
+#[cfg(feature = "record-lock")]
+pub(super) type Records = Mutex<alloc::vec::Vec<((usize, usize), i16)>>;
 
 impl Handle {
     #[cfg(feature = "disk-file")]
@@ -730,11 +751,15 @@ impl Handle {
         }
     }
 
+    #[cfg(feature = "record-lock")]
     fn record_lock(
         access: Access,
         space: &VmSpace,
         command: LockCommand,
         address: usize,
+        files: &Files,
+        fd: i32,
+        object: &Arc<super::Object>,
     ) -> Result<usize, isize> {
         let mut reader = space.reader(address, 32).map_err(|_| -14isize)?;
         let header = reader.read_val::<[i16; 2]>().map_err(|_| -14isize)?;
@@ -745,7 +770,7 @@ impl Handle {
         if whence != 0 || !(0..=2).contains(&kind) || (command == LockCommand::Query && kind == 2) {
             return Err(-22);
         }
-        path_lock::lock_range(0, start, length).map_err(|e| match e {
+        let range = path_lock::lock_range(0, start, length).map_err(|e| match e {
             RangeError::Invalid => -22isize,
             RangeError::Overflow => -75isize,
         })?;
@@ -755,8 +780,31 @@ impl Handle {
                 .writer(address, 2)
                 .and_then(|mut writer| writer.write_val(&2i16))
                 .map_err(|_| -14isize)?;
-        } else if !path_lock::can_set_lock(kind as u16, access.readable(), access.writable()) {
-            return Err(-9);
+        } else {
+            if !path_lock::can_set_lock(kind as u16, access.readable(), access.writable()) {
+                return Err(-9);
+            }
+            let mut records = object.records.as_ref().ok_or(-9isize)?.lock();
+            // Serialize with the detached slot callback. Never redirect to
+            // another description on a recycled fd.
+            if !files.pin(fd).is_some_and(|live| Arc::ptr_eq(&live, object)) {
+                return Err(-9);
+            }
+            let mut next = alloc::vec::Vec::new();
+            next.try_reserve(records.len() + 2).map_err(|_| -12isize)?;
+            for &(old, ty) in records.iter() {
+                for part in aster_vfs::record::subtract(range, old).into_iter().flatten() {
+                    next.push((part, ty));
+                }
+            }
+            if kind != 2 { next.push((range, kind)); }
+            next.sort_unstable_by_key(|item| item.0.0);
+            next.dedup_by(|b, a| {
+                if a.1 != b.1 || a.0.1 != b.0.0 { return false; }
+                a.0.1 = b.0.1;
+                true
+            });
+            *records = next;
         }
         Ok(0)
     }
