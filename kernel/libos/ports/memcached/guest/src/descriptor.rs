@@ -23,6 +23,8 @@ use super::stream_file::StreamFile;
 #[cfg(feature = "file-service")]
 mod vfs_file;
 #[cfg(feature = "disk-file")]
+pub(super) use vfs_file::vectors_vfs;
+#[cfg(feature = "disk-file")]
 pub(crate) use vfs_file::check_storage;
 #[cfg(feature = "file-service")]
 pub(crate) use vfs_file::{
@@ -41,7 +43,7 @@ const GUEST_IPV4: Ipv4Address = Ipv4Address::new(10, 0, 2, 15);
 const GATEWAY: Ipv4Address = Ipv4Address::new(10, 0, 2, 2);
 
 pub struct Files {
-    #[cfg(any(feature = "redis", feature = "nginx"))]
+    #[cfg(any(feature = "redis-runtime", feature = "nginx"))]
     pub(super) umask: core::sync::atomic::AtomicU32,
     table: Mutex<Table>,
     stream_files: Mutex<BTreeMap<Vec<u8>, Arc<Mutex<StreamFile>>>>,
@@ -155,7 +157,7 @@ impl Files {
                 entries: aster_fd_table::FdTable::new(),
                 limit: FD_LIMIT,
             }),
-            #[cfg(any(feature = "redis", feature = "nginx"))]
+            #[cfg(any(feature = "redis-runtime", feature = "nginx"))]
             umask: core::sync::atomic::AtomicU32::new(0o022),
             stream_files: Mutex::new(BTreeMap::new()),
             stdin: Mutex::new(stdin),
@@ -976,6 +978,11 @@ impl Object {
     #[cfg(feature = "network")]
     pub(super) fn is_tcp_stream(&self) -> bool {
         matches!(self.entry.lock().kind, Kind::Stream(..))
+    }
+
+    #[cfg(feature = "disk-file")]
+    pub(super) fn is_regular_or_directory(&self) -> bool {
+        self.vfs.is_some()
     }
 
     pub(super) fn write_vectors(

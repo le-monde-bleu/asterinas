@@ -112,6 +112,10 @@ impl Volume {
             };
         }
         let name = file_name(path)?;
+        #[cfg(feature = "static-assets")]
+        if name != "/nginx.pid" && (access.writable() || flags & (CREATE | TRUNCATE) != 0) {
+            return Err(-30);
+        }
         let existing = self.lookup(name)?;
         if existing.is_none() && flags & DIRECTORY != 0 {
             return Err(-2);
@@ -149,6 +153,8 @@ impl Volume {
     }
 
     fn unlink(&mut self, path: &str) -> Result<usize, isize> {
+        #[cfg(feature = "static-assets")]
+        if path != "/volume/nginx.pid" { return Err(-30); }
         if let Some(base) = path.strip_suffix('/') {
             if directory(path).is_some() {
                 return Err(-21);
@@ -256,6 +262,50 @@ fn flush_if_detached(
     Ok(())
 }
 
+// Pin one description and serialize the entire vector. Copy at most one
+// transaction on write so a competing append cannot split the prefix.
+#[cfg(feature = "disk-file")]
+pub(crate) fn vectors_vfs(
+    files: &Files, fd: i32, object: &super::Object, space: &VmSpace,
+    write: bool, vectors: &[(usize, usize)],
+) -> Result<isize, isize> {
+    let handle = object.vfs.as_ref().ok_or(-9isize)?;
+    let mut file = handle.lock();
+    if !write {
+        return aster_io_abi::vectors(vectors.iter().copied(), |base, len, _| {
+            file.transfer(false, space, base, len, None).map_or_else(|e| e, |n| n as isize)
+        });
+    }
+    let Handle::Regular { data, state, position } = &mut *file else { return Err(-21); };
+    if !state.access.writable() { return Err(-9); }
+    let mut bytes = [0u8; 4096];
+    let mut done = 0;
+    let n = aster_io_abi::vectors(vectors.iter().copied(), |base, len, _| {
+        let limit = len.min(bytes.len() - done);
+        if limit == 0 { return 0; }
+        let Ok(mut reader) = space.reader(base, limit) else { return -14; };
+        let Ok(n) = copied(reader.read_fallible(&mut VmWriter::from(&mut bytes[done..done+limit]))) else {
+            return -14;
+        };
+        done += n;
+        n as isize
+    })?;
+    if n == 0 { return Ok(0); }
+    if state.flags & APPEND != 0 {
+        let end = data.append(&bytes[..done])?;
+        position.set(end, || -75isize)?;
+    } else {
+        position.transfer(done, None, || -75isize, |offset| {
+            check_size(offset.checked_add(done).ok_or(-27isize)?)?;
+            data.write_at(offset, &bytes[..done])?;
+            Ok(done)
+        })?;
+    }
+    drop(file);
+    flush_if_detached(files, fd, handle, done)?;
+    Ok(n)
+}
+
 pub(crate) fn sequential_vfs(
     _files: &Files,
     _fd: i32,
@@ -277,7 +327,7 @@ pub(crate) fn sequential_vfs(
 }
 
 pub(crate) fn handles_syscall(number: usize) -> bool {
-    (cfg!(feature = "disk-file") && number == 82) || (cfg!(feature = "static-assets") && number == 83) || matches!(
+    (cfg!(feature = "disk-file") && number == 82) || (cfg!(any(feature = "static-assets", feature = "redis-aof")) && number == 83) || matches!(
         number,
         2 | 4..=6 | 8 | 72 | 74 | 75 | 77 | 87 | 91 | 93 | 257 | 262 | 263 | 306
     )
@@ -350,6 +400,11 @@ impl Files {
             return Some(-30);
         }
         let result = match number {
+            #[cfg(feature = "redis-aof")]
+            83 => with_path(space, a, |path| {
+                let resolved = self.resolve_at(-100, path)?;
+                Err(if directory(&resolved).is_some() { -17 } else { -95 })
+            }),
             #[cfg(feature = "static-assets")]
             83 => with_path(space, a, |path| {
                 Err(if directory(path).is_some() { -17 } else { -30 })
@@ -360,6 +415,13 @@ impl Files {
                     Ok(path) => path,
                     Err(error) => return Some(error),
                 };
+                if let Ok(name) = path.as_str()
+                    && !name.starts_with('/')
+                {
+                    return Some(self.resolve_at(-100, name)
+                        .and_then(|resolved| self.open_vfs(&resolved, b, c))
+                        .map_or_else(|err| err, |fd| fd as isize));
+                }
                 if !path
                     .as_str()
                     .is_ok_and(|path| path == "/volume" || path.starts_with("/volume/"))
@@ -550,6 +612,11 @@ impl Files {
                 }
             }
         }
+        #[cfg(feature = "redis-runtime")]
+        let path = {
+            if path == "." { return Ok("/volume".into()); }
+            path.strip_prefix("./").unwrap_or(path)
+        };
         if path.contains('/') || matches!(path, "." | "..") {
             return Err(-2);
         }
@@ -562,9 +629,9 @@ impl Files {
             path,
             flags,
             u32::from(aster_linux_ops::creation_mode(mode as u16, {
-                #[cfg(feature = "static-assets")]
+                #[cfg(any(feature = "static-assets", feature = "redis-runtime"))]
                 let mask = self.umask.load(core::sync::atomic::Ordering::Acquire) as u16;
-                #[cfg(not(feature = "static-assets"))]
+                #[cfg(not(any(feature = "static-assets", feature = "redis-runtime")))]
                 let mask = 0o022;
                 mask
             })),

@@ -30,6 +30,9 @@ compile_error!("select a single SQLite backend");
 compile_error!("file-service requires a storage backend");
 #[cfg(any(
     all(feature = "redis", feature = "file-service"),
+    all(feature = "redis-rdb", feature = "redis-aof"),
+    all(feature = "redis-runtime", not(any(feature = "redis", feature = "redis-rdb", feature = "redis-aof"))),
+    all(feature = "redis-runtime", any(feature = "nginx", feature = "sqlite-ext2")),
     all(feature = "nginx", feature = "sqlite-speedtest"),
     all(feature = "sqlite-speedtest", feature = "network"),
 ))]
@@ -39,7 +42,7 @@ compile_error!("select one native service per image");
 #[cfg(any(
     all(feature = "graph-bfs", any(
         feature = "worker-http", feature = "thumbnailer", feature = "file-service",
-        feature = "redis", feature = "iperf3", feature = "clock", feature = "ipc",
+        feature = "redis-runtime", feature = "iperf3", feature = "clock", feature = "ipc",
     )),
     all(feature = "file-service", any(
         feature = "worker-http", feature = "thumbnailer", feature = "iperf3",
@@ -114,7 +117,7 @@ const IMAGE_SIZE: usize = include_bytes!("../memcached").len();
     feature = "ipc",
     feature = "clock",
     feature = "graph-bfs",
-    feature = "redis",
+    feature = "redis-runtime",
     feature = "iperf3",
     feature = "file-service",
     feature = "thumbnailer",
@@ -129,7 +132,7 @@ const APP_ARGS: &[&[u8]] = &[
     b"-U\0",
     b"0\0",
 ];
-#[cfg(feature = "redis")]
+#[cfg(feature = "redis-runtime")]
 const APP_ARGS: &[&[u8]] = &[
     b"redis-server\0",
     b"--bind\0",
@@ -140,7 +143,26 @@ const APP_ARGS: &[&[u8]] = &[
     b"--save\0",
     b"\0",
     b"--appendonly\0",
+    #[cfg(not(feature = "redis-aof"))]
     b"no\0",
+    #[cfg(feature = "redis-aof")]
+    b"yes\0",
+    #[cfg(feature = "redis-aof")]
+    b"--appenddirname\0",
+    #[cfg(feature = "redis-aof")]
+    b".\0",
+    #[cfg(feature = "redis-aof")]
+    b"--appendfsync\0",
+    #[cfg(feature = "redis-aof")]
+    b"always\0",
+    #[cfg(feature = "redis-aof")]
+    b"--auto-aof-rewrite-percentage\0",
+    #[cfg(feature = "redis-aof")]
+    b"0\0",
+    #[cfg(feature = "redis-rdb")]
+    b"--dbfilename\0",
+    #[cfg(feature = "redis-rdb")]
+    b"snap.rdb\0",
     b"--maxclients\0",
     b"128\0",
 ];
@@ -154,7 +176,7 @@ const APP_ARGS: &[&[u8]] = &[
     b"--forceflush\0",
 ];
 
-#[cfg(all(feature = "file-service", not(feature = "nginx")))]
+#[cfg(all(feature = "file-service", not(any(feature = "nginx", feature = "redis-runtime"))))]
 fn sqlite_args() -> &'static [&'static [u8]] {
     if cfg!(feature = "sqlite-speedtest") {
         return &[b"speedtest1\0", b"1\0", b"65536\0", b"/volume/probe.db\0"];
@@ -259,9 +281,9 @@ fn run() -> AppExitCode {
         ostd::early_println!("cannot map the embedded static ELF");
         return AppExitCode::Failure;
     };
-    #[cfg(not(any(feature = "graph-bfs", feature = "file-service")))]
+    #[cfg(any(feature = "redis-runtime", not(any(feature = "graph-bfs", feature = "file-service"))))]
     let args = APP_ARGS;
-    #[cfg(all(feature = "file-service", not(feature = "nginx")))]
+    #[cfg(all(feature = "file-service", not(any(feature = "nginx", feature = "redis-runtime"))))]
     let args = sqlite_args();
     #[cfg(feature = "nginx")]
     let args: &[&[u8]] = &[b"nginx\0", b"-c\0", b"/volume/nginx.conf\0"];
@@ -748,6 +770,17 @@ fn execute(
                     }
                 };
             }
+            #[cfg(feature = "disk-file")]
+            if matches!(regs.rax, 19 | 20)
+                && let Some(object) = threads.files.pin(regs.rdi as i32)
+                && object.is_regular_or_directory()
+            {
+                regs.rax = read_iovecs(&space, regs.rsi, regs.rdx)
+                    .and_then(|vectors| descriptor::vectors_vfs(
+                        &threads.files, regs.rdi as i32, &object, &space, regs.rax == 20, &vectors,
+                    )).unwrap_or_else(|e| e) as usize;
+                continue;
+            }
             #[cfg(feature = "file-service")]
             if matches!(regs.rax, 17 | 18) {
                 let result = descriptor::positioned_vfs(
@@ -836,24 +869,28 @@ fn execute(
                     ostd::early_println!("JOINT published tid=2 segment=live");
                     regs.rax = 0;
                 }
-                #[cfg(any(feature = "redis", feature = "nginx"))]
+                #[cfg(any(feature = "redis-runtime", feature = "nginx"))]
                 (95, new_mask) => regs.rax = threads.files.umask.swap((new_mask & 0o777) as u32, Ordering::AcqRel) as usize,
-                #[cfg(any(feature = "redis", feature = "nginx"))]
+                #[cfg(any(feature = "redis-runtime", feature = "nginx"))]
                 (79, address) => {
-                    if regs.rsi < 2 {
+                    #[cfg(all(feature = "redis-runtime", feature = "disk-file"))]
+                    let cwd = b"/volume\0";
+                    #[cfg(not(all(feature = "redis-runtime", feature = "disk-file")))]
+                    let cwd = b"/\0";
+                    if regs.rsi < cwd.len() {
                         regs.rax = (-34isize) as usize;
                     } else {
                         user_access!(
                             space
-                                .writer(address, 2)
-                                .and_then(|mut writer| writer.write_val(b"/\0"))
+                                .writer(address, cwd.len())
+                                .and_then(|mut writer| writer.write_val(cwd))
                         );
-                        regs.rax = 2;
+                        regs.rax = cwd.len();
                     }
                 }
-                #[cfg(feature = "redis")]
+                #[cfg(feature = "redis-runtime")]
                 (4 | 6, _) => regs.rax = (-2isize) as usize,
-                #[cfg(feature = "redis")]
+                #[cfg(feature = "redis-runtime")]
                 (8, _) => regs.rax = (-29isize) as usize,
                 #[cfg(feature = "nginx")]
                 (110, _) => regs.rax = 0,
@@ -889,8 +926,12 @@ fn execute(
                         if on != 0 { descriptor::NONBLOCK } else { 0 },
                     )) as usize;
                 }
-                #[cfg(feature = "redis")]
-                (99 | 38 | 157, _) => regs.rax = (-38isize) as usize,
+                #[cfg(feature = "redis-runtime")]
+                (99 | 38 | 157 | 221, _) => regs.rax = (-38isize) as usize,
+                #[cfg(all(feature = "redis-runtime", feature = "disk-file"))]
+                (16, fd) => {
+                    regs.rax = if threads.files.pin(fd as i32).is_some() { -25isize } else { -9isize } as usize;
+                }
                 #[cfg(feature = "nginx")]
                 (204, _) => {
                     regs.rax = (-38isize) as usize;
@@ -1062,7 +1103,7 @@ fn execute(
                         continue;
                     }
                     // musl falls back to UTC without a local timezone file.
-                    if cfg!(any(feature = "nginx", feature = "redis")) || path == "/etc/localtime"
+                    if cfg!(any(feature = "nginx", feature = "redis-runtime")) || path == "/etc/localtime"
                         || (path.starts_with("/proc/self/task/") && path.ends_with("/comm"))
                     {
                         regs.rax = (-2isize) as usize;

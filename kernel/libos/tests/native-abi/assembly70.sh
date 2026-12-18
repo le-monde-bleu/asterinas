@@ -17,7 +17,7 @@ cp "$port/../thumbnailer/thumbnail_http.rs" "$port/../graph-bfs/graph_http.rs" \
    "$port/../picoserve/src/transport.rs" src/
 touch input.jpg
 export CARGO_INCREMENTAL=0
-for mode in "${guest_profiles[@]}"; do
+for mode in "${guest_profiles[@]}" redis-rdb redis-aof; do
     guest_profile "$mode"
     tree="$out/$mode.tree"
     cargo tree --locked --target x86_64-unknown-none -e normal --prefix none "${features[@]}" >"$tree"
@@ -27,17 +27,41 @@ for mode in "${guest_profiles[@]}"; do
         grep -q "^aster-$dep " "$tree" || { echo "$mode missing $dep"; exit 1; }
     done
     case "$mode" in
-        memcached|iperf3|*-http|nginx|nginx-quit-check|redis) net=1 ;;
+        memcached|iperf3|*-http|nginx|nginx-quit-check|redis|redis-rdb|redis-aof) net=1 ;;
         *) net=0 ;;
     esac
     case "$mode" in
         object-event) file=0 ;;
-        object-*|sqlite*|smp-check|multi-read-check|exit-read-check|rollback-check|withdraw-check|ext2-recovery-check|nginx*) file=1 ;;
+        object-*|sqlite*|smp-check|multi-read-check|exit-read-check|rollback-check|withdraw-check|ext2-recovery-check|nginx*|redis-rdb|redis-aof) file=1 ;;
         *) file=0 ;;
     esac
     [[ $(grep -m1 -c '^aster-bigtcp ' "$tree" || :) == "$net" ]]
     [[ $(grep -m1 -c '^aster-open-file ' "$tree" || :) == "$file" ]]
-    [[ $(grep -m1 -c '^aster-vfs ' "$tree" || :) == "$file" ]]
+    # thumbnailer-http consumes the Ext2 layout via aster-libos directly.
+    # It must not acquire ordinary guest file descriptors.
+    vfs=$file
+    if [[ $mode == thumbnailer-http ]]; then
+        vfs=1
+        grep -q '^aster-ext2 ' "$tree"
+        grep -q 'aster-vfs .*block-layout' "$out/$mode.features"
+    fi
+    [[ $(grep -m1 -c '^aster-vfs ' "$tree" || :) == "$vfs" ]]
+    case "$mode" in
+        sqlite*|smp-check|rollback-check|multi-read-check|exit-read-check|withdraw-check|ext2-recovery-check|redis-rdb|redis-aof) locks=1 ;;
+        *) locks=0 ;;
+    esac
+    [[ $(grep -m1 -c 'aster-vfs .*record-lock' "$out/$mode.features" || :) == "$locks" ]]
+    if [[ $mode == nginx* || $mode == redis || $mode == thumbnailer-http ]]; then
+        ! grep -q 'aster-vfs .*page-cache' "$out/$mode.features" || exit 1
+    fi
+    root_features=$(head -1 "$out/$mode.features")
+    if [[ $mode == redis-rdb || $mode == redis-aof ]]; then
+        grep -q '^aster-ext2 ' "$tree"
+        [[ $root_features == *disk-file* && $root_features == *redis-runtime* ]]
+    elif [[ $mode == redis || $mode == nginx* ]]; then
+        [[ $root_features != *file-map* && $root_features != *disk-file* ]]
+        ! grep -q '^aster-ext2 ' "$tree" || exit 1
+    fi
     if [[ $mode == nginx* ]]; then
         ! grep -Eq '(^|[ ,])sqlite([, ]|$)|sqlite-common|disk-file' "$out/$mode.features" || exit 1
     fi
@@ -48,7 +72,8 @@ for mode in "${guest_profiles[@]}"; do
 done
 for pair in ipc,network file-service clock,sqlite sqlite,sqlite-ext2 nginx,redis \
     graph-bfs,redis graph-bfs,sqlite nginx,smp-check sqlite-speedtest,rollback-check \
-    multi-read-check,exit-read-check withdraw-check,ext2-recovery-check; do
+    multi-read-check,exit-read-check withdraw-check,ext2-recovery-check \
+    redis,redis-rdb redis,redis-aof redis-rdb,redis-aof redis-runtime redis-aof,sqlite-ext2; do
     log="$out/reject-$pair.log"
     if cargo osdk check -- --locked --no-default-features --features "$pair" >"$log" 2>&1; then
         echo "unexpected success $pair"; exit 1
