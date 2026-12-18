@@ -35,7 +35,8 @@ enum WriteMode {
     Buffered,
 }
 
-fn options() -> Result<(CleanPolicy, WriteMode, bool), Error> {
+fn options() -> Result<(CleanPolicy, WriteMode, bool, usize), Error> {
+    let mut limit = MAX_BATCH;
     let mut clean = CleanPolicy::PerCommit;
     let mut mode = WriteMode::Synchronous;
     let mut defer_journal_create = false;
@@ -43,7 +44,13 @@ fn options() -> Result<(CleanPolicy, WriteMode, bool), Error> {
         .kernel_cmdline
         .split_ascii_whitespace()
     {
-        if let Some(value) = arg.strip_prefix("libos.ext2_clean_policy=") {
+        if let Some(value) = arg.strip_prefix("libos.ext2_batch_bytes=") {
+            limit = match value {
+                "16384" => 16384,
+                "65536" => MAX_BATCH,
+                _ => return Err(Error::InvalidPath),
+            };
+        } else if let Some(value) = arg.strip_prefix("libos.ext2_clean_policy=") {
             clean = match value {
                 "per-commit" => CleanPolicy::PerCommit,
                 // Requires offline repair after interrupted mounts. Never enable
@@ -70,7 +77,7 @@ fn options() -> Result<(CleanPolicy, WriteMode, bool), Error> {
     if defer_journal_create && matches!(mode, WriteMode::Synchronous) {
         return Err(Error::InvalidPath);
     }
-    Ok((clean, mode, defer_journal_create))
+    Ok((clean, mode, defer_journal_create, limit))
 }
 
 pub(super) fn check_storage() -> Result<(), isize> {
@@ -80,7 +87,7 @@ pub(super) fn check_storage() -> Result<(), isize> {
 fn filesystem() -> Result<&'static SharedExt2, isize> {
     MOUNT
         .call_once(|| {
-            let (policy, _, _) = options()?;
+            let (policy, _, _, _) = options()?;
             let disk = block::lookup_by_name("vda").ok_or(Error::NotFound)?;
             Ext2::mount_with_policy(disk, Access::ReadWrite, policy).map(SharedExt2::new)
         })
@@ -114,7 +121,7 @@ impl Volume {
     }
 
     pub(super) fn create_file(&mut self, name: &str, mode: u32) -> Result<File, isize> {
-        let (_, _, defer_journal_create) = options().map_err(errno)?;
+        let (_, _, defer_journal_create, _) = options().map_err(errno)?;
         let fs = filesystem()?;
         let file = if defer_journal_create && name.ends_with("-journal") {
             fs.create_deferred(name, mode as u16, TIME)
@@ -140,7 +147,7 @@ impl Volume {
     }
 
     fn file(&self, file: SharedFile<'static>, name: &str) -> Result<File, isize> {
-        let (_, mode, _) = options().map_err(errno)?;
+        let (_, mode, _, limit) = options().map_err(errno)?;
         let batch = if matches!(mode, WriteMode::Synchronous) {
             None
         } else {
@@ -150,7 +157,7 @@ impl Volume {
             let batch = match batches.get(&ino).and_then(Weak::upgrade) {
                 Some(batch) => batch,
                 None => {
-                    let batch = Arc::new(Mutex::new(WriteBatch::default()));
+                    let batch = Arc::new(Mutex::new(WriteBatch { limit, ..WriteBatch::default() }));
                     batches.insert(ino, Arc::downgrade(&batch));
                     batch
                 }
@@ -175,7 +182,7 @@ pub(crate) struct File {
 
 pub(super) fn require_direct() -> Result<(), isize> {
     match options().map_err(errno)? {
-        (_, WriteMode::Synchronous, false) => Ok(()),
+        (_, WriteMode::Synchronous, false, _) => Ok(()),
         _ => Err(-95),
     }
 }
@@ -297,6 +304,7 @@ impl File {
 
 #[derive(Default)]
 struct WriteBatch {
+    limit: usize,
     enabled: bool,
     cache_header: bool,
     cache_reads: bool,
@@ -357,7 +365,7 @@ impl WriteBatch {
             (offset.min(self.offset), end.max(old_end))
         };
         let len = stop - start;
-        if len > MAX_BATCH {
+        if len > self.limit {
             return Ok(false);
         }
         let old_len = self.bytes.len();
