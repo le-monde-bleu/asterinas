@@ -214,6 +214,18 @@ impl FileTable {
         Ok((min_free_fd as RawFileDesc).try_into().unwrap())
     }
 
+    pub(crate) fn dup_lowest(&mut self, fd: FileDesc) -> Result<FileDesc> {
+        self.get_file(fd)?;
+        let limit = current!()
+            .resource_limits()
+            .get_rlimit(ResourceType::RLIMIT_NOFILE)
+            .get_cur() as usize;
+        let new_fd = self.table.dup_lowest(fd.into(), 0..limit, |file| {
+            FileTableEntry::new(file, FdFlags::empty())
+        }).ok_or_else(|| errno!(EMFILE, "no free descriptor"))?;
+        Ok((new_fd as RawFileDesc).try_into().unwrap())
+    }
+
     /// Duplicates `fd` onto the exact descriptor number `new_fd`.
     pub(crate) fn dup_exact(
         &mut self,
@@ -235,19 +247,11 @@ impl FileTable {
                 DupError::Target => errno!(EBADF, "the new FD reaches the FD limit"),
                 DupError::Source => errno!(EBADF, "the FD does not exist"),
             })?;
-        Ok(replaced.map(|entry| ClosedFile::new(entry.file, self.as_range_lock_owner())))
+        Ok(replaced.map(|entry| ClosedFile::new(entry, self.as_range_lock_owner())))
     }
 
     pub(crate) fn close_file(&mut self, fd: FileDesc) -> Option<ClosedFile> {
-        let removed_entry = self.table.remove(fd.into())?;
-        // POSIX record locks are process-associated and Linux drops them when any fd for the inode is
-        // closed by that process, even if duplicated descriptors still exist.
-        //
-        // Reference: <https://man7.org/linux/man-pages/man2/fcntl_locking.2.html>
-        Some(ClosedFile::new(
-            removed_entry.file,
-            self.as_range_lock_owner(),
-        ))
+        self.table.detach(fd.into(), self.as_range_lock_owner())
     }
 
     pub(crate) fn close_files_on_exec(&mut self) -> Vec<ClosedFile> {
@@ -281,8 +285,7 @@ impl FileTable {
 
     pub(crate) fn get_file(&self, fd: FileDesc) -> Result<&Arc<dyn FileLike>> {
         self.table
-            .get(fd.into())
-            .map(|entry| entry.file())
+            .opened(fd.into())
             .ok_or_else(|| errno!(EBADF, "the FD does not exist"))
     }
 
@@ -371,7 +374,7 @@ impl FileTableInsert for RwArc<FileTable> {
                 // Only the briefly installed prefix participates in POSIX lock cleanup.
                 for (idx, entry) in rollback.entries.into_iter().enumerate() {
                     if idx < rollback.detached {
-                        drop(ClosedFile::new(entry.file, owner));
+                        drop(ClosedFile::new(entry, owner));
                     }
                 }
                 Err(errno!(
@@ -422,30 +425,24 @@ impl FileTableInsert for RwArc<FileTable> {
 /// A file removed from a [`FileTable`] whose close cleanup is pending.
 ///
 /// Dropping this value may block, so it must be dropped after releasing the file-table lock.
-#[must_use = "close cleanup runs when this value is dropped"]
-pub(crate) struct ClosedFile {
-    file: Arc<dyn FileLike>,
-    range_lock_owner: RangeLockOwner,
-}
+pub(crate) type ClosedFile = aster_fd_table::Detached<FileTableEntry>;
 
-impl ClosedFile {
-    fn new(file: Arc<dyn FileLike>, range_lock_owner: RangeLockOwner) -> Self {
-        Self {
-            file,
-            range_lock_owner,
+impl aster_fd_table::Descriptor for FileTableEntry {
+    type Object = dyn FileLike;
+    type Owner = RangeLockOwner;
+
+    fn object(&self) -> &Arc<dyn FileLike> {
+        &self.file
+    }
+
+    fn on_close(&self, owner: &RangeLockOwner) {
+        // POSIX locks are released on every close, even with surviving aliases.
+        if let Ok(handle) = self.file.as_inode_handle_or_err() {
+            handle.release_range_locks(*owner);
         }
     }
 }
 
-impl Drop for ClosedFile {
-    fn drop(&mut self) {
-        if let Ok(inode_handle) = self.file.as_inode_handle_or_err() {
-            inode_handle.release_range_locks(self.range_lock_owner);
-        }
-    }
-}
-
-/// A helper trait that provides methods to operate the file table.
 pub(crate) trait WithFileTable {
     /// Calls `f` with the file table.
     ///

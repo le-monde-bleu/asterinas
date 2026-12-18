@@ -11,16 +11,7 @@ pub(super) fn sys_dup(old_fd: RawFileDesc, ctx: &Context) -> Result<SyscallRetur
 
     let file_table = ctx.thread_local.borrow_file_table();
     let mut file_table_locked = file_table.write();
-    let file = file_table_locked.get_file(old_fd.try_into()?)?.clone();
-    let new_fd = match file_table_locked.insert(file, FdFlags::empty()) {
-        Ok(fd) => fd,
-        Err((err, file)) => {
-            drop(file_table_locked);
-            drop(file);
-            return Err(err);
-        }
-    };
-
+    let new_fd = file_table_locked.dup_lowest(old_fd.try_into()?)?;
     Ok(SyscallReturn::Return(new_fd.into()))
 }
 

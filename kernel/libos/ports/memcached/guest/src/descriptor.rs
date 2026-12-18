@@ -60,6 +60,7 @@ struct Table {
 struct Slot {
     // Only published entries inhabit the table. Claims live in FdTable.
     object: Arc<Object>,
+    cloexec: bool,
     interests: Option<BTreeMap<i32, Arc<Event>>>,
     #[cfg(feature = "sqlite-ext2")]
     closing: Option<Arc<()>>,
@@ -74,7 +75,17 @@ pub(super) struct Object {
 struct Entry {
     kind: Kind,
     nonblocking: bool,
-    cloexec: bool,
+}
+
+impl aster_fd_table::Descriptor for Slot {
+    type Object = Object;
+    type Owner = ();
+
+    fn object(&self) -> &Arc<Object> {
+        &self.object
+    }
+
+    fn on_close(&self, _: &()) {}
 }
 
 impl Slot {
@@ -87,9 +98,9 @@ impl Slot {
                 entry: Mutex::new(Entry {
                     kind,
                     nonblocking: flags & NONBLOCK != 0,
-                    cloexec: flags & CLOEXEC != 0,
                 }),
             }),
+            cloexec: flags & CLOEXEC != 0,
             interests,
             #[cfg(feature = "sqlite-ext2")]
             closing: None,
@@ -99,7 +110,7 @@ impl Slot {
 
 impl Table {
     fn live(&self, fd: i32) -> Option<&Arc<Object>> {
-        Some(&self.entries.get(fd as usize)?.object)
+        self.entries.opened(fd as usize)
     }
 }
 
@@ -328,7 +339,7 @@ impl Files {
         flags: usize,
     ) -> isize {
         let Some((reserved, object)) = Reservation::acquire_with(OpenTable(&self.table), |entries| {
-            entries.get(fd as usize).map(|slot| slot.object.clone())
+            entries.opened(fd as usize).cloned()
         }) else {
             return -24;
         };
@@ -832,7 +843,7 @@ impl Files {
         } else {
             None
         };
-        let Some(retired) = files.entries.remove(fd as usize) else {
+        let Some(retired) = files.entries.detach(fd as usize, ()) else {
             return -9;
         };
         for entry in files.entries.iter_mut() {
@@ -847,15 +858,27 @@ impl Files {
     }
 }
 
+impl Files {
+    pub(super) fn flags(&self, fd: i32, command: usize, value: usize) -> isize {
+        if matches!(command, 1 | 2) {
+            let mut table = self.table.lock();
+            let Some(slot) = table.entries.get_mut(fd as usize) else {
+                return -9;
+            };
+            if command == 1 {
+                return isize::from(slot.cloexec);
+            }
+            slot.cloexec = value & 1 != 0;
+            return 0;
+        }
+        self.pin(fd).map_or(-9, |o| o.flags(command, value))
+    }
+}
+
 impl Object {
     pub fn flags(&self, command: usize, value: usize) -> isize {
         let mut entry = self.entry.lock();
         match command {
-            1 => isize::from(entry.cloexec),
-            2 => {
-                entry.cloexec = value & 1 != 0;
-                0
-            }
             3 => {
                 let mode = match entry.kind {
                     Kind::PipeRead(_) => 0,

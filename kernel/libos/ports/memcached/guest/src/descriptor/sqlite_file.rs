@@ -278,16 +278,21 @@ impl Files {
     }
 
     pub(crate) fn dup_sqlite(&self, fd: i32) -> isize {
-        let Some(object) = self.pin(fd) else {
+        let mut table = self.table.lock();
+        let limit = table.limit as usize;
+        let Some(object) = table.live(fd) else {
             return -9;
         };
-        let Some(handle) = &object.sqlite else {
+        if object.sqlite.is_none() {
             return -22;
-        };
-        match self.reserve() {
-            Ok(reservation) => Self::install_sqlite(reservation, handle.clone(), 0) as isize,
-            Err(error) => error,
         }
+        table.entries.dup_lowest(fd as usize, 3..limit, |object| super::Slot {
+            object,
+            cloexec: false,
+            interests: None,
+            #[cfg(feature = "sqlite-ext2")]
+            closing: None,
+        }).map_or(-24, |n| n as isize)
     }
 
     pub fn sqlite_syscall(
@@ -575,7 +580,7 @@ impl Files {
         let table = self.table.get_mut();
         for fd in 0..table.entries.slots_len() {
             if table.live(fd as i32).is_some_and(|o| o.sqlite.is_some()) {
-                table.entries.remove(fd);
+                drop(table.entries.detach(fd, ()));
             }
         }
         self.sqlite.get_mut().finish()

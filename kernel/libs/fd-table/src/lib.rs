@@ -203,3 +203,52 @@ impl<A: Access> Drop for Reservation<A> {
         }
     }
 }
+
+/// A per-descriptor entry referring to a potentially shared open description.
+pub trait Descriptor: Sized {
+    type Object: ?Sized;
+    type Owner;
+    fn object(&self) -> &alloc::sync::Arc<Self::Object>;
+    fn on_close(&self, owner: &Self::Owner);
+}
+
+/// A detached entry owns one per-close action, independent of final Arc release.
+/// Always release the table lock before dropping this value.
+#[must_use]
+pub struct Detached<T: Descriptor>(T, T::Owner);
+
+impl<T: Descriptor> Detached<T> {
+    pub fn new(entry: T, owner: T::Owner) -> Self {
+        Self(entry, owner)
+    }
+}
+
+impl<T: Descriptor> Drop for Detached<T> {
+    fn drop(&mut self) {
+        self.0.on_close(&self.1);
+    }
+}
+
+impl<T: Descriptor> FdTable<T> {
+    pub fn opened(&self, fd: usize) -> Option<&alloc::sync::Arc<T::Object>> {
+        self.get(fd).map(Descriptor::object)
+    }
+
+    /// Caller validates the source and supplies fresh slot metadata.
+    /// Create no new entry on exhaustion, so failure cannot run a destructor.
+    pub fn dup_lowest(
+        &mut self,
+        fd: usize,
+        range: Range<usize>,
+        fresh: impl FnOnce(alloc::sync::Arc<T::Object>) -> T,
+    ) -> Option<usize> {
+        let [target] = self.vacant(range)?;
+        let entry = fresh(self.opened(fd)?.clone());
+        assert!(self.0.put_at(target, entry).is_none());
+        Some(target)
+    }
+
+    pub fn detach(&mut self, fd: usize, owner: T::Owner) -> Option<Detached<T>> {
+        self.remove(fd).map(|entry| Detached::new(entry, owner))
+    }
+}

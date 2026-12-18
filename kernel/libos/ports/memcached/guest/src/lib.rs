@@ -1207,7 +1207,7 @@ fn execute(
                     ) as usize;
                 }
                 (72, fd) => {
-                    regs.rax = threads.files.pin(fd as i32).map_or(-9, |o| o.flags(regs.rsi, regs.rdx)) as usize;
+                    regs.rax = threads.files.flags(fd as i32, regs.rsi, regs.rdx) as usize;
                 }
                 (3, fd) => {
                     regs.rax = threads.files.close(fd as i32) as usize;
