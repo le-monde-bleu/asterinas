@@ -26,11 +26,24 @@ int main(void) {
     OK(e>=3);
     char *p=mmap(NULL,4096,PROT_READ,MAP_PRIVATE|MAP_ANONYMOUS,-1,0);
     OK(p!=MAP_FAILED);
+#ifdef CHECK_READY
+    long timeout[2]={0};
+    unsigned long set[16]={1UL<<e};
+    OK(syscall(SYS_select,e+1,&set,NULL,NULL,timeout)==1);
+#endif
     BAD(syscall(SYS_read,e,p,8),EFAULT);
+#ifdef CHECK_READY
+    set[0]=1UL<<e;
+    long ready=syscall(SYS_select,e+1,&set,NULL,NULL,timeout);
+    printf("O85 fault ready=%ld\n",ready);
+#endif
     uint64_t x=0;
     long n=read(e,&x,8);
     printf("O85 fault next=%ld errno=%d value=%lu\n",n,n<0?errno:0,(unsigned long)x);
     OK((n<0 && errno==EAGAIN) || (n==8 && x==7));
+#ifdef CHECK_READY
+    OK(ready==(n==8));
+#endif
     OK(!munmap(p,4096));
     BAD(read(e,&x,8),EAGAIN);
     x=UINT64_MAX;
