@@ -354,8 +354,8 @@ impl Vmo {
         let page_idx = offset / PAGE_SIZE;
         if offset >= self.size() {
             return Err(VmoCommitError::Err(errno!(
-                EINVAL,
-                "the offset is outside the VMO",
+                ENXIO,
+                "mapping fault outside the current VMO extent",
             )));
         }
 

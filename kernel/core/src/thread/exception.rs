@@ -18,8 +18,22 @@ pub(super) fn handle_exception(ctx: &Context, user_ctx: &UserContext, exception:
     if let Ok(page_fault_info) = PageFaultInfo::try_from(&exception) {
         let user_space = ctx.user_space();
         let vmar = user_space.vmar();
-        if handle_page_fault_from_vmar(vmar, &page_fault_info).is_ok() {
-            return;
+        match vmar.handle_page_fault(&page_fault_info) {
+            Ok(()) => return,
+            // A mapping exists, but the object no longer covers this page.
+            // Leave unmapped addresses, protection faults and kernel copies
+            // on their original paths.
+            Err(err) if err.error() == Errno::ENXIO => {
+                use crate::process::signal::constants::{BUS_ADRERR, SIGBUS};
+                let signal = FaultSignal::new(
+                    SIGBUS,
+                    BUS_ADRERR,
+                    Some(page_fault_info.fault_address() as u64),
+                );
+                ctx.posix_thread.enqueue_signal(Box::new(signal));
+                return;
+            }
+            Err(err) => warn!("page fault handler failed: {:?}, {:?}", page_fault_info, err),
         }
     }
 
