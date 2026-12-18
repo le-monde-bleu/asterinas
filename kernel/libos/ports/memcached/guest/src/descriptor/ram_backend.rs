@@ -3,11 +3,10 @@
 use alloc::{collections::BTreeMap, string::String, sync::Arc};
 use core::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 
-use aster_libos::files::ramfs::{self, Error, SharedRamFs};
+use aster_libos::files::ramfs::{self, Error};
 
 use super::{Metadata, Stat};
 
-static RAMFS: SharedRamFs = SharedRamFs::new();
 const MAX_FILES: usize = 32;
 
 use ostd::{mm::{FrameAllocOptions, UFrame, VmIo}, sync::Mutex};
@@ -26,7 +25,7 @@ struct Attributes {
 }
 
 pub(crate) struct Volume {
-    files: BTreeMap<String, Arc<Attributes>>,
+    files: BTreeMap<String, File>,
     next_inode: u64,
 }
 
@@ -39,37 +38,37 @@ impl Volume {
     }
 
     pub(super) fn lookup(&self, name: &str) -> Result<Option<File>, isize> {
-        let Some(attrs) = self.files.get(name) else {
-            return Ok(None);
-        };
-        Ok(Some(File {
-            data: RAMFS.open(name).map_err(errno)?,
-            attrs: attrs.clone(),
-        }))
+        Ok(self.files.get(name).cloned())
     }
 
     pub(super) fn create_file(&mut self, name: &str, mode: u32) -> Result<File, isize> {
-        if self.files.len() >= MAX_FILES {
-            return Err(-28);
-        }
-        let next_inode = self.next_inode.checked_add(1).ok_or(-28isize)?;
-        let data = RAMFS.create(name).map_err(errno)?;
-        let attrs = Arc::new(Attributes {
-            pages: Mutex::new(BTreeMap::new()),
-            inode: self.next_inode,
-            mode: AtomicU32::new(0o100000 | (mode & 0o7777)),
-            linked: AtomicBool::new(true),
-        });
-        self.files.insert(String::from(name), attrs.clone());
-        self.next_inode = next_inode;
-        Ok(File { data, attrs })
+        let inode = self.next_inode;
+        let full = self.files.len() >= MAX_FILES;
+        let file = aster_vfs::open::insert(
+            &mut self.files,
+            |files| files.contains_key(name),
+            || -17isize,
+            || {
+                if full || inode == u64::MAX { return Err(-28); }
+                Ok(File {
+                    data: ramfs::File::anonymous(),
+                    attrs: Arc::new(Attributes {
+                        pages: Mutex::new(BTreeMap::new()),
+                        inode,
+                        mode: AtomicU32::new(0o100000 | (mode & 0o7777)),
+                        linked: AtomicBool::new(true),
+                    }),
+                })
+            },
+            |files, file| { files.insert(String::from(name), file.clone()); },
+        )?;
+        self.next_inode += 1;
+        Ok(file)
     }
 
     pub(super) fn remove(&mut self, name: &str) -> Result<(), isize> {
-        RAMFS.unlink_file(name).map_err(errno)?;
-        if let Some(attrs) = self.files.remove(name) {
-            attrs.linked.store(false, Ordering::Relaxed);
-        }
+        let file = self.files.remove(name).ok_or(-2isize)?;
+        file.attrs.linked.store(false, Ordering::Relaxed);
         Ok(())
     }
 
@@ -83,6 +82,7 @@ pub(super) const FILE_SYNC: aster_linux_ops::writeback::Capability =
     aster_linux_ops::writeback::Capability::Volatile;
 pub(super) const DIRECTORY_SYNC: aster_linux_ops::writeback::Capability = FILE_SYNC;
 
+#[derive(Clone)]
 pub(crate) struct File {
     data: ramfs::File<'static>,
     attrs: Arc<Attributes>,
@@ -124,7 +124,8 @@ impl File {
 
     pub(super) fn read_at(&self, offset: usize, buf: &mut [u8]) -> Result<usize, isize> {
         let pages = self.attrs.pages.lock();
-        let n = self.data.read_at(offset, buf);
+        let (_, count) = aster_vfs::read_window(self.data.size(), offset, buf.len());
+        let n = self.data.read_at(offset, &mut buf[..count]);
         for (&at, cached) in pages.range(offset / PAGE * PAGE..offset.saturating_add(n)) {
             let start = offset.max(at);
             let end = (offset + n).min(at + PAGE);

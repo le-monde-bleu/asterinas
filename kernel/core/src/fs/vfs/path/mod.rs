@@ -178,24 +178,17 @@ impl Path {
         let creation_flags = &open_args.creation_flags;
         let status_flags = &open_args.status_flags;
 
-        if creation_flags.contains(CreationFlags::O_CREAT)
-            && creation_flags.contains(CreationFlags::O_EXCL)
-        {
-            return Err(errno!(EEXIST, "the file already exists"));
-        }
-        if creation_flags.contains(CreationFlags::O_CREAT) && inode_type == InodeType::Dir {
-            return Err(errno!(
-                EISDIR,
-                "O_CREAT is specified but the file is a directory"
-            ));
-        }
-
-        if creation_flags.contains(CreationFlags::O_DIRECTORY) && inode_type != InodeType::Dir {
-            return Err(errno!(
-                ENOTDIR,
-                "O_DIRECTORY is specified but the file is not a directory"
-            ));
-        }
+        use aster_vfs::open;
+        open::existing(
+            creation_flags.contains(CreationFlags::O_CREAT),
+            creation_flags.contains(CreationFlags::O_EXCL),
+            creation_flags.contains(CreationFlags::O_DIRECTORY),
+            inode_type == InodeType::Dir,
+        ).map_err(|e| match e {
+            open::Error::Exists => errno!(EEXIST, "the file already exists"),
+            open::Error::IsDirectory => errno!(EISDIR, "O_CREAT on directory"),
+            open::Error::NotDirectory => errno!(ENOTDIR, "directory required"),
+        })?;
 
         if status_flags.contains(StatusFlags::O_PATH) {
             return InodeHandle::new(self.clone(), open_args.access_mode, *status_flags);

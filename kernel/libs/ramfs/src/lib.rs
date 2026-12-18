@@ -281,9 +281,18 @@ impl SharedRamFs {
 }
 
 /// A regular file in a volatile filesystem.
+#[derive(Clone)]
 pub struct File<'a> {
     data: FileData,
     mount: PhantomData<&'a ()>,
+}
+
+impl File<'static> {
+    /// Allocate storage without registering a second path. A provider using
+    /// this API owns the only directory and publishes data and metadata together.
+    pub fn anonymous() -> Self {
+        Self::new(Arc::new(Mutex::new(FileContents::default())))
+    }
 }
 
 impl File<'_> {

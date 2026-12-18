@@ -86,7 +86,17 @@ impl Volume {
         ) {
             return Err(-22);
         }
+        let validate = |is_dir| {
+            use aster_vfs::open;
+            open::existing(flags & CREATE != 0, flags & EXCLUSIVE != 0, flags & DIRECTORY != 0, is_dir)
+                .map_err(|e| match e {
+                    open::Error::Exists => -17isize,
+                    open::Error::IsDirectory => -21,
+                    open::Error::NotDirectory => -20,
+                })
+        };
         if let Some(metadata) = directory(path) {
+            validate(true)?;
             return if access.writable() || flags & (CREATE | TRUNCATE) != 0 {
                 Err(-21)
             } else {
@@ -95,15 +105,15 @@ impl Volume {
         }
         let name = file_name(path)?;
         let existing = self.lookup(name)?;
-        if flags & DIRECTORY != 0 {
-            return Err(if existing.is_some() { -20 } else { -2 });
+        if existing.is_none() && flags & DIRECTORY != 0 {
+            return Err(-2);
         }
         if flags & TRUNCATE != 0 && !access.writable() {
             return Err(-22);
         }
         let mut data = match existing {
-            Some(_) if flags & (CREATE | EXCLUSIVE) == (CREATE | EXCLUSIVE) => return Err(-17),
             Some(file) => {
+                validate(false)?;
                 // All regular files belong to the guest's single unprivileged owner.
                 // Check on reopen, before truncation. Existing descriptions retain access.
                 let mode = file.stat()?.metadata.mode;

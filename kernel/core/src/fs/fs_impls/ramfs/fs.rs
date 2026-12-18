@@ -900,28 +900,31 @@ impl RamInode {
         }
 
         let mut self_dir = self.inner.as_direntry().unwrap().write();
-        if self_dir.contains_entry(name) {
-            return Err(errno!(EEXIST, "entry exists"));
-        }
-
-        let fs = self.fs.upgrade().unwrap();
-        let (uid, gid) = utils::current_fs_ids();
-        let new_inode = match type_ {
-            InodeType::File => RamInode::new_file(&fs, mode, uid, gid, to_be_revalidated),
-            InodeType::Socket => RamInode::new_socket(&fs, mode, uid, gid, to_be_revalidated),
-            InodeType::Dir => RamInode::new_dir(&fs, mode, uid, gid, &self.this, to_be_revalidated),
-            InodeType::SymLink => RamInode::new_symlink(
-                &fs,
-                mode,
-                uid,
-                gid,
-                symlink_target.expect("a symlink target must be provided"),
-                to_be_revalidated,
-            ),
-            _ => panic!("unsupported inode type"),
-        };
-
-        self_dir.append_entry(name, new_inode.clone());
+        let new_inode = aster_vfs::open::insert(
+            &mut *self_dir,
+            |dir| dir.contains_entry(name),
+            || errno!(EEXIST, "entry exists"),
+            || {
+                let fs = self.fs.upgrade().unwrap();
+                let (uid, gid) = utils::current_fs_ids();
+                let new_inode = match type_ {
+                    InodeType::File => RamInode::new_file(&fs, mode, uid, gid, to_be_revalidated),
+                    InodeType::Socket => RamInode::new_socket(&fs, mode, uid, gid, to_be_revalidated),
+                    InodeType::Dir => RamInode::new_dir(&fs, mode, uid, gid, &self.this, to_be_revalidated),
+                    InodeType::SymLink => RamInode::new_symlink(
+                        &fs,
+                        mode,
+                        uid,
+                        gid,
+                        symlink_target.expect("a symlink target must be provided"),
+                        to_be_revalidated,
+                    ),
+                    _ => panic!("unsupported inode type"),
+                };
+                Ok(new_inode)
+            },
+            |dir, node| { dir.append_entry(name, node.clone()); },
+        )?;
         drop(self_dir);
 
         let now = now();
@@ -1025,12 +1028,7 @@ impl FileOps for RamInode {
             Inner::File(page_cache) => {
                 // Lock before reading the size or the `resize` may shrink the cache.
                 let page_cache = page_cache.lock();
-                let (offset, read_len) = {
-                    let file_size = self.size();
-                    let start = file_size.min(offset);
-                    let end = file_size.min(offset + writer.avail());
-                    (start, end - start)
-                };
+                let (offset, read_len) = aster_vfs::read_window(self.size(), offset, writer.avail());
                 // VmIo is exact and rewinds its cursor on error. Confirm
                 // one user page at a time so a later fault preserves progress.
                 let mut done = 0;

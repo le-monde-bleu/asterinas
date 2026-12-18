@@ -77,3 +77,45 @@ pub mod writeback {
         Ok(())
     }
 }
+
+/// Checks on a resolved tail. Creation of an absent tail stays under its
+/// provider's directory guard, not under the descriptor-table lock.
+pub mod open {
+    #[derive(Debug, PartialEq, Eq)]
+    pub enum Error { Exists, IsDirectory, NotDirectory }
+
+    pub fn existing(create: bool, exclusive: bool, directory: bool, is_dir: bool)
+        -> Result<(), Error>
+    {
+        if create && exclusive {
+            Err(Error::Exists)
+        } else if create && is_dir {
+            Err(Error::IsDirectory)
+        } else if directory && !is_dir {
+            Err(Error::NotDirectory)
+        } else {
+            Ok(())
+        }
+    }
+
+    /// The caller retains exclusive access to the parent through publication.
+    pub fn insert<D, T, E>(
+        directory: &mut D,
+        present: impl FnOnce(&D) -> bool,
+        exists: impl FnOnce() -> E,
+        construct: impl FnOnce() -> Result<T, E>,
+        publish: impl FnOnce(&mut D, &T),
+    ) -> Result<T, E> {
+        if present(directory) {
+            return Err(exists());
+        }
+        let node = construct()?;
+        publish(directory, &node);
+        Ok(node)
+    }
+}
+
+pub fn read_window(size: usize, offset: usize, count: usize) -> (usize, usize) {
+    let start = size.min(offset);
+    (start, count.min(size - start))
+}
