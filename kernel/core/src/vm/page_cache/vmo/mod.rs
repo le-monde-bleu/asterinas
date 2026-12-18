@@ -114,6 +114,7 @@ pub(crate) use options::VmoOptions;
 /// handed off. Anonymous VMOs stay `UpToDate` in steady state once a page is
 /// committed.
 pub struct Vmo {
+    pub(crate) write_errors: aster_vfs::writeback::Errors,
     /// The backend that provides disk I/O operations, if any.
     //
     // TODO: Using `Weak` here is to avoid circular references in exfat file systems.
@@ -939,6 +940,9 @@ impl<'a> BackedVmo<'a> {
         // before waiting. Accepted requests retain their completion callbacks.
         drop(locked_dirty_pages);
         let completion_result = io_batch.wait_all().map_err(Error::from);
+        if completion_result.is_err() {
+            self.vmo.write_errors.record();
+        }
 
         for page in maybe_writing_back_pages {
             let locked_page = page.lock();

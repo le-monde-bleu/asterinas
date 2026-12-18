@@ -34,6 +34,7 @@ pub(crate) struct InodeHandle {
     /// and `ioctl` will be provided by the per-open file object instead of `path`.
     open_file: Option<Box<dyn PerOpenFileOps>>,
     offset: Mutex<Position>,
+    write_cursor: Option<aster_vfs::writeback::Cursor>,
     /// Path and common states of the handle.
     //
     // This field is placed last so that its `Path` keeps the corresponding filesystem alive
@@ -92,6 +93,7 @@ impl InodeHandle {
         Ok(Self {
             open_file,
             offset: Mutex::new(Position::default()),
+            write_cursor: inode.page_cache().map(|vmo| vmo.write_errors.subscribe()),
             common: FileCommon::new(path, access_mode, status_flags),
         })
     }
@@ -513,7 +515,19 @@ impl FileLike for InodeHandle {
             return open_file.sync(mode);
         }
 
-        self.path().sync(mode)
+        let result = self.path().sync(mode);
+        // Preserve a pending completion failure on unrelated sync errors.
+        if result.as_ref().is_err_and(|err| err.error() != Errno::EIO) {
+            return result;
+        }
+        if let Some(cursor) = &self.write_cursor
+            && let Some(vmo) = self.path().inode().page_cache()
+            && vmo.write_errors.consume(cursor)
+            && result.is_ok()
+        {
+            return Err(errno!(EIO, "previous writeback failed"));
+        }
+        result
     }
 }
 

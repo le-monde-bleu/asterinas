@@ -48,6 +48,40 @@ pub mod locks {
 }
 
 pub mod writeback {
+    use core::sync::atomic::{AtomicUsize, Ordering};
+
+    /// One counter per backing object. Failed accepted batches advance it.
+    /// Equal samples represent no new failure within a counter wrap.
+    #[derive(Default)]
+    pub struct Errors(AtomicUsize);
+
+    /// One cursor per open description, shared by dup aliases.
+    pub struct Cursor(AtomicUsize);
+
+    impl Errors {
+        pub fn record(&self) {
+            self.0.fetch_add(1, Ordering::Release);
+        }
+
+        pub fn subscribe(&self) -> Cursor {
+            Cursor(AtomicUsize::new(self.0.load(Ordering::Acquire)))
+        }
+
+        pub fn consume(&self, cursor: &Cursor) -> bool {
+            let mut prior = cursor.0.load(Ordering::Acquire);
+            loop {
+                let now = self.0.load(Ordering::Acquire);
+                if prior == now {
+                    return false;
+                }
+                match cursor.0.compare_exchange(prior, now, Ordering::AcqRel, Ordering::Acquire) {
+                    Ok(_) => return true,
+                    Err(actual) => prior = actual,
+                }
+            }
+        }
+    }
+
     #[derive(Clone, Copy, Debug, PartialEq, Eq)]
     pub enum Stage {
         Prepared,
