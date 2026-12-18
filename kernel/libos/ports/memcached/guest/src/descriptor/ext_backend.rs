@@ -93,6 +93,12 @@ pub(crate) struct Volume {
 }
 
 impl Volume {
+    pub(super) fn rename(&mut self, from: &str, to: &str) -> Result<usize, isize> {
+        require_direct()?;
+        filesystem()?.rename_file(from, to, TIME).map_err(errno)?;
+        Ok(0)
+    }
+
     pub(crate) fn new() -> Self {
         Self {
             batches: RefCell::new(BTreeMap::new()),
@@ -167,7 +173,18 @@ pub(crate) struct File {
     batch: Option<Arc<Mutex<WriteBatch>>>,
 }
 
+pub(super) fn require_direct() -> Result<(), isize> {
+    match options().map_err(errno)? {
+        (_, WriteMode::Synchronous, false) => Ok(()),
+        _ => Err(-95),
+    }
+}
+
 impl File {
+    pub(super) fn append(&mut self, bytes: &[u8]) -> Result<usize, isize> {
+        self.file.append(bytes, super::MAX_FILE_SIZE, TIME).map_err(errno)
+    }
+
     #[cfg(feature = "record-lock")]
     pub(super) fn identity(&self) -> u64 { self.file.inode() as u64 }
     pub(super) fn stat(&self) -> Result<Stat, isize> {

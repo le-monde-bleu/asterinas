@@ -320,6 +320,18 @@ impl SharedFile<'_> {
         .read_at(offset, output)
     }
 
+    /// Select EOF and commit under one mount lock across independent opens.
+    pub fn append(&mut self, input: &[u8], limit: usize, time: u32) -> Result<usize> {
+        let mut state = self.mount.state.lock();
+        state.check_mounted()?;
+        state.publish_create()?;
+        let mut file = File { volume: &mut state.volume, ino: self.ino };
+        let start = file.size()?;
+        let end = start.checked_add(input.len()).filter(|n| *n <= limit).ok_or(Error::TooLarge)?;
+        file.write_at(start, input, time)?;
+        Ok(end)
+    }
+
     pub fn write_at(&mut self, offset: usize, input: &[u8], unix_time_secs: u32) -> Result<()> {
         let mut state = self.mount.state.lock();
         state.check_mounted()?;

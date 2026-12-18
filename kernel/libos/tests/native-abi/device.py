@@ -9,7 +9,7 @@ import hashlib
 
 p = argparse.ArgumentParser()
 p.add_argument("iso", type=pathlib.Path)
-p.add_argument("mode", choices=["disk", "mapping63", "alias48", "write50", "path49", "open48", "prefix48", "locks", "close", "race", "crash", "recover", "fault", "full", "speed", "lifetime", "withdraw", "reopen", "network", "shutdown", "graceful", "ram"])
+p.add_argument("mode", choices=["disk", "mapping63", "alias48", "storage95", "write50", "path49", "open48", "prefix48", "locks", "close", "race", "crash", "recover", "fault", "full", "speed", "lifetime", "withdraw", "reopen", "network", "shutdown", "graceful", "ram"])
 p.add_argument("out", type=pathlib.Path)
 p.add_argument("--reuse-disk", type=pathlib.Path)
 p.add_argument("--failure", choices=["data","inode","flush"],default="data")
@@ -30,7 +30,7 @@ cmd = ["qemu-system-x86_64", "-machine", "q35,accel=kvm,kernel-irqchip=split",
        "-device","ioh3420,id=pcie.0,chassis=1","-display","none",
        "-monitor","none","-no-reboot","-serial","file:"+str(serial),
        "-device","isa-debug-exit,iobase=0xf4,iosize=0x04","-cdrom",str(a.iso)]
-disk = a.mode in ("disk", "mapping63", "alias48", "write50", "path49", "open48", "prefix48", "locks", "close", "race", "crash", "recover", "fault", "full", "speed", "lifetime", "withdraw", "reopen")
+disk = a.mode in ("disk", "mapping63", "alias48", "storage95", "write50", "path49", "open48", "prefix48", "locks", "close", "race", "crash", "recover", "fault", "full", "speed", "lifetime", "withdraw", "reopen")
 net = not disk and a.mode != "ram"
 if net:
     with socket.socket() as r:
@@ -142,6 +142,12 @@ if disk:
         state=sp.check_output(["dumpe2fs","-h",str(raw)],text=True)
         assert any(line.startswith("Filesystem state:") and "not clean" in line for line in state.splitlines())
         print("unclean after EIO")
+    elif a.mode == "storage95":
+        assert "STORAGE FAIL" not in log
+        assert log.index("RDB replacement OK") < log.index("AOF append replay OK")
+        assert log.index("AOF append replay OK") < log.index("EXT2 final owner finished")
+        assert log.count("EXT2 final owner finished") == 1
+        assert "SMP released space=true threads=true" in log
     elif a.mode == "write50":
         assert "WRITE FAIL" not in log
         assert "WRITE two writers truncate reuse last-close OK" in log

@@ -27,6 +27,7 @@ pub(super) use storage::Volume;
 
 const CREATE: usize = 0o100;
 const EXCLUSIVE: usize = 0o200;
+const APPEND: usize = 0o2000;
 const TRUNCATE: usize = 0o1000;
 const LARGEFILE: usize = 0o100000;
 const DIRECTORY: usize = 0o200000;
@@ -51,7 +52,7 @@ pub(super) enum Handle {
     Directory(Metadata),
     Regular {
         data: File,
-        state: OpenState<bool>,
+        state: OpenState<usize>,
         position: Position,
     },
 }
@@ -62,11 +63,18 @@ impl Volume {
         if flags & (CREATE | TRUNCATE | 3) != 0 {
             return Err(-30);
         }
+        if flags & APPEND != 0 {
+            #[cfg(feature = "disk-file")]
+            storage::require_direct()?;
+            #[cfg(not(feature = "disk-file"))]
+            return Err(-95);
+        }
         let access = Access::from_flags(flags).ok_or(-22isize)?;
         if flags
             & !(3
                 | CREATE
                 | EXCLUSIVE
+                | APPEND
                 | TRUNCATE
                 | LARGEFILE
                 | DIRECTORY
@@ -134,7 +142,7 @@ impl Volume {
             data,
             state: OpenState {
                 access,
-                flags: flags & NONBLOCK != 0,
+                flags: flags & (NONBLOCK | APPEND),
             },
             position: Position::default(),
         })
@@ -269,7 +277,7 @@ pub(crate) fn sequential_vfs(
 }
 
 pub(crate) fn handles_syscall(number: usize) -> bool {
-    (cfg!(feature = "static-assets") && number == 83) || matches!(
+    (cfg!(feature = "disk-file") && number == 82) || (cfg!(feature = "static-assets") && number == 83) || matches!(
         number,
         2 | 4..=6 | 8 | 72 | 74 | 75 | 77 | 87 | 91 | 93 | 257 | 262 | 263 | 306
     )
@@ -374,6 +382,12 @@ impl Files {
                 Some(Removal::Directory) => Err(-95),
                 None => Err(-22),
             },
+            #[cfg(feature = "disk-file")]
+            82 => with_path(space, a, |from| with_path(space, b, |to| {
+                let from = self.resolve_at(-100, from)?;
+                let to = self.resolve_at(-100, to)?;
+                self.vfs.lock().rename(file_name(&from)?, file_name(&to)?)
+            })),
             87 => with_path(space, a, |path| self.unlink_at(-100, path)),
             5 | 8 | 72 | 74 | 75 | 77 | 91 | 93 | 306 => {
                 if number == 72 && matches!(b, 1..=4) {
@@ -653,16 +667,24 @@ impl Handle {
         let Self::Regular { state, .. } = self else {
             return Err(-22);
         };
-        if flags & !(NONBLOCK | LARGEFILE | 3) != 0 {
+        if flags & APPEND != 0 {
+            #[cfg(feature = "disk-file")]
+            storage::require_direct()?;
+            #[cfg(not(feature = "disk-file"))]
+            return Err(-95);
+        }
+        if flags & !(APPEND | NONBLOCK | LARGEFILE | 3) != 0 {
             return Err(-22);
         }
-        state.flags = flags & NONBLOCK != 0;
+        state.flags = flags & (NONBLOCK | APPEND);
         Ok(0)
     }
 
     pub(super) fn status(&self) -> usize {
-        let nonblock = matches!(self, Self::Regular { state, .. } if state.flags);
-        self.access() as usize | if nonblock { NONBLOCK } else { 0 }
+        self.access() as usize | match self {
+            Self::Regular { state, .. } => state.flags,
+            _ => 0,
+        }
     }
 
     fn transfer(
@@ -691,6 +713,19 @@ impl Handle {
         }
         #[cfg(not(feature = "file-write"))]
         if write { return Err(-30); }
+        #[cfg(feature = "disk-file")]
+        if write && state.flags & APPEND != 0 {
+            let mut bytes = [0u8; 4096];
+            let limit = count.min(bytes.len());
+            let mut reader = space.reader(address, limit).map_err(|_| -14isize)?;
+            let n = copied(reader.read_fallible(&mut VmWriter::from(&mut bytes[..limit])))
+                .map_err(|_| -14isize)?;
+            let end = data.append(&bytes[..n])?;
+            if explicit.is_none() {
+                position.set(end, || -75isize)?;
+            }
+            return Ok(n);
+        }
         let operation = |offset: usize| {
             let mut bytes = [0u8; 4096];
             let limit = count.min(bytes.len());
