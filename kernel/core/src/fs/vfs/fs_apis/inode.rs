@@ -30,7 +30,7 @@ use crate::{
     },
     security::lsm::hooks as lsm_hooks,
     time::clocks::RealTimeCoarseClock,
-    vm::page_cache::Vmo,
+    vm::page_cache::{ErrorRecord, Readahead, Vmo},
 };
 
 #[derive(Clone, Copy, Debug)]
@@ -203,12 +203,13 @@ impl Metadata {
         ino: u64,
         mode: InodeMode,
         blk_size: usize,
+        size: usize,
         container_dev_id: DeviceId,
     ) -> Self {
         let now = RealTimeCoarseClock::get().read_time();
         Self {
             ino,
-            size: 0,
+            size,
             optimal_block_size: blk_size,
             nr_sectors_allocated: 0,
             last_access_at: now,
@@ -347,6 +348,21 @@ pub trait FileOps {
         status_flags: StatusFlags,
     ) -> Result<usize>;
 
+    /// Reads data using the open file's readahead state for buffered I/O.
+    ///
+    /// The default implementation ignores `readahead` and delegates to
+    /// [`FileOps::read_at`]. Files that support readahead should override this
+    /// method.
+    fn read_at_ahead(
+        &self,
+        offset: usize,
+        writer: &mut VmWriter,
+        status_flags: StatusFlags,
+        _readahead: &Readahead,
+    ) -> Result<usize> {
+        self.read_at(offset, writer, status_flags)
+    }
+
     /// Writes data from the given `VmReader` into the file.
     fn write_at(
         &self,
@@ -437,6 +453,13 @@ pub(crate) trait Inode: Any + FileOps + Send + Sync {
     /// Returns the inode's page cache, if it has one.
     fn page_cache(&self) -> Option<Arc<Vmo>> {
         None
+    }
+
+    /// Returns the writeback error record to observe for this inode, if exposed.
+    ///
+    /// Once exposed, the record must remain the same for this inode's lifetime.
+    fn writeback_error_record(&self) -> Option<Arc<ErrorRecord>> {
+        self.page_cache()?.local_error_record()
     }
 
     /// Creates a child inode.

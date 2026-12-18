@@ -20,6 +20,7 @@ fi
 
 ./execve/execve
 ./execve/execve_comm
+./execve/execve_dir
 ./execve/execve_err
 ./execve/execve_memfd
 ./execve/execve_mt_parent
@@ -38,6 +39,7 @@ fi
 ./personality/personality
 
 ./prctl/capbset
+./prctl/keepcaps_exec
 ./prctl/no_new_privs
 ./prctl/secure_bits
 ./prctl/subreaper
@@ -77,6 +79,7 @@ if [ "$(uname -m)" = "x86_64" ]; then
     ./signal/signal_rflags_df
     ./signal/signal_test
     ./signal/sigtrap
+    ./signal/user_regs
 fi
 
 ./cgroup.sh

@@ -17,6 +17,7 @@ use crate::{
         },
     },
     prelude::*,
+    process::credentials::ExecCred,
     vm::vmar::Vmar,
 };
 
@@ -206,6 +207,7 @@ impl ProgramToLoad {
         self,
         vmar: &Vmar,
         path_resolver: &PathResolver,
+        exec_cred: &ExecCred,
     ) -> Result<ElfLoadInfo> {
         load_elf_to_vmar(
             vmar,
@@ -214,15 +216,12 @@ impl ProgramToLoad {
             self.elf_headers,
             self.argv,
             self.envp,
+            exec_cred,
         )
     }
 }
 
 fn check_executable_inode(inode: &dyn Inode) -> Result<()> {
-    if inode.type_().is_directory() {
-        return Err(errno!(EISDIR, "the inode is a directory"));
-    }
-
     if inode.type_() == InodeType::SymLink {
         return Err(errno!(ELOOP, "the inode is a symbolic link"));
     }
