@@ -22,9 +22,9 @@ mod multi_read;
 mod runtime;
 #[cfg(all(feature = "clock", any(feature = "network", feature = "sqlite-common")))]
 compile_error!("clock must be assembled without storage and network");
-#[cfg(all(feature = "sqlite", feature = "sqlite-ext2"))]
+#[cfg(all(feature = "ram-file", feature = "sqlite-ext2"))]
 compile_error!("select a single SQLite backend");
-#[cfg(all(feature = "sqlite-common", not(any(feature = "sqlite", feature = "sqlite-ext2"))))]
+#[cfg(all(feature = "sqlite-common", not(any(feature = "ram-file", feature = "sqlite-ext2"))))]
 compile_error!("sqlite-common requires a storage backend");
 #[cfg(any(
     all(feature = "redis", feature = "sqlite-common"),
@@ -300,6 +300,10 @@ fn run() -> AppExitCode {
     #[cfg(feature = "exit-read-check")]
     let orphan = Arc::new(Mutex::new(None));
     let files = descriptor::Files::new(APP_STDIN);
+    #[cfg(feature = "object-read")]
+    if files.prepare_fixture().is_err() {
+        return AppExitCode::Failure;
+    }
     #[cfg(feature = "nginx")]
     if files.prepare_nginx().is_err() {
         ostd::early_println!("NGINX RAMFS initialization failed");
@@ -491,6 +495,7 @@ impl Threads {
         }
     }
 
+    #[cfg(feature = "epoll")]
     fn wait_events(
         &self,
         target: signals::Target,
@@ -566,13 +571,14 @@ impl Threads {
     ) -> Result<isize, isize> {
         let vectors = read_iovecs(space, iov, count)?;
         let file = self.files.pin(fd);
-        let transferred = match file {
+        let transferred = match &file {
             Some(file) => self.socket_io(target, fd, &file, |object| {
                 self.files.read_vectors(Some(object), fd, space, &vectors).unwrap_or_else(|e| e)
             }),
             None => self.files.read_vectors(None, fd, space, &vectors)?,
         };
-        if transferred > 0 {
+        // A faulting counter copy may already have made the object writable.
+        if transferred > 0 || (transferred == -14 && file.as_ref().is_some_and(|obj| obj.is_counter())) {
             self.changes.notify();
         }
         Ok(transferred)
@@ -1012,6 +1018,8 @@ fn execute(
                     regs.rax = threads.memory.lock().remove(&space, address, regs.rsi)
                         .unwrap_or_else(|e| e as usize);
                 }
+                #[cfg(feature = "object-event")]
+                (2 | 257, _) => regs.rax = (-38isize) as usize,
                 (2 | 87, path_addr) => {
                     let is_unlink = regs.rax == 87;
                     let mut reader = user_access!(space.reader(path_addr, 96));
@@ -1184,15 +1192,24 @@ fn execute(
                         Err(errno) => errno as usize,
                     };
                 }
+                #[cfg(not(feature = "eventfd"))]
+                (290, _) => regs.rax = (-38isize) as usize,
+                #[cfg(not(feature = "epoll"))]
+                (291 | 233 | 232 | 281, _) => regs.rax = (-38isize) as usize,
+                #[cfg(feature = "epoll")]
                 (291, flags) if flags & !descriptor::CLOEXEC == 0 => {
                     regs.rax = threads.files.epoll(flags) as usize;
                 }
+                #[cfg(feature = "eventfd")]
                 (290, initial) if regs.rsi & !descriptor::OPEN_FLAGS == 0 => {
                     regs.rax = threads.files.eventfd(initial as u32, regs.rsi) as usize;
                 }
+                #[cfg(feature = "eventfd")]
+                (290, _) => regs.rax = (-22isize) as usize,
                 (293, addr) if regs.rsi & !descriptor::OPEN_FLAGS == 0 => {
                     regs.rax = threads.files.pipe(&space, addr, regs.rsi) as usize;
                 }
+                #[cfg(feature = "epoll")]
                 (233, epoll) => {
                     regs.rax = threads.files.ctl(
                         epoll as i32,
@@ -1203,6 +1220,7 @@ fn execute(
                     ) as usize;
                     threads.changes.notify();
                 }
+                #[cfg(feature = "epoll")]
                 (232 | 281, epoll)
                     if (regs.rax == 232 || regs.r8 == 0) && (1..=i32::MAX as usize / 12).contains(&regs.rdx) =>
                 {
@@ -1264,7 +1282,7 @@ fn execute(
                     regs.rax = threads.socket_io(target, fd as i32, &object, |files| {
                         files.read(&space, regs.rsi, regs.rdx)
                     }) as usize;
-                    if (regs.rax as isize) > 0 {
+                    if regs.rax as isize > 0 || (regs.rax as isize == -14 && object.is_counter()) {
                         threads.changes.notify();
                     }
                 }

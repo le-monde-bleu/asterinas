@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: MPL-2.0
 # Public build modes. Keep the implicit Memcached default for existing callers.
 guest_profiles=(
+    object-read object-file object-map object-event object-both object-poll object-batch
     memcached ipc clock dma-check sqlite sqlite-ext2 smp-check rollback-check
     multi-read-check exit-read-check withdraw-check ext2-recovery-check
     graph-bfs graph-bfs-http thumbnailer thumbnailer-http iperf3

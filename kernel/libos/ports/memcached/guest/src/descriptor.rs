@@ -61,6 +61,7 @@ struct Slot {
     // Only published entries inhabit the table. Claims live in FdTable.
     object: Arc<Object>,
     cloexec: bool,
+    #[cfg(feature = "epoll")]
     interests: Option<BTreeMap<i32, Arc<Event>>>,
     #[cfg(feature = "sqlite-ext2")]
     closing: Option<Arc<()>>,
@@ -91,6 +92,7 @@ impl aster_fd_table::Descriptor for Slot {
 
 impl Slot {
     fn new(kind: Kind, flags: usize) -> Self {
+        #[cfg(feature = "epoll")]
         let interests = matches!(kind, Kind::Epoll).then(BTreeMap::new);
         Self {
             object: Arc::new(Object {
@@ -102,6 +104,7 @@ impl Slot {
                 }),
             }),
             cloexec: flags & CLOEXEC != 0,
+            #[cfg(feature = "epoll")]
             interests,
             #[cfg(feature = "sqlite-ext2")]
             closing: None,
@@ -200,6 +203,7 @@ enum Kind {
     },
     #[cfg(feature = "network")]
     Udp(UdpIpv4),
+    #[cfg(feature = "eventfd")]
     Counter(u64),
     PipeRead(Arc<Mutex<VecDeque<u8>>>),
     PipeWrite(Arc<Mutex<VecDeque<u8>>>),
@@ -207,9 +211,11 @@ enum Kind {
     Random,
     #[cfg(feature = "sqlite-common")]
     Sqlite,
+    #[cfg(feature = "epoll")]
     Epoll,
 }
 
+#[cfg(feature = "epoll")]
 #[derive(Clone, Copy)]
 pub(super) struct Event {
     events: u32,
@@ -612,14 +618,15 @@ impl Entry {
                 }
                 written as isize
             }
+            #[cfg(feature = "eventfd")]
             Kind::Counter(counter) if len >= 8 => {
-                if *counter == 0 {
+                let Some(value) = aster_file::eventfd::consume(counter, false) else {
                     return -11;
-                }
-                if writer.write_val(counter).is_err() {
+                };
+                // Like EventFile::try_read, a copy fault does not undo consumption.
+                if writer.write_val(&value).is_err() {
                     return -14;
                 }
-                *counter = 0;
                 8
             }
             #[cfg(feature = "network")]
@@ -701,10 +708,12 @@ impl Files {
         self.table.lock().limit = limit;
     }
 
+    #[cfg(feature = "epoll")]
     pub fn epoll(&self, flags: usize) -> i32 {
         self.insert(Kind::Epoll, flags)
     }
 
+    #[cfg(feature = "eventfd")]
     pub fn eventfd(&self, initial: u32, flags: usize) -> i32 {
         self.insert(Kind::Counter(u64::from(initial)), flags)
     }
@@ -748,6 +757,7 @@ impl Files {
         }
     }
 
+    #[cfg(feature = "epoll")]
     pub fn ctl(
         &self,
         epoll: i32,
@@ -868,6 +878,7 @@ impl Files {
         let Some(retired) = files.entries.detach(fd as usize, ()) else {
             return -9;
         };
+        #[cfg(feature = "epoll")]
         for entry in files.entries.iter_mut() {
             if let Some(interests) = &mut entry.interests {
                 interests.remove(&fd);
@@ -959,9 +970,15 @@ impl Object {
         changes: &ReadinessNotifier,
     ) -> Result<isize, isize> {
         let mut entry = self.entry.lock();
-        aster_io_abi::vectors(vectors.iter().copied(), |base, length, _| {
-            entry.write(space, base, length, changes)
-        })
+        let mut changed = false;
+        let result = aster_io_abi::vectors(vectors.iter().copied(), |base, length, _| {
+            entry.write(space, base, length, &mut changed)
+        });
+        drop(entry);
+        if changed {
+            changes.notify();
+        }
+        result
     }
 
     pub fn write(
@@ -971,7 +988,12 @@ impl Object {
         len: usize,
         changes: &ReadinessNotifier,
     ) -> isize {
-        self.entry.lock().write(space, addr, len, changes)
+        let mut changed = false;
+        let result = self.entry.lock().write(space, addr, len, &mut changed);
+        if changed {
+            changes.notify();
+        }
+        result
     }
 }
 
@@ -981,25 +1003,24 @@ impl Entry {
         space: &VmSpace,
         addr: usize,
         len: usize,
-        changes: &ReadinessNotifier,
+        changed: &mut bool,
     ) -> isize {
         let entry = self;
         let Ok(mut reader) = space.reader(addr, len) else {
             return -14;
         };
         let result = match &mut entry.kind {
+            #[cfg(feature = "eventfd")]
             Kind::Counter(counter) if len >= 8 => {
-                let Ok(added) = reader.read_val::<u64>() else {
+                use aster_file::eventfd::{AddError, add};
+                let Ok(value) = reader.read_val::<u64>() else {
                     return -14;
                 };
-                if added == u64::MAX {
-                    return -22;
+                match add(counter, value) {
+                    Ok(()) => 8,
+                    Err(AddError::Invalid) => -22,
+                    Err(AddError::WouldBlock) => -11,
                 }
-                let Some(total) = counter.checked_add(added).filter(|v| *v != u64::MAX) else {
-                    return -11;
-                };
-                *counter = total;
-                8
             }
             #[cfg(feature = "network")]
             Kind::Stream(stream, ..) => {
@@ -1049,8 +1070,14 @@ impl Entry {
             }
             _ => return -22,
         };
-        if result > 0 && matches!(entry.kind, Kind::Counter(_) | Kind::PipeWrite(_)) {
-            changes.notify();
+        let notify = match entry.kind {
+            #[cfg(feature = "eventfd")]
+            Kind::Counter(_) => true,
+            Kind::PipeWrite(_) => true,
+            _ => false,
+        };
+        if result > 0 && notify {
+            *changed = true;
         }
         result
     }
@@ -1087,11 +1114,23 @@ impl Object {
         }
     }
 
+    pub(super) fn is_counter(&self) -> bool {
+        #[cfg(feature = "eventfd")]
+        if matches!(self.entry.lock().kind, Kind::Counter(_)) {
+            return true;
+        }
+        false
+    }
+
     pub fn readiness(&self) -> (bool, bool) {
         let entry = self.entry.lock();
         match &entry.kind {
             Kind::Console(target) => (*target == 0, *target != 0),
-            Kind::Counter(value) => (*value > 0, *value < u64::MAX - 1),
+            #[cfg(feature = "eventfd")]
+            Kind::Counter(value) => {
+                let r = aster_file::eventfd::readiness(*value);
+                (r.read, r.write)
+            }
             Kind::PipeRead(bytes) => (!bytes.lock().is_empty(), false),
             Kind::PipeWrite(bytes) => (false, bytes.lock().len() < PIPE_CAPACITY),
             #[cfg(feature = "network")]
@@ -1105,6 +1144,7 @@ impl Object {
     }
 }
 
+#[cfg(feature = "epoll")]
 impl Files {
     pub(super) fn interests(
         &self,
@@ -1144,8 +1184,10 @@ impl Files {
         for (fd, object, interest) in snapshot {
             let entry = object.entry.lock();
             let observed = match &entry.kind {
+                #[cfg(feature = "eventfd")]
                 Kind::Counter(value) => {
-                    u32::from(*value > 0) | if *value < u64::MAX - 1 { 4 } else { 0 }
+                    let r = aster_file::eventfd::readiness(*value);
+                    u32::from(r.read) | (u32::from(r.write) << 2)
                 }
                 Kind::PipeRead(bytes) => u32::from(!bytes.lock().is_empty()),
                 Kind::PipeWrite(bytes) => {
@@ -1273,16 +1315,20 @@ fn write_socket_option(space: &VmSpace, address: usize, length: usize, value: &[
     result.map_or(-14, |_| 0)
 }
 
+#[cfg(feature = "file-map")]
 struct StreamLease(Arc<Mutex<StreamFile>>);
 
+#[cfg(feature = "file-map")]
 impl super::memory::Lease for StreamLease {}
 
+#[cfg(feature = "file-map")]
 impl Drop for StreamLease {
     fn drop(&mut self) {
         self.0.lock().release_mapping();
     }
 }
 
+#[cfg(feature = "file-map")]
 impl Files {
     pub(super) fn mapping(&self, fd: i32, offset: usize, size: usize, shared: bool, write: bool)
         -> Result<Vec<super::memory::Page>, isize>

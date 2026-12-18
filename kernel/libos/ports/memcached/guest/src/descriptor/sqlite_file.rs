@@ -58,6 +58,10 @@ pub(super) enum Handle {
 
 impl Volume {
     fn open(&mut self, path: &str, flags: usize, mode: u32) -> Result<Handle, isize> {
+        #[cfg(not(feature = "file-write"))]
+        if flags & (CREATE | TRUNCATE | 3) != 0 {
+            return Err(-30);
+        }
         let access = Access::from_flags(flags).ok_or(-22isize)?;
         if flags
             & !(3
@@ -262,6 +266,12 @@ pub(crate) fn handles_syscall(number: usize) -> bool {
 }
 
 impl Files {
+    #[cfg(feature = "object-read")]
+    pub(crate) fn prepare_fixture(&self) -> Result<(), isize> {
+        self.sqlite.lock().create_file("/fixture", 0o444)?;
+        Ok(())
+    }
+
     #[cfg(feature = "nginx")]
     pub(crate) fn prepare_nginx(&self) -> Result<(), isize> {
         self.sqlite.lock().prepare_nginx()
@@ -289,6 +299,7 @@ impl Files {
         table.entries.dup_lowest(fd as usize, 3..limit, |object| super::Slot {
             object,
             cloexec: false,
+            #[cfg(feature = "epoll")]
             interests: None,
             #[cfg(feature = "sqlite-ext2")]
             closing: None,
@@ -302,6 +313,10 @@ impl Files {
         number: usize,
         [a, b, c, d]: [usize; 4],
     ) -> Option<isize> {
+        #[cfg(not(feature = "file-write"))]
+        if matches!(number, 77 | 87 | 91 | 93 | 263) {
+            return Some(-30);
+        }
         let result = match number {
             #[cfg(feature = "nginx")]
             83 => with_path(space, a, |path| {
@@ -359,7 +374,7 @@ impl Files {
                         Some(-22)
                     };
                 };
-                #[cfg(feature = "sqlite")]
+                #[cfg(feature = "ram-file")]
                 if number == 77 {
                     // Pin once. Never hold the handle lock during page retirement:
                     // a lease on the same description may need it in Drop.
@@ -623,15 +638,20 @@ impl Handle {
         else {
             return Err(-21);
         };
-        if (write && !state.access.writable()) || (!write && !state.access.readable()) {
-            return Err(-9);
-        }
+        let plan = aster_file::regular::Access {
+            path_only: false,
+            readable: state.access.readable(),
+            writable: state.access.writable(),
+        }.plan(write, explicit, true).ok_or(-9isize)?;
         if count == 0 {
             return Ok(0);
         }
-        let mut operation = |offset: usize| {
+        #[cfg(not(feature = "file-write"))]
+        if write { return Err(-30); }
+        let operation = |offset: usize| {
             let mut bytes = [0u8; 4096];
             let limit = count.min(bytes.len());
+            #[cfg(feature = "file-write")]
             if write {
                 check_size(offset.checked_add(count).ok_or(-27isize)?)?;
                 let mut reader = space.reader(address, limit).map_err(|_| -14isize)?;
@@ -645,12 +665,23 @@ impl Handle {
                 return Ok(0);
             }
             let mut writer = space.writer(address, n).map_err(|_| -14isize)?;
-            copied(writer.write_fallible(&mut VmReader::from(&bytes[..n]))).map_err(|_| -14isize)
+            // Keep the backend transaction and progress boundary at 4 KiB.
+            // Vary only the number of fallible copies to userspace.
+            let batch = if cfg!(feature = "small-batch") { 1024 } else { 4096 };
+            let mut done = 0;
+            for chunk in bytes[..n].chunks(batch) {
+                match copied(writer.write_fallible(&mut VmReader::from(chunk))) {
+                    Ok(m) => {
+                        done += m;
+                        if m < chunk.len() { break; }
+                    }
+                    Err(_) if done > 0 => break,
+                    Err(_) => return Err(-14),
+                }
+            }
+            Ok(done)
         };
-        match explicit {
-            Some(at) => operation(at),
-            None => position.transfer(count, None, || -75isize, operation),
-        }
+        plan.run(operation, |op| position.transfer(count, None, || -75isize, op))
     }
 
     fn snapshot(&self) -> Result<Stat, isize> {
@@ -790,14 +821,14 @@ fn check_size(size: usize) -> Result<(), isize> {
     }
 }
 
-#[cfg(not(feature = "sqlite-ext2"))]
+#[cfg(all(feature = "file-map", not(feature = "sqlite-ext2")))]
 struct CacheLease {
     inode: u64,
     handle: Arc<Mutex<Handle>>,
     offset: usize,
 }
 
-#[cfg(not(feature = "sqlite-ext2"))]
+#[cfg(all(feature = "file-map", not(feature = "sqlite-ext2")))]
 impl super::super::memory::Lease for CacheLease {
     fn shared_key(&self) -> Option<(u64, usize)> { Some((self.inode, self.offset)) }
     fn sync(&self) -> Result<(), isize> {
@@ -807,7 +838,7 @@ impl super::super::memory::Lease for CacheLease {
     }
 }
 
-#[cfg(not(feature = "sqlite-ext2"))]
+#[cfg(all(feature = "file-map", not(feature = "sqlite-ext2")))]
 impl Drop for CacheLease {
     fn drop(&mut self) {
         if let Handle::Regular { data, .. } = &mut *self.handle.lock() {
@@ -817,6 +848,7 @@ impl Drop for CacheLease {
     }
 }
 
+#[cfg(feature = "file-map")]
 pub(super) fn mapping(handle: &Arc<Mutex<Handle>>, offset: usize, size: usize, shared: bool, write: bool)
     -> Result<alloc::vec::Vec<super::super::memory::Page>, isize>
 {
@@ -835,7 +867,7 @@ pub(super) fn mapping(handle: &Arc<Mutex<Handle>>, offset: usize, size: usize, s
     if shared { return Err(-95); }
     for rel in (0..size).step_by(PAGE) {
         let page = aster_vm_abi::fetch(offset, rel, |at| {
-            #[cfg(not(feature = "sqlite-ext2"))]
+            #[cfg(all(feature = "file-map", not(feature = "sqlite-ext2")))]
             if shared {
                 let frame = data.acquire_page(at)?;
                 return Ok(Page {

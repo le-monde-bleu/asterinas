@@ -9,6 +9,7 @@ edition = "2024"
 aster-task-abi = { path = "@ASTERINAS@/kernel/libs/task-abi" }
 aster-vm-abi = { path = "@ASTERINAS@/kernel/libs/vm-abi" }
 aster-event-wait = { path = "@ASTERINAS@/kernel/libs/event-wait" }
+aster-file = { path = "@ASTERINAS@/kernel/libs/file" }
 aster-fd-table = { path = "@ASTERINAS@/kernel/libs/fd-table" }
 aster-io-abi = { path = "@ASTERINAS@/kernel/libs/io-abi" }
 aster-linux-ops = { path = "@ASTERINAS@/kernel/libs/linux-ops" }
@@ -22,6 +23,20 @@ spin = { version = "0.9.9", optional = true }
 xmas-elf = "=0.10.0"
 
 [features]
+eventfd = ["aster-file/eventfd"]
+epoll = []
+file-map = []
+file-write = []
+classic = ["eventfd", "epoll", "file-map", "file-write"]
+ram-file = ["sqlite-common", "aster-libos/ramfs"]
+object-read = ["ram-file"]
+object-file = ["object-read", "file-write"]
+object-map = ["object-file", "file-map"]
+object-event = ["eventfd"]
+object-both = ["object-file", "eventfd"]
+object-poll = ["object-both", "epoll"]
+object-batch = ["object-both", "small-batch"]
+small-batch = []
 nginx-quit-check = ["nginx"]
 nginx = ["network", "sqlite"]
 redis = ["network"]
@@ -32,18 +47,18 @@ exit-read-check = ["smp-check", "aster-libos/withdraw-check"]
 ext2-recovery-check = ["sqlite-ext2"]
 withdraw-check = ["sqlite-ext2", "aster-libos/withdraw-check"]
 default = ["network"]
-clock = []
-ipc = []
+clock = ["classic"]
+ipc = ["classic"]
 dma-check = ["clock"]
-network = ["aster-libos/tcp", "aster-libos/background-net"]
-graph-bfs = []
+network = ["classic", "aster-libos/tcp", "aster-libos/background-net"]
+graph-bfs = ["classic"]
 graph-bfs-http = ["worker-http"]
-iperf3 = []
-sqlite-common = ["dep:aster-open-file"]
+iperf3 = ["classic"]
+sqlite-common = ["dep:aster-open-file", "aster-file/regular"]
 smp-check = ["sqlite"]
-sqlite = ["sqlite-common", "aster-libos/ramfs"]
-sqlite-ext2 = ["sqlite-common", "aster-libos/ext2", "dep:spin"]
-thumbnailer = []
+sqlite = ["ram-file", "classic"]
+sqlite-ext2 = ["classic", "sqlite-common", "aster-libos/ext2", "dep:spin"]
+thumbnailer = ["classic"]
 thumbnailer-http = ["worker-http", "aster-libos/ext2", "aster-libos/files", "aster-libos/virtiofs"]
 worker-http = ["network", "dep:picoserve", "dep:serde"]
 

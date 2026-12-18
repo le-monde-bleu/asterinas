@@ -6,7 +6,7 @@ use aster_vm_abi as abi;
 
 pub(super) trait Lease: Send + Sync {
     fn sync(&self) -> Result<(), isize> { Ok(()) }
-    #[cfg(feature = "sqlite")]
+    #[cfg(feature = "ram-file")]
     fn shared_key(&self) -> Option<(u64, usize)> { None }
 }
 
@@ -73,7 +73,7 @@ impl Memory {
         (MMAP_END - start >= len).then_some(start).ok_or(-12)
     }
 
-    pub(super) fn mmap(&mut self, space: &VmSpace, files: &descriptor::Files,
+    pub(super) fn mmap(&mut self, space: &VmSpace, _files: &descriptor::Files,
         [addr, size, bits, flags, fd, offset]: [usize; 6]) -> Result<usize, isize>
     {
         let len = abi::length(size, PAGE, stream_file::MAX_LEN)
@@ -96,25 +96,30 @@ impl Memory {
                 self.entries.insert(page, Entry::default());
             }
         } else {
-            if !matches!(flags, 1 | 2) { return Err(-22); }
-            if !abi::valid_offset(offset, len) { return Err(-75); }
-            let pages = files.mapping(fd as i32, offset, size, flags == 1, bits & 2 != 0)?;
-            if pages.len() != len / PAGE { return Err(-5); }
-            for (i, page) in pages.iter().enumerate() {
-                let addr = start + i * PAGE;
-                #[cfg(feature = "rollback-check")]
-                let inject = fault_check::reject_map();
-                #[cfg(not(feature = "rollback-check"))]
-                let inject = false;
-                if inject || map_frame(space, addr, page.frame.clone(), perms).is_err() {
-                    if i != 0 { unmap(space, start, addr); }
-                    return Err(-12);
+            #[cfg(not(feature = "file-map"))]
+            return Err(-19);
+            #[cfg(feature = "file-map")]
+            {
+                if !matches!(flags, 1 | 2) { return Err(-22); }
+                if !abi::valid_offset(offset, len) { return Err(-75); }
+                let pages = _files.mapping(fd as i32, offset, size, flags == 1, bits & 2 != 0)?;
+                if pages.len() != len / PAGE { return Err(-5); }
+                for (i, page) in pages.iter().enumerate() {
+                    let addr = start + i * PAGE;
+                    #[cfg(feature = "rollback-check")]
+                    let inject = fault_check::reject_map();
+                    #[cfg(not(feature = "rollback-check"))]
+                    let inject = false;
+                    if inject || map_frame(space, addr, page.frame.clone(), perms).is_err() {
+                        if i != 0 { unmap(space, start, addr); }
+                        return Err(-12);
+                    }
                 }
-            }
-            for (i, page) in pages.into_iter().enumerate() {
-                self.entries.insert(start + i * PAGE, Entry {
-                    read_only: !page.may_write, revoked: false, lease: page.lease,
-                });
+                for (i, page) in pages.into_iter().enumerate() {
+                    self.entries.insert(start + i * PAGE, Entry {
+                        read_only: !page.may_write, revoked: false, lease: page.lease,
+                    });
+                }
             }
         }
         Ok(start)
@@ -130,7 +135,7 @@ impl Memory {
 
     // Caller holds the address-space lock through the subsequent size change.
     // Preflight writeback before revocation. Keep the VA reserved until munmap.
-    #[cfg(feature = "sqlite")]
+    #[cfg(feature = "ram-file")]
     pub(super) fn revoke_tail(&mut self, space: &VmSpace, inode: u64, size: usize)
         -> Result<(), isize>
     {
