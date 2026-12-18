@@ -103,7 +103,7 @@ impl Volume {
                     open::Error::NotDirectory => -20,
                 })
         };
-        if let Some(metadata) = directory(path) {
+        if let Some(metadata) = directory_at(path)? {
             validate(true)?;
             return if access.writable() || flags & (CREATE | TRUNCATE) != 0 {
                 Err(-21)
@@ -167,7 +167,7 @@ impl Volume {
     }
 
     fn stat(&self, path: &str) -> Result<Stat, isize> {
-        if let Some(metadata) = directory(path) {
+        if let Some(metadata) = directory_at(path)? {
             return Ok(Stat {
                 metadata,
                 size: 0,
@@ -403,7 +403,14 @@ impl Files {
             #[cfg(feature = "redis-aof")]
             83 => with_path(space, a, |path| {
                 let resolved = self.resolve_at(-100, path)?;
-                Err(if directory(&resolved).is_some() { -17 } else { -95 })
+                if directory(&resolved).is_some() { return Err(-17); }
+                #[cfg(feature = "redis-aof-default")]
+                {
+                    let mask = self.umask.load(core::sync::atomic::Ordering::Acquire) as u16;
+                    storage::mkdir(file_name(&resolved)?, b as u16 & !mask & 0o777)
+                }
+                #[cfg(not(feature = "redis-aof-default"))]
+                Err(-95)
             }),
             #[cfg(feature = "static-assets")]
             83 => with_path(space, a, |path| {
@@ -632,7 +639,7 @@ impl Files {
             if path == "." { return Ok("/volume".into()); }
             path.strip_prefix("./").unwrap_or(path)
         };
-        if path.contains('/') || matches!(path, "." | "..") {
+        if (!cfg!(feature = "redis-aof-default") && path.contains('/')) || matches!(path, "." | "..") {
             return Err(-2);
         }
         Ok(alloc::format!("/volume/{path}"))
@@ -970,6 +977,21 @@ fn directory(path: &str) -> Option<Metadata> {
     })
 }
 
+fn directory_at(path: &str) -> Result<Option<Metadata>, isize> {
+    if let Some(meta) = directory(path) { return Ok(Some(meta)); }
+    #[cfg(feature = "redis-aof-default")]
+    if let Some(tail) = path.strip_prefix("/volume/") {
+        if !tail.contains('/') {
+            return match storage::child(file_name(path)?) {
+                Ok(meta) => Ok(Some(meta)),
+                Err(-2 | -20) => Ok(None),
+                Err(e) => Err(e),
+            };
+        }
+    }
+    Ok(None)
+}
+
 fn file_name(path: &str) -> Result<&str, isize> {
     use aster_vfs::path::{check_name, component, lookup};
     let relative = path.strip_prefix('/').ok_or(-2isize)?;
@@ -980,11 +1002,23 @@ fn file_name(path: &str) -> Result<&str, isize> {
     })?;
     if !slash || tail.is_empty() { return Err(-21); }
     let (leaf, _, nested) = component(tail);
+    #[cfg(not(feature = "redis-aof-default"))]
     if nested { return Err(-2); }
     // One trusted owner and one immutable directory. Parent traversal is denied.
     lookup(leaf, || {
         if root.mode & 0o100 != 0 { Ok(()) } else { Err(-13isize) }
     }, || Err(-21), || Err(-21), |name| check_name(name, 255, -36))?;
+    #[cfg(feature = "redis-aof-default")]
+    if nested {
+        // No directory removal or chmod. Restrict nested access to
+        // owner-writable, searchable directories on this single-owner volume.
+        let (parent, child) = tail.split_once('/').ok_or(-2isize)?;
+        if parent.is_empty() || matches!(parent, "." | "..") { return Err(-2); }
+        let dir = storage::child(&alloc::format!("/{parent}"))?;
+        if dir.mode & 0o300 != 0o300 { return Err(-13); }
+        if child.is_empty() || child.contains('/') || matches!(child, "." | "..") { return Err(-2); }
+        check_name(child, 255, -36isize)?;
+    }
     Ok(&path[path.len() - tail.len() - 1..])
 }
 

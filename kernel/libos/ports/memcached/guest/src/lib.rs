@@ -147,9 +147,9 @@ const APP_ARGS: &[&[u8]] = &[
     b"no\0",
     #[cfg(feature = "redis-aof")]
     b"yes\0",
-    #[cfg(feature = "redis-aof")]
+    #[cfg(all(feature = "redis-aof", not(feature = "redis-aof-default")))]
     b"--appenddirname\0",
-    #[cfg(feature = "redis-aof")]
+    #[cfg(all(feature = "redis-aof", not(feature = "redis-aof-default")))]
     b".\0",
     #[cfg(feature = "redis-aof")]
     b"--appendfsync\0",

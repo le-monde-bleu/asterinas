@@ -412,6 +412,18 @@ impl WriteBatch {
     }
 }
 
+#[cfg(feature = "redis-aof-default")]
+pub(super) fn child(name: &str) -> Result<super::Metadata, isize> {
+    let (ino, mode) = filesystem()?.child_directory(name).map_err(errno)?;
+    Ok(super::Metadata { inode: ino as u64, mode: 0o40000 | u32::from(mode & 0o777) })
+}
+
+#[cfg(feature = "redis-aof-default")]
+pub(super) fn mkdir(name: &str, mode: u16) -> Result<usize, isize> {
+    filesystem()?.mkdir_root(name, mode, TIME).map_err(errno)?;
+    Ok(0)
+}
+
 fn errno(error: Error) -> isize {
     match error {
         Error::InvalidPath => -22,
