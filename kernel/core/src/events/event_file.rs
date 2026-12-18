@@ -45,7 +45,7 @@ pub(crate) struct KernelEventFile {
 }
 
 impl KernelEventFile {
-    const MAX_COUNTER_VALUE: u64 = u64::MAX - 1;
+    const MAX_COUNTER_VALUE: u64 = aster_file::eventfd::MAX;
 
     fn new(init_val: u64, is_semaphore: bool) -> Self {
         let counter = SpinLock::new(init_val);
@@ -78,21 +78,16 @@ impl KernelEventFile {
 
         let mut events = IoEvents::empty();
 
-        let is_readable = *counter != 0;
-        if is_readable {
+        let ready = aster_file::eventfd::readiness(*counter);
+        if ready.read {
             events |= IoEvents::IN;
         }
-
-        // If it is possible to write a value of at least "1" without blocking,
-        // the file is writable.
-        if *counter < Self::MAX_COUNTER_VALUE {
+        if ready.write {
             events |= IoEvents::OUT;
         }
-
-        if *counter == u64::MAX {
+        if ready.error {
             events |= IoEvents::ERR;
         }
-
         events
     }
 
@@ -101,16 +96,7 @@ impl KernelEventFile {
     /// Reference: <https://elixir.bootlin.com/linux/v7.0/source/fs/eventfd.c#L176>.
     pub(crate) fn consume(&self) -> Option<u64> {
         let mut counter = self.counter.lock();
-        let value = if *counter == 0 {
-            return None;
-        } else if self.is_semaphore {
-            *counter -= 1;
-            1
-        } else {
-            let value = *counter;
-            *counter = 0;
-            value
-        };
+        let value = aster_file::eventfd::consume(&mut *counter, self.is_semaphore)?;
         drop(counter);
 
         // Notify outside the IRQ-disabled critical section.
@@ -193,14 +179,10 @@ impl EventFile {
     fn add_counter_val(&self, val: u64) -> Result<()> {
         let mut counter = self.kernel_event_file.counter.lock();
 
-        if let Some(new_value) = (*counter).checked_add(val)
-            && new_value <= KernelEventFile::MAX_COUNTER_VALUE
-        {
-            *counter = new_value;
-        } else {
-            return Err(errno!(EAGAIN, "the new value exceeds MAX_COUNTER_VALUE"));
-        }
-
+        aster_file::eventfd::add(&mut *counter, val).map_err(|error| match error {
+            aster_file::eventfd::AddError::Invalid => errno!(EINVAL, "invalid eventfd value"),
+            aster_file::eventfd::AddError::WouldBlock => errno!(EAGAIN, "counter would overflow"),
+        })?;
         drop(counter);
 
         // Notify outside the IRQ-disabled critical section.

@@ -281,63 +281,55 @@ impl Pollable for InodeHandle {
     }
 }
 
+impl InodeHandle {
+    fn transfer_access(&self) -> aster_file::regular::Access {
+        let mode = self.access_mode();
+        aster_file::regular::Access {
+            path_only: self.status_flags().contains(StatusFlags::O_PATH),
+            readable: mode.is_readable(),
+            writable: mode.is_writable(),
+        }
+    }
+}
+
 impl FileLike for InodeHandle {
     fn read(&self, writer: &mut VmWriter) -> Result<usize> {
-        if self.status_flags().contains(StatusFlags::O_PATH) || !self.access_mode().is_readable() {
-            return Err(errno!(EBADF, "the file is not opened readable"));
-        }
-
-        let (file_ops, is_offset_aware) = self.file_ops_and_is_offset_aware();
-        let status_flags = self.status_flags();
-
-        if !is_offset_aware {
-            return file_ops.read_at(0, writer, status_flags);
-        }
-
-        let mut offset = self.offset.lock();
-
-        offset.transfer(
-            writer.avail(),
-            None,
-            || errno!(EOVERFLOW),
-            |at| file_ops.read_at(at, writer, status_flags),
+        let (ops, cursor) = self.file_ops_and_is_offset_aware();
+        let plan = self.transfer_access().plan(false, None, cursor)
+            .ok_or_else(|| errno!(EBADF, "the file is not opened readable"))?;
+        let flags = self.status_flags();
+        let len = writer.avail();
+        plan.run(
+            |at| ops.read_at(at, writer, flags),
+            |op| self.offset.lock().transfer(len, None, || errno!(EOVERFLOW), op),
         )
     }
 
     fn write(&self, reader: &mut VmReader) -> Result<usize> {
-        if self.status_flags().contains(StatusFlags::O_PATH) || !self.access_mode().is_writable() {
-            return Err(errno!(EBADF, "the file is not opened writable"));
-        }
-        if reader.remain() > 0 {
+        let (ops, cursor) = self.file_ops_and_is_offset_aware();
+        let plan = self.transfer_access().plan(true, None, cursor)
+            .ok_or_else(|| errno!(EBADF, "the file is not opened writable"))?;
+        let len = reader.remain();
+        if len > 0 {
             clear_file_priv(self.path().dentry())?;
         }
-
-        let (file_ops, is_offset_aware) = self.file_ops_and_is_offset_aware();
-        let status_flags = self.status_flags();
-
-        if !is_offset_aware {
-            return file_ops.write_at(0, reader, status_flags);
-        }
-
-        let mut offset = self.offset.lock();
-
-        // EOF selection still belongs to the inode. Independent appenders
-        // require inode-level serialization, not just a shared description.
-        let append = (status_flags.contains(StatusFlags::O_APPEND) && self.open_file.is_none())
-            .then(|| self.path().size());
-        offset.transfer(
-            reader.remain(),
-            append,
-            || errno!(EOVERFLOW),
-            |at| file_ops.write_at(at, reader, status_flags),
+        let flags = self.status_flags();
+        plan.run(
+            |at| ops.write_at(at, reader, flags),
+            |op| {
+                let mut offset = self.offset.lock();
+                // Independent appenders still need inode-level serialization.
+                let append = (flags.contains(StatusFlags::O_APPEND) && self.open_file.is_none())
+                    .then(|| self.path().size());
+                offset.transfer(len, append, || errno!(EOVERFLOW), op)
+            },
         )
     }
 
     fn read_at(&self, offset: usize, writer: &mut VmWriter) -> Result<usize> {
         let file_ops = self.file_ops_for_positional_io()?;
-        if self.status_flags().contains(StatusFlags::O_PATH) || !self.access_mode().is_readable() {
-            return Err(errno!(EBADF, "the file is not opened readable"));
-        }
+        self.transfer_access().plan(false, Some(offset), true)
+            .ok_or_else(|| errno!(EBADF, "the file is not opened readable"))?;
 
         let status_flags = self.status_flags();
 
@@ -346,9 +338,8 @@ impl FileLike for InodeHandle {
 
     fn write_at(&self, mut offset: usize, reader: &mut VmReader) -> Result<usize> {
         let file_ops = self.file_ops_for_positional_io()?;
-        if self.status_flags().contains(StatusFlags::O_PATH) || !self.access_mode().is_writable() {
-            return Err(errno!(EBADF, "the file is not opened writable"));
-        }
+        self.transfer_access().plan(true, Some(offset), true)
+            .ok_or_else(|| errno!(EBADF, "the file is not opened writable"))?;
         if reader.remain() > 0 {
             clear_file_priv(self.path().dentry())?;
         }
