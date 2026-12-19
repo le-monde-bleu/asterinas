@@ -334,6 +334,15 @@ pub(crate) fn handles_syscall(number: usize) -> bool {
 }
 
 impl Files {
+    #[cfg(feature = "rollback-check")]
+    pub(crate) fn file_gauge(&self, which: usize) -> usize {
+        if which == 9 {
+            self.table.lock().entries.idxes_and_items().count()
+        } else {
+            storage::gauge(which)
+        }
+    }
+
     #[cfg(feature = "object-read")]
     pub(crate) fn prepare_fixture(&self) -> Result<(), isize> {
         self.vfs.lock().create_file("/fixture", 0o444)?;

@@ -12,6 +12,31 @@ const MAX_FILES: usize = 32;
 use ostd::{mm::{FrameAllocOptions, UFrame, VmIo}, sync::Mutex};
 use super::super::super::PAGE;
 
+// Diagnostic counts include unlinked objects retained by a mapping.
+#[cfg(feature = "rollback-check")]
+mod audit {
+    use core::sync::atomic::{AtomicUsize, Ordering::Relaxed};
+    pub(super) static NODES: AtomicUsize = AtomicUsize::new(0);
+    pub(super) static PAGES: AtomicUsize = AtomicUsize::new(0);
+    pub(super) static LEASES: AtomicUsize = AtomicUsize::new(0);
+    impl Drop for super::Attributes {
+        fn drop(&mut self) { NODES.fetch_sub(1, Relaxed); }
+    }
+    impl Drop for super::Cached {
+        fn drop(&mut self) { PAGES.fetch_sub(1, Relaxed); }
+    }
+}
+
+#[cfg(feature = "rollback-check")]
+pub(super) fn gauge(which: usize) -> usize {
+    match which {
+        6 => audit::NODES.load(Ordering::Relaxed),
+        7 => audit::PAGES.load(Ordering::Relaxed),
+        8 => audit::LEASES.load(Ordering::Relaxed),
+        _ => unreachable!(),
+    }
+}
+
 struct Cached {
     frame: UFrame,
     users: usize,
@@ -50,6 +75,8 @@ impl Volume {
             || -17isize,
             || {
                 if full || inode == u64::MAX { return Err(-28); }
+                #[cfg(feature = "rollback-check")]
+                audit::NODES.fetch_add(1, Ordering::Relaxed);
                 Ok(File {
                     data: ramfs::File::anonymous(),
                     attrs: Arc::new(Attributes {
@@ -156,6 +183,8 @@ impl File {
             |pages| {
                 let page = pages.get_mut(&at)?;
                 page.users += 1;
+                #[cfg(feature = "rollback-check")]
+                audit::LEASES.fetch_add(1, Ordering::Relaxed);
                 Some(page.frame.clone())
             },
             |mut pages| {
@@ -164,6 +193,11 @@ impl File {
                 let mut bytes = [0; PAGE];
                 if self.data.read_at(at, &mut bytes) != PAGE { return Err(-5); }
                 frame.write_bytes(0, &bytes).map_err(|_| -5isize)?;
+                #[cfg(feature = "rollback-check")]
+                {
+                    audit::PAGES.fetch_add(1, Ordering::Relaxed);
+                    audit::LEASES.fetch_add(1, Ordering::Relaxed);
+                }
                 pages.insert(at, Cached { frame: frame.clone(), users: 1 });
                 Ok(frame)
             },
@@ -175,7 +209,9 @@ impl File {
         let mut pages = self.attrs.pages.lock();
         let page = pages.get_mut(&at).ok_or(-5isize)?;
         if release {
-            page.users -= 1;
+            page.users = page.users.checked_sub(1).ok_or(-5isize)?;
+            #[cfg(feature = "rollback-check")]
+            audit::LEASES.fetch_sub(1, Ordering::Relaxed);
             if page.users != 0 { return Ok(()); }
         }
         let mut bytes = [0; PAGE];

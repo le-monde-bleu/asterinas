@@ -815,6 +815,10 @@ fn execute(
             };
             match (regs.rax, arg0) {
                 #[cfg(feature = "rollback-check")]
+                (0x7f04, which @ 6..=9) => {
+                    regs.rax = threads.files.file_gauge(which);
+                }
+                #[cfg(feature = "rollback-check")]
                 (0x7f04, 5) => {
                     fault_check::arm_writeback();
                     regs.rax = 0;
