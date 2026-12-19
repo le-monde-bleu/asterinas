@@ -7,29 +7,29 @@ use core::{
 };
 
 use ostd::{
-    assembly::{Block, Free, Pool, Region},
     sync::{SpinLock, WaitQueue},
     task::{Task, TaskOptions},
 };
 
-use crate::serial;
-
-const REQUEST: &[u8] = b"\x05\x02WF\x39localhost\x42\x27\x66\x49/moisture\xff";
-const HEADER: &[u8] = b"POST /moisture HTTP/1.1\r\nHost: localhost:10086\r\n\r\n";
+use crate::{
+    assembly::{Block, Free, Pool},
+    serial,
+};
 const WORKERS: usize = if cfg!(feature = "single") { 1 } else { 3 };
 
 static FRAMES: SpinLock<Option<Pool>> = SpinLock::new(None);
-fn first_fit(view: Free, layout: Layout) -> Option<Region> {
-    (0..256)
-        .step_by(16)
-        .find(|&i| view.fits(i, layout))
-        .map(|i| view.propose(i))
+impl iot_api::FreeRegions for Free {
+    fn fits(&self, offset: usize, layout: Layout) -> bool {
+        Free::fits(self, offset, layout)
+    }
 }
 
 fn stage(frame: [u8; 32]) -> Block {
     let layout = Layout::new::<[u8; 32]>();
     let snapshot = FRAMES.lock().as_ref().unwrap().view();
-    let proposal = first_fit(snapshot, layout).expect("at most three live frames");
+    let proposal = iot_components::first_fit(&snapshot, layout)
+        .map(|pos| snapshot.propose(pos))
+        .expect("at most three live frames");
     let mut guard = FRAMES.lock();
     let pool = guard.as_mut().unwrap();
     let block = pool.commit(layout, proposal).unwrap();
@@ -66,7 +66,7 @@ impl Worker {
                 pool.release(block).unwrap();
                 bytes
             };
-            let payload = frame.strip_prefix(REQUEST).and_then(|p| p.try_into().ok());
+            let payload = iot_apps::parse(&frame);
             self.jobs.fetch_add(1, SeqCst);
             *self.output.lock() = Some(payload);
             self.done.wake_one();
@@ -76,10 +76,7 @@ impl Worker {
         match self.done.wait_until(|| self.output.lock().take()) {
             None => port.reply(b"bad"),
             Some(bytes) => {
-                let mut out = [0; HEADER.len() + 4];
-                out[..HEADER.len()].copy_from_slice(HEADER);
-                out[HEADER.len()..].copy_from_slice(&bytes);
-                port.reply(&out);
+                port.reply(&iot_apps::response(bytes));
             }
         }
     }

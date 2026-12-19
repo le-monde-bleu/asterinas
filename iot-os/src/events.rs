@@ -6,8 +6,13 @@ use alloc::collections::VecDeque;
 use crate::{now, serial};
 
 const MAGIC: u16 = 0x4657;
-const DRY: u16 = 5;
-const WET: u16 = 6;
+#[cfg(feature = "monitor")]
+use iot_api::{DRY, WET};
+use iot_api::{Device, Message};
+#[cfg(feature = "actuator")]
+use iot_apps::Actuator as Role;
+#[cfg(feature = "monitor")]
+use iot_apps::Monitor as Role;
 const LIMIT: usize = 4;
 
 #[derive(Clone, Copy)]
@@ -20,45 +25,11 @@ struct Event {
     notification: bool,
 }
 
-#[derive(Default)]
-struct Device {
-    active: bool, // Monitor watches for wet, or Actuator has opened the valve.
-    #[cfg(feature = "actuator")]
-    water: u32,
-}
-
-impl Device {
-    #[cfg(feature = "monitor")]
-    fn handle(&mut self, e: Event) -> u16 {
-        match e.kind {
-            3 if !self.active && e.value < 30 => {
-                self.active = true;
-                DRY
-            }
-            3 if self.active && e.value > 50 => {
-                self.active = false;
-                WET
-            }
-            3 => 0,
-            _ => u16::MAX,
-        }
-    }
-
-    #[cfg(feature = "actuator")]
-    fn handle(&mut self, e: Event) -> u16 {
-        match e.kind {
-            4 => {
-                self.water = e.value;
-                0
-            }
-            DRY if self.water == 0 => 8,
-            DRY => {
-                self.active = true;
-                0
-            }
-            WET if core::mem::take(&mut self.active) => 7,
-            WET => 0,
-            _ => u16::MAX,
+impl Event {
+    fn message(self) -> Message {
+        Message {
+            kind: self.kind,
+            value: self.value,
         }
     }
 }
@@ -68,7 +39,7 @@ fn dispatch(queue: &mut VecDeque<Event>, urgent: &mut Option<Event>) -> Option<E
 }
 
 pub(super) fn run(mut port: serial::Port, _context: crate::contract::Event) {
-    let mut dev = Device::default();
+    let mut dev = Role::default();
     let mut queue = VecDeque::with_capacity(LIMIT);
     let mut urgent: Option<Event>;
     #[cfg(feature = "actuator")]
@@ -76,7 +47,6 @@ pub(super) fn run(mut port: serial::Port, _context: crate::contract::Event) {
     #[cfg(feature = "actuator")]
     {
         urgent = None;
-        dev.water = 1;
         ostd::early_println!("IOT READY actuator");
     }
     #[cfg(feature = "monitor")]
@@ -106,7 +76,7 @@ pub(super) fn run(mut port: serial::Port, _context: crate::contract::Event) {
         while now() - begin < 6 {
             core::hint::spin_loop();
         }
-        assert_eq!(dev.handle(sample), 0);
+        assert_eq!(dev.handle(sample.message()), 0);
         let end = now();
         let arrival = POSTED.load(SeqCst);
         assert!(arrival > begin && arrival <= end);
@@ -178,7 +148,7 @@ pub(super) fn run(mut port: serial::Port, _context: crate::contract::Event) {
                 let addr = core::ptr::from_ref(&e).addr();
                 assert_eq!(*anchor.get_or_insert(addr), addr);
             }
-            let result = dev.handle(e);
+            let result = dev.handle(e.message());
             #[cfg(feature = "monitor")]
             if matches!(result, DRY | WET) {
                 urgent = Some(Event {

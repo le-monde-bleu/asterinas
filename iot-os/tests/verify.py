@@ -32,7 +32,7 @@ def host_tests(tmp):
     for name, (body, code) in cases.items():
         path = tmp / (name + ".rs")
         path.write_text(f'''#![forbid(unsafe_code)]
-#[path="{ROOT}/../ostd/src/assembly.rs"] mod assembly;
+#[path="{ROOT}/src/assembly.rs"] mod assembly;
 #[path="{ROOT}/src/contract.rs"] mod contract;
 use assembly::*;
 use contract::*;

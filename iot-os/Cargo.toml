@@ -7,7 +7,10 @@ autotests = false
 edition.workspace = true
 
 [dependencies]
-ostd = { path = "../ostd", version = "=0.19.0", features = ["assembly"] }
+iot-api = { path = "crates/api" }
+iot-apps = { path = "crates/apps" }
+iot-components = { path = "crates/components" }
+ostd = { path = "../ostd", version = "=0.19.0" }
 
 [features]
 monitor = []
@@ -21,6 +24,8 @@ slice = []
 workspace = true
 
 [workspace]
+members = ["crates/api", "crates/apps", "crates/components"]
+default-members = ["."]
 resolver = "2"
 
 [workspace.package]

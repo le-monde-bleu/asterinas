@@ -1,0 +1,191 @@
+fifo-actuator.uart
+IOT INIT policy=fifo spawn=root
+IOT ORDER 123
+IOT MIGRATED 54
+IOT IRQ arrival=2 start=8 before_yield=false
+IOT SAFE pool=256 stale=reject device=reject rollback=ok
+IOT UART exclusive
+IOT READY actuator
+IOT STACK stable=1015
+IOT EVENT 16 18 18
+IOT EVENT 18 18 18
+IOT EVENT 163 165 165
+IOT EVENT 165 165 165
+IOT EVENT 357 357 357
+IOT EVENT 548 548 548
+IOT EVENT 745 745 745
+IOT EVENT 760 766 766
+IOT EVENT 761 766 766
+IOT EVENT 764 766 766
+IOT EVENT 766 766 766
+IOT EVENT 778 814 814
+IOT EVENT 789 814 814
+IOT EVENT 801 814 814
+IOT EVENT 814 814 814
+IOT EVENT 816 820 820
+IOT DONE
+
+fifo-base-slice.uart
+IOT INIT policy=fifo spawn=root
+IOT ORDER 123
+IOT MIGRATED 54
+IOT IRQ arrival=2 start=8 before_yield=false
+IOT SAFE pool=256 stale=reject device=reject rollback=ok
+IOT SLICE enabled
+IOT SLICE requests=4
+IOT DONE
+
+fifo-base0.uart
+IOT INIT policy=fifo spawn=root
+IOT ORDER 123
+IOT MIGRATED 54
+IOT IRQ arrival=2 start=8 before_yield=false
+IOT SAFE pool=256 stale=reject device=reject rollback=ok
+IOT DONE
+
+fifo-base1.uart
+IOT INIT policy=fifo spawn=root
+IOT ORDER 123
+IOT MIGRATED 54
+IOT IRQ arrival=2 start=8 before_yield=false
+IOT SAFE pool=256 stale=reject device=reject rollback=ok
+IOT DONE
+
+fifo-gateway-single.uart
+IOT INIT policy=fifo spawn=root
+IOT ORDER 123
+IOT MIGRATED 54
+IOT IRQ arrival=2 start=8 before_yield=false
+IOT SAFE pool=256 stale=reject device=reject rollback=ok
+IOT UART exclusive
+IOT READY gateway
+IOT FRAMES free=256
+IOT WORKER 0 1002
+IOT POOL peak=1 busy=1 wakes=1002
+IOT DONE
+
+fifo-gateway.uart
+IOT INIT policy=fifo spawn=root
+IOT ORDER 123
+IOT MIGRATED 54
+IOT IRQ arrival=2 start=8 before_yield=false
+IOT SAFE pool=256 stale=reject device=reject rollback=ok
+IOT UART exclusive
+IOT READY gateway
+IOT FRAMES free=256
+IOT WORKER 0 342
+IOT WORKER 1 333
+IOT WORKER 2 333
+IOT POOL peak=3 busy=1 wakes=1008
+IOT DONE
+
+fifo-monitor.uart
+IOT INIT policy=fifo spawn=root
+IOT ORDER 123
+IOT MIGRATED 54
+IOT IRQ arrival=2 start=8 before_yield=false
+IOT SAFE pool=256 stale=reject device=reject rollback=ok
+IOT UART exclusive
+IOT SAMPLE begin=11 arrival=13 end=17 dispatch=17
+IOT READY monitor
+IOT EVENT 2147 2147 2147
+IOT EVENT 2162 2200 2200
+IOT EVENT 2178 2300 2300
+IOT EVENT 2308 2400 2400
+IOT EVENT 2418 2500 2500
+IOT EVENT 2521 2600 2600
+IOT EVENT 2628 2700 2700
+IOT EVENT 2716 2800 2800
+IOT EVENT 2814 2900 2900
+IOT DONE
+
+priority-actuator.uart
+IOT INIT policy=priority spawn=root
+IOT ORDER 231
+IOT MIGRATED 45
+IOT IRQ arrival=2 start=8 before_yield=false
+IOT SAFE pool=256 stale=reject device=reject rollback=ok
+IOT UART exclusive
+IOT READY actuator
+IOT STACK stable=1015
+IOT EVENT 17 19 19
+IOT EVENT 19 19 19
+IOT EVENT 179 181 181
+IOT EVENT 181 181 181
+IOT EVENT 369 369 369
+IOT EVENT 572 572 572
+IOT EVENT 772 772 772
+IOT EVENT 783 789 789
+IOT EVENT 784 789 789
+IOT EVENT 786 789 789
+IOT EVENT 789 789 789
+IOT EVENT 805 839 839
+IOT EVENT 814 839 839
+IOT EVENT 826 839 839
+IOT EVENT 839 839 839
+IOT EVENT 843 848 848
+IOT DONE
+
+priority-base0.uart
+IOT INIT policy=priority spawn=root
+IOT ORDER 231
+IOT MIGRATED 45
+IOT IRQ arrival=2 start=8 before_yield=false
+IOT SAFE pool=256 stale=reject device=reject rollback=ok
+IOT DONE
+
+priority-base1.uart
+IOT INIT policy=priority spawn=root
+IOT ORDER 231
+IOT MIGRATED 45
+IOT IRQ arrival=2 start=8 before_yield=false
+IOT SAFE pool=256 stale=reject device=reject rollback=ok
+IOT DONE
+
+priority-gateway-single.uart
+IOT INIT policy=priority spawn=root
+IOT ORDER 231
+IOT MIGRATED 45
+IOT IRQ arrival=2 start=8 before_yield=false
+IOT SAFE pool=256 stale=reject device=reject rollback=ok
+IOT UART exclusive
+IOT READY gateway
+IOT FRAMES free=256
+IOT WORKER 0 1002
+IOT POOL peak=1 busy=1 wakes=1002
+IOT DONE
+
+priority-gateway.uart
+IOT INIT policy=priority spawn=root
+IOT ORDER 231
+IOT MIGRATED 45
+IOT IRQ arrival=2 start=8 before_yield=false
+IOT SAFE pool=256 stale=reject device=reject rollback=ok
+IOT UART exclusive
+IOT READY gateway
+IOT FRAMES free=256
+IOT WORKER 0 342
+IOT WORKER 1 333
+IOT WORKER 2 333
+IOT POOL peak=3 busy=1 wakes=1008
+IOT DONE
+
+priority-monitor.uart
+IOT INIT policy=priority spawn=root
+IOT ORDER 231
+IOT MIGRATED 45
+IOT IRQ arrival=2 start=8 before_yield=false
+IOT SAFE pool=256 stale=reject device=reject rollback=ok
+IOT UART exclusive
+IOT SAMPLE begin=11 arrival=13 end=17 dispatch=17
+IOT READY monitor
+IOT EVENT 2333 2333 2333
+IOT EVENT 2346 2400 2400
+IOT EVENT 2361 2500 2500
+IOT EVENT 2509 2600 2600
+IOT EVENT 2615 2700 2700
+IOT EVENT 2715 2800 2800
+IOT EVENT 2811 2900 2900
+IOT EVENT 2918 3000 3000
+IOT EVENT 3012 3100 3100
+IOT DONE

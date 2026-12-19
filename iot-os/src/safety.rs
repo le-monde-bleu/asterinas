@@ -2,7 +2,7 @@
 
 use core::alloc::Layout;
 
-use ostd::assembly::{Lease, Pool, Reject, Tasks};
+use crate::assembly::{Lease, Pool, Reject, Tasks};
 
 pub(crate) fn verify() {
     let mut p = Pool::new().unwrap();

@@ -11,6 +11,7 @@ export PATH="$PWD/../osdk/target/debug:$PATH"
 out=${1:-target/regression}
 python3 audit.py
 mkdir -p "$out"
+python3 tests/boundary.py | tee "$out/boundary.txt"
 # OSDK generates its own Cargo workspace. Seed it with the kernel's
 # versions, then let Cargo add the boot package and two allocators.
 # OSDK hard-links the staging ELF to a cached Cargo executable. When

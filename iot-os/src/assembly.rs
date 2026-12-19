@@ -11,7 +11,7 @@ use core::{
 
 /// A rejected proposal leaves the authority unchanged.
 #[derive(Debug, Eq, PartialEq)]
-pub enum Reject {
+pub(crate) enum Reject {
     /// Capacity or generation space exhausted.
     Full,
     /// No longer ready, or from a different authority.
@@ -35,18 +35,18 @@ fn fresh() -> Result<usize, Reject> {
 
 /// Single-use dispatch candidate. Copies become invalid together.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct Ticket(usize);
+pub(crate) struct Ticket(usize);
 
 /// Snapshot of the waiting set, in admission order.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct Ready<const N: usize> {
+pub(crate) struct Ready<const N: usize> {
     items: [Ticket; N],
     len: usize,
 }
 
 impl<const N: usize> Ready<N> {
     /// Only the live prefix can be proposed.
-    pub fn items(&self) -> &[Ticket] {
+    pub(crate) fn items(&self) -> &[Ticket] {
         &self.items[..self.len]
     }
     fn push(&mut self, id: Ticket) {
@@ -64,13 +64,13 @@ enum State {
 
 /// One owner per live task. Even requeueing the same task mints a new ticket.
 #[derive(Debug, Eq, PartialEq)]
-pub struct Tasks<T, const N: usize> {
+pub(crate) struct Tasks<T, const N: usize> {
     slots: [Option<(T, State)>; N],
     ready: Ready<N>,
 }
 impl<T: Eq, const N: usize> Tasks<T, N> {
     /// Create an empty table. The owner supplies external synchronization.
-    pub const fn new() -> Self {
+    pub(crate) const fn new() -> Self {
         Self {
             slots: [const { None }; N],
             ready: Ready {
@@ -80,11 +80,11 @@ impl<T: Eq, const N: usize> Tasks<T, N> {
         }
     }
     /// Copy the ready list before consulting a policy.
-    pub fn ready(&self) -> Ready<N> {
+    pub(crate) fn ready(&self) -> Ready<N> {
         self.ready
     }
     /// Register a previously unowned task.
-    pub fn spawn(&mut self, task: T) -> Result<Ticket, Reject> {
+    pub(crate) fn spawn(&mut self, task: T) -> Result<Ticket, Reject> {
         if self.slots.iter().flatten().any(|(t, _)| t == &task) {
             return Err(Reject::Busy);
         }
@@ -99,7 +99,7 @@ impl<T: Eq, const N: usize> Tasks<T, N> {
         Ok(id)
     }
     /// Admit only a blocked task, once.
-    pub fn wake(&mut self, task: &T) -> Result<Ticket, Reject> {
+    pub(crate) fn wake(&mut self, task: &T) -> Result<Ticket, Reject> {
         let (_, state) = self
             .slots
             .iter_mut()
@@ -122,15 +122,15 @@ impl<T: Eq, const N: usize> Tasks<T, N> {
             .map(|(t, _)| t)
     }
     /// Borrow the running task.
-    pub fn current(&self) -> Option<&T> {
+    pub(crate) fn current(&self) -> Option<&T> {
         self.lookup(State::Running)
     }
     /// Inspect a candidate only while it remains ready.
-    pub fn candidate(&self, id: Ticket) -> Option<&T> {
+    pub(crate) fn candidate(&self, id: Ticket) -> Option<&T> {
         self.lookup(State::Ready(id))
     }
     /// Commit a valid selection and requeue the previous running task.
-    pub fn dispatch(&mut self, id: Ticket) -> Result<(), Reject> {
+    pub(crate) fn dispatch(&mut self, id: Ticket) -> Result<(), Reject> {
         let pos = self
             .ready
             .items()
@@ -165,7 +165,7 @@ impl<T: Eq, const N: usize> Tasks<T, N> {
         Ok(())
     }
     /// Block the current task, retaining its registration.
-    pub fn block(&mut self) -> Result<(), Reject> {
+    pub(crate) fn block(&mut self) -> Result<(), Reject> {
         let (_, state) = self
             .slots
             .iter_mut()
@@ -176,7 +176,7 @@ impl<T: Eq, const N: usize> Tasks<T, N> {
         Ok(())
     }
     /// Retire a running task and release its slot.
-    pub fn exit(&mut self) -> Option<T> {
+    pub(crate) fn exit(&mut self) -> Option<T> {
         self.slots
             .iter_mut()
             .find(|slot| matches!(slot, Some((_, State::Running))))?
@@ -184,7 +184,7 @@ impl<T: Eq, const N: usize> Tasks<T, N> {
             .map(|(t, _)| t)
     }
     /// Accept a policy migration only if the entire waiting set fits exactly once.
-    pub fn migrate(&mut self, order: &[Ticket], capacity: usize) -> Result<(), Reject> {
+    pub(crate) fn migrate(&mut self, order: &[Ticket], capacity: usize) -> Result<(), Reject> {
         if capacity < self.ready.len {
             return Err(Reject::Full);
         }
@@ -203,27 +203,28 @@ impl<T: Eq, const N: usize> Tasks<T, N> {
 
 /// Snapshot of a 256-byte pool with sixteen 16-byte allocation units.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct Free {
+pub(crate) struct Free {
     used: u16,
     epoch: usize,
 }
 
 /// Untrusted proposal. The epoch binds it to a particular pool state.
 #[derive(Clone, Copy, Debug)]
-pub struct Region {
+pub(crate) struct Region {
     offset: usize,
     epoch: usize,
 }
 impl Free {
     /// Propose a byte offset. Commit always repeats the checks.
-    pub fn propose(&self, offset: usize) -> Region {
+    pub(crate) fn propose(&self, offset: usize) -> Region {
         Region {
             offset,
             epoch: self.epoch,
         }
     }
     /// Determine if the proposed layout currently fits.
-    pub fn fits(&self, offset: usize, layout: Layout) -> bool {
+    #[cfg(any(feature = "gateway", test))]
+    pub(crate) fn fits(&self, offset: usize, layout: Layout) -> bool {
         self.mask(offset, layout).is_ok()
     }
     fn mask(&self, offset: usize, layout: Layout) -> Result<u16, Reject> {
@@ -251,7 +252,7 @@ struct Storage([u8; 256]);
 /// Linear grant. Only the issuing pool can access or release it.
 #[derive(Debug)]
 #[must_use]
-pub struct Block {
+pub(crate) struct Block {
     owner: usize,
     offset: usize,
     len: usize,
@@ -259,14 +260,14 @@ pub struct Block {
 }
 
 /// Fixed storage with a single allocation bitmap. No heap or raw pointers.
-pub struct Pool {
+pub(crate) struct Pool {
     data: Storage,
     owner: usize,
     free: Free,
 }
 impl Pool {
     /// Construct a disjoint authority.
-    pub fn new() -> Result<Self, Reject> {
+    pub(crate) fn new() -> Result<Self, Reject> {
         let owner = fresh()?;
         Ok(Self {
             data: Storage([0; 256]),
@@ -278,11 +279,11 @@ impl Pool {
         })
     }
     /// Take a snapshot to use after releasing the pool lock.
-    pub fn view(&self) -> Free {
+    pub(crate) fn view(&self) -> Free {
         self.free
     }
     /// Recheck the trusted request and policy proposal before changing any bytes.
-    pub fn commit(&mut self, layout: Layout, region: Region) -> Result<Block, Reject> {
+    pub(crate) fn commit(&mut self, layout: Layout, region: Region) -> Result<Block, Reject> {
         let mask = self.free.mask(region.offset, layout)?;
         if self.free.epoch != region.epoch {
             return Err(Reject::Stale);
@@ -297,14 +298,14 @@ impl Pool {
         })
     }
     /// A borrow cannot outlive the pool or the grant.
-    pub fn bytes<'a>(&'a mut self, block: &'a Block) -> Result<&'a mut [u8], Reject> {
+    pub(crate) fn bytes<'a>(&'a mut self, block: &'a Block) -> Result<&'a mut [u8], Reject> {
         if block.owner != self.owner {
             return Err(Reject::Stale);
         }
         Ok(&mut self.data.0[block.offset..block.offset + block.len])
     }
     /// Consume a grant and scrub its contents. Return the grant on failure.
-    pub fn release(&mut self, block: Block) -> Result<(), Block> {
+    pub(crate) fn release(&mut self, block: Block) -> Result<(), Block> {
         if block.owner != self.owner {
             return Err(block);
         }
@@ -323,11 +324,11 @@ static CLAIMED: AtomicUsize = AtomicUsize::new(0);
 
 /// An exclusive set of board resources, released together on drop.
 #[derive(Debug)]
-pub struct Lease<const MASK: usize>(());
+pub(crate) struct Lease<const MASK: usize>(());
 
 impl<const MASK: usize> Lease<MASK> {
     /// Acquire all requested bits or none. Zero denotes an invalid binding.
-    pub fn claim() -> Result<Self, Reject> {
+    pub(crate) fn claim() -> Result<Self, Reject> {
         if MASK == 0 {
             return Err(Reject::Range);
         }

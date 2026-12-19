@@ -31,6 +31,7 @@ mod gateway;
 compile_error!("time slicing requires FIFO");
 #[cfg(all(feature = "single", not(feature = "gateway")))]
 compile_error!("single requires gateway");
+mod assembly;
 mod contract;
 mod safety;
 mod scheduler;
@@ -111,10 +112,7 @@ fn run() {
     #[cfg(any(feature = "monitor", feature = "actuator", feature = "gateway"))]
     let port = {
         let port = serial::Port::bind().expect("board conflict");
-        assert!(matches!(
-            serial::Port::bind(),
-            Err(ostd::assembly::Reject::Busy)
-        ));
+        assert!(matches!(serial::Port::bind(), Err(assembly::Reject::Busy)));
         ostd::early_println!("IOT UART exclusive");
         port
     };

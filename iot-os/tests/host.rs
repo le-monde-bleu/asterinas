@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 #![forbid(unsafe_code)]
 
-extern crate self as ostd;
-#[path = "../../ostd/src/assembly.rs"]
+#[path = "../src/assembly.rs"]
 mod assembly;
 #[path = "../src/contract.rs"]
 mod contract;

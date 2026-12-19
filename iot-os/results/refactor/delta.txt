@@ -1,0 +1,26 @@
+Matched 75 platform packages except ostd/assembly
+image text data bss iso span slack
+fifo-base 5848 1 8 8192 8216 -8216
+fifo-actuator 5604 1 8 2048 4120 -4120
+fifo-monitor 5780 1 8 2048 4120 -4120
+fifo-gateway 6264 1 -8 6144 8184 -8184
+fifo-gateway-single 6288 1 -8 6144 8184 -8184
+priority-base 5856 1 8 8192 8216 -8216
+priority-actuator 5716 1 8 2048 4120 -4120
+priority-monitor 5844 1 8 2048 4120 -4120
+priority-gateway 6272 1 -8 6144 8184 -8184
+priority-gateway-single 6288 1 -8 6144 8184 -8184
+fifo-base-slice 5896 1 8 6144 8216 -8216
+MATCH fifo-actuator.uart 25 markers excluding timestamps and slice count
+MATCH fifo-base-slice.uart 8 markers excluding timestamps and slice count
+MATCH fifo-base0.uart 6 markers excluding timestamps and slice count
+MATCH fifo-base1.uart 6 markers excluding timestamps and slice count
+MATCH fifo-gateway-single.uart 11 markers excluding timestamps and slice count
+MATCH fifo-gateway.uart 13 markers excluding timestamps and slice count
+MATCH fifo-monitor.uart 18 markers excluding timestamps and slice count
+MATCH priority-actuator.uart 25 markers excluding timestamps and slice count
+MATCH priority-base0.uart 6 markers excluding timestamps and slice count
+MATCH priority-base1.uart 6 markers excluding timestamps and slice count
+MATCH priority-gateway-single.uart 11 markers excluding timestamps and slice count
+MATCH priority-gateway.uart 13 markers excluding timestamps and slice count
+MATCH priority-monitor.uart 18 markers excluding timestamps and slice count

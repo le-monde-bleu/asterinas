@@ -5,14 +5,76 @@
 目标是运行在现有 OSTD 支持平台上的 **IoT 网关和边缘计算设备**。主线不再安排 Cortex-M、无 MMU 后端或无堆内核移植。沿用独立的 `iot-os/` 工作区。Monitor 和 Actuator 继续提供端到端联动负载，可由独立镜像或宿主模拟，设备端固件不属于本项目的交付范围。
 
 - **平台顺序**。先完成 x86-64 QEMU/KVM 网关，再按实际设备需求选择 ARM64 或 RV64 的虚拟平台。LoongArch64 作为候选。当前仅 x86-64 通过本项目的回归。其他架构要重新检查启动配置、UART、时钟、网络设备、预算链接脚本和工具链，具体板卡另需实机验证。
-- **复用原则**。优先用原版 OSTD 的任务、同步、内存、时钟和设备接口。调度策略、协议处理、资源账本和验证逻辑优先在上层 Safe Rust 实现。保留 P2 的可选 `assembly` 扩展作为对照，不把新增底层机制作为默认路线。对每项差异分别记录功能、依赖和安全保证，尤其不能把上层串口句柄约定等同于禁止访问原始串口。
-- **P3 网关数据路径**。先建立原版 OSTD 可构建的对照配置，复跑现有串口测试，再连接虚拟网卡与宿主 UDP 端点。以带序号的传感数据、控制请求和应答完成双向联动。检查突发、畸形、重复、超时和队列饱和后的恢复。当前 [OSDK 配置](OSDK.toml) 和 [测试脚本](board.py) 都关闭网卡，固定报文翻译仅作回归基线。
+- **复用原则**。优先用原版 OSTD 的任务、同步、内存、时钟和设备接口。调度策略、协议处理、资源账本和验证逻辑优先在上层 Safe Rust 实现。通过历史提交保留 P2 的 `assembly` 扩展作为对照，不把新增底层机制作为默认路线。对每项差异分别记录功能、依赖和安全保证，尤其不能把上层串口句柄约定等同于禁止访问原始串口。
+- **P3 网关数据路径**。已完成原版 OSTD 对照与串口回归，下一步连接虚拟网卡与宿主 UDP 端点。以带序号的传感数据、控制请求和应答完成双向联动。检查突发、畸形、重复、超时和队列饱和后的恢复。当前 [OSDK 配置](OSDK.toml) 和 [测试脚本](board.py) 都关闭网卡，固定报文翻译仅作回归基线。
 - **P4 边缘混合负载**。让周期采样、控制请求和批量上报竞争同一网关的 CPU 和缓冲区。比较 FIFO、优先级、不同工作线程数与背压策略，测量吞吐、控制请求尾延迟、超时、丢弃和内存峰值。
 - **P5 跨平台验证**。在选定的第二个现有 OSTD 后端回放相同输入，分开报告模拟器和实机结果，比较资源、平台适配量及可信依赖变化。
 
 以下按时间保留既有实验。旧路线中的 MCU、共享栈抢占计划不再作为后续验收条件。
 
-## 2026-12-19 · P2 安全组件装配
+## 2026-12-19 · P2 重构，原版 OSTD 与 IoT 内核装配
+
+[已推送的 P2](https://github.com/le-monde-bleu/asterinas/commit/6a3ac03679bb5e4c4661c7c266593d601055afe3) 作为扩展版对照。本轮在同一工作树上撤销 OSTD 的 4 处文件差异，`git diff --exit-code 5b86e0fe3 -- ostd` 通过。保留独立子项目，运行面仍只用 OSTD、OSDK 启动与分配器，不链接 Asterinas 的 kernel 或 LibOS。
+
+**研究问题。** P2 依赖修改 OSTD 隐藏原始串口。直接撤回补丁会使和内核处在同一 crate 的策略及应用也能通过安全 Rust 访问全局串口，绕过资源掩码。此次将这些调用者拆到没有 OSTD 依赖的 crate，检查能否在原版 OSTD 上维持任务、设备和缓冲池的授权规则，并测量代价。
+
+### 组件能拿到什么
+
+| crate | 直接依赖 | 责任和权限 |
+| --- | --- | --- |
+| [iot-api](crates/api/src/lib.rs) | 无 Cargo 依赖 | 只定义消息、帧、设备状态机接口、就绪优先级切片和空闲区查询 |
+| [iot-apps](crates/apps/src/lib.rs) | iot-api | Monitor、Actuator 状态转换和 Gateway 报文编解码。处理值，不持有串口、任务或池凭证 |
+| [iot-components](crates/components/src/lib.rs) | iot-api | 在有界输入中选 FIFO 或最高优先级下标，按首次适配提出偏移。没有修改账本的接口 |
+| [aster-iot](src/lib.rs) | 上述三者和原版 OSTD | 持有真实任务和串口，执行 [契约](src/contract.rs)、[任务表、凭证与缓冲池](src/assembly.rs) 检查，负责事件与线程上下文、唤醒和 I/O |
+
+[调度器](src/scheduler.rs) 在关中断锁下把最多 8 个候选的优先级复制到局部数组。组件只返回下标，空建议或越界回退至队首，提交时检查 Ticket。[Gateway](src/gateway.rs) 在锁外查询快照，回到锁内按原始 Layout、来源、代次和占用复核。无效提案无法写入池，但当前封闭负载下 `expect/unwrap` 仍可能令系统停止。任务饥饿、策略死循环、内存耗尽和错误业务结果均在此边界之外。
+
+### 安全保证和可信计算基
+
+| 要保护的性质 | P2 扩展 OSTD | 当前实现 |
+| --- | --- | --- |
+| 内存安全 | OSTD 及底层代码承担 unsafe 契约。新增装配模块为安全 Rust | 回到上游 OSTD。四个上层 crate 均禁止 unsafe。仍依赖编译器、底层分配器、启动代码及其依赖的健全性 |
+| 任务、资源和池状态合法 | OSTD 装配模块检查，调用方遵守接入协议 | 同一检查移至内核私有模块，内核适配器和账本必须可信。策略选错候选不应直接破坏状态 |
+| 直接访问 UART | 开启 assembly 后 OSTD 隐藏 SERIAL_PORT，连持有 OSTD 依赖的旧驱动都报 [E0603](results/p2/compat.txt) | 三个组件 crate 未获 OSTD 依赖，直接导入报 E0433。[串口适配器](src/serial.rs) 仍能访问公开对象，内核其他模块在技术上也能访问，独占依赖内核遵守约定 |
+| 授权边界 | 应用与内核同一 crate，可以调用其他公开 OSTD 接口 | 受审计的组件不能直接调用 OSTD 或内核。依赖白名单、API 不转交特权对象、受控构建流程和代码审查属于授权保证的前提 |
+
+原 OSTD 补丁共 384 个新增物理行，包含 346 行装配模块、35 行串口改动及 3 行入口与功能声明。移动代码减轻了上游合并维护负担。**不能把它按 384 行计为内存安全 TCB 的净缩减**，安全 Rust 逻辑仍参与授权，且原版公开串口使需要信任的上层调用者增加。
+
+[旧依赖图](results/refactor/baseline/dependencies.txt) 和 [新依赖图](results/refactor/dependencies.txt) 的 x86-64 子项目可达包由 72 增至 75，新增三个本地 crate。独立从 OSDK 启动入口排除整个 IoT 子树后，[旧清单](results/refactor/baseline/trusted.tsv) 与 [新清单](results/refactor/trusted.tsv) 均为 75 包，逐行比较只有 OSTD 移除了 assembly 功能。这两个统计起点不同。后者包含构建依赖与过程宏，不能直接当成运行时 TCB 大小。
+
+**本轮记录 S1–S8。** [OSTD 安全不变量台账](OSTD_INVARIANTS.md) 对应注册、任务交接、栈映射、锁和中断、抢占、等待唤醒、时钟、串口。后续每阶段在这里引用沿用和变化的编号，新增依赖须同时更新台账，明确 OSTD 保证、调用前提、IoT 责任和验证缺口。
+
+### 同机回归与资源差值
+
+将 P2 提交和当前实现分别放入 comp-research 容器的两个内存盘目录。都只提供父 Cargo 清单、工具链、OSTD、OSDK 和 iot-os。采用同一份 [board.py](board.py)、rustc 1.102.0-nightly (5f4effd57)、本地 OSDK、dev 无调试信息、禁用增量编译、每栈 128 页。QEMU 10.2.1，KVM，q35，单 CPU，512 MiB，关闭网卡。两个目录分别构建，重构版先试编 Gateway，再完整回归。时间数据受虚拟化与并发实验影响，不据此比较延迟。
+
+- [P2 重跑](results/refactor/baseline/run.txt) 和 [重构版](results/refactor/run.txt) 各完成 11 个镜像、13 次启动、7 项宿主测试、7 项编译期拒绝、6 项非法功能组合拒绝和 11 项少 1 B 的链接预算拒绝。切换配置后重建基线，哈希一致。每种调度策略分别验证单工作线程、三工作线程各 1,000 个顺序编号请求，以及分片、坏帧、忙拒绝、三角色联动与恢复。
+- [依赖审计](audit.py) 在工作区和 OSDK 启动工程核对声明与解析边，限制路径、依赖类型和目标类型。[新增边界测试](tests/boundary.py) 先独立编译三个 crate，再分别注入直接访问串口、引用内核和声明 unsafe 函数的源码，9 次都被编译器拒绝。另对 Cargo 元数据注入可选别名依赖、构建脚本、构建依赖，9 次均被审计拒绝，见[记录](results/refactor/boundary.txt)。后 9 次属于审计器单元测试。可修改审计脚本、编译参数或可信依赖的人仍可绕过约束，不能据此宣称有恶意代码沙箱。
+- 初次测试脚本预期的 unsafe 错误文本漏掉 rustc 的反引号，修正后复核。非 Gateway 镜像的空闲区查询未使用，改为只在 Gateway 或测试时编译。有效配置中该警告已消失。工具链仍报告标准库 core 的未来兼容性提示。
+- [逐镜像差值及启动标记](results/refactor/delta.txt) 由 [compare.py](tests/compare.py) 生成，方向为重构版减 P2。比较串口的 IOT 标记时忽略事件和采样的时间值、IRQ 的时间值与轮转请求次数，保留事件数量、before_yield、任务顺序、池与工作线程计数。实际业务字节由每次运行的 board.py 独立核对。
+
+| 配置 | P2 text (B) | 当前 text (B) | Δtext (B) | Δdata (B) | Δbss (B) | Δ链接跨度 (B) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| FIFO 基线 | 2,713,478 | 2,719,326 | +5,848 | +1 | +8 | +8,216 |
+| FIFO Monitor | 2,737,262 | 2,743,042 | +5,780 | +1 | +8 | +4,120 |
+| FIFO Actuator | 2,735,750 | 2,741,354 | +5,604 | +1 | +8 | +4,120 |
+| FIFO Gateway 三线程 | 2,738,870 | 2,745,134 | +6,264 | +1 | −8 | +8,184 |
+| 优先级 Gateway 三线程 | 2,738,870 | 2,745,142 | +6,272 | +1 | −8 | +8,184 |
+
+[旧尺寸](results/refactor/baseline/sizes.txt) 与 [新尺寸](results/refactor/sizes.txt) 显示，11 个镜像的 text 增加 5,604–6,288 B，约 0.20%–0.23%。改动同时涉及跨 crate 调用、优先级快照、串口入口及构建路径，尚未用消融实验分离各项贡献。链接跨度受段对齐影响。[旧预算](results/refactor/baseline/budget.txt) 和 [新预算](results/refactor/budget.txt) 均按 8 MiB 上限、4 MiB 任务栈及 1 MiB 堆预留，当前最小余量 82,616 B。静态预算没有测量峰值 RAM、动态栈高水位或吞吐损耗。
+
+在匹配的 OSDK 容器内从当前子项目目录运行下列命令。重新生成对照时，在独立的 P2 检出目录同样运行 check.sh，将第一项比较参数替换为该次输出目录。
+
+```bash
+bash check.sh target/recheck
+python3 tests/compare.py results/refactor/baseline target/recheck
+# 只复核已归档的两份数据
+python3 tests/compare.py results/refactor/baseline results/refactor
+```
+
+[输入哈希](results/refactor/inputs.sha256) 按仓库根目录相对路径、LF 换行计算。[P2 原始串口](results/refactor/baseline/serial.tar.gz)、[当前原始串口](results/refactor/serial.tar.gz)、[当前标记](results/refactor/trace.txt)、[链接符号](results/refactor/symbols.txt) 和 [启动锁文件](results/refactor/boot.lock) 供复核。
+
+## 2026-12-19 · P2 安全组件装配（历史扩展版）
 
 基线是 [574f7f707](https://github.com/le-monde-bleu/asterinas/commit/574f7f7074aff9e4fd7e2dc44ff40920b15febc4)。本轮保留独立子项目和三种工作负载，首次在 OSTD 新增可选的 `assembly` 功能。没有引入 Asterinas 上层内核或第三方直接依赖。历史章节里的默认 FIFO、公开串口及未修改 OSTD 等描述仅适用于 P1。
 
@@ -23,7 +85,7 @@
 | 机制 | 实际接入 | 错误处理与取舍 |
 | --- | --- | --- |
 | [类型约束](src/contract.rs) | 优先级绑定 Ranked，轮转绑定已观察到 tick 的 Timer，Gateway 以 Thread 上下文进入阻塞工作路径 | 无优先级属性、无时钟源及 Event 传给阻塞接口均在编译期拒绝。约束适用于这些接口，不能禁止上层自行调用其他 OSTD API |
-| [任务表与队列](../ostd/src/assembly.rs) | [调度器](src/scheduler.rs) 持有最多 8 个 OSTD 任务。表中每个任务仅有一个当前状态，就绪队列只存 Ticket。入队、重新入队、唤醒均换发编号 | 旧编号、已运行及已阻塞任务不能再次派发。编号用原子计数分发，耗尽时报错，不回绕。表满不会覆盖槽位。现有 OSTD enqueue 返回的是抢占请求，接入层限定为最多 4 个活跃任务的封闭负载，超出约定会触发断言 |
+| [任务表与队列](https://github.com/le-monde-bleu/asterinas/blob/6a3ac03679bb5e4c4661c7c266593d601055afe3/ostd/src/assembly.rs) | [调度器](src/scheduler.rs) 持有最多 8 个 OSTD 任务。表中每个任务仅有一个当前状态，就绪队列只存 Ticket。入队、重新入队、唤醒均换发编号 | 旧编号、已运行及已阻塞任务不能再次派发。编号用原子计数分发，耗尽时报错，不回绕。表满不会覆盖槽位。现有 OSTD enqueue 返回的是抢占请求，接入层限定为最多 4 个活跃任务的封闭负载，超出约定会触发断言 |
 | 策略切换 | 同一个 OSTD 适配器在 FIFO 与优先级之间切换。启动时先让 3 个任务等待，故意给出容量 2，再正常切换 | 容量、集合和重复项在提交前验证。失败保留原策略、运行任务和等待顺序。容量是迁移时的检查参数，实际存储上限为 8。内置排序在单核关中断锁下做有界扫描，没有在锁内调用可插拔回调 |
 | [静态缓冲池](src/gateway.rs) | 256 B 数据区分为 16 个单位。Gateway 在锁外按只读快照做首次适配，锁内按原始 Layout 复核候选。工作线程接收不可复制的 Block，复制请求后释放并清零 | 复核来源与代次、占用、对齐、长度和越界。撤回跨池释放时归还原凭证。快照在任何一次提交或释放后失效。保守策略可能使互不重叠的并发请求重试。数据区大小不含元数据和对齐开销，未替换 OSTD 通用堆 |
 | [设备绑定](src/serial.rs) | OSTD 一次取得完整资源掩码。串口与模拟传感器、采样计时源或阀门按角色组合，持有到角色退出。[x86 串口](../ostd/src/arch/x86/serial.rs) 在此模式下隐藏原始全局入口 | 已占资源冲突时整组失败，不会占走空闲部分。实机接口只覆盖 QEMU UART，传感器和阀门为模型，计时位表示应用采样用途。早期诊断仍共享 TX，未实现 DMA 隔离 |

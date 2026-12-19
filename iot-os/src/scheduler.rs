@@ -4,7 +4,6 @@
 use alloc::sync::Arc;
 
 use ostd::{
-    assembly::{Reject, Tasks},
     cpu::CpuId,
     sync::SpinLock,
     task::{
@@ -13,7 +12,10 @@ use ostd::{
     },
 };
 
-use crate::contract::Ranked;
+use crate::{
+    assembly::{Reject, Tasks},
+    contract::Ranked,
+};
 
 struct Handle(Arc<Task>);
 impl PartialEq for Handle {
@@ -143,13 +145,21 @@ impl LocalRunQueue<Task> for Queue {
     }
     fn try_pick_next(&mut self) -> Option<&Arc<Task>> {
         let view = self.tasks.ready();
-        let &ticket = if self.priority {
-            view.items()
-                .iter()
-                .min_by_key(|&&id| u8::MAX - rank(&self.tasks.candidate(id).unwrap().0))?
-        } else {
-            view.items().first()?
-        };
+        let ids = view.items();
+        let first = *ids.first()?;
+        let mut priorities = [0; LIMIT];
+        for (&id, rank_out) in ids.iter().zip(&mut priorities) {
+            *rank_out = rank(&self.tasks.candidate(id)?.0);
+        }
+        // A policy sees only ranks. Invalid indices fall back to the oldest
+        // ready task, with the final state check still performed by dispatch.
+        let ticket = iot_components::select(iot_api::Ready {
+            priorities: &priorities[..ids.len()],
+            priority_order: self.priority,
+        })
+        .and_then(|i| ids.get(i))
+        .copied()
+        .unwrap_or(first);
         self.tasks.dispatch(ticket).expect("ready under lock");
         self.current()
     }

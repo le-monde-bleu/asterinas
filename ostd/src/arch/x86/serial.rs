@@ -16,11 +16,7 @@ use crate::{
 };
 
 /// The primary serial port, which serves as an early console.
-#[cfg(not(feature = "assembly"))]
 pub static SERIAL_PORT: Once<SpinLock<Ns16550aUart<SerialAccess>, LocalIrqDisabled>> = Once::new();
-#[cfg(feature = "assembly")]
-pub(crate) static SERIAL_PORT: Once<SpinLock<Ns16550aUart<SerialAccess>, LocalIrqDisabled>> =
-    Once::new();
 
 /// Access to serial registers via I/O ports in x86.
 #[derive(Debug)]
@@ -80,34 +76,3 @@ pub(crate) unsafe fn init(early_cmdline: &EarlyCmdline) {
     SERIAL_PORT.call_once(|| SpinLock::new(serial));
 }
 reserve_io_port_range!(0x3F8..0x400);
-
-/// Board resource bit for the primary console UART.
-#[cfg(feature = "assembly")]
-pub const UART: usize = 1;
-
-/// An exclusive IoT UART binding. Kernel diagnostics still share its TX side.
-#[cfg(feature = "assembly")]
-pub struct BoardSerial<const MASK: usize> {
-    _lease: crate::assembly::Lease<MASK>,
-}
-
-#[cfg(feature = "assembly")]
-impl<const MASK: usize> BoardSerial<MASK> {
-    /// Bind the UART and the role-specific peripherals as one transaction.
-    pub fn bind() -> Result<Self, crate::assembly::Reject> {
-        if MASK & UART == 0 || SERIAL_PORT.get().is_none() {
-            return Err(crate::assembly::Reject::Range);
-        }
-        Ok(Self {
-            _lease: crate::assembly::Lease::claim()?,
-        })
-    }
-    /// Poll a single input byte.
-    pub fn recv(&mut self) -> Option<u8> {
-        SERIAL_PORT.get().unwrap().lock().recv()
-    }
-    /// Write one byte to the console.
-    pub fn send(&mut self, byte: u8) {
-        SERIAL_PORT.get().unwrap().lock().send(byte);
-    }
-}

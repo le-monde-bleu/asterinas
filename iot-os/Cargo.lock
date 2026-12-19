@@ -21,6 +21,9 @@ version = "0.1.0"
 name = "aster-iot"
 version = "0.1.0"
 dependencies = [
+ "iot-api",
+ "iot-apps",
+ "iot-components",
  "ostd",
 ]
 
@@ -208,6 +211,24 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 2.0.119",
+]
+
+[[package]]
+name = "iot-api"
+version = "0.1.0"
+
+[[package]]
+name = "iot-apps"
+version = "0.1.0"
+dependencies = [
+ "iot-api",
+]
+
+[[package]]
+name = "iot-components"
+version = "0.1.0"
+dependencies = [
+ "iot-api",
 ]
 
 [[package]]
