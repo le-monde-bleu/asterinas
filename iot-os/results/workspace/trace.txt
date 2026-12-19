@@ -1,0 +1,145 @@
+fifo-actuator.uart
+IOT INIT policy=fifo spawn=root
+IOT ORDER 123
+IOT IRQ arrival=2 start=8 before_yield=false
+IOT READY actuator
+IOT STACK stable=1015
+IOT EVENT 15 19 19
+IOT EVENT 19 19 19
+IOT EVENT 161 166 166
+IOT EVENT 166 166 166
+IOT EVENT 361 361 361
+IOT EVENT 568 568 568
+IOT EVENT 755 755 755
+IOT EVENT 786 802 802
+IOT EVENT 790 802 802
+IOT EVENT 797 802 802
+IOT EVENT 802 802 802
+IOT EVENT 813 835 835
+IOT EVENT 820 835 835
+IOT EVENT 831 835 835
+IOT EVENT 835 835 835
+IOT EVENT 843 856 856
+IOT DONE
+
+fifo-base0.uart
+IOT INIT policy=fifo spawn=root
+IOT ORDER 123
+IOT IRQ arrival=2 start=8 before_yield=false
+IOT DONE
+
+fifo-base1.uart
+IOT INIT policy=fifo spawn=root
+IOT ORDER 123
+IOT IRQ arrival=2 start=8 before_yield=false
+IOT DONE
+
+fifo-gateway-single.uart
+IOT INIT policy=fifo spawn=root
+IOT ORDER 123
+IOT IRQ arrival=2 start=8 before_yield=false
+IOT READY gateway
+IOT WORKER 0 1002
+IOT POOL peak=1 busy=1 wakes=1002
+IOT DONE
+
+fifo-gateway.uart
+IOT INIT policy=fifo spawn=root
+IOT ORDER 123
+IOT IRQ arrival=2 start=8 before_yield=false
+IOT READY gateway
+IOT WORKER 0 342
+IOT WORKER 1 333
+IOT WORKER 2 333
+IOT POOL peak=3 busy=1 wakes=1008
+IOT DONE
+
+fifo-monitor.uart
+IOT INIT policy=fifo spawn=root
+IOT ORDER 123
+IOT IRQ arrival=2 start=8 before_yield=false
+IOT SAMPLE begin=10 arrival=12 end=16 dispatch=16
+IOT READY monitor
+IOT EVENT 2866 2866 2866
+IOT EVENT 2876 2900 2900
+IOT EVENT 2890 3000 3000
+IOT EVENT 3020 3100 3100
+IOT EVENT 3137 3200 3200
+IOT EVENT 3246 3300 3300
+IOT EVENT 3334 3400 3400
+IOT EVENT 3463 3500 3500
+IOT EVENT 3538 3600 3600
+IOT DONE
+
+priority-actuator.uart
+IOT INIT policy=priority spawn=root
+IOT ORDER 231
+IOT IRQ arrival=2 start=8 before_yield=false
+IOT READY actuator
+IOT STACK stable=1015
+IOT EVENT 20 30 30
+IOT EVENT 30 30 30
+IOT EVENT 223 228 228
+IOT EVENT 228 228 228
+IOT EVENT 420 420 420
+IOT EVENT 619 619 619
+IOT EVENT 823 823 823
+IOT EVENT 865 885 885
+IOT EVENT 876 885 885
+IOT EVENT 880 885 885
+IOT EVENT 885 885 885
+IOT EVENT 897 932 932
+IOT EVENT 907 932 932
+IOT EVENT 920 932 932
+IOT EVENT 932 932 932
+IOT EVENT 937 961 961
+IOT DONE
+
+priority-base0.uart
+IOT INIT policy=priority spawn=root
+IOT ORDER 231
+IOT IRQ arrival=2 start=8 before_yield=false
+IOT DONE
+
+priority-base1.uart
+IOT INIT policy=priority spawn=root
+IOT ORDER 231
+IOT IRQ arrival=2 start=8 before_yield=false
+IOT DONE
+
+priority-gateway-single.uart
+IOT INIT policy=priority spawn=root
+IOT ORDER 231
+IOT IRQ arrival=2 start=8 before_yield=false
+IOT READY gateway
+IOT WORKER 0 1002
+IOT POOL peak=1 busy=1 wakes=1002
+IOT DONE
+
+priority-gateway.uart
+IOT INIT policy=priority spawn=root
+IOT ORDER 231
+IOT IRQ arrival=2 start=8 before_yield=false
+IOT READY gateway
+IOT WORKER 0 342
+IOT WORKER 1 333
+IOT WORKER 2 333
+IOT POOL peak=3 busy=1 wakes=1008
+IOT DONE
+
+priority-monitor.uart
+IOT INIT policy=priority spawn=root
+IOT ORDER 231
+IOT IRQ arrival=2 start=8 before_yield=false
+IOT SAMPLE begin=9 arrival=11 end=16 dispatch=16
+IOT READY monitor
+IOT EVENT 3317 3317 3317
+IOT EVENT 3323 3400 3400
+IOT EVENT 3334 3500 3500
+IOT EVENT 3521 3600 3600
+IOT EVENT 3636 3700 3700
+IOT EVENT 3744 3800 3800
+IOT EVENT 3839 3900 3900
+IOT EVENT 3952 4000 4000
+IOT EVENT 4041 4100 4100
+IOT DONE

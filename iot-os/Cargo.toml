@@ -1,0 +1,42 @@
+[package]
+name = "aster-iot"
+version = "0.1.0"
+publish = false
+edition.workspace = true
+
+[dependencies]
+ostd = { path = "../ostd", version = "=0.19.0" }
+
+[features]
+monitor = []
+actuator = []
+gateway = []
+priority = []
+single = []
+
+[lints]
+workspace = true
+
+[workspace]
+resolver = "2"
+
+[workspace.package]
+edition = "2024"
+
+[workspace.lints.rust]
+redundant_imports = "warn"
+unexpected_cfgs = { level = "allow", check-cfg = ['cfg(ktest)'] }
+unreachable_pub = "warn"
+unused_qualifications = "warn"
+
+[workspace.lints.clippy]
+allow_attributes = "warn"
+inconsistent_struct_constructor = "warn"
+redundant_test_prefix = "warn"
+
+[profile.dev]
+panic = "unwind"
+
+[profile.release]
+lto = "thin"
+panic = "unwind"
