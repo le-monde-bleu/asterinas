@@ -1,0 +1,219 @@
+fifo-actuator.symbols.gz
+0000000000100000 A iot_heap
+00000000002e8818 A iot_image
+0000000000400000 A iot_stacks
+0000000000800000 A iot_limit
+ffffffff88000000 R __kernel_start
+ffffffff880767c0 t aster_iot::run
+ffffffff88076d90 t aster_iot::main
+ffffffff88076ea0 t aster_iot::probe
+ffffffff88079220 t aster_iot::events::run
+ffffffff8807f770 t aster_iot::safety::verify
+ffffffff880847a0 t aster_iot::scheduler::switch
+ffffffff88084820 t aster_iot::scheduler::install
+ffffffff88084920 T <aster_iot::scheduler::Policy as ostd::task::scheduler::Scheduler>::enqueue
+ffffffff880a1fd0 t ostd::task::processor::switch_to_task
+ffffffff880c9020 t ostd::task::scheduler::run_new_task
+ffffffff880c90e0 T ostd::task::scheduler::inject_scheduler
+ffffffff880c91c0 t ostd::task::scheduler::scheduler_singleton
+ffffffff882e8818 B __kernel_end
+
+fifo-base-slice.symbols.gz
+0000000000100000 A iot_heap
+00000000002e2828 A iot_image
+0000000000400000 A iot_stacks
+0000000000800000 A iot_limit
+ffffffff88000000 R __kernel_start
+ffffffff88077a80 t aster_iot::run
+ffffffff88078120 t aster_iot::main
+ffffffff88078230 t aster_iot::probe
+ffffffff88078e70 t aster_iot::safety::verify
+ffffffff88080f20 t aster_iot::scheduler::enable_slice
+ffffffff880813b0 t aster_iot::scheduler::switch
+ffffffff88081430 t aster_iot::scheduler::install
+ffffffff88081530 T <aster_iot::scheduler::Policy as ostd::task::scheduler::Scheduler>::enqueue
+ffffffff8809ec30 t ostd::task::processor::switch_to_task
+ffffffff880c5c80 t ostd::task::scheduler::run_new_task
+ffffffff880c5d40 T ostd::task::scheduler::inject_scheduler
+ffffffff880c5e20 t ostd::task::scheduler::scheduler_singleton
+ffffffff882ddec8 b aster_iot::scheduler::SLICING
+ffffffff882dded0 b aster_iot::scheduler::REQUESTS
+ffffffff882e2828 B __kernel_end
+
+fifo-base.symbols.gz
+0000000000100000 A iot_heap
+00000000002e2818 A iot_image
+0000000000400000 A iot_stacks
+0000000000800000 A iot_limit
+ffffffff88000000 R __kernel_start
+ffffffff88077450 t aster_iot::run
+ffffffff88077950 t aster_iot::main
+ffffffff88077a60 t aster_iot::probe
+ffffffff88078690 t aster_iot::safety::verify
+ffffffff8807fc80 t aster_iot::scheduler::switch
+ffffffff8807fd00 t aster_iot::scheduler::install
+ffffffff88080680 T <aster_iot::scheduler::Policy as ostd::task::scheduler::Scheduler>::enqueue
+ffffffff8809e890 t ostd::task::processor::switch_to_task
+ffffffff880c58e0 t ostd::task::scheduler::run_new_task
+ffffffff880c59a0 T ostd::task::scheduler::inject_scheduler
+ffffffff880c5a80 t ostd::task::scheduler::scheduler_singleton
+ffffffff882e2818 B __kernel_end
+
+fifo-gateway-single.symbols.gz
+0000000000100000 A iot_heap
+00000000002e9d58 A iot_image
+0000000000400000 A iot_stacks
+0000000000800000 A iot_limit
+ffffffff88000000 R __kernel_start
+ffffffff88077400 t aster_iot::run
+ffffffff880779d0 t aster_iot::main
+ffffffff88077ae0 t aster_iot::probe
+ffffffff88079010 t aster_iot::gateway::run
+ffffffff8807f0b0 t aster_iot::safety::verify
+ffffffff88080690 t aster_iot::scheduler::switch
+ffffffff88080710 t aster_iot::scheduler::install
+ffffffff88080e90 T <aster_iot::scheduler::Policy as ostd::task::scheduler::Scheduler>::enqueue
+ffffffff880a2b70 t ostd::task::processor::switch_to_task
+ffffffff880c9bc0 t ostd::task::scheduler::run_new_task
+ffffffff880c9c80 T ostd::task::scheduler::inject_scheduler
+ffffffff880c9d60 t ostd::task::scheduler::scheduler_singleton
+ffffffff882e9d58 B __kernel_end
+
+fifo-gateway.symbols.gz
+0000000000100000 A iot_heap
+00000000002e9d58 A iot_image
+0000000000400000 A iot_stacks
+0000000000800000 A iot_limit
+ffffffff88000000 R __kernel_start
+ffffffff88077320 t aster_iot::run
+ffffffff880778f0 t aster_iot::main
+ffffffff88077a00 t aster_iot::probe
+ffffffff88079020 t aster_iot::gateway::run
+ffffffff8807f070 t aster_iot::safety::verify
+ffffffff88080650 t aster_iot::scheduler::switch
+ffffffff880806d0 t aster_iot::scheduler::install
+ffffffff88080df0 T <aster_iot::scheduler::Policy as ostd::task::scheduler::Scheduler>::enqueue
+ffffffff880a2ab0 t ostd::task::processor::switch_to_task
+ffffffff880c9b00 t ostd::task::scheduler::run_new_task
+ffffffff880c9bc0 T ostd::task::scheduler::inject_scheduler
+ffffffff880c9ca0 t ostd::task::scheduler::scheduler_singleton
+ffffffff882e9d58 B __kernel_end
+
+fifo-monitor.symbols.gz
+0000000000100000 A iot_heap
+00000000002e8828 A iot_image
+0000000000400000 A iot_stacks
+0000000000800000 A iot_limit
+ffffffff88000000 R __kernel_start
+ffffffff880776d0 t aster_iot::run
+ffffffff88077ca0 t aster_iot::main
+ffffffff88077db0 t aster_iot::probe
+ffffffff88079b40 t aster_iot::events::run
+ffffffff8807ab10 t aster_iot::safety::verify
+ffffffff8807c0e0 t aster_iot::scheduler::switch
+ffffffff8807c160 t aster_iot::scheduler::install
+ffffffff8807c300 T <aster_iot::scheduler::Policy as ostd::task::scheduler::Scheduler>::enqueue
+ffffffff880a2560 t ostd::task::processor::switch_to_task
+ffffffff880c95b0 t ostd::task::scheduler::run_new_task
+ffffffff880c9670 T ostd::task::scheduler::inject_scheduler
+ffffffff880c9750 t ostd::task::scheduler::scheduler_singleton
+ffffffff882e8828 B __kernel_end
+
+priority-actuator.symbols.gz
+0000000000100000 A iot_heap
+00000000002e8818 A iot_image
+0000000000400000 A iot_stacks
+0000000000800000 A iot_limit
+ffffffff88000000 R __kernel_start
+ffffffff880767c0 t aster_iot::run
+ffffffff88076d90 t aster_iot::main
+ffffffff88076ea0 t aster_iot::probe
+ffffffff88079040 t aster_iot::events::run
+ffffffff8807f920 t aster_iot::safety::verify
+ffffffff880847c0 t aster_iot::scheduler::switch
+ffffffff88084840 t aster_iot::scheduler::install
+ffffffff88084940 T <aster_iot::scheduler::Policy as ostd::task::scheduler::Scheduler>::enqueue
+ffffffff880a1ff0 t ostd::task::processor::switch_to_task
+ffffffff880c9040 t ostd::task::scheduler::run_new_task
+ffffffff880c9100 T ostd::task::scheduler::inject_scheduler
+ffffffff880c91e0 t ostd::task::scheduler::scheduler_singleton
+ffffffff882e8818 B __kernel_end
+
+priority-base.symbols.gz
+0000000000100000 A iot_heap
+00000000002e2818 A iot_image
+0000000000400000 A iot_stacks
+0000000000800000 A iot_limit
+ffffffff88000000 R __kernel_start
+ffffffff880776b0 t aster_iot::run
+ffffffff88077bb0 t aster_iot::main
+ffffffff88077cc0 t aster_iot::probe
+ffffffff880789f0 t aster_iot::safety::verify
+ffffffff8807fb70 t aster_iot::scheduler::switch
+ffffffff8807fbf0 t aster_iot::scheduler::install
+ffffffff880804d0 T <aster_iot::scheduler::Policy as ostd::task::scheduler::Scheduler>::enqueue
+ffffffff8809e870 t ostd::task::processor::switch_to_task
+ffffffff880c58c0 t ostd::task::scheduler::run_new_task
+ffffffff880c5980 T ostd::task::scheduler::inject_scheduler
+ffffffff880c5a60 t ostd::task::scheduler::scheduler_singleton
+ffffffff882e2818 B __kernel_end
+
+priority-gateway-single.symbols.gz
+0000000000100000 A iot_heap
+00000000002e9d58 A iot_image
+0000000000400000 A iot_stacks
+0000000000800000 A iot_limit
+ffffffff88000000 R __kernel_start
+ffffffff88077480 t aster_iot::run
+ffffffff88077a50 t aster_iot::main
+ffffffff88077b60 t aster_iot::probe
+ffffffff88079080 t aster_iot::gateway::run
+ffffffff8807f160 t aster_iot::safety::verify
+ffffffff88080740 t aster_iot::scheduler::switch
+ffffffff880807c0 t aster_iot::scheduler::install
+ffffffff88080ed0 T <aster_iot::scheduler::Policy as ostd::task::scheduler::Scheduler>::enqueue
+ffffffff880a2b60 t ostd::task::processor::switch_to_task
+ffffffff880c9bb0 t ostd::task::scheduler::run_new_task
+ffffffff880c9c70 T ostd::task::scheduler::inject_scheduler
+ffffffff880c9d50 t ostd::task::scheduler::scheduler_singleton
+ffffffff882e9d58 B __kernel_end
+
+priority-gateway.symbols.gz
+0000000000100000 A iot_heap
+00000000002e9d58 A iot_image
+0000000000400000 A iot_stacks
+0000000000800000 A iot_limit
+ffffffff88000000 R __kernel_start
+ffffffff88077300 t aster_iot::run
+ffffffff880778d0 t aster_iot::main
+ffffffff880779e0 t aster_iot::probe
+ffffffff88078ed0 t aster_iot::gateway::run
+ffffffff8807f1f0 t aster_iot::safety::verify
+ffffffff880807d0 t aster_iot::scheduler::switch
+ffffffff88080850 t aster_iot::scheduler::install
+ffffffff88080fc0 T <aster_iot::scheduler::Policy as ostd::task::scheduler::Scheduler>::enqueue
+ffffffff880a2ab0 t ostd::task::processor::switch_to_task
+ffffffff880c9b00 t ostd::task::scheduler::run_new_task
+ffffffff880c9bc0 T ostd::task::scheduler::inject_scheduler
+ffffffff880c9ca0 t ostd::task::scheduler::scheduler_singleton
+ffffffff882e9d58 B __kernel_end
+
+priority-monitor.symbols.gz
+0000000000100000 A iot_heap
+00000000002e8828 A iot_image
+0000000000400000 A iot_stacks
+0000000000800000 A iot_limit
+ffffffff88000000 R __kernel_start
+ffffffff880775e0 t aster_iot::run
+ffffffff88077bb0 t aster_iot::main
+ffffffff88077cc0 t aster_iot::probe
+ffffffff88079b30 t aster_iot::events::run
+ffffffff8807ab00 t aster_iot::safety::verify
+ffffffff8807c0d0 t aster_iot::scheduler::switch
+ffffffff8807c150 t aster_iot::scheduler::install
+ffffffff8807c460 T <aster_iot::scheduler::Policy as ostd::task::scheduler::Scheduler>::enqueue
+ffffffff880a2550 t ostd::task::processor::switch_to_task
+ffffffff880c95a0 t ostd::task::scheduler::run_new_task
+ffffffff880c9660 T ostd::task::scheduler::inject_scheduler
+ffffffff880c9740 t ostd::task::scheduler::scheduler_singleton
+ffffffff882e8828 B __kernel_end

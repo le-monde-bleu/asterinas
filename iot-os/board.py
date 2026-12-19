@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MPL-2.0
-"""Run the P0/P1 QEMU matrix with only the Python standard library."""
+"""Run the P2 QEMU matrix with only the Python standard library."""
 import os
 import re
 import select
@@ -78,7 +78,7 @@ class Board:
 @contextmanager
 def device(policy, role, repeat=""):
     name = policy + "-" + role
-    board = Board(name)
+    board = Board(name + repeat if repeat == "-slice" else name)
     try:
         if role != "base":
             board.marker(b"IOT READY " + role.split("-")[0].encode())
@@ -89,12 +89,21 @@ def device(policy, role, repeat=""):
         assert board.proc.wait(timeout=10) == 33
         assert b"IOT ORDER " + (b"123" if policy == "fifo" else b"231") in board.log
         assert b"IOT INIT policy=" + policy.encode() in board.log
+        assert b"IOT MIGRATED " + (b"54" if policy == "fifo" else b"45") in board.log
+        if role != "base":
+            assert b"IOT UART exclusive" in board.log
         assert b"IOT IRQ " in board.log
+        assert b"IOT SAFE pool=256 stale=reject device=reject rollback=ok" in board.log
+        if repeat == "-slice":
+            assert re.search(rb"IOT SLICE requests=[1-9]", board.log)
+        else:
+            assert b"IOT SLICE" not in board.log
         if role == "actuator":
             assert b"IOT STACK stable=1015" in board.log
         if role == "monitor":
             assert b"IOT SAMPLE " in board.log
         if role.startswith("gateway"):
+            assert b"IOT FRAMES free=256" in board.log
             counts = [int(n) for n in re.findall(rb"IOT WORKER \d+ (\d+)", board.log)]
             width = 1 if role.endswith("single") else 3
             assert len(counts) == width and min(counts) > 0
@@ -142,6 +151,8 @@ if __name__ == "__main__":
     if not __debug__:
         raise RuntimeError("run without -O")
     print(" ".join(QEMU), flush=True)
+    with device("fifo", "base", "-slice"):
+        pass
     for policy in ("fifo", "priority"):
         for boot in range(2):
             with device(policy, "base", str(boot)):

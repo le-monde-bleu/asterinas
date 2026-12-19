@@ -5,7 +5,7 @@ cd "$(dirname "$0")"
 export CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0
 # Local-development OSDK embeds its own source path at compile time.
 unset CARGO_TARGET_DIR
-export OSDK_LOCAL_DEV=1
+export OSDK_LOCAL_DEV=1 OSTD_TASK_STACK_SIZE_IN_PAGES=128
 cargo build --locked --manifest-path ../osdk/Cargo.toml
 export PATH="$PWD/../osdk/target/debug:$PATH"
 out=${1:-target/regression}
@@ -51,6 +51,11 @@ done
 build_image > "$out/repeat.build" 2>&1 || { tail -60 "$out/repeat.build"; exit 1; }
 sha256sum --check "$out/base.sha256"
 cmp "$out/boot.lock" "$boot/Cargo.lock"
+build_image --features slice > "$out/slice.build" 2>&1 || { tail -60 "$out/slice.build"; exit 1; }
+cmp "$out/boot.lock" "$boot/Cargo.lock"
+size "$bin" | awk -v iso="$(stat -c%s "$bin.iso")" 'NR==2 {print "fifo-base-slice",$1,$2,$3,iso}' >> "$out/sizes.txt"
+cp "$bin.iso" "$out/fifo-base-slice.iso"
+nm -n -C "$bin" | gzip -n > "$out/fifo-base-slice.symbols.gz"
 for mix in monitor,actuator monitor,gateway actuator,gateway monitor,actuator,gateway; do
     log="$out/invalid-$mix.build"
     if build_image --features "$mix" > "$log" 2>&1; then
@@ -60,4 +65,11 @@ for mix in monitor,actuator monitor,gateway actuator,gateway monitor,actuator,ga
     grep -q "select exactly one IoT role" "$log"
     echo "REJECT $mix"
 done
+for mix in single priority,slice; do
+    log="$out/invalid-$mix.build"
+    if build_image --features "$mix" > "$log" 2>&1; then exit 1; fi
+    grep -Eq "single requires gateway|time slicing requires FIFO" "$log"
+    echo "REJECT $mix"
+done
+python3 tests/verify.py "$out" | tee "$out/verification.txt"
 python3 board.py "$out"

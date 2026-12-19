@@ -33,6 +33,8 @@ macro_rules! __log_prefix {
 #[cfg_attr(target_arch = "aarch64", path = "arch/arm/mod.rs")]
 pub mod arch;
 
+#[cfg(feature = "assembly")]
+pub mod assembly;
 pub mod boot;
 pub mod console;
 pub mod cpu;

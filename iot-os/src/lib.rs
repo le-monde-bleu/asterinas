@@ -27,7 +27,12 @@ compile_error!("select exactly one IoT role per image");
 mod events;
 #[cfg(feature = "gateway")]
 mod gateway;
-#[cfg(feature = "priority")]
+#[cfg(all(feature = "priority", feature = "slice"))]
+compile_error!("time slicing requires FIFO");
+#[cfg(all(feature = "single", not(feature = "gateway")))]
+compile_error!("single requires gateway");
+mod contract;
+mod safety;
 mod scheduler;
 #[cfg(any(feature = "monitor", feature = "actuator", feature = "gateway"))]
 mod serial;
@@ -40,7 +45,6 @@ fn now() -> usize {
 #[ostd::main]
 fn main() {
     assert_eq!(ostd::cpu::num_cpus(), 1);
-    #[cfg(feature = "priority")]
     scheduler::install();
     ostd::early_println!(
         "IOT INIT policy={} spawn=root",
@@ -51,7 +55,7 @@ fn main() {
         }
     );
     TaskOptions::new(run)
-        .data(0u8)
+        .data(contract::attributes(0u8))
         .spawn()
         .expect("start IoT task");
 }
@@ -60,22 +64,67 @@ fn run() {
     static ORDER: AtomicUsize = AtomicUsize::new(0);
     for (id, rank) in [(1, 1u8), (2, 3), (3, 2)] {
         TaskOptions::new(move || ORDER.store(10 * ORDER.load(SeqCst) + id, SeqCst))
-            .data(rank)
+            .data(contract::attributes(rank))
             .spawn()
             .unwrap();
     }
+    scheduler::migration_probe();
     Task::yield_now();
     let order = ORDER.load(SeqCst);
     ostd::early_println!("IOT ORDER {}", order);
     assert_eq!(order, if cfg!(feature = "priority") { 231 } else { 123 });
+    ORDER.store(0, SeqCst);
+    for (id, rank) in [(4, 1u8), (5, 2)] {
+        TaskOptions::new(move || ORDER.store(10 * ORDER.load(SeqCst) + id, SeqCst))
+            .data(contract::attributes(rank))
+            .spawn()
+            .unwrap();
+    }
+    scheduler::switch(!cfg!(feature = "priority"));
+    Task::yield_now();
+    scheduler::switch(cfg!(feature = "priority"));
+    let migrated = ORDER.load(SeqCst);
+    assert_eq!(migrated, if cfg!(feature = "priority") { 45 } else { 54 });
+    ostd::early_println!("IOT MIGRATED {}", migrated);
     probe();
+    safety::verify();
+    ostd::early_println!("IOT SAFE pool=256 stale=reject device=reject rollback=ok");
+    #[cfg(feature = "slice")]
+    {
+        scheduler::enable_slice(contract::bind(
+            contract::RoundRobin,
+            contract::Timer::observed(now()).expect("timer unavailable"),
+        ));
+        TaskOptions::new(|| {})
+            .data(contract::attributes(1))
+            .spawn()
+            .unwrap();
+        let start = now();
+        while now() - start < 4 {
+            core::hint::spin_loop();
+        }
+        Task::yield_now();
+        let requests = scheduler::slice_requests();
+        assert!(requests > 0);
+        ostd::early_println!("IOT SLICE requests={}", requests);
+    }
+    #[cfg(any(feature = "monitor", feature = "actuator", feature = "gateway"))]
+    let port = {
+        let port = serial::Port::bind().expect("board conflict");
+        assert!(matches!(
+            serial::Port::bind(),
+            Err(ostd::assembly::Reject::Busy)
+        ));
+        ostd::early_println!("IOT UART exclusive");
+        port
+    };
     #[cfg(any(
         all(feature = "monitor", not(feature = "actuator")),
         all(feature = "actuator", not(feature = "monitor"))
     ))]
-    events::run();
+    events::run(port, contract::Event);
     #[cfg(feature = "gateway")]
-    gateway::run();
+    gateway::run(port, contract::Thread);
     ostd::early_println!("IOT DONE");
     poweroff(ExitCode::Success);
 }
@@ -88,10 +137,11 @@ fn probe() {
     static ARRIVAL: AtomicUsize = AtomicUsize::new(0);
     static START: AtomicUsize = AtomicUsize::new(0);
     TaskOptions::new(|| {
+        contract::blocking(contract::Thread);
         WAIT.wait_until(|| (ARRIVAL.load(SeqCst) != 0).then_some(()));
         START.store(now(), SeqCst);
     })
-    .data(9u8)
+    .data(contract::attributes(9u8))
     .spawn()
     .unwrap();
     Task::yield_now();

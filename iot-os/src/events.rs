@@ -67,7 +67,7 @@ fn dispatch(queue: &mut VecDeque<Event>, urgent: &mut Option<Event>) -> Option<E
     urgent.take().or_else(|| queue.pop_front())
 }
 
-pub(super) fn run() {
+pub(super) fn run(mut port: serial::Port, _context: crate::contract::Event) {
     let mut dev = Device::default();
     let mut queue = VecDeque::with_capacity(LIMIT);
     let mut urgent: Option<Event>;
@@ -131,16 +131,16 @@ pub(super) fn run() {
     let mut trace = [(0, 0, 0); 16];
     let mut count = 0;
     loop {
-        let n = usize::from(serial::read::<1>()[0]);
+        let n = usize::from(port.read::<1>()[0]);
         if n == 0 {
             break;
         }
         if n > LIMIT {
-            serial::reply(b"busy");
+            port.reply(b"busy");
             continue;
         }
         for slot in 0..n {
-            let [a, b, c, d, e, f, g, h] = serial::read();
+            let [a, b, c, d, e, f, g, h] = port.read();
             let kind = if u16::from_le_bytes([a, b]) == MAGIC {
                 u16::from_le_bytes([c, d])
             } else {
@@ -204,11 +204,11 @@ pub(super) fn run() {
         }
         for &kind in &results[..n] {
             match kind {
-                0 => serial::reply(&[]),
-                u16::MAX => serial::reply(b"bad"),
+                0 => port.reply(&[]),
+                u16::MAX => port.reply(b"bad"),
                 _ => {
                     let [lo, hi] = kind.to_le_bytes();
-                    serial::reply(&[0x57, 0x46, lo, hi, 0, 0, 0, 0]);
+                    port.reply(&[0x57, 0x46, lo, hi, 0, 0, 0, 0]);
                 }
             }
         }

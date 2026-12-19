@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! Single-CPU scheduler. Spawn batches are admitted at the next dispatch point.
-//! A wakeup can request preemption, but cannot force an IRQ-return switch.
-use alloc::{collections::VecDeque, sync::Arc};
+//! Single CPU. Only bounded, built-in selection runs under the IRQ lock.
+use alloc::sync::Arc;
 
 use ostd::{
+    assembly::{Reject, Tasks},
     cpu::CpuId,
     sync::SpinLock,
     task::{
@@ -13,81 +13,155 @@ use ostd::{
     },
 };
 
+use crate::contract::Ranked;
+
+struct Handle(Arc<Task>);
+impl PartialEq for Handle {
+    fn eq(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.0, &other.0)
+    }
+}
+impl Eq for Handle {}
+
+const LIMIT: usize = 8;
+#[cfg(feature = "slice")]
+static SLICING: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(false);
+#[cfg(feature = "slice")]
+pub(super) fn enable_slice(_: crate::contract::Timer) {
+    SLICING.store(true, core::sync::atomic::Ordering::Release);
+    ostd::early_println!("IOT SLICE enabled");
+}
 struct Policy(SpinLock<Queue>);
-
 struct Queue {
-    current: Option<Arc<Task>>,
-    ready: VecDeque<Arc<Task>>,
+    tasks: Tasks<Handle, LIMIT>,
+    priority: bool,
+    exiting: bool,
 }
 
-fn rank(task: &Arc<Task>) -> u8 {
+fn rank(task: &Task) -> u8 {
     task.data()
-        .downcast_ref::<u8>()
-        .copied()
-        .unwrap_or_default()
+        .downcast_ref::<Ranked>()
+        .expect("assembled task")
+        .0
 }
+static POLICY: Policy = Policy(SpinLock::new(Queue {
+    tasks: Tasks::new(),
+    priority: cfg!(feature = "priority"),
+    exiting: false,
+}));
 
 pub(super) fn install() {
-    static POLICY: Policy = Policy(SpinLock::new(Queue {
-        current: None,
-        ready: VecDeque::new(),
-    }));
-    POLICY.0.lock().ready.reserve(8);
     inject_scheduler(&POLICY);
+}
+
+pub(super) fn switch(priority: bool) {
+    POLICY
+        .0
+        .disable_irq()
+        .lock()
+        .replace(priority, LIMIT)
+        .expect("closed workload fits");
+}
+#[cfg(feature = "slice")]
+static REQUESTS: core::sync::atomic::AtomicUsize = core::sync::atomic::AtomicUsize::new(0);
+#[cfg(feature = "slice")]
+pub(super) fn slice_requests() -> usize {
+    REQUESTS.load(core::sync::atomic::Ordering::Relaxed)
+}
+
+// Exercise the migration path with three real waiters and the root running.
+pub(super) fn migration_probe() {
+    let mut q = POLICY.0.disable_irq().lock();
+    let old = q.priority;
+    let before = q.tasks.ready();
+    let current = q.current().unwrap().clone();
+    assert_eq!(before.items().len(), 3);
+    assert_eq!(q.replace(!old, 2), Err(Reject::Full));
+    assert_eq!(q.priority, old);
+    assert_eq!(before, q.tasks.ready());
+    q.replace(!old, LIMIT).unwrap();
+    assert_eq!(q.priority, !old);
+    q.replace(old, LIMIT).unwrap();
+    assert_eq!(before, q.tasks.ready());
+    assert!(Arc::ptr_eq(&current, q.current().unwrap()));
+}
+
+impl Queue {
+    fn replace(&mut self, priority: bool, capacity: usize) -> Result<(), Reject> {
+        let pending = self.tasks.ready();
+        self.tasks.migrate(pending.items(), capacity)?;
+        self.priority = priority;
+        Ok(())
+    }
 }
 
 impl Scheduler<Task> for Policy {
     fn enqueue(&self, task: Arc<Task>, flags: EnqueueFlags) -> Option<CpuId> {
         let mut q = self.0.disable_irq().lock();
         task.schedule_info().cpu.set_if_is_none(CpuId::bsp()).ok()?;
-        let urgent = flags == EnqueueFlags::Wake
-            && q.current.as_ref().is_some_and(|t| rank(&task) > rank(t));
-        q.ready.push_back(task);
+        let urgent = q.priority
+            && flags == EnqueueFlags::Wake
+            && q.current().is_some_and(|t| rank(&task) > rank(t));
+        let handle = Handle(task);
+        // OSTD's enqueue result is a preemption request, not an admission
+        // result. This closed workload has at most four live tasks.
+        match flags {
+            EnqueueFlags::Spawn => q.tasks.spawn(handle).expect("task budget"),
+            EnqueueFlags::Wake => q.tasks.wake(&handle).expect("blocked task"),
+        };
         urgent.then_some(CpuId::bsp())
     }
-
     fn local_rq_with(&self, f: &mut dyn FnMut(&dyn LocalRunQueue<Task>)) {
         f(&*self.0.disable_irq().lock());
     }
-
     fn mut_local_rq_with(&self, f: &mut dyn FnMut(&mut dyn LocalRunQueue<Task>)) {
         f(&mut *self.0.disable_irq().lock());
     }
 }
-
 impl LocalRunQueue<Task> for Queue {
     fn current(&self) -> Option<&Arc<Task>> {
-        self.current.as_ref()
+        self.tasks.current().map(|h| &h.0)
     }
-
     fn update_current(&mut self, flags: UpdateFlags) -> bool {
+        self.exiting = flags == UpdateFlags::Exit;
+        let ready = self.tasks.ready();
         if flags == UpdateFlags::Tick {
-            return self
-                .current
-                .as_ref()
-                .is_some_and(|cur| self.ready.iter().any(|t| rank(t) > rank(cur)));
+            #[cfg(feature = "slice")]
+            if SLICING.load(core::sync::atomic::Ordering::Acquire) && !ready.items().is_empty() {
+                REQUESTS.fetch_add(1, core::sync::atomic::Ordering::Relaxed);
+                return true;
+            }
+            return self.priority
+                && self.current().is_some_and(|cur| {
+                    ready
+                        .items()
+                        .iter()
+                        .any(|&t| rank(&self.tasks.candidate(t).unwrap().0) > rank(cur))
+                });
         }
-        !self.ready.is_empty()
+        !ready.items().is_empty()
     }
-
     fn try_pick_next(&mut self) -> Option<&Arc<Task>> {
-        // min_by_key preserves arrival order among equal ranks. Explicit yield
-        // offers the CPU to another task, even one of lower rank.
-        let (index, _) = self
-            .ready
-            .iter()
-            .enumerate()
-            .min_by_key(|(_, t)| u8::MAX - rank(t))?;
-        let next = self.ready.remove(index)?;
-        if let Some(prev) = self.current.replace(next) {
-            self.ready.push_back(prev);
-        }
-        self.current.as_ref()
+        let view = self.tasks.ready();
+        let &ticket = if self.priority {
+            view.items()
+                .iter()
+                .min_by_key(|&&id| u8::MAX - rank(&self.tasks.candidate(id).unwrap().0))?
+        } else {
+            view.items().first()?
+        };
+        self.tasks.dispatch(ticket).expect("ready under lock");
+        self.current()
     }
-
     fn dequeue_current(&mut self) -> Option<Arc<Task>> {
-        self.current
-            .take()
-            .inspect(|t| t.schedule_info().cpu.set_to_none())
+        let task = if self.exiting {
+            self.tasks.exit()?.0
+        } else {
+            let t = self.current()?.clone();
+            self.tasks.block().unwrap();
+            t
+        };
+        task.schedule_info().cpu.set_to_none();
+        Some(task)
     }
 }

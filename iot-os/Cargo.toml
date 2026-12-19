@@ -2,10 +2,12 @@
 name = "aster-iot"
 version = "0.1.0"
 publish = false
+# OSDK recognizes only a single Cargo target. Run host tests via check.sh.
+autotests = false
 edition.workspace = true
 
 [dependencies]
-ostd = { path = "../ostd", version = "=0.19.0" }
+ostd = { path = "../ostd", version = "=0.19.0", features = ["assembly"] }
 
 [features]
 monitor = []
@@ -13,6 +15,7 @@ actuator = []
 gateway = []
 priority = []
 single = []
+slice = []
 
 [lints]
 workspace = true
