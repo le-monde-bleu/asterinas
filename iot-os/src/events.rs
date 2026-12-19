@@ -3,16 +3,15 @@
 //! One task owns both queues. Only the timer publishes asynchronously.
 use alloc::collections::VecDeque;
 
-use crate::{now, serial};
-
-const MAGIC: u16 = 0x4657;
 #[cfg(feature = "monitor")]
 use iot_api::{DRY, WET};
-use iot_api::{Device, Message};
-#[cfg(feature = "actuator")]
-use iot_apps::Actuator as Role;
-#[cfg(feature = "monitor")]
-use iot_apps::Monitor as Role;
+use iot_api::{Message, Stage};
+
+use crate::{
+    now,
+    recipe::{Service, Wire},
+    serial,
+};
 const LIMIT: usize = 4;
 
 #[derive(Clone, Copy)]
@@ -39,7 +38,8 @@ fn dispatch(queue: &mut VecDeque<Event>, urgent: &mut Option<Event>) -> Option<E
 }
 
 pub(super) fn run(mut port: serial::Port, _context: crate::contract::Event) {
-    let mut dev = Role::default();
+    let mut dev = Service::default();
+    let mut wire = Wire::default();
     let mut queue = VecDeque::with_capacity(LIMIT);
     let mut urgent: Option<Event>;
     #[cfg(feature = "actuator")]
@@ -76,7 +76,7 @@ pub(super) fn run(mut port: serial::Port, _context: crate::contract::Event) {
         while now() - begin < 6 {
             core::hint::spin_loop();
         }
-        assert_eq!(dev.handle(sample.message()), 0);
+        assert_eq!(dev.apply(sample.message()), 0);
         let end = now();
         let arrival = POSTED.load(SeqCst);
         assert!(arrival > begin && arrival <= end);
@@ -110,15 +110,10 @@ pub(super) fn run(mut port: serial::Port, _context: crate::contract::Event) {
             continue;
         }
         for slot in 0..n {
-            let [a, b, c, d, e, f, g, h] = port.read();
-            let kind = if u16::from_le_bytes([a, b]) == MAGIC {
-                u16::from_le_bytes([c, d])
-            } else {
-                0
-            };
+            let Message { kind, value } = wire.apply(port.read());
             queue.push_back(Event {
                 kind,
-                value: u32::from_le_bytes([e, f, g, h]),
+                value,
                 arrival: now(),
                 slot,
                 #[cfg(feature = "monitor")]
@@ -148,7 +143,7 @@ pub(super) fn run(mut port: serial::Port, _context: crate::contract::Event) {
                 let addr = core::ptr::from_ref(&e).addr();
                 assert_eq!(*anchor.get_or_insert(addr), addr);
             }
-            let result = dev.handle(e.message());
+            let result = dev.apply(e.message());
             #[cfg(feature = "monitor")]
             if matches!(result, DRY | WET) {
                 urgent = Some(Event {

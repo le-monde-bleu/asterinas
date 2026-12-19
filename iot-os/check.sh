@@ -11,6 +11,8 @@ export PATH="$PWD/../osdk/target/debug:$PATH"
 out=${1:-target/regression}
 python3 audit.py
 mkdir -p "$out"
+python3 tests/layout.py | tee "$out/layout.txt"
+python3 tests/combinations.py | tee "$out/combinations.txt"
 python3 tests/boundary.py | tee "$out/boundary.txt"
 # OSDK generates its own Cargo workspace. Seed it with the kernel's
 # versions, then let Cargo add the boot package and two allocators.
@@ -57,6 +59,34 @@ cmp "$out/boot.lock" "$boot/Cargo.lock"
 size "$bin" | awk -v iso="$(stat -c%s "$bin.iso")" 'NR==2 {print "fifo-base-slice",$1,$2,$3,iso}' >> "$out/sizes.txt"
 cp "$bin.iso" "$out/fifo-base-slice.iso"
 nm -n -C "$bin" | gzip -n > "$out/fifo-base-slice.symbols.gz"
+# Single-factor images and a combined Gateway, using the same OSDK boot graph.
+for variant in priority-base-exit priority-base-passive fifo-base-counted fifo-gateway-reverse priority-gateway-combined fifo-base-ring priority-base-ring priority-gateway-ring \
+    fifo-base-pages fifo-base-slab fifo-base-cache fifo-base-spread fifo-base-small \
+    fifo-base-plain priority-gateway-heap; do
+    case $variant in
+        fifo-base-pages) features=heap-pages,heap-check ;;
+        fifo-base-slab) features=heap-slab,heap-check ;;
+        fifo-base-cache) features=heap-cache,heap-check ;;
+        fifo-base-spread) features=heap-spread,heap-check ;;
+        fifo-base-small) features=heap-small,heap-check ;;
+        fifo-base-plain) features=heap-slab ;;
+        priority-gateway-heap) features=gateway,priority,ring,heap-cache,heap-spread ;;
+        fifo-base-ring) features=ring ;;
+        priority-base-ring) features=priority,ring ;;
+        priority-gateway-ring) features=gateway,priority,ring ;;
+        priority-base-exit) features=priority,exit-fifo ;;
+        priority-base-passive) features=priority,passive ;;
+        fifo-base-counted) features=counted ;;
+        fifo-gateway-reverse) features=gateway,reverse ;;
+        priority-gateway-combined) features=gateway,reverse,priority,exit-fifo,passive,counted ;;
+    esac
+    echo "Building $variant"
+    build_image --features "$features" > "$out/$variant.build" 2>&1 || { tail -60 "$out/$variant.build"; exit 1; }
+    cmp "$out/boot.lock" "$boot/Cargo.lock"
+    size "$bin" | awk -v variant="$variant" -v iso="$(stat -c%s "$bin.iso")" 'NR==2 {print variant,$1,$2,$3,iso}' >> "$out/sizes.txt"
+    cp "$bin.iso" "$out/$variant.iso"
+    nm -n -C "$bin" | gzip -n > "$out/$variant.symbols.gz"
+done
 for mix in monitor,actuator monitor,gateway actuator,gateway monitor,actuator,gateway; do
     log="$out/invalid-$mix.build"
     if build_image --features "$mix" > "$log" 2>&1; then
@@ -66,11 +96,20 @@ for mix in monitor,actuator monitor,gateway actuator,gateway monitor,actuator,ga
     grep -q "select exactly one IoT role" "$log"
     echo "REJECT $mix"
 done
-for mix in single priority,slice; do
+for mix in single priority,slice reverse passive exit-fifo heap-pages,heap-cache heap-check; do
     log="$out/invalid-$mix.build"
     if build_image --features "$mix" > "$log" 2>&1; then exit 1; fi
-    grep -Eq "single requires gateway|time slicing requires FIFO" "$log"
+    case $mix in
+        single) expected="single requires gateway" ;;
+        priority,slice) expected="time slicing requires FIFO" ;;
+        reverse) expected="reverse requires gateway" ;;
+        passive|exit-fifo) expected="priority hooks require priority" ;;
+        heap-pages,heap-cache) expected="select only one global heap" ;;
+        heap-check) expected="heap-check requires a custom heap" ;;
+    esac
+    grep -Fq "$expected" "$log" || { tail -40 "$log"; exit 1; }
     echo "REJECT $mix"
 done
 python3 tests/verify.py "$out" | tee "$out/verification.txt"
+python3 tests/heap_probe.py "$out" | tee "$out/heap.txt"
 python3 board.py "$out"

@@ -76,8 +76,9 @@ class Board:
 
 
 @contextmanager
-def device(policy, role, repeat=""):
+def device(policy, role, repeat="", variant=""):
     name = policy + "-" + role
+    name += variant
     board = Board(name + repeat if repeat == "-slice" else name)
     try:
         if role != "base":
@@ -87,7 +88,12 @@ def device(policy, role, repeat=""):
             board.proc.stdin.write(b"\0")
         board.marker(b"IOT DONE")
         assert board.proc.wait(timeout=10) == 33
-        assert b"IOT ORDER " + (b"123" if policy == "fifo" else b"231") in board.log
+        expected_order = b"213" if variant in ("-exit", "-combined") else b"123" if policy == "fifo" else b"231"
+        assert b"IOT ORDER " + expected_order in board.log
+        if variant in ("-counted", "-combined"):
+            assert re.search(rb"IOT DISPATCH root=[1-9]\d* metadata=16", board.log)
+        else:
+            assert b"IOT DISPATCH" not in board.log
         assert b"IOT INIT policy=" + policy.encode() in board.log
         assert b"IOT MIGRATED " + (b"54" if policy == "fifo" else b"45") in board.log
         if role != "base":
@@ -104,6 +110,8 @@ def device(policy, role, repeat=""):
             assert b"IOT SAMPLE " in board.log
         if role.startswith("gateway"):
             assert b"IOT FRAMES free=256" in board.log
+            offset = 224 if variant in ("-combined", "-reverse") else 0
+            assert f"IOT PLACEMENT first={offset}".encode() in board.log
             counts = [int(n) for n in re.findall(rb"IOT WORKER \d+ (\d+)", board.log)]
             width = 1 if role.endswith("single") else 3
             assert len(counts) == width and min(counts) > 0
@@ -151,6 +159,17 @@ if __name__ == "__main__":
     if not __debug__:
         raise RuntimeError("run without -O")
     print(" ".join(QEMU), flush=True)
+    for policy in ("fifo", "priority"):
+        with device(policy, "base", variant="-ring"):
+            pass
+    with device("priority", "gateway", variant="-ring") as g:
+        gateway(g, 3)
+    for policy, variant in [("priority", "-exit"), ("priority", "-passive"), ("fifo", "-counted")]:
+        with device(policy, "base", variant=variant):
+            pass
+    for policy, variant in [("fifo", "-reverse"), ("priority", "-combined")]:
+        with device(policy, "gateway", variant=variant) as g:
+            gateway(g, 3)
     with device("fifo", "base", "-slice"):
         pass
     for policy in ("fifo", "priority"):

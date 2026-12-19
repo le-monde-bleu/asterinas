@@ -3,6 +3,7 @@
 //! Single CPU. Only bounded, built-in selection runs under the IRQ lock.
 use alloc::sync::Arc;
 
+use iot_components::{Event, Policy as SchedulePolicy};
 use ostd::{
     cpu::CpuId,
     sync::SpinLock,
@@ -14,7 +15,7 @@ use ostd::{
 
 use crate::{
     assembly::{Reject, Tasks},
-    contract::Ranked,
+    recipe::{self, Metadata, OnDispatch},
 };
 
 struct Handle(Arc<Task>);
@@ -35,16 +36,26 @@ pub(super) fn enable_slice(_: crate::contract::Timer) {
 }
 struct Policy(SpinLock<Queue>);
 struct Queue {
-    tasks: Tasks<Handle, LIMIT>,
+    tasks: Tasks<Handle, LIMIT, recipe::ReadyStore<LIMIT>>,
     priority: bool,
     exiting: bool,
 }
 
-fn rank(task: &Task) -> u8 {
+fn metadata(task: &Task) -> &Metadata {
     task.data()
-        .downcast_ref::<Ranked>()
+        .downcast_ref::<Metadata>()
         .expect("assembled task")
-        .0
+}
+fn rank(task: &Task) -> u8 {
+    metadata(task).attributes.0
+}
+
+#[cfg(feature = "counted")]
+pub(super) fn dispatches() -> usize {
+    let queue = POLICY.0.disable_irq().lock();
+    metadata(queue.current().unwrap())
+        .extension
+        .load(core::sync::atomic::Ordering::Relaxed)
 }
 static POLICY: Policy = Policy(SpinLock::new(Queue {
     tasks: Tasks::new(),
@@ -89,6 +100,20 @@ pub(super) fn migration_probe() {
 }
 
 impl Queue {
+    fn request(&self, event: Event, task: &Task) -> bool {
+        let Some(cur) = self.current() else {
+            return false;
+        };
+        #[cfg(feature = "slice")]
+        if SLICING.load(core::sync::atomic::Ordering::Acquire) {
+            return recipe::Sliced::request(event, &rank(cur), &rank(task));
+        }
+        if self.priority {
+            recipe::Priority::request(event, &rank(cur), &rank(task))
+        } else {
+            recipe::Fifo::request(event, &rank(cur), &rank(task))
+        }
+    }
     fn replace(&mut self, priority: bool, capacity: usize) -> Result<(), Reject> {
         let pending = self.tasks.ready();
         self.tasks.migrate(pending.items(), capacity)?;
@@ -101,9 +126,13 @@ impl Scheduler<Task> for Policy {
     fn enqueue(&self, task: Arc<Task>, flags: EnqueueFlags) -> Option<CpuId> {
         let mut q = self.0.disable_irq().lock();
         task.schedule_info().cpu.set_if_is_none(CpuId::bsp()).ok()?;
-        let urgent = q.priority
-            && flags == EnqueueFlags::Wake
-            && q.current().is_some_and(|t| rank(&task) > rank(t));
+        let urgent = q.request(
+            match flags {
+                EnqueueFlags::Spawn => Event::Spawn,
+                EnqueueFlags::Wake => Event::Wake,
+            },
+            &task,
+        );
         let handle = Handle(task);
         // OSTD's enqueue result is a preemption request, not an admission
         // result. This closed workload has at most four live tasks.
@@ -128,24 +157,22 @@ impl LocalRunQueue<Task> for Queue {
         self.exiting = flags == UpdateFlags::Exit;
         let ready = self.tasks.ready();
         if flags == UpdateFlags::Tick {
+            let request = ready
+                .items()
+                .iter()
+                .any(|&id| self.request(Event::Tick, &self.tasks.candidate(id).unwrap().0));
             #[cfg(feature = "slice")]
-            if SLICING.load(core::sync::atomic::Ordering::Acquire) && !ready.items().is_empty() {
+            if request && SLICING.load(core::sync::atomic::Ordering::Acquire) {
                 REQUESTS.fetch_add(1, core::sync::atomic::Ordering::Relaxed);
-                return true;
             }
-            return self.priority
-                && self.current().is_some_and(|cur| {
-                    ready
-                        .items()
-                        .iter()
-                        .any(|&t| rank(&self.tasks.candidate(t).unwrap().0) > rank(cur))
-                });
+            return request;
         }
         !ready.items().is_empty()
     }
     fn try_pick_next(&mut self) -> Option<&Arc<Task>> {
         let view = self.tasks.ready();
         let ids = view.items();
+        let after_exit = core::mem::take(&mut self.exiting);
         let first = *ids.first()?;
         let mut priorities = [0; LIMIT];
         for (&id, rank_out) in ids.iter().zip(&mut priorities) {
@@ -153,15 +180,17 @@ impl LocalRunQueue<Task> for Queue {
         }
         // A policy sees only ranks. Invalid indices fall back to the oldest
         // ready task, with the final state check still performed by dispatch.
-        let ticket = iot_components::select(iot_api::Ready {
-            priorities: &priorities[..ids.len()],
-            priority_order: self.priority,
-        })
-        .and_then(|i| ids.get(i))
-        .copied()
-        .unwrap_or(first);
+        let ranks = &priorities[..ids.len()];
+        let choice = if self.priority {
+            recipe::Priority::pick(ranks, after_exit)
+        } else {
+            recipe::Fifo::pick(ranks, after_exit)
+        };
+        let ticket = choice.and_then(|i| ids.get(i)).copied().unwrap_or(first);
         self.tasks.dispatch(ticket).expect("ready under lock");
-        self.current()
+        let current = self.current()?;
+        metadata(current).extension.dispatched();
+        Some(current)
     }
     fn dequeue_current(&mut self) -> Option<Arc<Task>> {
         let task = if self.exiting {

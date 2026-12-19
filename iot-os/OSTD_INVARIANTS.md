@@ -1,6 +1,45 @@
-# IoT 内核依赖的 OSTD 安全不变量
+# IoT 内核安全不变量与接口约束台账
 
 适用范围为 Asterinas `5b86e0fe3` 的 OSTD 0.19.0，x86-64、单 CPU、启用早期 COM1。P2 重构后核对。下表根据源码和接口建立，回归只覆盖调用路径。没有形式化证明、SMP 压测、越界故障注入或硬件验证。
+
+三组编号独立维护。Inv. 沿用论文编号，IoT-Inv. 是本项目提出的约束，S 是接口使用记录。相同数字没有对应含义。
+
+## 一、Asterinas 原始安全不变量与继承关系
+
+依据 Peng 等人的《ASTERINAS: A Linux ABI-Compatible, Rust-Based Framekernel OS with a Small and Sound TCB》（USENIX ATC 2025，PDF 第 7–9 页）。下表按当前调用路径分类。直接依赖指内核直接使用受该性质保护的执行、任务或设备接口，间接依赖指经栈或堆分配路径使用。继承以当前 OSTD、底层分配器和平台满足相应契约为前提。论文的论证不能代替对本版本和硬件配置的验证。
+
+| 论文编号与原始保证 | 当前关系 | 使用路径、证据与边界 |
+| --- | --- | --- |
+| Inv.1 新分配的 Frame 或 Segment 来自当前未使用的内存 | 间接 | S3 的[内核栈](../ostd/src/task/kernel_stack.rs)通过 FrameAllocOptions 申请 Segment。S11、S12 通过大槽和 Slab 依赖帧分配路径，未独立验证所有物理区间互斥 |
+| Inv.2 OSTD 客户端不能篡改内核态 CPU 状态 | 直接 | S2、S4、S5、S7 通过任务切换、IRQ 与抢占守卫操作 CPU。策略只能提出调度决策，实际切换由 OSTD 执行 |
+| Inv.3 外设不能篡改内核态 CPU 状态 | 有条件 | S7、S8 的时钟和串口测试未覆盖恶意设备注入中断。引入外设时需核对中断路由与重映射 |
+| Inv.4 OSTD 客户端不能篡改敏感内存 | 直接 | S2、S3、S9 通过任务和栈抽象使用内核对象。合法 API 仍可修改业务状态，组件间没有独立地址空间 |
+| Inv.5 用户程序不能篡改敏感内存 | 当前不涉及 | [入口](src/lib.rs)创建内核任务，[Gateway](src/gateway.rs)直接调用 iot_apps。引入用户态后需重查地址空间、用户缓冲区访问与陷入返回路径 |
+| Inv.6 外设不能篡改敏感内存，包括 I/O 内存 | 有条件 | S8 仅覆盖串口端口 I/O。接入 DMA 设备前需核对实际 IOMMU 配置、可访问区间和映射撤销，当前无恶意 DMA 验证 |
+| Inv.7 OSTD 客户端不能篡改敏感 I/O 内存或端口 | 直接 | S8 使用[串口接口](../ostd/src/arch/x86/serial.rs)。OSTD 允许调用公开的 SERIAL_PORT，角色授权另见 IoT-Inv.2、3 |
+| Inv.8 同一 Task 在任意时刻最多在一个 CPU 上运行 | 直接 | S2 的[切换路径](../ostd/src/task/processor.rs)原子占用任务。单核回归不能验证跨核互斥，S10 的队列一致性另由上层维护 |
+| Inv.9 HeapSlot 及其派生对象不能比所属 Slab 活得更久 | 按配置 | 未开启自定义堆时，S2、S9 的 Arc、Box 经[默认分配器](../osdk/src/base_crate/main.rs.template)分配。此条适用于来自 Slab 的槽，默认堆未独立验证回收路径。S11 的逐页配置只分配 LargeSlot。S12 的 Slab 配置直接依赖此条，需维持 IoT-Inv.11 |
+| Inv.10 只有 HeapSlot 满足大小和对齐要求才能创建对象 | 按配置 | 默认配置下 S2、S9 依赖[堆分配器](../osdk/deps/heap-allocator/src/allocator.rs)和 [HeapSlot](../ostd/src/mm/heap/slot.rs) 的布局契约。S11 自定义堆直接依赖 OSTD 的槽检查与 Inv.1 的页分配前提。Gateway 固定字节池另见 IoT-Inv.7、8 |
+
+## 二、IoT 新增安全约束
+
+上层四个 crate 禁止 unsafe。内存安全仍依赖 Rust 工具链、OSTD 与底层实现。若要保证角色授权和任务状态完整性，还需信任上层适配器、资源账本和构建时的依赖限制。下表区分类型、授权、状态完整性与活性要求，列出的测试仅覆盖已有样例。
+
+| 项目编号与要求 | 实施机制和相关接口 | 现有证据及限制 |
+| --- | --- | --- |
+| IoT-Inv.1 组件输入输出类型与所需能力相容 | [配方](src/recipe.rs)通过 Rank、Stage 和 Trait 约束组合，S9 的运行时元数据另行检查 | [组合测试](results/assembly/combinations.txt)拒绝错误类型。类型相容无法保证业务语义正确 |
+| IoT-Inv.2 组件只使用授权资源 | S8 通过 API 传值，限制应用和策略的直接依赖 | [编译拒绝记录](results/assembly/boundary.txt)覆盖当前依赖图。内核仍能直接访问 SERIAL_PORT，需审查依赖变化和句柄转交 |
+| IoT-Inv.3 同一独占资源不得重复授予 | S8 由 [Lease](src/assembly.rs) 检查设备位冲突，Port 持有凭证 | [冲突拒绝](results/refactor/trace.txt)仅覆盖受管入口。早期日志共享 TX，未保证整帧独占 |
+| IoT-Inv.4 每个任务只有一个合法状态，退出后不得重新派发 | S1、S2、S10 由 Tasks 管理就绪、运行、等待和退出 | [退出记录](results/assembly/delta.txt)覆盖单核回调顺序，新增任务入口须重新检查 |
+| IoT-Inv.5 调度结果必须属于当前就绪集合 | S2、S10 由[调度器](src/scheduler.rs)复核下标和 Ticket 后提交 | [组合测试](results/assembly/combinations.txt)覆盖选择规则，不能推出公平性 |
+| IoT-Inv.6 切换策略保持任务集合和状态，失败保留原状态 | S1、S4、S10 在锁内检查迁移顺序是就绪集合的合法排列及容量足够 | [迁移与回滚记录](results/refactor/trace.txt)未覆盖多核并发迁移 |
+| IoT-Inv.7 活跃缓冲区满足范围、对齐和互斥要求 | S4 下 Pool::commit 复核布局、位图和代次 | [放置策略测试](results/assembly/combinations.txt)仅针对 256 字节池，未替换通用堆 |
+| IoT-Inv.8 过期方案和异池凭证不得生效，回收后不得复用凭证 | S4 下核对 epoch 和 owner，release 成功时消耗 Block 并清零 | [过期拒绝记录](results/refactor/trace.txt)和[实现](src/assembly.rs)。代次检查针对分配提案，已发放的 Block 依赖所有权 |
+| IoT-Inv.9 请求和响应各自只被对应消费者取走一次 | S4–S6 的[信箱](src/gateway.rs)每工作线程限制一个在途请求，先写后唤醒，取出后清空 | [工作线程往返](results/assembly/trace.txt)未穷举交错。缺少生产者仍可永久等待 |
+| IoT-Inv.10 关中断或持锁期间的策略与回调须有界且不得阻塞 | S4、S5、S7、S10 限定关键路径，按实现审查 | 属于活性与响应要求。[IRQ 记录](results/assembly/delta.txt)不能证明执行时间上界，Trait 无法排除无限循环 |
+| IoT-Inv.11 存在活动槽时保持所属 Slab 存活，每页只由一个大小类的一处状态持有 | S11、S12 在同一把锁下转移所有权，仅回收空页，配方固定槽映射 | [回放](results/heap/heap.txt)覆盖跨页、打孔重填、缓存复用。计数平衡不能证明所有交错下的正确性 |
+
+## 三、OSTD 接口依赖与调用约束
 
 | 编号与 OSTD 保证 | IoT 使用点与调用条件 | IoT 自己必须维持的约束 | 验证与缺口 |
 | --- | --- | --- | --- |
@@ -15,6 +54,39 @@
 
 [串口及调度记录](results/refactor/trace.txt) · [宿主与链接检查](results/refactor/verification.txt) · [组件边界](results/refactor/boundary.txt)
 
+### 2026-12-19 · 细粒度组装复核
+
+本轮在同一版 OSTD 上增加了对任务附加数据和调度回调顺序的显式依赖。S9、S10 是对原有接口的补充记录，未给 OSTD 添加功能。
+
+| 编号与 OSTD 保证 | 使用位置和前提 | 失败后果和边界 | 证据 |
+| --- | --- | --- | --- |
+| S9 [TaskOptions::data 与 Task::data](../ostd/src/task/mod.rs) 以 Box 保存满足 Any + Send + Sync 的任务数据，读取时借用与任务绑定 | [recipe::task](src/recipe.rs) 为根任务、探针和工作线程构造相同的 Metadata 类型。[调度器](src/scheduler.rs) 在派发提交后调用 OnDispatch，计数用 Relaxed 原子，仅作统计 | OSTD 没有保证 data 的具体类型。遗漏初始化或混用不同 Record 会使 downcast 失败，当前封闭任务集合按断言停止。计数不参与同步，可能回绕 | [类型布局](results/assembly/layout.txt)、[启动记录](results/assembly/trace.txt) 中 counted 和 combined 的根任务计数，未注入错误类型的真实内核任务 |
+| S10 [LocalRunQueue 的调用约定](../ostd/src/task/scheduler/mod.rs) 在退出时先以 Exit 更新当前任务，移除后再选后继。enqueue 的返回值请求重新调度，时钟路径依赖当前 CPU 上启用的回调 | [Queue](src/scheduler.rs) 在锁内区分 Wait 和 Exit，选取时消费退出标记，即使就绪集合为空也清除。先在只读候选上选下标，再将合法 Ticket 提交给 Tasks | IoT 必须保证本地队列一致、退出后不再运行旧任务、等待仍允许唤醒。错误的后继选择可能饥饿，错误的请求时机可能延迟响应。请求不保证当场切换 | [组合决策](results/assembly/combinations.txt)、[退出顺序与 IRQ 记录](results/assembly/delta.txt)。仅验证单 CPU 和现有回调序列 |
+
+本轮沿用 S1–S8。S1 的注册点仍唯一，切换策略不重新注入调度器。S2、S3 的物理切换与栈映射没有变化。S4 下新增的策略函数在关中断锁内运行，仅使用已审查的有界实现，Trait 无法排除阻塞或无限循环。S5、S6 仍限定 Gateway 的批次投递与信箱等待。S7 时钟钩子只决定是否请求调度。S8 继续通过 Port 访问 UART，服务链仅获取消息值，依赖白名单沿用[组件边界测试](results/assembly/boundary.txt)。
+
+本轮的 Rank 约束、Stage 输入输出类型相容、区域代次检查、选择下标复核和按位路由分别由 Rust 与 IoT 代码保证。在迁移至多核、增加外部任务、调整 OSTD 回调顺序或开放动态插件前，必须重新核对 S1、S2、S4、S9、S10 及无界执行风险。
+
+### 2026-12-19 · 队列存储与实验堆
+
+沿用 S1、S2、S4、S9、S10。队列组件须保持 IoT-Inv.4–6，并满足 IoT-Inv.10 的有界性要求。就绪队列的快照、删除与重新入队均在同一运行队列锁下完成。Packed 与 Ring 的逻辑顺序、有效长度和迁移前后的成员一致性由 IoT 内核负责，OSTD 无法检查自定义后端的行为。[宿主验证](results/queues/verification.txt) 与[镜像记录](results/queues/trace.txt)仅覆盖当前有界单核配置。其余 S3、S5–S8 沿用原有路径。
+
+### S11 全局堆分发与槽所有权
+
+- **源码与使用场景**　原版 OSTD 0.19.0 的 [AllocDispatch](../ostd/src/mm/heap/mod.rs)、[HeapSlot](../ostd/src/mm/heap/slot.rs)、[注册宏](../ostd/libs/ostd-macros/src/lib.rs)。[内核配方](src/recipe.rs)在构建时一并选择全局堆对象与槽映射。默认使用 OSDK，开启 heap-pages 或 heap-slab 时由 [Safe Rust 分配器](src/heap.rs)覆盖。
+- **OSTD 保证**　安全构造接口负责从底层分配有效槽。大槽由整页支持，释放接口消费槽。OSTD 在返回裸指针前核对映射尺寸、请求大小和实际地址对齐。释放时 OSTD 按指针和同一 Layout 的映射重建 HeapSlot，再调用上层 dealloc。裸指针与 GlobalAlloc 的 unsafe 代码保留在 OSTD 内。
+- **实现者义务**　同时注册对象和稳定的 const 槽映射，保证分配和释放使用相同的槽种类及大小。分发器的尺寸检查不能代替种类匹配。禁止在分配回调中递归申请堆内存，避免展开、死锁和依赖未初始化的服务。需要针对可用内存、对齐、并发及失败路径另做验证。无映射或返回不匹配会触发终止。
+- **验证及边界**　[强符号与计数](results/queues/heap.txt)验证了启动及两种标准容器路径。未测试多核、低内存故障、长期碎片或运行时切换。更改 OSTD 分发、OSDK 链接模板、页大小或槽映射时重新检查。
+
+### S12 通用堆的 Slab 生命周期
+
+- **依赖**　沿用 S4、S11 和论文 Inv.1、9、10，新增 IoT-Inv.11。原版 OSTD 的 [Slab](../ostd/src/mm/heap/slab.rs) 跟踪活动槽数，归还时检查归属，销毁非空页会 panic。[帧链表](../ostd/src/mm/frame/linked_list.rs)管理帧的链表成员关系。
+- **内核责任**　[大小类](src/heap.rs)持有部分占用、已满、空闲备用三种状态的页。操作期间临时移出链表，归还按槽地址定位所属页，依活动数重新入表。空页可立即释放或每类保留一页。槽大小小于一页才允许进入 Slab 路径，注册映射和分配共用 classify，避免回收时误判种类。
+- **上下文**　SpinLock 配合 LocalIrqDisabled 保护小槽状态。锁内仅读取策略常量，不调用应用，不使用动态容器保存元数据。必须复核下层帧申请和释放不会重入全局堆，否则可能死锁。IoT-Inv.10 仍需审查关中断时长，不能由锁推导时延上界。
+- **证据**　[探针](tests/heap_probe.rs)检查两个部分占用页的选择、释放及容器数据。[链接记录](results/heap/heap.txt)区分原版弱符号与配方强符号。逐页配置不依赖 Slab 生命周期。未覆盖 SMP、耗尽、长期碎片和超页对齐终止路径。变更槽种类、页大小、锁序或缓存策略时重新验证。
+
 ## 后续维护
+
+新增功能时先核对论文不变量的适用条件，再列出上层新增约束和负责检查的组件，最后更新接口条目及验证证据。没有对应论文编号的上层约束单独保留。
 
 每次接入 OSTD 接口、升级 OSTD、改变 CPU 数量或中断上下文时，同步新增或复核相应编号。阶段追踪中列出沿用、变化和新增的编号，写明源码版本与入口、保证、调用前提、IoT 验证点、失败后果、实验路径和未验证项。未在源码或契约中确认的性质标为假设。Rust 的所有权、Cargo 的直接依赖规则、IoT 的设备凭证与缓冲池账本分别记录，避免把这些性质归给 OSTD。

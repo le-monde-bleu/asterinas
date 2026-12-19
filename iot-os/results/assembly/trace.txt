@@ -1,0 +1,253 @@
+fifo-actuator.uart
+IOT INIT policy=fifo spawn=root
+IOT ORDER 123
+IOT MIGRATED 54
+IOT IRQ arrival=2 start=8 before_yield=false
+IOT SAFE pool=256 stale=reject device=reject rollback=ok
+IOT UART exclusive
+IOT READY actuator
+IOT STACK stable=1015
+IOT EVENT 17 20 20
+IOT EVENT 20 20 20
+IOT EVENT 236 237 237
+IOT EVENT 237 237 237
+IOT EVENT 435 435 435
+IOT EVENT 621 621 621
+IOT EVENT 818 818 818
+IOT EVENT 830 835 835
+IOT EVENT 832 835 835
+IOT EVENT 833 835 835
+IOT EVENT 835 835 835
+IOT EVENT 850 889 889
+IOT EVENT 864 889 889
+IOT EVENT 878 889 889
+IOT EVENT 889 889 889
+IOT EVENT 892 896 896
+IOT DONE
+
+fifo-base-counted.uart
+IOT INIT policy=fifo spawn=root
+IOT ORDER 123
+IOT MIGRATED 54
+IOT IRQ arrival=2 start=8 before_yield=false
+IOT DISPATCH root=5 metadata=16
+IOT SAFE pool=256 stale=reject device=reject rollback=ok
+IOT DONE
+
+fifo-base-slice.uart
+IOT INIT policy=fifo spawn=root
+IOT ORDER 123
+IOT MIGRATED 54
+IOT IRQ arrival=2 start=8 before_yield=false
+IOT SAFE pool=256 stale=reject device=reject rollback=ok
+IOT SLICE enabled
+IOT SLICE requests=4
+IOT DONE
+
+fifo-base0.uart
+IOT INIT policy=fifo spawn=root
+IOT ORDER 123
+IOT MIGRATED 54
+IOT IRQ arrival=2 start=8 before_yield=false
+IOT SAFE pool=256 stale=reject device=reject rollback=ok
+IOT DONE
+
+fifo-base1.uart
+IOT INIT policy=fifo spawn=root
+IOT ORDER 123
+IOT MIGRATED 54
+IOT IRQ arrival=2 start=8 before_yield=false
+IOT SAFE pool=256 stale=reject device=reject rollback=ok
+IOT DONE
+
+fifo-gateway-reverse.uart
+IOT INIT policy=fifo spawn=root
+IOT ORDER 123
+IOT MIGRATED 54
+IOT IRQ arrival=2 start=8 before_yield=false
+IOT SAFE pool=256 stale=reject device=reject rollback=ok
+IOT UART exclusive
+IOT READY gateway
+IOT PLACEMENT first=224
+IOT FRAMES free=256
+IOT WORKER 0 336
+IOT WORKER 1 333
+IOT WORKER 2 333
+IOT POOL peak=3 busy=1 wakes=1002
+IOT DONE
+
+fifo-gateway-single.uart
+IOT INIT policy=fifo spawn=root
+IOT ORDER 123
+IOT MIGRATED 54
+IOT IRQ arrival=2 start=8 before_yield=false
+IOT SAFE pool=256 stale=reject device=reject rollback=ok
+IOT UART exclusive
+IOT READY gateway
+IOT PLACEMENT first=0
+IOT FRAMES free=256
+IOT WORKER 0 1002
+IOT POOL peak=1 busy=1 wakes=1002
+IOT DONE
+
+fifo-gateway.uart
+IOT INIT policy=fifo spawn=root
+IOT ORDER 123
+IOT MIGRATED 54
+IOT IRQ arrival=2 start=8 before_yield=false
+IOT SAFE pool=256 stale=reject device=reject rollback=ok
+IOT UART exclusive
+IOT READY gateway
+IOT PLACEMENT first=0
+IOT FRAMES free=256
+IOT WORKER 0 342
+IOT WORKER 1 333
+IOT WORKER 2 333
+IOT POOL peak=3 busy=1 wakes=1008
+IOT DONE
+
+fifo-monitor.uart
+IOT INIT policy=fifo spawn=root
+IOT ORDER 123
+IOT MIGRATED 54
+IOT IRQ arrival=2 start=8 before_yield=false
+IOT SAFE pool=256 stale=reject device=reject rollback=ok
+IOT UART exclusive
+IOT SAMPLE begin=11 arrival=13 end=17 dispatch=17
+IOT READY monitor
+IOT EVENT 2177 2177 2177
+IOT EVENT 2190 2300 2300
+IOT EVENT 2202 2400 2400
+IOT EVENT 2404 2500 2500
+IOT EVENT 2513 2600 2600
+IOT EVENT 2617 2700 2700
+IOT EVENT 2711 2800 2800
+IOT EVENT 2812 2900 2900
+IOT EVENT 2914 3000 3000
+IOT DONE
+
+priority-actuator.uart
+IOT INIT policy=priority spawn=root
+IOT ORDER 231
+IOT MIGRATED 45
+IOT IRQ arrival=2 start=8 before_yield=false
+IOT SAFE pool=256 stale=reject device=reject rollback=ok
+IOT UART exclusive
+IOT READY actuator
+IOT STACK stable=1015
+IOT EVENT 17 19 19
+IOT EVENT 19 19 19
+IOT EVENT 153 154 154
+IOT EVENT 154 154 154
+IOT EVENT 347 347 347
+IOT EVENT 549 549 549
+IOT EVENT 750 750 750
+IOT EVENT 763 770 770
+IOT EVENT 766 770 770
+IOT EVENT 768 770 770
+IOT EVENT 770 770 770
+IOT EVENT 783 817 817
+IOT EVENT 794 817 817
+IOT EVENT 807 817 817
+IOT EVENT 817 817 817
+IOT EVENT 821 825 825
+IOT DONE
+
+priority-base-exit.uart
+IOT INIT policy=priority spawn=root
+IOT ORDER 213
+IOT MIGRATED 45
+IOT IRQ arrival=2 start=8 before_yield=false
+IOT SAFE pool=256 stale=reject device=reject rollback=ok
+IOT DONE
+
+priority-base-passive.uart
+IOT INIT policy=priority spawn=root
+IOT ORDER 231
+IOT MIGRATED 45
+IOT IRQ arrival=2 start=8 before_yield=false
+IOT SAFE pool=256 stale=reject device=reject rollback=ok
+IOT DONE
+
+priority-base0.uart
+IOT INIT policy=priority spawn=root
+IOT ORDER 231
+IOT MIGRATED 45
+IOT IRQ arrival=2 start=8 before_yield=false
+IOT SAFE pool=256 stale=reject device=reject rollback=ok
+IOT DONE
+
+priority-base1.uart
+IOT INIT policy=priority spawn=root
+IOT ORDER 231
+IOT MIGRATED 45
+IOT IRQ arrival=2 start=8 before_yield=false
+IOT SAFE pool=256 stale=reject device=reject rollback=ok
+IOT DONE
+
+priority-gateway-combined.uart
+IOT INIT policy=priority spawn=root
+IOT ORDER 213
+IOT MIGRATED 45
+IOT IRQ arrival=2 start=8 before_yield=false
+IOT DISPATCH root=5 metadata=16
+IOT SAFE pool=256 stale=reject device=reject rollback=ok
+IOT UART exclusive
+IOT READY gateway
+IOT PLACEMENT first=224
+IOT FRAMES free=256
+IOT WORKER 0 336
+IOT WORKER 1 333
+IOT WORKER 2 333
+IOT POOL peak=3 busy=1 wakes=1002
+IOT DONE
+
+priority-gateway-single.uart
+IOT INIT policy=priority spawn=root
+IOT ORDER 231
+IOT MIGRATED 45
+IOT IRQ arrival=2 start=8 before_yield=false
+IOT SAFE pool=256 stale=reject device=reject rollback=ok
+IOT UART exclusive
+IOT READY gateway
+IOT PLACEMENT first=0
+IOT FRAMES free=256
+IOT WORKER 0 1002
+IOT POOL peak=1 busy=1 wakes=1002
+IOT DONE
+
+priority-gateway.uart
+IOT INIT policy=priority spawn=root
+IOT ORDER 231
+IOT MIGRATED 45
+IOT IRQ arrival=2 start=8 before_yield=false
+IOT SAFE pool=256 stale=reject device=reject rollback=ok
+IOT UART exclusive
+IOT READY gateway
+IOT PLACEMENT first=0
+IOT FRAMES free=256
+IOT WORKER 0 342
+IOT WORKER 1 333
+IOT WORKER 2 333
+IOT POOL peak=3 busy=1 wakes=1008
+IOT DONE
+
+priority-monitor.uart
+IOT INIT policy=priority spawn=root
+IOT ORDER 231
+IOT MIGRATED 45
+IOT IRQ arrival=2 start=8 before_yield=false
+IOT SAFE pool=256 stale=reject device=reject rollback=ok
+IOT UART exclusive
+IOT SAMPLE begin=11 arrival=13 end=17 dispatch=17
+IOT READY monitor
+IOT EVENT 2068 2068 2068
+IOT EVENT 2081 2100 2100
+IOT EVENT 2092 2200 2200
+IOT EVENT 2206 2300 2300
+IOT EVENT 2312 2400 2400
+IOT EVENT 2413 2500 2500
+IOT EVENT 2511 2600 2600
+IOT EVENT 2615 2700 2700
+IOT EVENT 2714 2800 2800
+IOT DONE

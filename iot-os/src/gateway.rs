@@ -6,6 +6,7 @@ use core::{
     sync::atomic::{AtomicUsize, Ordering::SeqCst},
 };
 
+use iot_api::Placement;
 use ostd::{
     sync::{SpinLock, WaitQueue},
     task::{Task, TaskOptions},
@@ -24,17 +25,16 @@ impl iot_api::FreeRegions for Free {
     }
 }
 
-fn stage(frame: [u8; 32]) -> Block {
+fn stage(frame: [u8; 32]) -> (Block, usize) {
     let layout = Layout::new::<[u8; 32]>();
     let snapshot = FRAMES.lock().as_ref().unwrap().view();
-    let proposal = iot_components::first_fit(&snapshot, layout)
-        .map(|pos| snapshot.propose(pos))
-        .expect("at most three live frames");
+    let offset =
+        crate::recipe::Placement::propose(&snapshot, layout).expect("at most three live frames");
     let mut guard = FRAMES.lock();
     let pool = guard.as_mut().unwrap();
-    let block = pool.commit(layout, proposal).unwrap();
+    let block = pool.commit(layout, snapshot.propose(offset)).unwrap();
     pool.bytes(&block).unwrap().copy_from_slice(&frame);
-    block
+    (block, offset)
 }
 
 struct Worker {
@@ -87,12 +87,13 @@ pub(super) fn run(mut port: serial::Port, context: crate::contract::Thread) {
     *FRAMES.lock() = Some(Pool::new().unwrap());
     for (i, w) in POOL.iter().enumerate() {
         TaskOptions::new(move || w.run())
-            .data(crate::contract::attributes((i + 1) as u8))
+            .data(crate::recipe::task((i + 1) as u8))
             .spawn()
             .unwrap();
     }
     Task::yield_now();
     ostd::early_println!("IOT READY gateway");
+    let mut first_offset = None;
     let (mut busy, mut wakes, mut peak) = (0, 0, 0);
     loop {
         let n = usize::from(port.read::<1>()[0]);
@@ -111,7 +112,9 @@ pub(super) fn run(mut port: serial::Port, context: crate::contract::Thread) {
         }
         let guard = ostd::task::disable_preempt();
         for (w, frame) in POOL[..n].iter().zip(frames) {
-            *w.input.lock() = Some(stage(frame));
+            let (block, offset) = stage(frame);
+            first_offset.get_or_insert(offset);
+            *w.input.lock() = Some(block);
             wakes += usize::from(w.available.wake_one());
         }
         peak = peak.max(n);
@@ -128,6 +131,9 @@ pub(super) fn run(mut port: serial::Port, context: crate::contract::Thread) {
             .view()
             .fits(0, Layout::new::<[u8; 256]>())
     );
+    if let Some(first) = first_offset {
+        ostd::early_println!("IOT PLACEMENT first={}", first);
+    }
     ostd::early_println!("IOT FRAMES free=256");
     for (i, w) in POOL.iter().enumerate() {
         ostd::early_println!("IOT WORKER {} {}", i, w.jobs.load(SeqCst));

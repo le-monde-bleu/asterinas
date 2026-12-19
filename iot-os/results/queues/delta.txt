@@ -1,0 +1,41 @@
+image reference text data bss iso span slack
+fifo-base control -900 0 0 0 0 0
+fifo-actuator control 332 0 0 0 0 0
+fifo-monitor control 320 0 0 0 0 0
+fifo-gateway control -892 0 0 2048 0 0
+fifo-gateway-single control -948 0 0 2048 0 0
+priority-base control -900 0 0 2048 0 0
+priority-actuator control 364 0 0 0 0 0
+priority-monitor control 272 0 0 0 0 0
+priority-gateway control -876 0 0 2048 0 0
+priority-gateway-single control -852 0 0 2048 0 0
+fifo-base-slice control -884 0 0 -4096 -4096 4096
+priority-base-exit control -884 0 0 2048 0 0
+priority-base-passive control -884 0 0 0 0 0
+fifo-base-counted control -836 0 0 0 0 0
+fifo-gateway-reverse control -916 0 0 0 0 0
+priority-gateway-combined control -844 0 0 0 0 0
+fifo-base-ring fifo-base 2664 16 0 14336 8192 -8192
+priority-base-ring priority-base 2600 16 0 8192 4096 -4096
+priority-gateway-ring priority-gateway 2736 16 0 8192 4096 -4096
+MATCH fifo-actuator.uart
+MATCH fifo-base-counted.uart
+MATCH fifo-base-slice.uart
+MATCH fifo-base0.uart
+MATCH fifo-base1.uart
+MATCH fifo-gateway-reverse.uart
+MATCH fifo-gateway-single.uart
+MATCH fifo-gateway.uart
+MATCH fifo-monitor.uart
+MATCH priority-actuator.uart
+MATCH priority-base-exit.uart
+MATCH priority-base-passive.uart
+MATCH priority-base0.uart
+MATCH priority-base1.uart
+MATCH priority-gateway-combined.uart
+MATCH priority-gateway-single.uart
+MATCH priority-gateway.uart
+MATCH priority-monitor.uart
+fifo-base-ring IOT ORDER 123 IOT IRQ arrival=2 start=8 before_yield=false
+priority-base-ring IOT ORDER 231 IOT IRQ arrival=2 start=8 before_yield=false
+priority-gateway-ring IOT ORDER 231 IOT IRQ arrival=2 start=8 before_yield=false IOT PLACEMENT first=0 IOT POOL peak=3 busy=1 wakes=1002

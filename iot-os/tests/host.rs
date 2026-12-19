@@ -173,3 +173,74 @@ fn positive_bindings_and_timer_absence() {
     blocking(Thread);
     let _event = Event;
 }
+
+fn storage_trace<const N: usize, S: queues::QueueStore<N>>() {
+    let mut table = Tasks::<usize, N, S>::new();
+    let mut expected = Vec::new();
+    for i in 0..N {
+        table.spawn(i).unwrap();
+        expected.push(i);
+    }
+    assert_eq!(table.spawn(N), Err(Reject::Full));
+    if N == 0 {
+        return;
+    }
+    // Rotate the physical head through every position, then mix middle,
+    // head and tail dispatches. The oracle only stores logical task IDs.
+    for turn in 0..1024 {
+        let ready = table.ready();
+        let ids = ready.items();
+        assert_eq!(
+            ids.iter()
+                .map(|&id| *table.candidate(id).unwrap())
+                .collect::<Vec<_>>(),
+            expected
+        );
+        if turn % 37 == 36 {
+            let mut order = ids.to_vec();
+            if order.len() > 1 {
+                order[0] = order[1];
+                assert_eq!(table.migrate(&order, N), Err(Reject::Membership));
+                assert_eq!(table.ready(), ready);
+            }
+            let mut order = ids.to_vec();
+            order.reverse();
+            table.migrate(&order, N).unwrap();
+            expected.reverse();
+            continue;
+        }
+        let pos = if turn % 20 < 10 { 0 } else { turn % ids.len() };
+        let selected = ids[pos];
+        let previous = table.current().copied();
+        table.dispatch(selected).unwrap();
+        let running = expected.remove(pos);
+        assert_eq!(table.current(), Some(&running));
+        if let Some(id) = previous {
+            expected.push(id);
+        }
+        assert_eq!(table.dispatch(selected), Err(Reject::Stale));
+        if N == 1 || turn % 3 == 0 {
+            table.block().unwrap();
+            table.wake(&running).unwrap();
+            assert_eq!(table.wake(&running), Err(Reject::Busy));
+            expected.push(running);
+        } else if turn % 5 == 0 {
+            assert_eq!(table.exit(), Some(running));
+            table.spawn(running).unwrap();
+            expected.push(running);
+        }
+    }
+}
+
+#[test]
+fn interchangeable_storage_preserves_logical_order() {
+    use queues::{Packed, Ring};
+    storage_trace::<0, Packed<0>>();
+    storage_trace::<0, Ring<0>>();
+    storage_trace::<1, Packed<1>>();
+    storage_trace::<1, Ring<1>>();
+    storage_trace::<5, Packed<5>>();
+    storage_trace::<5, Ring<5>>();
+    storage_trace::<8, Packed<8>>();
+    storage_trace::<8, Ring<8>>();
+}

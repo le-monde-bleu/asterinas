@@ -1,0 +1,35 @@
+image reference text data bss iso span slack
+fifo-base control 348 8 0 0 16 -16
+fifo-actuator control 756 8 0 4096 16 -16
+fifo-monitor control 820 8 0 4096 16 -16
+fifo-gateway control 1272 8 0 2048 0 0
+fifo-gateway-single control 1240 8 0 2048 0 0
+priority-base control 348 8 0 0 16 -16
+priority-actuator control 684 8 0 4096 16 -16
+priority-monitor control 908 8 0 4096 16 -16
+priority-gateway control 1216 8 0 2048 0 0
+priority-gateway-single control 1192 8 0 2048 0 0
+fifo-base-slice control 604 8 0 6144 4112 -4112
+priority-base-exit priority-base 0 0 0 0 0 0
+priority-base-passive priority-base -96 0 0 0 0 0
+fifo-base-counted fifo-base 836 0 0 2048 0 0
+fifo-gateway-reverse fifo-gateway 712 0 0 2048 0 0
+priority-gateway-combined priority-gateway 1340 0 0 6144 4096 -4096
+MATCH fifo-actuator.uart
+MATCH fifo-base-slice.uart
+MATCH fifo-base0.uart
+MATCH fifo-base1.uart
+MATCH fifo-gateway-single.uart
+MATCH fifo-gateway.uart
+MATCH fifo-monitor.uart
+MATCH priority-actuator.uart
+MATCH priority-base0.uart
+MATCH priority-base1.uart
+MATCH priority-gateway-single.uart
+MATCH priority-gateway.uart
+MATCH priority-monitor.uart
+priority-base-exit IOT ORDER 213 IOT IRQ arrival=2 start=8 before_yield=false
+priority-base-passive IOT ORDER 231 IOT IRQ arrival=2 start=8 before_yield=false
+fifo-base-counted IOT ORDER 123 IOT IRQ arrival=2 start=8 before_yield=false IOT DISPATCH root=5 metadata=16
+fifo-gateway-reverse IOT ORDER 123 IOT IRQ arrival=2 start=8 before_yield=false IOT PLACEMENT first=224 IOT POOL peak=3 busy=1 wakes=1002
+priority-gateway-combined IOT ORDER 213 IOT IRQ arrival=2 start=8 before_yield=false IOT DISPATCH root=5 metadata=16 IOT PLACEMENT first=224 IOT POOL peak=3 busy=1 wakes=1002

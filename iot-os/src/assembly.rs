@@ -37,6 +37,10 @@ fn fresh() -> Result<usize, Reject> {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) struct Ticket(usize);
 
+#[path = "ready.rs"]
+pub(crate) mod queues;
+use queues::{Packed, QueueStore};
+
 /// Snapshot of the waiting set, in admission order.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) struct Ready<const N: usize> {
@@ -45,6 +49,10 @@ pub(crate) struct Ready<const N: usize> {
 }
 
 impl<const N: usize> Ready<N> {
+    const EMPTY: Self = Self {
+        items: [Ticket(0); N],
+        len: 0,
+    };
     /// Only the live prefix can be proposed.
     pub(crate) fn items(&self) -> &[Ticket] {
         &self.items[..self.len]
@@ -64,24 +72,21 @@ enum State {
 
 /// One owner per live task. Even requeueing the same task mints a new ticket.
 #[derive(Debug, Eq, PartialEq)]
-pub(crate) struct Tasks<T, const N: usize> {
+pub(crate) struct Tasks<T, const N: usize, S = Packed<N>> {
     slots: [Option<(T, State)>; N],
-    ready: Ready<N>,
+    ready: S,
 }
-impl<T: Eq, const N: usize> Tasks<T, N> {
+impl<T: Eq, const N: usize, S: QueueStore<N>> Tasks<T, N, S> {
     /// Create an empty table. The owner supplies external synchronization.
     pub(crate) const fn new() -> Self {
         Self {
             slots: [const { None }; N],
-            ready: Ready {
-                items: [Ticket(0); N],
-                len: 0,
-            },
+            ready: S::EMPTY,
         }
     }
     /// Copy the ready list before consulting a policy.
     pub(crate) fn ready(&self) -> Ready<N> {
-        self.ready
+        self.ready.snapshot()
     }
     /// Register a previously unowned task.
     pub(crate) fn spawn(&mut self, task: T) -> Result<Ticket, Reject> {
@@ -131,12 +136,9 @@ impl<T: Eq, const N: usize> Tasks<T, N> {
     }
     /// Commit a valid selection and requeue the previous running task.
     pub(crate) fn dispatch(&mut self, id: Ticket) -> Result<(), Reject> {
-        let pos = self
-            .ready
-            .items()
-            .iter()
-            .position(|v| *v == id)
-            .ok_or(Reject::Stale)?;
+        if self.candidate(id).is_none() {
+            return Err(Reject::Stale);
+        }
         let previous = self
             .slots
             .iter_mut()
@@ -147,10 +149,9 @@ impl<T: Eq, const N: usize> Tasks<T, N> {
         } else {
             None
         };
-        let end = self.ready.len;
-        self.ready.items.copy_within(pos + 1..end, pos);
-        self.ready.len -= 1;
-        self.ready.items[self.ready.len] = Ticket(0);
+        if !self.ready.remove(id) {
+            return Err(Reject::Stale);
+        }
         if let (Some((_, state)), Some(ticket)) = (previous, next) {
             *state = State::Ready(ticket);
             self.ready.push(ticket);
@@ -185,18 +186,19 @@ impl<T: Eq, const N: usize> Tasks<T, N> {
     }
     /// Accept a policy migration only if the entire waiting set fits exactly once.
     pub(crate) fn migrate(&mut self, order: &[Ticket], capacity: usize) -> Result<(), Reject> {
-        if capacity < self.ready.len {
+        let ready = self.ready();
+        if capacity < ready.len {
             return Err(Reject::Full);
         }
-        if order.len() != self.ready.len
+        if order.len() != ready.len
             || order
                 .iter()
                 .enumerate()
-                .any(|(i, t)| !self.ready.items().contains(t) || order[..i].contains(t))
+                .any(|(i, t)| !ready.items().contains(t) || order[..i].contains(t))
         {
             return Err(Reject::Membership);
         }
-        self.ready.items[..order.len()].copy_from_slice(order);
+        self.ready.replace(order);
         Ok(())
     }
 }

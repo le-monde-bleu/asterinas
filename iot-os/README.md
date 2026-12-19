@@ -12,6 +12,198 @@
 
 以下按时间保留既有实验。旧路线中的 MCU、共享栈抢占计划不再作为后续验收条件。
 
+## 2026-12-19 · P2 安全边界复核
+
+[安全不变量与接口约束台账](OSTD_INVARIANTS.md) 分三部分维护。论文 Inv.1–10 记录继承条件，IoT-Inv.1–10 记录上层组件组合需要维持的约束，S1–S10 保留接口前提与实验缺口。三组编号分别引用，不按序号配对。
+
+**应用为什么在内核态运行？** 当前每个镜像选择一个角色。[启动入口](src/lib.rs)用 `TaskOptions::new(run)` 创建内核任务。[Gateway](src/gateway.rs) 直接调用 `iot_apps::parse` 和 `response`，Monitor 和 Actuator 通过[处理器配方](src/recipe.rs)接入。同一镜像内用 Rust 函数调用传值，便于先比较组件组合与调度行为，省去用户程序加载、地址空间管理和系统调用 ABI。独立 crate 限制编译期可见性，应用仍共享内核地址空间。应用死循环或 panic 可能影响整机，不能把组件编译拒绝测试当作用户态隔离证据。若要运行不可信二进制或独立恢复应用，需重新评估用户态方案和 Inv.5。
+
+**本次核对结果。** 直接依赖 Inv.2、4、7、8，经任务栈和堆间接依赖 Inv.1、9、10。Inv.3、6 的设备保护取决于平台和设备配置，P3 接入虚拟网卡时应检查中断路由、DMA 映射及撤销。资源授权仍依赖上层适配器和构建约束，回调有界性依赖审查。此次只复核源码和既有[组件边界](results/assembly/boundary.txt)、[组合测试](results/assembly/combinations.txt)与[调度记录](results/assembly/delta.txt)，未新增运行时实验。
+
+## 2026-12-19 · P2 通用堆分配器构件组装
+
+### 装配边界
+
+上一轮用临时镜像证明能覆盖全局入口。本轮把入口接到[内核配方](src/recipe.rs)，替换范围包括启动期和运行期的全局分配，例如 Box、Arc 和 Vec。Gateway 的固定报文池、OSTD 帧分配器和任务栈仍走各自路径。上层维持 forbid(unsafe_code)，OSTD 与 OSDK 源码不变。
+
+[接口](crates/api/src/lib.rs)给出 SlabLimit、PartialOrder 和 Reclaim 三种独立约束。[策略构件](crates/components/src/lib.rs)只提供常量，无需获得帧或槽的访问权。IoT 内核组装 `Heap<Classes, Order, Retention>`，在[分配器](src/heap.rs)中成对注册对象与 const 槽映射。对象释放时仍需按原布局还原槽，因此一个镜像只选一套全局配方，运行中不切换。
+
+| Cargo 特性 | 配方与作用 |
+| --- | --- |
+| 不指定堆特性 | 保留 OSDK 默认全局堆 |
+| heap-pages | SlabThrough<0>，逐页分配对照 |
+| heap-slab | SlabThrough<2048>、RecentFirst、ReleaseEmpty，优先最近入队的部分占用页，空页立即释放 |
+| heap-small | Slab 上限降到 256 B |
+| heap-spread | Rotate，从队首选择部分占用页，操作后仍有余量的非空页进入队尾 |
+| heap-cache | KeepOne，每个大小类最多保留一个空页 |
+| heap-check | 仅用于自定义堆的测试计数与启动检查 |
+
+small、spread、cache 三个选项可叠加，均启用 heap-slab，与 heap-pages 互斥。按大小与对齐的较大值选择 16、64、256、1024、2048 B 槽。超出上限时整页向上取整。拒绝零尺寸映射及超过 4 KiB 的对齐，OSTD 对无映射的实际请求会终止执行。测试只调用映射函数验证超页对齐拒绝。
+
+每类使用 OSTD 帧链表持有已满页和部分占用页，另有独立备用页。按返回的物理地址找回所属页。此结构无需在分配路径递归申请元数据。KeepOne 至多保留 20 KiB 空页，配合 heap-small 时为 12 KiB。采用一把关本地中断的自旋锁，便于检查生命周期，尚未评价多核竞争和最坏中断延迟。台账沿用 S4、S11，新增 [S12 和 IoT-Inv.11](OSTD_INVARIANTS.md)。
+
+### 实验与取舍
+
+x86-64 QEMU/KVM 单核，开发构建关闭调试信息。[探针](tests/heap_probe.rs)检查 91 种大小和对齐组合。另在独立大小类上构造两个部分占用页，按实际返回地址区分两种选择顺序。随后记录基线，重复两轮对齐 Box、Arc 共享、Vec 跨页扩容和 48 个小对象交错释放与重填。五组在探针前均记录 25 次全局分配，测量段各有 154 次成功分配和 154 次释放。
+
+| [配方](results/heap/heap.txt) | 小槽分配次数 | 起始 / 峰值 / 结束页数 | 两轮分别新申请的页数 |
+| --- | ---: | ---: | ---: |
+| pages | 0 | 21 / 73 / 21 | 78 / 78 |
+| slab | 152 | 6 / 11 / 6 | 5 / 5 |
+| small | 150 | 8 / 13 / 8 | 6 / 6 |
+| spread | 152 | 6 / 11 / 6 | 5 / 5 |
+| cache | 152 | 6 / 11 / 7 | 5 / 4 |
+
+页数计入启动后仍由该全局堆持有的页和备用页，不含其他帧用户。Slab 相比逐页对照将峰值从 292 KiB 降到 44 KiB。缓存用结束时多驻留的 4 KiB 换取第二轮少申请一页。轮转在此负载下没有改变页数。未测 OSDK 默认堆的动态峰值，也没有测分配延迟。
+
+[同轮静态比较](results/heap/delta.txt)关闭探针，均相对使用 OSDK 默认堆的对应镜像，单位为字节。
+
+| 镜像 | 对照 | text 差值 | data 差值 | bss 差值 |
+| --- | --- | ---: | ---: | ---: |
+| fifo-base-plain | fifo-base | −96,168 | 0 | −464 |
+| priority-gateway-heap | priority-gateway-ring | −96,656 | 0 | −352 |
+
+第二组同时打开缓存与轮转，保留优先级调度和 Ring。镜像差值包含链接后保留的实现及依赖，不能单独归因于某个策略。[链接预算](results/heap/budget.txt)中的 1 MiB 堆预留不强制限制运行时申请量。
+
+### 回归与复测
+
+在匹配的 Asterinas 容器内进入 iot-os。以下命令分别用于完整回归、对照历史基线、复核归档、单独构建组合网关。上一轮的临时注入脚本已由正式配方替代，旧结果仍保留。
+
+```bash
+bash check.sh target/accepted
+python3 tests/measure.py results/queues target/accepted
+python3 tests/measure.py results/queues results/heap
+PATH="$PWD/../osdk/target/debug:$PATH" OSDK_LOCAL_DEV=1 OSTD_TASK_STACK_SIZE_IN_PAGES=128 CARGO_PROFILE_DEV_DEBUG=0 cargo osdk build --features gateway,priority,ring,heap-cache,heap-spread
+```
+
+[回归记录](results/heap/run.txt)覆盖 26 个镜像和 28 次启动，原有 21 次启动按 [measure.py](tests/measure.py) 的功能标记口径对齐。新增 5 个测量镜像、无探针 Slab 基础镜像和组合网关。网关执行 1,000 次请求及异常输入回放。[组合测试](results/heap/combinations.txt)拒绝两类堆策略错配。构建脚本分别核对双堆冲突和缺少自定义堆的诊断，避免把任意编译错误计为通过。另见[宿主验证](results/heap/verification.txt)、[依赖边界](results/heap/boundary.txt)、[符号](results/heap/symbols.txt)、[串口原始记录](results/heap/serial.tar.gz)和[输入摘要](results/heap/inputs.sha256)。
+
+## 2026-12-19 · 就绪队列存储构件与全局堆接口验证
+
+本轮沿用 IoT-Inv.4–6 和 IoT-Inv.10，新增 S11 接口记录。论文 Inv.1、Inv.9 和 Inv.10 对两种堆的适用范围见台账。
+
+### 队列可以独立更换哪些部分
+
+过去 [Tasks](src/assembly.rs) 同时负责状态迁移和连续数组搬移。现在 `Tasks<T, N, S>` 只通过 [QueueStore](src/ready.rs) 的 EMPTY、snapshot、push、remove 和 replace 操作就绪票据。应用与策略的权限保持不变。[recipe.rs](src/recipe.rs) 指定 ReadyStore，实际 [OSTD 适配器](src/scheduler.rs) 只有一个注入点。更换存储不需要修改调度策略。
+
+- 默认 Packed 将票据连续存放，删除时前移后缀。Ring 用头下标定位环形数组，删除中间票据时移动较短的一侧。删除队首无须整体搬移，生成有序快照仍需线性扫描。两者都不向堆申请内存。没有据此声称调度耗时变短。
+- 快照只暴露按入队顺序排列的有效票据。状态、任务对象、票据签发与迁移合法性由 Tasks 负责。迁移先验证容量和集合，验证通过后重建存储再替换。切换 FIFO 和优先级不改变后端类型。更换存储通过编译期选择完成。
+- QueueStore 位于可信 IoT 内核内部，由上层 Safe Rust 实现。它的接口只传票据，后端需遵守顺序、容量及删除失败无副作用的约定。它与 Tasks 共处内核 crate，未建立对恶意后端的权限隔离。S1、S2、S4、S9、S10 继续适用。
+
+### 队列实验
+
+[宿主测试](tests/host.rs) 以独立的逻辑任务序列作为参照，覆盖容量 0、1、5、8。每个非零容量、每种后端各执行 1,024 轮，包含环绕、队首和中间位置派发、换票、阻塞唤醒、退出复用、拒绝旧票和逆序迁移。容量 0 单独测试满队列拒绝。原先的编译拒绝和状态检查继续保留。
+
+[镜像尺寸](results/queues/sizes.txt) 与[链接预算](results/queues/budget.txt) 为 x86-64 单核、dev 配置下同轮比较。下表以同一调度和应用配置的 Packed 为基准，单位均为 B。
+
+| 配置 | Packed text | Ring text | Δtext | Δdata | Δbss | Δ链接跨度 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| FIFO 基线 | 2,717,786 | 2,720,450 | +2,664 | +16 | 0 | +8,192 |
+| 优先级基线 | 2,717,786 | 2,720,386 | +2,600 | +16 | 0 | +4,096 |
+| 优先级 Gateway | 2,744,518 | 2,747,254 | +2,736 | +16 | 0 | +4,096 |
+
+[宿主布局](results/queues/layout.txt) 最后一列为容量 8 的存储对象大小，前两行 Packed 为 72 B，末行 Ring 为 80 B。对象大小差异与整个 ELF 数据段差异口径不同。[符号记录](results/queues/symbols.txt) 核对 8 槽运行队列实际链接的后端。启动自检另有 2 槽 Packed 表。原有镜像与[上一轮归档](results/assembly/sizes.txt)的差值受构建目录、编译缓存和路径常量等影响，单独评估存储时采用上表同轮对照。
+
+### 全局堆能否完全在上层替换
+
+可以。保留原版 [OSTD 分发入口](../ostd/src/mm/heap/mod.rs) 及其 GlobalAlloc 实现，IoT 内核实现安全的 `GlobalHeapAllocator: Sync`，并用 [OSTD 的两个属性宏](../ostd/libs/ostd-macros/src/lib.rs) 同时注册分配器静态对象和 Layout → SlotInfo 的 const 映射。它们在链接时覆盖 [OSDK 启动模板](../osdk/src/base_crate/main.rs.template) 的默认弱符号。OSDK 仍会构建默认堆依赖，符号覆盖不会自动移除 Cargo 依赖。底层物理页分配器为另一独立入口。
+
+当时的实验脚本在同级临时工作区构建 ring 基线，注入 PageHeap，保持 forbid(unsafe_code) 并使用 [HeapSlot](../ostd/src/mm/heap/slot.rs) 的安全页接口。正常构建不加载该模块。默认镜像的分配器引用和槽映射符号分别为 V 和 W，实验镜像分别为 R 和 T。通过 [QEMU 实测](results/queues/heap.txt)，进入任务探针前已有 25 次分配。`Box<u64>` 和长度 4,097 B 的 Vec 经过真实全局入口，检查数据、页对齐及销毁后，计数增加两次分配和两次释放。
+
+该实现为可行性验证。每个小对象至少占用一页，两个测试对象合计占用三个 4 KiB 页。不支持超过页大小的对齐。对不支持的映射，当前 OSTD 分发器会终止执行。正式系统保留 OSDK 默认堆。若后续开发通用堆，可用 [Slab](../ostd/src/mm/heap/slab.rs) 和 [SlabSlotList](../ostd/src/mm/heap/slot_list.rs) 管理小对象，大对象仍走页路径。此次只验证了构建时替换，不能据此推断可在有存量对象时热切换。新增 [S11 全局堆契约](OSTD_INVARIANTS.md)。
+
+### 复测
+
+以下为历史命令。当前代码请使用上方通用堆回归命令。此轮完整回归构建 19 个镜像，运行 21 次 QEMU，另有一个临时全局堆镜像。单独开发时可用 `cargo osdk build --features gateway,priority,ring` 选择环形存储。
+
+```bash
+bash check.sh target/queues
+python3 tests/heap_probe.py
+python3 tests/measure.py results/assembly target/queues
+python3 tests/measure.py results/assembly results/queues
+```
+
+[回归记录](results/queues/run.txt) · [宿主测试](results/queues/verification.txt) · [串口归档](results/queues/serial.tar.gz) · [逐项对照](results/queues/delta.txt) · [输入哈希](results/queues/inputs.sha256)
+
+## 2026-12-19 · P2 细粒度构件组装
+
+### 从原版构件到 Rust 类型
+
+[上一轮重构 26ea7e0fa](https://github.com/le-monde-bleu/asterinas/commit/26ea7e0faaff80af555836626a46a45a5f1b9171) 已隔离组件依赖，但 FIFO 和优先级共用一个布尔分支，退出行为、消息路由和缓冲区搜索顺序仍写在各自的机制代码中。本轮验证能否保持同一个 OSTD 适配器和资源账本，独立替换这些行为，观察替换后的可见结果和静态成本。
+
+参考 [Tinkertoy 论文](https://doi.org/10.1109/TCAD.2022.3198907) 第 3 页图 3–4、第 4 页表 II、第 8 页图 11–12、第 10 页表 V。对照固定版本的 C++ 源码，采用由开发者显式指定构件、编译器检查接口、内核维持状态和执行副作用的分工。
+
+| 原版实现 | 本轮对应设计 | 保留的差异 |
+| --- | --- | --- |
+| [Monitor 调度器](https://github.com/0xTinkertoy/Kernel-Moisture/blob/74094b9b6563e9ecf1314f5107fd6a575af22367/Sources/EventScheduler.hpp) 与 [Actuator 调度器](https://github.com/0xTinkertoy/Kernel-Actuator/blob/e1cfe22e68e9c7d54e6a49e8f83f5c69641f318d/Sources/EventScheduler.hpp) 分别组合优先级抢占和 FIFO 协作 | [Schedule](crates/components/src/lib.rs) 将常规选择、创建请求、唤醒请求、时钟请求、退出后选择分成五个类型参数 | 保留单一受检查的 Tasks 存储和 OSTD 切换路径。替换的是选取和请求规则，未开放链表结构或跨核迁移 |
+| [EventControlBlock](https://github.com/0xTinkertoy/Kernel-Moisture/blob/74094b9b6563e9ecf1314f5107fd6a575af22367/Sources/EventControlBlock.hpp) 通过继承组合多个属性 | [Record 属性与扩展](src/recipe.rs) 通过 TaskOptions::data 附着到任务，派发后运行可选计数构件 | 真实 OSTD Task 和内核栈不变。镜像保留 Ranked 以支持运行时切换，纯 FIFO 无优先级属性另做宿主测试 |
+| [EventDispatcher](https://github.com/0xTinkertoy/Kernel-Moisture/blob/74094b9b6563e9ecf1314f5107fd6a575af22367/Sources/EventDispatcher.hpp) 组合映射、切换和上下文处理 | [Stage](crates/api/src/lib.rs) 的输入和输出类型限制相邻构件，Then 可递归嵌套。[事件路径](src/events.rs) 在入队前解码，出队后通过 Route 和 Handler 处理 | 实现的是应用消息路由，不重写 x86 中断分发或 Cortex-M 的 SVC。Monitor 只接受编号 3，Actuator 接受 4、5、6。未知编号归为无效消息 |
+| [Main.cpp](https://github.com/0xTinkertoy/Kernel-Moisture/blob/74094b9b6563e9ecf1314f5107fd6a575af22367/Sources/Main.cpp) 选择分配器并完成启动绑定 | [Gateway](src/gateway.rs) 使用 Scan 的容量、步长和方向参数提出偏移，Pool 复核原始请求 | 仅作用于 256 B 帧池，未替换 OSTD 通用堆。反向首次适配与正向搜索共享同一份占用、代次和清零检查 |
+
+### 如何组装
+
+开发者在 [recipe.rs](src/recipe.rs) 里声明类型组合，在 [Cargo.toml](Cargo.toml) 中选择要暴露的镜像开关。增加内置选择规则时实现 Select，增加重调度请求规则时实现 Request，改变服务处理步骤时实现 Stage。下例表示常规调度选最高优先级，创建时继续运行，唤醒和时钟事件遇到更高优先级时请求调度，退出后选择最早等待的任务。
+
+```rust
+type Mixed = Schedule<Highest, Defer, Higher, Higher, Oldest>;
+```
+
+`Policy<A>` 的实现要求两个选择构件都满足 `Select<A>`，其余三个构件都满足 `Request<A>`。Highest 和 Higher 额外要求 Rank。旧的镜像配置仍可用，新增 `exit-fifo`、`passive`、`counted` 和 `reverse`。其中 passive 同时关闭唤醒和时钟触发的优先级抢占请求，五个槽在泛型接口上仍可分别指定。设备镜像中创建钩子沿用 Defer，Higher 创建钩子在宿主矩阵验证。
+
+[调度适配器](src/scheduler.rs) 仍只注入一次，启动后可以在已编译的 FIFO 和优先级组合间迁移。队列只向策略提供优先级值和事件类别，错误下标回退到队首。任务退出标记在选择后继时消费，等待和退出分别走 block 与 exit。选择结果须经 [Tasks](src/assembly.rs) 检查后才能提交。迁移失败保持原等待集合、当前任务和策略。策略函数在关中断锁内运行，接口无法证明其执行时间有界，因此保持内置实现及人工审查，不接受任意外部插件。
+
+### 组合实验与故障处理
+
+对照和实验使用同一台 comp-research 虚拟机的 Asterinas 容器，在等长路径的独立内存盘目录中构建。对照从上述提交归档，实验复用该版本预热的底层依赖。两边均使用原版 OSTD、独立 iot-os、rustc 1.102.0-nightly（5f4effd57）、QEMU 10.2.1 和 dev 配置，禁用增量编译和调试信息，QEMU/KVM 单核 x86-64、512 MiB、UART、无网卡。OSDK 入口的 boot.lock 与可信依赖清单逐项一致。并发运行时的时间戳不适合测量实时性。
+
+| 问题 | 实验设计 | 观察 |
+| --- | --- | --- |
+| 钩子能否独立替换 | [测试生成器](tests/combinations.py) 为五个槽各选两种实现，32 种类型分别枚举三个 0–3 优先级，校验常规与退出选取、创建、唤醒和时钟决策 | 32 × 64 × 5 = 10,240 项与独立判定逻辑一致，含优先级相同取最早者。该矩阵在宿主运行 |
+| 类型约束能否阻止错误接线 | 实际编译无 Rank 的优先级、将选择器放到请求槽、串联两个解码器和步长为零的扫描器 | 分别拒绝为 E0277、E0599、E0599、E0080，见[组合记录](results/assembly/combinations.txt) |
+| 更换搜索顺序是否破坏所有权 | [宿主用例](tests/combinations.rs) 以两个方向各填满 8 个 32 B 块，逐块填值、重放、释放、检查完整可用区 | 初测错误地期待占用区返回 Stale。复核发现先查占用再查代次，分别验证在用时 Busy、释放后 Stale，两次拒绝都不修改池状态 |
+| 组合是否进入真实执行路径 | 在 QEMU 中以优先级 1、3、2 创建任务 1、2、3，单独替换退出后继规则。另测计数、反向分配、被动重调度与四项开关联合的 Gateway | 标准顺序 231，替换退出钩子后 213。Gateway 首个偏移从 0 变为 224，最终回收 256 B。组合版根任务派发计数见[串口标记](results/assembly/trace.txt) |
+| 消息路由是否维持应用语义 | 宿主遍历所有 65,536 个 u16 编号，注入错误魔数。QEMU 复跑 Monitor、Actuator 和 Gateway 联动、分片、坏帧、忙拒绝与恢复 | 旧 11 个镜像的 13 次启动与[对照](results/assembly/control/trace.txt)核对，测试脚本逐次验证应答字节。比较标记时保留 before_yield，剔除具体时间戳、轮转请求次数和新增分配位置标记 |
+
+[完整运行](results/assembly/run.txt) 包括 16 个有效镜像、18 次启动、9 项非法配置拒绝、7 项原有宿主测试和 7 项原有类型拒绝。另有 3 项组合单测、上述矩阵和 4 项新增编译拒绝、[18 项依赖边界检查](results/assembly/boundary.txt)。每个镜像均通过预算检查，另以少 1 B 的限制确认链接器拒绝。反向分配和联合 Gateway 各处理 1,000 个顺序编号请求，另含坏帧及分片请求。这两次独立 Gateway 测试的工作线程分别处理 336、333、333 次请求，共 1,002 次。原版配置另包含三角色联动请求。
+
+被动组合关闭唤醒和时钟抢占请求，宿主测试验证了请求规则。单核 IRQ 探针的 18 次记录均为 before_yield=false，开启和关闭请求时均未观察到显式 yield 前启动等待任务。不能由此推断新的抢占延迟保证。测试生成器初版输出了字面反斜线，已改为实际换行并重新编译全部组合。移除计数镜像多余的 size_of 限定后复跑全套。工具链保留既有 core 未来兼容性提示。
+
+### 资源成本
+
+[对照尺寸](results/assembly/control/sizes.txt)、[本轮尺寸](results/assembly/sizes.txt) 与 [逐项差值](results/assembly/delta.txt) 均为字节。前 11 行以同配置的上一轮代码为对照，后 5 行以本轮关闭相应开关的镜像为参照，避免混淆框架成本与可选构件成本。
+
+| 比较对象 | 参照 | Δtext | Δdata | Δbss | Δ链接跨度 |
+| --- | --- | ---: | ---: | ---: | ---: |
+| FIFO 基线 | 上一轮 FIFO 基线 | +348 | +8 | 0 | +16 |
+| FIFO Monitor | 上一轮同配置 | +820 | +8 | 0 | +16 |
+| FIFO Actuator | 上一轮同配置 | +756 | +8 | 0 | +16 |
+| FIFO 三线程 Gateway | 上一轮同配置 | +1,272 | +8 | 0 | 0 |
+| 优先级三线程 Gateway | 上一轮同配置 | +1,216 | +8 | 0 | 0 |
+| exit-fifo | 本轮优先级基线 | 0 | 0 | 0 | 0 |
+| passive | 本轮优先级基线 | −96 | 0 | 0 | 0 |
+| counted | 本轮 FIFO 基线 | +836 | 0 | 0 | 0 |
+| reverse | 本轮 FIFO 三线程 Gateway | +712 | 0 | 0 | 0 |
+| 四开关联用 | 本轮优先级三线程 Gateway | +1,340 | 0 | 0 | +4,096 |
+
+11 个同配置镜像的 text 增加 348–1,272 B，均低于 0.05%。差值包含分配位置观测代码等变化，不能全部归因于泛型。退出策略镜像字节数相同，实际执行顺序不同。链接跨度还受节对齐影响。[本轮预算](results/assembly/budget.txt) 沿用 8 MiB 上限、4 MiB 栈和 1 MiB 堆预留，最小余量 82,616 B。
+
+[布局测量](results/assembly/layout.txt) 直接编译 x86-64 宿主上的 recipe 类型。FIFO、优先级和 Scan 类型本身均为 0 B。任务附加数据从 1 B 增至 16 B，其中包含原子计数器和对齐填充，增量为每任务 15 B。目标镜像对 counted 同样打印 16 B。此处未测堆分配器取整后的实际占用、栈高水位、延迟或吞吐量。
+
+### 复测入口及安全边界
+
+在匹配容器的 iot-os 目录运行。可将对照参数替换为在独立检出的 26ea7e0fa 中用 check.sh 生成的输出目录。目录名 releasecheck 仅为输出路径，构建配置仍是 dev。
+
+```bash
+bash check.sh target/releasecheck
+python3 tests/layout.py
+python3 tests/measure.py results/assembly/control target/releasecheck
+python3 tests/measure.py results/assembly/control results/assembly
+```
+
+[输入哈希](results/assembly/inputs.sha256) 按仓库根目录相对路径和 LF 换行计算。[对照原始串口](results/assembly/control/serial.tar.gz)、[本轮原始串口](results/assembly/serial.tar.gz)、[链接符号](results/assembly/symbols.txt)及[可信依赖清单](results/assembly/trusted.tsv)一并归档。
+
+[安全不变量台账](OSTD_INVARIANTS.md) 沿用 S1–S8，新增 S9 任务数据所有权、S10 调度回调顺序。此次未更改 OSTD，也未扩大应用和策略 crate 的依赖权限。构件合法性仍需 IoT 内核复核，类型正确不能排除饥饿、无界计算、错误业务逻辑或内核直接调用公开底层接口。
+
 ## 2026-12-19 · P2 重构，原版 OSTD 与 IoT 内核装配
 
 [已推送的 P2](https://github.com/le-monde-bleu/asterinas/commit/6a3ac03679bb5e4c4661c7c266593d601055afe3) 作为扩展版对照。本轮在同一工作树上撤销 OSTD 的 4 处文件差异，`git diff --exit-code 5b86e0fe3 -- ostd` 通过。保留独立子项目，运行面仍只用 OSTD、OSDK 启动与分配器，不链接 Asterinas 的 kernel 或 LibOS。

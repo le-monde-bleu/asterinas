@@ -1,0 +1,10 @@
+ffffffff881e0b98 R __GLOBAL_HEAP_ALLOCATOR_REF
+ffffffff880601b0 T __global_heap_slot_info_from_layout
+PASS fifo-base
+IOT INIT policy=fifo spawn=root
+IOT HEAP page boot=25 alloc=2 free=2
+IOT ORDER 123
+IOT MIGRATED 54
+IOT IRQ arrival=2 start=8 before_yield=false
+IOT SAFE pool=256 stale=reject device=reject rollback=ok
+IOT DONE

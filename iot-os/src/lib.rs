@@ -31,8 +31,25 @@ mod gateway;
 compile_error!("time slicing requires FIFO");
 #[cfg(all(feature = "single", not(feature = "gateway")))]
 compile_error!("single requires gateway");
+#[cfg(all(feature = "reverse", not(feature = "gateway")))]
+compile_error!("reverse requires gateway");
+#[cfg(all(
+    any(feature = "exit-fifo", feature = "passive"),
+    not(feature = "priority")
+))]
+compile_error!("priority hooks require priority");
+#[cfg(all(feature = "heap-pages", feature = "heap-slab"))]
+compile_error!("select only one global heap");
+#[cfg(all(
+    feature = "heap-check",
+    not(any(feature = "heap-pages", feature = "heap-slab"))
+))]
+compile_error!("heap-check requires a custom heap");
 mod assembly;
 mod contract;
+#[cfg(any(feature = "heap-pages", feature = "heap-slab"))]
+mod heap;
+mod recipe;
 mod safety;
 mod scheduler;
 #[cfg(any(feature = "monitor", feature = "actuator", feature = "gateway"))]
@@ -56,16 +73,21 @@ fn main() {
         }
     );
     TaskOptions::new(run)
-        .data(contract::attributes(0u8))
+        .data(recipe::task(0u8))
         .spawn()
         .expect("start IoT task");
 }
 
 fn run() {
+    #[cfg(all(
+        feature = "heap-check",
+        any(feature = "heap-pages", feature = "heap-slab")
+    ))]
+    heap::verify();
     static ORDER: AtomicUsize = AtomicUsize::new(0);
     for (id, rank) in [(1, 1u8), (2, 3), (3, 2)] {
         TaskOptions::new(move || ORDER.store(10 * ORDER.load(SeqCst) + id, SeqCst))
-            .data(contract::attributes(rank))
+            .data(recipe::task(rank))
             .spawn()
             .unwrap();
     }
@@ -73,11 +95,20 @@ fn run() {
     Task::yield_now();
     let order = ORDER.load(SeqCst);
     ostd::early_println!("IOT ORDER {}", order);
-    assert_eq!(order, if cfg!(feature = "priority") { 231 } else { 123 });
+    assert_eq!(
+        order,
+        if cfg!(feature = "exit-fifo") {
+            213
+        } else if cfg!(feature = "priority") {
+            231
+        } else {
+            123
+        }
+    );
     ORDER.store(0, SeqCst);
     for (id, rank) in [(4, 1u8), (5, 2)] {
         TaskOptions::new(move || ORDER.store(10 * ORDER.load(SeqCst) + id, SeqCst))
-            .data(contract::attributes(rank))
+            .data(recipe::task(rank))
             .spawn()
             .unwrap();
     }
@@ -88,6 +119,16 @@ fn run() {
     assert_eq!(migrated, if cfg!(feature = "priority") { 45 } else { 54 });
     ostd::early_println!("IOT MIGRATED {}", migrated);
     probe();
+    #[cfg(feature = "counted")]
+    {
+        let count = scheduler::dispatches();
+        assert!(count >= 3);
+        ostd::early_println!(
+            "IOT DISPATCH root={} metadata={}",
+            count,
+            size_of::<recipe::Metadata>()
+        );
+    }
     safety::verify();
     ostd::early_println!("IOT SAFE pool=256 stale=reject device=reject rollback=ok");
     #[cfg(feature = "slice")]
@@ -97,7 +138,7 @@ fn run() {
             contract::Timer::observed(now()).expect("timer unavailable"),
         ));
         TaskOptions::new(|| {})
-            .data(contract::attributes(1))
+            .data(recipe::task(1))
             .spawn()
             .unwrap();
         let start = now();
@@ -139,7 +180,7 @@ fn probe() {
         WAIT.wait_until(|| (ARRIVAL.load(SeqCst) != 0).then_some(()));
         START.store(now(), SeqCst);
     })
-    .data(contract::attributes(9u8))
+    .data(recipe::task(9u8))
     .spawn()
     .unwrap();
     Task::yield_now();
