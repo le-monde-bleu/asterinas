@@ -11,7 +11,7 @@ guest_profiles=(
 guest_profile() {
     local name
     # Experimental modes stay separate from the 28 public baselines.
-    for name in "${guest_profiles[@]}" redis-rdb redis-aof redis-aof-default; do
+    for name in "${guest_profiles[@]}" redis-rdb redis-aof redis-aof-default object-private; do
         [[ $name == "$1" ]] || continue
         service=$name
         features=(--no-default-features --features "$name")

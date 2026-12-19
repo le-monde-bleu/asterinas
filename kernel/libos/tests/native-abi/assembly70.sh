@@ -17,7 +17,7 @@ cp "$port/../thumbnailer/thumbnail_http.rs" "$port/../graph-bfs/graph_http.rs" \
    "$port/../picoserve/src/transport.rs" src/
 touch input.jpg
 export CARGO_INCREMENTAL=0
-for mode in "${guest_profiles[@]}" redis-rdb redis-aof redis-aof-default; do
+for mode in "${guest_profiles[@]}" redis-rdb redis-aof redis-aof-default object-private; do
     guest_profile "$mode"
     tree="$out/$mode.tree"
     cargo tree --locked --target x86_64-unknown-none -e normal --prefix none "${features[@]}" >"$tree"
@@ -54,6 +54,14 @@ for mode in "${guest_profiles[@]}" redis-rdb redis-aof redis-aof-default; do
     if [[ $mode == nginx* || $mode == redis || $mode == thumbnailer-http ]]; then
         ! grep -q 'aster-vfs .*page-cache' "$out/$mode.features" || exit 1
     fi
+    if [[ $mode == object-private || $mode == object-map ]]; then
+        grep -q 'file-map' "$out/$mode.features"
+        if [[ $mode == object-private ]]; then
+            ! grep -q 'aster-vfs .*page-cache' "$out/$mode.features" || exit 1
+        else
+            grep -q 'aster-vfs .*page-cache' "$out/$mode.features"
+        fi
+    fi
     root_features=$(head -1 "$out/$mode.features")
     if [[ $mode == redis-rdb || $mode == redis-aof || $mode == redis-aof-default ]]; then
         grep -q '^aster-ext2 ' "$tree"
@@ -73,7 +81,7 @@ done
 for pair in ipc,network file-service clock,sqlite sqlite,sqlite-ext2 nginx,redis \
     graph-bfs,redis graph-bfs,sqlite nginx,smp-check sqlite-speedtest,rollback-check \
     multi-read-check,exit-read-check withdraw-check,ext2-recovery-check \
-    ram-file,disk-file object-file,sqlite-ext2 file-service,file-map \
+    shared-page-cache,disk-file ram-file,disk-file object-file,sqlite-ext2 file-service,file-map \
     redis,redis-rdb redis,redis-aof redis-rdb,redis-aof redis-rdb,redis-aof-default redis,redis-aof-default redis-runtime redis-aof,sqlite-ext2; do
     log="$out/reject-$pair.log"
     if cargo osdk check -- --locked --no-default-features --features "$pair" >"$log" 2>&1; then

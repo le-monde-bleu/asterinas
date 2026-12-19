@@ -1064,14 +1064,14 @@ fn check_size(size: usize) -> Result<(), isize> {
     }
 }
 
-#[cfg(all(feature = "file-map", not(feature = "disk-file")))]
+#[cfg(feature = "shared-page-cache")]
 struct CacheLease {
     inode: u64,
     handle: Arc<Mutex<Handle>>,
     offset: usize,
 }
 
-#[cfg(all(feature = "file-map", not(feature = "disk-file")))]
+#[cfg(feature = "shared-page-cache")]
 impl super::super::memory::Lease for CacheLease {
     fn shared_key(&self) -> Option<(u64, usize)> { Some((self.inode, self.offset)) }
     fn sync(&self) -> Result<(), isize> {
@@ -1081,7 +1081,7 @@ impl super::super::memory::Lease for CacheLease {
     }
 }
 
-#[cfg(all(feature = "file-map", not(feature = "disk-file")))]
+#[cfg(feature = "shared-page-cache")]
 impl Drop for CacheLease {
     fn drop(&mut self) {
         if let Handle::Regular { data, .. } = &mut *self.handle.lock() {
@@ -1106,11 +1106,11 @@ pub(super) fn mapping(handle: &Arc<Mutex<Handle>>, offset: usize, size: usize, s
         shared, write).map_err(|_| -13isize)?;
     let stat = data.stat()?;
     if offset + size > stat.size { return Err(-22); }
-    #[cfg(feature = "disk-file")]
+    #[cfg(not(feature = "shared-page-cache"))]
     if shared { return Err(-95); }
     for rel in (0..size).step_by(PAGE) {
         let page = aster_vm_abi::fetch(offset, rel, |at| {
-            #[cfg(all(feature = "file-map", not(feature = "disk-file")))]
+            #[cfg(feature = "shared-page-cache")]
             if shared {
                 let frame = data.acquire_page(at)?;
                 return Ok(Page {

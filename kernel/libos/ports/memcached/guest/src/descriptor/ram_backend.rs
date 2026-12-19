@@ -9,7 +9,10 @@ use super::{Metadata, Stat};
 
 const MAX_FILES: usize = 32;
 
-use ostd::{mm::{FrameAllocOptions, UFrame, VmIo}, sync::Mutex};
+use ostd::sync::Mutex;
+#[cfg(feature = "shared-page-cache")]
+use ostd::mm::{FrameAllocOptions, UFrame, VmIo};
+#[cfg(feature = "shared-page-cache")]
 use super::super::super::PAGE;
 
 // Diagnostic counts include unlinked objects retained by a mapping.
@@ -37,13 +40,18 @@ pub(super) fn gauge(which: usize) -> usize {
     }
 }
 
+#[cfg(feature = "shared-page-cache")]
 struct Cached {
     frame: UFrame,
     users: usize,
 }
 
 struct Attributes {
+    #[cfg(feature = "shared-page-cache")]
     pages: Mutex<BTreeMap<usize, Cached>>,
+    // Preserve the inode critical section even without a cache or frame map.
+    #[cfg(not(feature = "shared-page-cache"))]
+    io: Mutex<()>,
     inode: u64,
     mode: AtomicU32,
     linked: AtomicBool,
@@ -80,7 +88,10 @@ impl Volume {
                 Ok(File {
                     data: ramfs::File::anonymous(),
                     attrs: Arc::new(Attributes {
+                        #[cfg(feature = "shared-page-cache")]
                         pages: Mutex::new(BTreeMap::new()),
+                        #[cfg(not(feature = "shared-page-cache"))]
+                        io: Mutex::new(()),
                         inode,
                         mode: AtomicU32::new(0o100000 | (mode & 0o7777)),
                         linked: AtomicBool::new(true),
@@ -130,9 +141,13 @@ impl File {
     }
 
     pub(super) fn set_len(&mut self, size: usize) -> Result<(), isize> {
+        #[cfg(not(feature = "shared-page-cache"))]
+        let _io = self.attrs.io.lock();
+        #[cfg(feature = "shared-page-cache")]
         let pages = self.attrs.pages.lock();
         // A shrink through a shared page would require reverse mapping and
         // synchronous revocation. Reject it before changing any bytes.
+        #[cfg(feature = "shared-page-cache")]
         if pages.keys().next_back().is_some_and(|at| *at + PAGE > size) {
             return Err(-16);
         }
@@ -152,9 +167,13 @@ impl File {
     }
 
     pub(super) fn read_at(&self, offset: usize, buf: &mut [u8]) -> Result<usize, isize> {
+        #[cfg(not(feature = "shared-page-cache"))]
+        let _io = self.attrs.io.lock();
+        #[cfg(feature = "shared-page-cache")]
         let pages = self.attrs.pages.lock();
         let (_, count) = aster_vfs::read_window(self.data.size(), offset, buf.len());
         let n = self.data.read_at(offset, &mut buf[..count]);
+        #[cfg(feature = "shared-page-cache")]
         for (&at, cached) in pages.range(offset / PAGE * PAGE..offset.saturating_add(n)) {
             let start = offset.max(at);
             let end = (offset + n).min(at + PAGE);
@@ -165,8 +184,12 @@ impl File {
     }
 
     pub(super) fn write_at(&mut self, offset: usize, buf: &[u8]) -> Result<(), isize> {
+        #[cfg(not(feature = "shared-page-cache"))]
+        let _io = self.attrs.io.lock();
+        #[cfg(feature = "shared-page-cache")]
         let pages = self.attrs.pages.lock();
         self.data.write_at(offset, buf).map_err(errno)?;
+        #[cfg(feature = "shared-page-cache")]
         for (&at, cached) in pages.range(offset / PAGE * PAGE..offset.saturating_add(buf.len())) {
             let start = offset.max(at);
             let end = (offset + buf.len()).min(at + PAGE);
@@ -176,7 +199,7 @@ impl File {
         Ok(())
     }
 
-    #[cfg(feature = "file-map")]
+    #[cfg(feature = "shared-page-cache")]
     pub(super) fn acquire_page(&self, at: usize) -> Result<UFrame, isize> {
         aster_vfs::cache::acquire(
             || self.attrs.pages.lock(),
@@ -204,7 +227,7 @@ impl File {
         )
     }
 
-    #[cfg(feature = "file-map")]
+    #[cfg(feature = "shared-page-cache")]
     pub(super) fn flush_page(&mut self, at: usize, release: bool) -> Result<(), isize> {
         let mut pages = self.attrs.pages.lock();
         let page = pages.get_mut(&at).ok_or(-5isize)?;
