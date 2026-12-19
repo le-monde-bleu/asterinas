@@ -301,7 +301,16 @@ impl PageCache {
             return Ok(());
         };
 
-        vmo.flush_dirty_pages(&range)
+        vmo.flush_dirty_pages(&range, false)
+    }
+
+    /// Flush a fixed-size metadata cache with serialized flushers. Retain
+    /// failed pages for the next explicit sync, without retrying in this call.
+    pub(crate) fn flush_metadata(&self, range: Range<usize>) -> Result<()> {
+        let Some(vmo) = self.0.as_backed_vmo() else {
+            return Err(errno!(EINVAL, "metadata cache must be backed"));
+        };
+        vmo.flush_dirty_pages(&range, true)
     }
 
     /// Evicts clean pages within the specified range from the page cache.
@@ -329,7 +338,7 @@ impl PageCache {
             return Ok(());
         };
 
-        vmo.flush_dirty_pages(&range)?;
+        vmo.flush_dirty_pages(&range, false)?;
         vmo.evict_up_to_date_pages(&range)
     }
 

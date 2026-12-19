@@ -69,6 +69,9 @@ pub(super) struct BlockGroup {
     _inode_table_backend: Arc<InodeTableBackend>,
     /// Inode table page cache.
     inode_table_cache: PageCache,
+    // Serialize inode-table flush and error publication, never allocation.
+    // Does not nest with the inode_cache or metadata guards.
+    inode_table_flush: RwMutex<()>,
     /// Per-group inode cache keyed by group-local inode index.
     ///
     /// Ext2 keeps this cache locally because the VFS layer does not provide
@@ -157,6 +160,7 @@ impl BlockGroup {
             inode_size,
             _inode_table_backend: backend,
             inode_table_cache,
+            inode_table_flush: RwMutex::new(()),
             inode_cache: RwMutex::new(BTreeMap::new()),
         })
     }
@@ -237,7 +241,8 @@ impl BlockGroup {
         // TODO: support sync specific inode with inode number.
         let size = self.nr_inodes_per_group as usize * self.inode_size;
         let range = 0..size;
-        self.inode_table_cache.flush_range(range)
+        let _flush = self.inode_table_flush.write();
+        self.inode_table_cache.flush_metadata(range)
     }
 
     /// Returns a read guard over the combined group metadata.

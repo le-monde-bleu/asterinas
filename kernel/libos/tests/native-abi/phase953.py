@@ -32,7 +32,7 @@ with tempfile.TemporaryDirectory() as tmp, socket.socket(socket.AF_UNIX) as serv
              "-device","intel-iommu,intremap=on,device-iotlb=on"] + drive + [
              "-device","virtio-blk-pci,drive=data,disable-legacy=on,iommu_platform=on,ats=on"]
     proc=sp.Popen(cmd)
-    active = injected = False
+    active = injected = captured = False
     deadline = time.monotonic()+80
     with server.accept()[0] as c:
         c.sendall(struct.pack(">8sQQI124x", b"NBDMAGIC",0x420281861253,len(data),5))
@@ -65,8 +65,18 @@ with tempfile.TemporaryDirectory() as tmp, socket.socket(socket.AF_UNIX) as serv
             print("NBD",kind,pos,n,"errno",error,flush=True)
             if not error and op==1:
                 data[pos:pos+n]=buf
+            if active and not captured and kind=="flush" and not error:
+                # Preserve the actual metadata bytes at the first successful
+                # barrier, before later sync or unmount could mask a failure.
+                block = inode_block*4096
+                Path("H953",label+".inode").write_bytes(data[block:block+4096])
+                captured = True
             c.sendall(struct.pack(">IIQ",0x67446698,error,tag))
     assert proc.wait(timeout=15)==0 and active and (phase=="clean" or injected)
     Path("H953",label+".raw").write_bytes(data)
     print("file byte",data[4096*file_block])
-    assert b"WB first=" in serial.read_bytes()
+    log=serial.read_bytes()
+    if b"SYNC " in log:
+        assert captured and b"SYNC closed OK" in log and b"HS EXIT 0" in log
+    else:
+        assert b"WB first=" in log

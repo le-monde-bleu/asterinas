@@ -870,7 +870,7 @@ impl PageSelection {
 
 impl<'a> BackedVmo<'a> {
     /// Writes back dirty pages in the specified byte range to the backend storage.
-    pub(super) fn flush_dirty_pages(&self, range: &Range<usize>) -> Result<()> {
+    pub(super) fn flush_dirty_pages(&self, range: &Range<usize>, retain_metadata: bool) -> Result<()> {
         if range.start >= self.size() {
             return Ok(());
         }
@@ -912,6 +912,17 @@ impl<'a> BackedVmo<'a> {
         // Therefore, we can release the reverse-mapping lock now.
         drop(locked_rmap);
 
+        // An IoBatch reports aggregate status. Pin the submitted generation
+        // of metadata pages, not copies of their bytes. On a partial failure
+        // retrying the current page contents cannot resurrect stale inodes.
+        let mut metadata_pages = Vec::new();
+        if retain_metadata {
+            metadata_pages.try_reserve_exact(locked_dirty_pages.len())
+                .map_err(|_| errno!(ENOMEM))?;
+            for (_, page) in &locked_dirty_pages {
+                metadata_pages.push((*page).deref().clone());
+            }
+        }
         let mut io_batch = IoBatch::with_capacity(locked_dirty_pages.len());
         let submission_result = (|| {
             for locked_page_run in locked_dirty_pages
@@ -942,6 +953,14 @@ impl<'a> BackedVmo<'a> {
         let completion_result = io_batch.wait_all().map_err(Error::from);
         if completion_result.is_err() {
             self.vmo.write_errors.record();
+            // All BIOs have retired. Never clear a concurrent writer's dirty
+            // bit or wait for a retry from completion context.
+            for page in metadata_pages {
+                let page = page.lock();
+                if page.state().is_up_to_date() {
+                    page.set_dirty();
+                }
+            }
         }
 
         for page in maybe_writing_back_pages {
