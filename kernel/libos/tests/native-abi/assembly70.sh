@@ -73,6 +73,7 @@ done
 for pair in ipc,network file-service clock,sqlite sqlite,sqlite-ext2 nginx,redis \
     graph-bfs,redis graph-bfs,sqlite nginx,smp-check sqlite-speedtest,rollback-check \
     multi-read-check,exit-read-check withdraw-check,ext2-recovery-check \
+    ram-file,disk-file object-file,sqlite-ext2 file-service,file-map \
     redis,redis-rdb redis,redis-aof redis-rdb,redis-aof redis-rdb,redis-aof-default redis,redis-aof-default redis-runtime redis-aof,sqlite-ext2; do
     log="$out/reject-$pair.log"
     if cargo osdk check -- --locked --no-default-features --features "$pair" >"$log" 2>&1; then
