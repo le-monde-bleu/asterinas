@@ -25,6 +25,11 @@ impl Port {
             _grant: Lease::claim()?,
         })
     }
+    #[cfg(feature = "udp")]
+    pub(super) fn stopped(&mut self) -> bool {
+        SERIAL_PORT.get().unwrap().lock().recv() == Some(0)
+    }
+    #[cfg(not(feature = "udp"))]
     pub(super) fn read<const N: usize>(&mut self) -> [u8; N] {
         core::array::from_fn(|_| {
             loop {
@@ -35,6 +40,7 @@ impl Port {
             }
         })
     }
+    #[cfg(not(feature = "udp"))]
     pub(super) fn reply(&mut self, bytes: &[u8]) {
         SERIAL_PORT
             .get()

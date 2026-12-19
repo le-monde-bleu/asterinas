@@ -27,6 +27,13 @@ compile_error!("select exactly one IoT role per image");
 mod events;
 #[cfg(feature = "gateway")]
 mod gateway;
+#[cfg(all(
+    feature = "udp",
+    any(feature = "gateway", feature = "monitor", feature = "actuator")
+))]
+compile_error!("UDP gateway owns its board role");
+#[cfg(feature = "udp")]
+mod net;
 #[cfg(all(feature = "priority", feature = "slice"))]
 compile_error!("time slicing requires FIFO");
 #[cfg(all(feature = "single", not(feature = "gateway")))]
@@ -52,7 +59,12 @@ mod heap;
 mod recipe;
 mod safety;
 mod scheduler;
-#[cfg(any(feature = "monitor", feature = "actuator", feature = "gateway"))]
+#[cfg(any(
+    feature = "monitor",
+    feature = "actuator",
+    feature = "gateway",
+    feature = "udp"
+))]
 mod serial;
 
 static TICKS: AtomicUsize = AtomicUsize::new(0);
@@ -150,7 +162,12 @@ fn run() {
         assert!(requests > 0);
         ostd::early_println!("IOT SLICE requests={}", requests);
     }
-    #[cfg(any(feature = "monitor", feature = "actuator", feature = "gateway"))]
+    #[cfg(any(
+        feature = "monitor",
+        feature = "actuator",
+        feature = "gateway",
+        feature = "udp"
+    ))]
     let port = {
         let port = serial::Port::bind().expect("board conflict");
         assert!(matches!(serial::Port::bind(), Err(assembly::Reject::Busy)));
@@ -164,6 +181,8 @@ fn run() {
     events::run(port, contract::Event);
     #[cfg(feature = "gateway")]
     gateway::run(port, contract::Thread);
+    #[cfg(feature = "udp")]
+    net::run(port, contract::Thread);
     ostd::early_println!("IOT DONE");
     poweroff(ExitCode::Success);
 }
