@@ -1,0 +1,112 @@
+ffffffff402765c4 T <core::option::Option<aster_iot::events::Event>>::or_else::<aster_iot::events::dispatch::{closure#0}>
+ffffffff402a7044 T <core::option::Option<usize>>::and_then::<usize, <usize>::checked_next_power_of_two>
+ffffffff40303bb0 T <core::option::Option<u32>>::map::<char, <core::str::iter::Chars as core::iter::traits::double_ended::DoubleEndedIterator>::next_back::{closure#0}>
+ffffffff4027cdc0 T <core::ptr::non_null::NonNull<u8>>::cast::<aster_iot::events::Event>
+ffffffff4027cdc4 T <alloc::collections::vec_deque::VecDeque<aster_iot::events::Event>>::slice_ranges::<core::ops::range::RangeFull>
+ffffffff4027cf38 T <alloc::raw_vec::RawVecInner>::ptr::<aster_iot::events::Event>
+ffffffff4027cf48 T <alloc::raw_vec::RawVecInner>::non_null::<aster_iot::events::Event>
+ffffffff402976a8 T <alloc::collections::btree::node::Handle<alloc::collections::btree::node::NodeRef<alloc::collections::btree::node::marker::Immut, usize, ostd::util::range_alloc::FreeRange, alloc::collections::btree::node::marker::Leaf>, alloc::collections::btree::node::marker::Edge>>::perform_next_unchecked::<<alloc::collections::btree::node::Handle<alloc::collections::btree::node::NodeRef<alloc::collections::btree::node::marker::Immut, usize, ostd::util::range_alloc::FreeRange, alloc::collections::btree::node::marker::Leaf>, alloc::collections::btree::node::marker::Edge>>::next_unchecked::{closure#0}, (&usize, &ostd::util::range_alloc::FreeRange)>
+ffffffff40297868 T <alloc::collections::btree::node::Handle<alloc::collections::btree::node::NodeRef<alloc::collections::btree::node::marker::Immut, u32, ostd::arch::irq::ipi::HwCpuId, alloc::collections::btree::node::marker::Leaf>, alloc::collections::btree::node::marker::Edge>>::perform_next_unchecked::<<alloc::collections::btree::node::Handle<alloc::collections::btree::node::NodeRef<alloc::collections::btree::node::marker::Immut, u32, ostd::arch::irq::ipi::HwCpuId, alloc::collections::btree::node::marker::Leaf>, alloc::collections::btree::node::marker::Edge>>::next_unchecked::{closure#0}, (&u32, &ostd::arch::irq::ipi::HwCpuId)>
+ffffffff4027d1a8 T core::mem::replace::<core::option::Option<aster_iot::events::Event>>
+ffffffff4026d6e4 T core::ptr::slice_from_raw_parts_mut::<aster_iot::events::Event>
+ffffffff40277c38 T core::ptr::drop_glue::<alloc::raw_vec::RawVec<aster_iot::events::Event>>
+ffffffff40277c88 T core::ptr::drop_glue::<alloc::collections::vec_deque::Dropper<aster_iot::events::Event>>
+ffffffff40277c98 T core::ptr::drop_glue::<alloc::collections::vec_deque::VecDeque<aster_iot::events::Event>>
+ffffffff40286e24 T core::array::iter_next_chunk::<u32, 3, core::iter::adapters::map::Map<core::slice::iter::Iter<[u8; 4]>, ostd::arch::timer::init_impl::{closure#0}>>
+ffffffff4027d53c T ostd::timer::register_callback_on_cpu::<aster_iot::events::run::{closure#1}>
+ffffffff4026d6f4 T core::ptr::metadata::from_raw_parts_mut::<[aster_iot::events::Event], aster_iot::events::Event>
+ffffffff40314018 T core::str::validations::next_code_point::<core::slice::iter::Iter<u8>>
+ffffffff402fe394 T core::str::validations::next_code_point_reverse::<core::slice::iter::Iter<u8>>
+ffffffff402beb18 T alloc::collections::btree::mem::replace::<alloc::collections::btree::node::Handle<alloc::collections::btree::node::NodeRef<alloc::collections::btree::node::marker::Immut, usize, ostd::util::range_alloc::FreeRange, alloc::collections::btree::node::marker::Leaf>, alloc::collections::btree::node::marker::Edge>, alloc::collections::btree::node::Handle<alloc::collections::btree::node::NodeRef<alloc::collections::btree::node::marker::Immut, usize, ostd::util::range_alloc::FreeRange, alloc::collections::btree::node::marker::LeafOrInternal>, alloc::collections::btree::node::marker::KV>, <alloc::collections::btree::node::Handle<alloc::collections::btree::node::NodeRef<alloc::collections::btree::node::marker::Immut, usize, ostd::util::range_alloc::FreeRange, alloc::collections::btree::node::marker::Leaf>, alloc::collections::btree::node::marker::Edge>>::perform_next_unchecked<<alloc::collections::btree::node::Handle<alloc::collections::btree::node::NodeRef<alloc::collections::btree::node::marker::Immut, usize, ostd::util::range_alloc::FreeRange, alloc::collections::btree::node::marker::Leaf>, alloc::collections::btree::node::marker::Edge>>::next_unchecked::{closure#0}, (&usize, &ostd::util::range_alloc::FreeRange)>::{closure#0}>
+ffffffff402bec38 T alloc::collections::btree::mem::replace::<alloc::collections::btree::node::Handle<alloc::collections::btree::node::NodeRef<alloc::collections::btree::node::marker::Immut, u32, ostd::arch::irq::ipi::HwCpuId, alloc::collections::btree::node::marker::Leaf>, alloc::collections::btree::node::marker::Edge>, alloc::collections::btree::node::Handle<alloc::collections::btree::node::NodeRef<alloc::collections::btree::node::marker::Immut, u32, ostd::arch::irq::ipi::HwCpuId, alloc::collections::btree::node::marker::LeafOrInternal>, alloc::collections::btree::node::marker::KV>, <alloc::collections::btree::node::Handle<alloc::collections::btree::node::NodeRef<alloc::collections::btree::node::marker::Immut, u32, ostd::arch::irq::ipi::HwCpuId, alloc::collections::btree::node::marker::Leaf>, alloc::collections::btree::node::marker::Edge>>::perform_next_unchecked<<alloc::collections::btree::node::Handle<alloc::collections::btree::node::NodeRef<alloc::collections::btree::node::marker::Immut, u32, ostd::arch::irq::ipi::HwCpuId, alloc::collections::btree::node::marker::Leaf>, alloc::collections::btree::node::marker::Edge>>::next_unchecked::{closure#0}, (&u32, &ostd::arch::irq::ipi::HwCpuId)>::{closure#0}>
+ffffffff402c9b10 T <alloc::collections::btree::node::NodeRef<alloc::collections::btree::node::marker::Dying, _, _, alloc::collections::btree::node::marker::LeafOrInternal>>::drop_tree::deallocate_and_next_postorder_node::<usize, ostd::util::range_alloc::FreeRange, alloc::alloc::Global>
+ffffffff402c9c74 T <alloc::collections::btree::node::NodeRef<alloc::collections::btree::node::marker::Dying, _, _, alloc::collections::btree::node::marker::LeafOrInternal>>::drop_tree::deallocate_and_next_postorder_node::<u32, ostd::arch::irq::ipi::HwCpuId, alloc::alloc::Global>
+ffffffff402c42cc T <core::iter::adapters::map::Map<core::slice::iter::Iter<[u8; 4]>, ostd::arch::timer::init_impl::{closure#0}> as core::iter::traits::iterator::Iterator>::next_chunk::<3>
+ffffffff402c9f28 T <alloc::collections::btree::node::Handle<alloc::collections::btree::node::NodeRef<alloc::collections::btree::node::marker::Immut, usize, ostd::util::range_alloc::FreeRange, alloc::collections::btree::node::marker::Leaf>, alloc::collections::btree::node::marker::Edge>>::perform_next_unchecked::<<alloc::collections::btree::node::Handle<alloc::collections::btree::node::NodeRef<alloc::collections::btree::node::marker::Immut, usize, ostd::util::range_alloc::FreeRange, alloc::collections::btree::node::marker::Leaf>, alloc::collections::btree::node::marker::Edge>>::next_unchecked::{closure#0}, (&usize, &ostd::util::range_alloc::FreeRange)>::{closure#0}
+ffffffff402ca028 T <alloc::collections::btree::node::Handle<alloc::collections::btree::node::NodeRef<alloc::collections::btree::node::marker::Immut, u32, ostd::arch::irq::ipi::HwCpuId, alloc::collections::btree::node::marker::Leaf>, alloc::collections::btree::node::marker::Edge>>::perform_next_unchecked::<<alloc::collections::btree::node::Handle<alloc::collections::btree::node::NodeRef<alloc::collections::btree::node::marker::Immut, u32, ostd::arch::irq::ipi::HwCpuId, alloc::collections::btree::node::marker::Leaf>, alloc::collections::btree::node::marker::Edge>>::next_unchecked::{closure#0}, (&u32, &ostd::arch::irq::ipi::HwCpuId)>::{closure#0}
+ffffffff402ca224 T <alloc::collections::btree::node::Handle<alloc::collections::btree::node::NodeRef<alloc::collections::btree::node::marker::Immut, usize, ostd::util::range_alloc::FreeRange, alloc::collections::btree::node::marker::Leaf>, alloc::collections::btree::node::marker::Edge>>::next_unchecked::{closure#0}
+ffffffff402ca258 T <alloc::collections::btree::node::Handle<alloc::collections::btree::node::NodeRef<alloc::collections::btree::node::marker::Immut, u32, ostd::arch::irq::ipi::HwCpuId, alloc::collections::btree::node::marker::Leaf>, alloc::collections::btree::node::marker::Edge>>::next_unchecked::{closure#0}
+ffffffff4026dee0 t aster_iot::events::run::{closure#0}
+ffffffff4026def0 t aster_iot::events::run::{closure#1}
+ffffffff4026df50 t aster_iot::events::table::{closure#0}
+ffffffff4026df58 t aster_iot::events::dispatch::{closure#0}
+ffffffff402ff7cc T <core::str::iter::Chars as core::iter::traits::double_ended::DoubleEndedIterator>::next_back::{closure#0}
+ffffffff40279564 t <aster_iot::events::run::{closure#1} as core::ops::function::FnOnce<()>>::call_once::{shim:vtable#0}
+ffffffff4026e68c t <aster_iot::events::Event>::message
+ffffffff402796e4 T <core::option::Option<aster_iot::events::Event>>::take
+ffffffff40279708 T <core::option::Option<aster_iot::events::Event>>::is_none
+ffffffff4027971c T <core::option::Option<aster_iot::events::Event>>::is_some
+ffffffff40268e34 t <core::ops::index_range::IndexRange>::next_unchecked
+ffffffff40273b28 t <core::ops::index_range::IndexRange>::next_unchecked
+ffffffff402875ac t <core::ops::index_range::IndexRange>::next_unchecked
+ffffffff402ca758 T <ostd::mm::page_table::cursor::Cursor<ostd::mm::kspace::KernelPtConfig>>::find_next_impl
+ffffffff402ac4c8 T <core::slice::iter::Iter<ostd::boot::memory_region::MemoryRegion>>::next_back_unchecked
+ffffffff4030f020 T <core::slice::iter::Iter<u8>>::next_back_unchecked
+ffffffff4027e864 T <alloc::collections::vec_deque::VecDeque<aster_iot::events::Event>>::buffer_read
+ffffffff4027e918 T <alloc::collections::vec_deque::VecDeque<aster_iot::events::Event>>::buffer_range
+ffffffff4027e9ac T <alloc::collections::vec_deque::VecDeque<aster_iot::events::Event>>::buffer_write
+ffffffff4027ea78 T <alloc::collections::vec_deque::VecDeque<aster_iot::events::Event>>::to_wrapped_index
+ffffffff4027ea90 T <alloc::collections::vec_deque::VecDeque<aster_iot::events::Event>>::copy_nonoverlapping
+ffffffff4027edb4 T <alloc::collections::vec_deque::VecDeque<aster_iot::events::Event>>::handle_capacity_increase
+ffffffff4027efa8 T <alloc::collections::vec_deque::VecDeque<aster_iot::events::Event>>::ptr
+ffffffff4027efb8 T <alloc::collections::vec_deque::VecDeque<aster_iot::events::Event>>::copy
+ffffffff4027f2e4 T <alloc::collections::vec_deque::VecDeque<aster_iot::events::Event>>::is_full
+ffffffff4027f310 T <alloc::collections::vec_deque::VecDeque<aster_iot::events::Event>>::wrap_add
+ffffffff4027f408 T <alloc::raw_vec::RawVec<aster_iot::events::Event>>::ptr
+ffffffff4027f418 T <alloc::raw_vec::RawVec<aster_iot::events::Event>>::capacity
+ffffffff4027f430 T <alloc::collections::vec_deque::VecDeque<aster_iot::events::Event>>::with_capacity
+ffffffff4027f440 T <alloc::collections::vec_deque::VecDeque<aster_iot::events::Event>>::as_mut_slices
+ffffffff4027f4c4 T <alloc::collections::vec_deque::VecDeque<aster_iot::events::Event>>::push_back_mut
+ffffffff4027f56c T <alloc::collections::vec_deque::VecDeque<aster_iot::events::Event>>::with_capacity_in
+ffffffff4027f5a0 T <alloc::collections::vec_deque::VecDeque<aster_iot::events::Event>>::grow
+ffffffff4027f630 T <alloc::collections::vec_deque::VecDeque<aster_iot::events::Event>>::capacity
+ffffffff4027f660 T <alloc::collections::vec_deque::VecDeque<aster_iot::events::Event>>::is_empty
+ffffffff4027f670 T <alloc::collections::vec_deque::VecDeque<aster_iot::events::Event>>::pop_front
+ffffffff4027f764 T <alloc::collections::vec_deque::VecDeque<aster_iot::events::Event>>::push_back
+ffffffff4027f878 T <alloc::raw_vec::RawVec<aster_iot::events::Event>>::with_capacity_in
+ffffffff4027f898 T <alloc::raw_vec::RawVec<aster_iot::events::Event>>::grow_one
+ffffffff4026a460 t <usize>::next_power_of_two
+ffffffff4026a4c4 t <usize>::checked_next_power_of_two
+ffffffff402d0808 t <usize>::checked_next_power_of_two
+ffffffff402cc6ac T <alloc::collections::btree::navigate::LazyLeafRange<alloc::collections::btree::node::marker::Immut, usize, ostd::util::range_alloc::FreeRange>>::next_unchecked
+ffffffff402cc6e8 T <alloc::collections::btree::navigate::LazyLeafRange<alloc::collections::btree::node::marker::Immut, u32, ostd::arch::irq::ipi::HwCpuId>>::next_unchecked
+ffffffff4026f3d0 T <*mut aster_iot::events::Event>::cast_slice
+ffffffff4031ae8c T <core::str::iter::SplitInternal<char>>::next_inclusive
+ffffffff4029fd3c T <alloc::collections::btree::node::Handle<alloc::collections::btree::node::NodeRef<alloc::collections::btree::node::marker::Mut, usize, ostd::util::range_alloc::FreeRange, alloc::collections::btree::node::marker::Leaf>, alloc::collections::btree::node::marker::Edge>>::next_back_kv
+ffffffff4029feac T <alloc::collections::btree::node::Handle<alloc::collections::btree::node::NodeRef<alloc::collections::btree::node::marker::Mut, usize, ostd::util::range_alloc::FreeRange, alloc::collections::btree::node::marker::Leaf>, alloc::collections::btree::node::marker::Edge>>::next_kv
+ffffffff402a001c T <alloc::collections::btree::node::Handle<alloc::collections::btree::node::NodeRef<alloc::collections::btree::node::marker::Immut, usize, ostd::util::range_alloc::FreeRange, alloc::collections::btree::node::marker::Leaf>, alloc::collections::btree::node::marker::Edge>>::next_kv
+ffffffff402a018c T <alloc::collections::btree::node::Handle<alloc::collections::btree::node::NodeRef<alloc::collections::btree::node::marker::Immut, u32, ostd::arch::irq::ipi::HwCpuId, alloc::collections::btree::node::marker::Leaf>, alloc::collections::btree::node::marker::Edge>>::next_kv
+ffffffff402a0420 T <alloc::collections::btree::node::Handle<alloc::collections::btree::node::NodeRef<alloc::collections::btree::node::marker::Immut, usize, ostd::util::range_alloc::FreeRange, alloc::collections::btree::node::marker::Leaf>, alloc::collections::btree::node::marker::Edge>>::next_unchecked
+ffffffff402a0430 T <alloc::collections::btree::node::Handle<alloc::collections::btree::node::NodeRef<alloc::collections::btree::node::marker::Immut, u32, ostd::arch::irq::ipi::HwCpuId, alloc::collections::btree::node::marker::Leaf>, alloc::collections::btree::node::marker::Edge>>::next_unchecked
+ffffffff402a086c T <alloc::collections::btree::node::Handle<alloc::collections::btree::node::NodeRef<alloc::collections::btree::node::marker::Mut, usize, ostd::util::range_alloc::FreeRange, alloc::collections::btree::node::marker::LeafOrInternal>, alloc::collections::btree::node::marker::KV>>::next_leaf_edge
+ffffffff402a0960 T <alloc::collections::btree::node::Handle<alloc::collections::btree::node::NodeRef<alloc::collections::btree::node::marker::Immut, usize, ostd::util::range_alloc::FreeRange, alloc::collections::btree::node::marker::LeafOrInternal>, alloc::collections::btree::node::marker::KV>>::next_leaf_edge
+ffffffff402a0a54 T <alloc::collections::btree::node::Handle<alloc::collections::btree::node::NodeRef<alloc::collections::btree::node::marker::Immut, u32, ostd::arch::irq::ipi::HwCpuId, alloc::collections::btree::node::marker::LeafOrInternal>, alloc::collections::btree::node::marker::KV>>::next_leaf_edge
+ffffffff402f3bf8 T <gimli::read::cfi::UnwindTable<gimli::read::endian_slice::EndianSlice<gimli::endianity::LittleEndian>, unwinding::unwinder::frame::StoreOnStack>>::next_row
+ffffffff4026f3e4 t aster_iot::events::run
+ffffffff4026ff58 t aster_iot::events::table
+ffffffff40270184 t aster_iot::events::execute
+ffffffff402701cc t aster_iot::events::dispatch
+ffffffff4028b0d0 t ostd::arch::timer::set_next_timer
+ffffffff4038f528 b aster_iot::events::run::DUE
+ffffffff4038f530 b aster_iot::events::run::POSTED
+ffffffff40281704 T <alloc::collections::vec_deque::VecDeque<aster_iot::events::Event> as core::ops::drop::Drop>::drop
+ffffffff40303010 t <core::str::iter::Chars as core::iter::traits::double_ended::DoubleEndedIterator>::next_back
+ffffffff403053c8 t <core::str::pattern::CharSearcher as core::str::pattern::ReverseSearcher>::next_back
+ffffffff402ad89c T <core::slice::iter::Iter<ostd::boot::memory_region::MemoryRegion> as core::iter::traits::double_ended::DoubleEndedIterator>::next_back
+ffffffff4030f8dc T <core::slice::iter::Iter<u8> as core::iter::traits::double_ended::DoubleEndedIterator>::next_back
+ffffffff40312d78 T <core::ops::range::Range<usize> as core::iter::range::RangeIteratorImpl>::spec_next_back
+ffffffff4028188c T <alloc::raw_vec::RawVec<aster_iot::events::Event> as core::ops::drop::Drop>::drop
+ffffffff40313054 T <core::ops::range::Range<usize> as core::iter::traits::double_ended::DoubleEndedIterator>::next_back
+ffffffff40281a5c T <alloc::collections::vec_deque::Dropper<aster_iot::events::Event> as core::ops::drop::Drop>::drop
+ffffffff4030cc08 t <core::str::pattern::CharSearcher as core::str::pattern::Searcher>::next_match
+ffffffff4030598c t <core::str::pattern::CharSearcher as core::str::pattern::Searcher>::next_match
+ffffffff402b8d20 T <core::ops::range::RangeInclusive<u8> as core::iter::traits::double_ended::DoubleEndedIterator>::next_back
+ffffffff4026c83c T <core::ops::range::RangeInclusive<usize> as core::iter::traits::double_ended::DoubleEndedIterator>::next_back
+ffffffff402c7ed8 T <core::iter::adapters::map::Map<core::slice::iter::Iter<[u8; 4]>, ostd::arch::timer::init_impl::{closure#0}> as core::array::SpecNextChunk<u32, 3>>::spec_next_chunk
+ffffffff40305d58 t <core::str::pattern::StrSearcher as core::str::pattern::Searcher>::next_match
+ffffffff4027cc44 t <aster_iot::events::run::{closure#1} as core::ops::function::FnOnce<()>>::call_once
+ffffffff4027cc60 t <aster_iot::events::table::{closure#0} as core::ops::function::FnOnce<(&mut iot_components::Then<iot_components::Route<8>, iot_components::Handler<iot_apps::Monitor>>, iot_api::Message)>>::call_once
+ffffffff40306418 T <core::str::pattern::CharSearcher as core::str::pattern::ReverseSearcher>::next_reject_back
+ffffffff402d88e0 t <<usize>::checked_next_power_of_two as core::ops::function::FnOnce<(usize,)>>::call_once
+ffffffff402a4c58 T context_switch
+ffffffff402a4c78 T first_context_switch

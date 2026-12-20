@@ -1,0 +1,48 @@
+START S6 (30.29931640625, 28.0078125, 20.5595703125) 1797771404.2639966
+PASS aarch64 S6
+START custom (29.04833984375, 29.8740234375, 24.716796875) 1797771941.7167552
+PASS aarch64 custom
+START temperature (29.1748046875, 29.82177734375, 24.892578125) 1797771979.858147
+PASS aarch64 temperature
+START industry (29.71630859375, 29.84912109375, 25.08349609375) 1797772015.295134
+UDP 74 busy 48 timeouts 0
+PASS aarch64 industry
+START extensions (30.02197265625, 29.96240234375, 25.302734375) 1797772048.5836456
+PASS aarch64 extensions
+START standard (28.56787109375, 29.6533203125, 25.375) 1797772081.8949876
+PASS aarch64 standard
+START quantum (29.306640625, 29.7314453125, 25.51513671875) 1797772107.662551
+Traceback (most recent call last):
+  File "/dev/shm/iotref/client/replay.py", line 115, in <module>
+    if not case.startswith("--"):run(case)
+                                 ^^^^^^^^^
+  File "/dev/shm/iotref/client/replay.py", line 109, in run
+    }.get(case,[]):assert mark in log,(mark,log[-670:])
+                          ^^^^^^^^^^^
+AssertionError: ('EXT OUTPUT [1]', 'ive MMIO range: 0x80a0000..0x80c0000 with cache policy: Uncacheable\nINFO: Found and initialized GICv3\nINFO: PSCI detected: Hvc\nIOT INIT policy=priority spawn=root\nIOT HEAP max=2048 spread=false cache=false boot=18 alloc=154 free=154 slab=152 start=4 peak=9 end=4 acquired=10 rounds=5,5\nIOT ORDER 231\nIOT MIGRATED 45\nIOT IRQ arrival=2 start=8 before_yield=false\nIOT LIFE live=1 finalized=6 rollback=ok\nIOT ROUTE create=8 mismatch=reject tick=ok\nIOT SAFE pool=256 stale=reject device=reject rollback=ok\nEXT RUN rank=2\nEXT LABEL 2\nEXT MODEL thread\nEXT OUTPUT [0]\nEXT RUN rank=1\nEXT LABEL 1\nEXT MODEL thread\nEXT OUTPUT [42]\nEXT ORDER 21 finalized=2 tag=1 quantum=1\nIOT DONE\n')
+START cooperative (27.6669921875, 29.25830078125, 25.5126953125) 1797772141.6145563
+PASS aarch64 cooperative
+START S1 (30.73828125, 29.81005859375, 25.8349609375) 1797772175.884793
+PASS aarch64 S1
+START S2 (30.951171875, 29.95849609375, 26.033203125) 1797772211.5035017
+PASS aarch64 S2
+START S3 (33.65771484375, 30.76318359375, 26.4296875) 1797772242.8859966
+PASS aarch64 S3
+START S4 (30.37109375, 30.24609375, 26.37451171875) 1797772269.7270231
+PASS aarch64 S4
+START S5 (25.62646484375, 29.06494140625, 26.1220703125) 1797772305.2158098
+PASS aarch64 S5
+READY kernel
+PASS dry, replay, conflict, wet, stale, control, empty
+PASS malformed timeout and recovery
+PASS burst=128 busy=96 applied=38 recovery=134
+IOT UDP rx=146 applied=38 dup=1 reject=2 bad=8 busy=96 peak=4 txerr=0
+PASS kernel
+IOT MIX workers=2 reserved=true segmented=true bytes=592 job=64
+IOT BATCH peak=8 busy=48 stale=1 invalid=1 base=5 end=5 high=5
+IOT JOBS 415
+IOT JOBS 186
+IOT LAG max=3 missed=0 hist=[241, 14, 2, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+PASS kernel ok 600 busy 48
+START switch (24.27783203125, 27.75439453125, 25.9111328125) 1797772386.9081924
+PASS aarch64 switch

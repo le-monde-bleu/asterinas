@@ -154,6 +154,7 @@ def inspect(path):
                 "execution.ranks",
                 "execution.entries",
                 "execution.inputs",
+                "execution.period_ticks",
                 "devices.sensor",
             }
         )
@@ -165,10 +166,20 @@ def inspect(path):
         d.setdefault("execution.ranks", [1])
         d.setdefault("execution.entries", ["main"])
         d.setdefault("execution.inputs", [4, 6])
+        period = d.setdefault("execution.period_ticks", 0)
+        need(type(period) is int and 0 <= period <= 1000, "invalid event period")
+        need(
+            not period or (d["devices.sensor"] and d["execution.model"] == "event"),
+            "period requires event sensor",
+        )
         flags = sorted([*flags, "runtime"])
     else:
+        worker = d.pop("application.worker", None)
         override = d.pop("memory.placement_provider", "builtin")
         d, flags, graph = resolve(serialize(d))
+        if worker is not None:
+            need(d["application.package"] == "udp" and worker != "builtin", "worker requires UDP")
+            d["application.worker"] = worker
         if override != "builtin":
             need(
                 "gateway" in flags and "buddy" not in flags,

@@ -280,6 +280,11 @@ def rust(plan):
 
         start = bind(d, types, plan[2])
     code = []
+    if "port.Datagram" in plan[2]:
+        from providers import path
+
+        worker = path(plan[2]["port.Datagram"][0], None)
+        start = f"crate::net::datagram::run::<{worker}>()"
     if "port.Placement" in plan[2]:
         from providers import path
 

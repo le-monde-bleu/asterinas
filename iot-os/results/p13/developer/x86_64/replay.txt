@@ -1,0 +1,73 @@
+START S6 (26.48779296875, 27.57861328125, 21.154296875) 1797771496.8789914
+Traceback (most recent call last):
+  File "/dev/shm/iotref/client/replay.py", line 115, in <module>
+    if not case.startswith("--"):run(case)
+                                 ^^^^^^^^^
+  File "/dev/shm/iotref/client/replay.py", line 98, in run
+    assert b.proc.wait(timeout=12)==board.SUCCESS
+           ^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/subprocess.py", line 1264, in wait
+    return self._wait(timeout=timeout)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/subprocess.py", line 2045, in _wait
+    raise TimeoutExpired(self.args, timeout)
+subprocess.TimeoutExpired: Command '['qemu-system-x86_64', '-machine', 'q35', '-bios', '/root/ovmf/release/OVMF.fd', '-m', '512M', '-smp', '1', '-display', 'none', '-monitor', 'none', '-serial', 'stdio', '-nic', 'none', '-no-reboot', '-device', 'isa-debug-exit,iobase=0xf4,iosize=0x04', '-accel', 'kvm', '-cpu', 'host', '-cdrom', '/dev/shm/iotref/dev-x/S6/kernel.iso']' timed out after 12 seconds
+START custom (30.5986328125, 29.79638671875, 25.85205078125) 1797772184.0884292
+PASS x86_64 custom
+START temperature (32.67919921875, 30.3701171875, 26.2099609375) 1797772222.9104114
+PASS x86_64 temperature
+START industry (32.76171875, 30.67138671875, 26.4462890625) 1797772255.652521
+Traceback (most recent call last):
+  File "/dev/shm/iotref/client/replay.py", line 115, in <module>
+    if not case.startswith("--"):run(case)
+                                 ^^^^^^^^^
+  File "/dev/shm/iotref/client/replay.py", line 95, in run
+    else:udp(b,port,d)
+         ^^^^^^^^^^^^^
+  File "/dev/shm/iotref/client/replay.py", line 44, in udp
+    assert wave([(device,seq,value)])[device,seq]==expect
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/dev/shm/iotref/client/replay.py", line 30, in wave
+    packet=s.recv(128)
+           ^^^^^^^^^^^
+TimeoutError: timed out
+START extensions (27.10302734375, 29.5146484375, 26.21630859375) 1797772287.9277003
+PASS x86_64 extensions
+START standard (24.35400390625, 28.60595703125, 26.01806640625) 1797772320.1032224
+PASS x86_64 standard
+START quantum (23.51806640625, 27.99072265625, 25.89453125) 1797772345.70249
+Traceback (most recent call last):
+  File "/dev/shm/iotref/client/replay.py", line 115, in <module>
+    if not case.startswith("--"):run(case)
+                                 ^^^^^^^^^
+  File "/dev/shm/iotref/client/replay.py", line 109, in run
+    }.get(case,[]):assert mark in log,(mark,log[-670:])
+                          ^^^^^^^^^^^
+AssertionError: ('EXT OUTPUT [1]', 'isor detected, assuming that the isa-debug-exit device exists\r\nDEBUG: Try to acquire PIO range: 0xf4..0xf8\r\nIOT INIT policy=priority spawn=root\r\nIOT HEAP max=2048 spread=false cache=false boot=26 alloc=154 free=154 slab=152 start=6 peak=11 end=6 acquired=10 rounds=5,5\r\nIOT ORDER 231\r\nIOT MIGRATED 45\r\nIOT IRQ arrival=2 start=8 before_yield=false\r\nIOT LIFE live=1 finalized=6 rollback=ok\r\nIOT ROUTE create=8 mismatch=reject tick=ok\r\nIOT SAFE pool=256 stale=reject device=reject rollback=ok\r\nEXT RUN rank=2\r\nEXT LABEL 2\r\nEXT MODEL thread\r\nEXT OUTPUT [0]\r\nEXT RUN rank=1\r\nEXT LABEL 1\r\nEXT MODEL thread\r\nEXT OUTPUT [42]\r\nEXT ORDER 21 finalized=2 tag=1 quantum=1\r\nIOT DONE\r\n')
+START cooperative (25.2294921875, 28.052734375, 25.986328125) 1797772379.8911707
+PASS x86_64 cooperative
+START S1 (23.1689453125, 27.353515625, 25.81005859375) 1797772403.1038823
+PASS x86_64 S1
+START S2 (20.8408203125, 26.56494140625, 25.583984375) 1797772423.487565
+PASS x86_64 S2
+START S3 (18.77978515625, 25.53369140625, 25.27294921875) 1797772454.2678895
+PASS x86_64 S3
+START S4 (17.94140625, 25.01708984375, 25.107421875) 1797772470.5406454
+PASS x86_64 S4
+START S5 (16.34521484375, 24.203125, 24.837890625) 1797772488.9758968
+PASS x86_64 S5
+READY kernel
+TIMEOUT seq=1 attempt 1
+PASS dry, replay, conflict, wet, stale, control, empty
+PASS malformed timeout and recovery
+PASS burst=128 busy=96 applied=38 recovery=134
+IOT UDP rx=147 applied=38 dup=2 reject=2 bad=8 busy=96 peak=4 txerr=0
+PASS kernel
+IOT MIX workers=2 reserved=true segmented=true bytes=592 job=64
+IOT BATCH peak=8 busy=48 stale=1 invalid=1 base=7 end=7 high=7
+IOT JOBS 415
+IOT JOBS 186
+IOT LAG max=67 missed=301 hist=[195, 93, 84, 57, 32, 20, 9, 9, 3, 2, 0, 1, 1, 2, 4, 3, 8, 5, 3, 8, 3, 2, 1, 3, 1, 2, 1, 1, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 1, 2, 0, 0, 2, 0, 0, 0, 0, 0, 0, 1, 1, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1]
+PASS kernel ok 600 busy 48
+START switch (17.11865234375, 22.64306640625, 24.23974609375) 1797772558.244215
+PASS x86_64 switch

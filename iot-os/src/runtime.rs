@@ -131,6 +131,7 @@ pub(crate) struct Context {
     pool: Pool,
     values: [u32; 4],
     used: usize,
+    reading: u32,
 }
 impl EventContext for Context {
     fn task_label(&self) -> u32 {
@@ -170,7 +171,7 @@ impl EventContext for Context {
     }
     fn sample(&self) -> Result<u32, Denied> {
         if Image::SENSOR {
-            Ok(10)
+            Ok(self.reading)
         } else {
             Err(Denied)
         }
@@ -193,7 +194,7 @@ pub(crate) enum Job {
     Events(fn(&mut Context, &[u32]), &'static [u32]),
 }
 
-pub(crate) fn events<A: EventApplication>(ctx: &mut Context, inputs: &[u32]) {
+pub(crate) fn events<A: EventApplication, const PERIOD: usize>(ctx: &mut Context, inputs: &[u32]) {
     let mut app = A::default();
     app.init(ctx);
     let mut events = crate::registry::Registry::<_, u32, (), 1>::new((app, ctx));
@@ -201,10 +202,33 @@ pub(crate) fn events<A: EventApplication>(ctx: &mut Context, inputs: &[u32]) {
         .register(0, |(app, ctx), v| app.handle(v, *ctx))
         .unwrap();
     let old = events
-        .replace(0, |(app, ctx), v| app.handle(Mapper::map(v), *ctx))
+        .replace(0, |(app, ctx), v| {
+            if PERIOD != 0 {
+                ctx.reading = v;
+            }
+            app.handle(Mapper::map(v), *ctx)
+        })
         .unwrap();
+    let mut deadline = crate::now();
+    let mut cost = 0u64;
     for &value in inputs {
+        if PERIOD != 0 {
+            while crate::now().wrapping_sub(deadline) < PERIOD {
+                core::hint::spin_loop();
+            }
+            deadline = crate::now();
+        }
+        let start = ostd::arch::read_tsc();
         events.invoke(0, value).unwrap();
+        cost = cost.wrapping_add(ostd::arch::read_tsc().wrapping_sub(start));
+    }
+    if PERIOD != 0 {
+        ostd::early_println!(
+            "IOT EVENT count={} period={} counter={}",
+            inputs.len(),
+            PERIOD,
+            cost
+        );
     }
     events.replace(0, old).unwrap();
     events.remove(0).unwrap();
@@ -228,6 +252,7 @@ fn worker(rank: u8, job: Job) {
         pool: Pool::new().unwrap(),
         values: [0; 4],
         used: 0,
+        reading: 10,
     };
     let header = ctx
         .pool

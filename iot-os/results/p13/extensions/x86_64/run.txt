@@ -1,0 +1,29 @@
+aster-iot-run-base direct: aster-iot, osdk-frame-allocator, osdk-heap-allocator, ostd
+Matched 75 resolved x86_64 package IDs in the boot graph.
+PASS x86_64 control
+aster-iot-run-base direct: aster-iot, osdk-frame-allocator, osdk-heap-allocator, ostd
+Matched 81 resolved x86_64 package IDs in the boot graph.
+PASS x86_64 event
+aster-iot-run-base direct: aster-iot, osdk-frame-allocator, osdk-heap-allocator, ostd
+Matched 81 resolved x86_64 package IDs in the boot graph.
+PASS x86_64 thread
+aster-iot-run-base direct: aster-iot, osdk-frame-allocator, osdk-heap-allocator, ostd
+Matched 81 resolved x86_64 package IDs in the boot graph.
+PASS x86_64 alternate
+aster-iot-run-base direct: aster-iot, osdk-frame-allocator, osdk-heap-allocator, ostd
+Matched 81 resolved x86_64 package IDs in the boot graph.
+PASS x86_64 invalid
+aster-iot-run-base direct: aster-iot, osdk-frame-allocator, osdk-heap-allocator, ostd
+Matched 81 resolved x86_64 package IDs in the boot graph.
+PASS x86_64 hooks
+aster-iot-run-base direct: aster-iot, osdk-frame-allocator, osdk-heap-allocator, ostd
+Matched 81 resolved x86_64 package IDs in the boot graph.
+PASS x86_64 cleanup
+BLOCK app unsafe error: declaration of an `unsafe` function
+BLOCK app yield_now error[E0599]: no method named `yield_now` found for mutable reference `&mut dyn EventContext` in the current scope
+BLOCK app network error[E0599]: no method named `network` found for mutable reference `&mut dyn EventContext` in the current scope
+BLOCK app ostd error[E0433]: cannot find module or crate `ostd` in this scope
+BLOCK app aster_iot error[E0433]: cannot find module or crate `aster_iot` in this scope
+BLOCK selector Select error[E0277]: the trait bound `ext_selector::Plugin: iot_api::Select<u8>` is not satisfied
+BLOCK memory E0080 error[E0080]: evaluation panicked: assertion failed: matches!(<Image as SystemRecipe>::Classes::MAX, 256 | 2048)
+BLOCK task cannot be sent between threads error[E0277]: `*mut u8` cannot be sent between threads safely

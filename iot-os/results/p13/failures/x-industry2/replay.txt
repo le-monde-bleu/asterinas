@@ -1,0 +1,13 @@
+START industry (23.82470703125, 28.1259765625, 25.9267578125) 1797772345.367248
+Traceback (most recent call last):
+  File "/dev/shm/iotref/client2/replay.py", line 176, in <module>
+    run(case)
+  File "/dev/shm/iotref/client2/replay.py", line 138, in run
+    udp(b, port, d)
+  File "/dev/shm/iotref/client2/replay.py", line 66, in udp
+    assert wave([(device, seq, value)])[device, seq] == expect
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/dev/shm/iotref/client2/replay.py", line 37, in wave
+    packet = s.recv(128)
+             ^^^^^^^^^^^
+TimeoutError: timed out

@@ -1,0 +1,40 @@
+/tmp/tmpx01fvht7/temperature/system.toml
+/tmp/tmpx01fvht7/industry/system.toml
+/tmp/tmpx01fvht7/extensions/system.toml
+/tmp/tmpx01fvht7/cooperative/system.toml
+/tmp/tmpx01fvht7/standard/system.toml
+/tmp/tmpx01fvht7/quantum/system.toml
+/tmp/tmpqt7j81zk/temperature/system.toml
+/tmp/tmpx9fuhiav/industry/system.toml
+/tmp/tmppffb0mqr/extensions/system.toml
+/tmp/tmpf5lbsiwy/custom/system.toml
+/tmp/tmp6tnuaif0/switch/system.toml
+/tmp/tmpyuima1jc/cooperative/system.toml
+/tmp/tmpf4tmhixq/quantum/system.toml
+/tmp/tmp6gye7guq/standard/system.toml
+BLOCK temperature sensor period requires event sensor
+BLOCK industry network udp -> devices.network expected ['ne2000']
+BLOCK extensions handler duplicate or incompatible binding my_task: expected {'events', 'handler'}
+BLOCK S1 worker worker requires UDP
+BLOCK S5 placement_provider placement provider requires Gateway frame pool
+BLOCK S3 classes memory.heap requires slab
+BLOCK S6 capacity gateway -> scheduler.capacity expected [8]
+BLOCK cooperative period_ticks period requires event sensor
+BLOCK standard inputs expected up to 64 u32 inputs
+BLOCK quantum hooks unknown provider unknown
+GENERATED S1  { crate::workloads::launch() }
+GENERATED S2  { crate::workloads::launch() }
+GENERATED S3  { crate::workloads::launch() }
+GENERATED S4  { crate::workloads::launch() }
+GENERATED S5  { crate::workloads::launch() }
+GENERATED S6  { crate::workloads::launch() }
+GENERATED S7  { crate::workloads::launch() }
+GENERATED S8  { crate::workloads::launch() }
+GENERATED temperature  { crate::runtime::run(&[(1,crate::runtime::Job::Events(crate::runtime::events::<ext_app::Plugin,3>,&[29, 30, 200, 28]))]) }
+GENERATED industry  { crate::net::datagram::run::<ext_app::Plugin>() }
+GENERATED extensions  { crate::runtime::run(&[(3,crate::runtime::Job::Idle),(2,crate::runtime::Job::Events(crate::runtime::events::<ext_app::Plugin,0>,&[6, 13])),(1,crate::runtime::Job::Idle)]) }
+GENERATED custom  { crate::workloads::launch() }
+GENERATED switch  { crate::runtime::run(&[(2,crate::runtime::Job::Thread(<ext_app::Plugin as iot_api::ThreadApplication>::run)),(1,crate::runtime::Job::Thread(<ext_app::Plugin as iot_api::ThreadApplication>::run))]) }
+GENERATED cooperative  { crate::runtime::run(&[(2,crate::runtime::Job::Thread(<ext_app::Plugin as iot_api::ThreadApplication>::run)),(1,crate::runtime::Job::Thread(<ext_app::Plugin as iot_api::ThreadApplication>::run))]) }
+GENERATED quantum  { crate::runtime::run(&[(2,crate::runtime::Job::Thread(<ext_app::Plugin as iot_api::ThreadApplication>::run)),(1,crate::runtime::Job::Thread(<ext_app::Plugin as iot_api::ThreadApplication>::run))]) }
+GENERATED standard  { crate::runtime::run(&[(3,crate::runtime::Job::Idle),(2,crate::runtime::Job::Events(crate::runtime::events::<ext_app::Plugin,0>,&[6, 13])),(1,crate::runtime::Job::Idle)]) }

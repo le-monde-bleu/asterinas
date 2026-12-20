@@ -1,0 +1,14 @@
+START S6 (26.48779296875, 27.57861328125, 21.154296875) 1797771496.8789914
+Traceback (most recent call last):
+  File "/dev/shm/iotref/client/replay.py", line 115, in <module>
+    if not case.startswith("--"):run(case)
+                                 ^^^^^^^^^
+  File "/dev/shm/iotref/client/replay.py", line 98, in run
+    assert b.proc.wait(timeout=12)==board.SUCCESS
+           ^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/subprocess.py", line 1264, in wait
+    return self._wait(timeout=timeout)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/subprocess.py", line 2045, in _wait
+    raise TimeoutExpired(self.args, timeout)
+subprocess.TimeoutExpired: Command '['qemu-system-x86_64', '-machine', 'q35', '-bios', '/root/ovmf/release/OVMF.fd', '-m', '512M', '-smp', '1', '-display', 'none', '-monitor', 'none', '-serial', 'stdio', '-nic', 'none', '-no-reboot', '-device', 'isa-debug-exit,iobase=0xf4,iosize=0x04', '-accel', 'kvm', '-cpu', 'host', '-cdrom', '/dev/shm/iotref/dev-x/S6/kernel.iso']' timed out after 12 seconds

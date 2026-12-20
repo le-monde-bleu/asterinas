@@ -18,7 +18,7 @@ PORTS = {
 }
 BUNDLES = {"memory.strategy": "memory", "execution.events": "events"}
 SETTINGS = {field for field, *_ in PORTS.values()} | BUNDLES.keys() | {"application.package"}
-KINDS = {kind for _, kind, *_ in PORTS.values()} | set(BUNDLES.values()) | {"app"}
+KINDS = {kind for _, kind, *_ in PORTS.values()} | set(BUNDLES.values()) | {"app", "datagram"}
 
 
 def connect(d, registry, graph):
@@ -36,6 +36,8 @@ def connect(d, registry, graph):
         return "ext-" + package
 
     if d["system.version"] == 1:
+        if "application.worker" in d:
+            graph["port.Datagram"] = [provider(d["application.worker"], {"datagram"})]
         if "memory.placement_provider" in d:
             graph["port.Placement"] = [
                 provider(d["memory.placement_provider"], {"memory", "placement"}),
@@ -109,6 +111,6 @@ def bind(d, types, graph):
         elif d["execution.model"] == "thread":
             job = f"Thread(<{app} as iot_api::ThreadApplication>::run)"
         else:
-            job = f'Events(crate::runtime::events::<{app}>,&{d["execution.inputs"]})'
+            job = f'Events(crate::runtime::events::<{app},{d["execution.period_ticks"]}>,&{d["execution.inputs"]})'
         jobs.append(f"({rank},crate::runtime::Job::{job})")
     return "crate::runtime::run(&[" + ",".join(jobs) + "])"

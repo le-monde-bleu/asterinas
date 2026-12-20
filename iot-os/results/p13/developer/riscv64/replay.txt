@@ -1,0 +1,48 @@
+START S6 (30.29931640625, 28.0078125, 20.5595703125) 1797771404.6974258
+PASS riscv64 S6
+START custom (23.61669921875, 28.30615234375, 25.94775390625) 1797772326.057806
+PASS riscv64 custom
+START temperature (24.91845703125, 28.20703125, 25.97607421875) 1797772352.5285203
+PASS riscv64 temperature
+START industry (24.650390625, 27.8857421875, 25.943359375) 1797772385.3678412
+UDP 74 busy 48 timeouts 0
+PASS riscv64 industry
+START extensions (22.9150390625, 27.23095703125, 25.77880859375) 1797772407.680714
+PASS riscv64 extensions
+START standard (20.212890625, 26.33935546875, 25.51611328125) 1797772428.633952
+PASS riscv64 standard
+START quantum (18.77978515625, 25.53369140625, 25.27294921875) 1797772451.1196196
+Traceback (most recent call last):
+  File "/dev/shm/iotref/client/replay.py", line 115, in <module>
+    if not case.startswith("--"):run(case)
+                                 ^^^^^^^^^
+  File "/dev/shm/iotref/client/replay.py", line 109, in run
+    }.get(case,[]):assert mark in log,(mark,log[-670:])
+                          ^^^^^^^^^^^
+AssertionError: ('EXT OUTPUT [1]', '\r\nDEBUG: Try to reserve security-sensitive MMIO range: 0xc000000..0xc600000 with cache policy: Uncacheable\r\nIOT INIT policy=priority spawn=root\r\nIOT HEAP max=2048 spread=false cache=false boot=25 alloc=154 free=154 slab=152 start=4 peak=9 end=4 acquired=10 rounds=5,5\r\nIOT ORDER 231\r\nIOT MIGRATED 45\r\nIOT IRQ arrival=3 start=11 before_yield=false\r\nIOT LIFE live=1 finalized=6 rollback=ok\r\nIOT ROUTE create=8 mismatch=reject tick=ok\r\nIOT SAFE pool=256 stale=reject device=reject rollback=ok\r\nEXT RUN rank=2\r\nEXT LABEL 2\r\nEXT MODEL thread\r\nEXT OUTPUT [0]\r\nEXT RUN rank=1\r\nEXT LABEL 1\r\nEXT MODEL thread\r\nEXT OUTPUT [42]\r\nEXT ORDER 21 finalized=2 tag=1 quantum=1\r\nIOT DONE\r\n')
+START cooperative (17.86572265625, 24.8837890625, 25.0634765625) 1797772473.0347023
+PASS riscv64 cooperative
+START S1 (16.7236328125, 24.4091796875, 24.9072265625) 1797772483.7888567
+PASS riscv64 S1
+START S2 (15.6708984375, 23.66943359375, 24.65283203125) 1797772502.5067577
+PASS riscv64 S2
+START S3 (16.3291015625, 23.4111328125, 24.5517578125) 1797772517.9915373
+PASS riscv64 S3
+START S4 (15.48876953125, 22.75341796875, 24.31005859375) 1797772536.751102
+PASS riscv64 S4
+START S5 (16.43212890625, 22.60302734375, 24.2353515625) 1797772550.9093924
+PASS riscv64 S5
+READY kernel
+PASS dry, replay, conflict, wet, stale, control, empty
+PASS malformed timeout and recovery
+PASS burst=128 busy=96 applied=38 recovery=134
+IOT UDP rx=146 applied=38 dup=1 reject=2 bad=8 busy=96 peak=4 txerr=0
+PASS kernel
+IOT MIX workers=2 reserved=true segmented=true bytes=592 job=64
+IOT BATCH peak=8 busy=48 stale=1 invalid=1 base=5 end=5 high=5
+IOT JOBS 415
+IOT JOBS 186
+IOT LAG max=17 missed=72 hist=[191, 194, 105, 40, 23, 11, 10, 11, 2, 2, 3, 3, 2, 2, 3, 1, 1, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+PASS kernel ok 600 busy 48
+START switch (14.53662109375, 21.2451171875, 23.69384765625) 1797772604.918605
+PASS riscv64 switch

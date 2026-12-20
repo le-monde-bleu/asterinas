@@ -6,6 +6,8 @@ mod admission;
 mod mixed;
 #[path="../../drivers/nic.rs"]
 mod nic;
+#[cfg(not(feature="mixed"))]
+pub(crate) mod datagram;
 #[cfg(not(feature = "mixed"))]
 mod service;
 #[cfg(feature = "mixed")]

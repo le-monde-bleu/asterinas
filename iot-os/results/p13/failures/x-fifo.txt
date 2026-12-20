@@ -1,0 +1,265 @@
+/dev/shm/iotref/dev-x/tmp905mdpnp/cooperative/system.toml
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+kernel direct: ext-app, ext-selector, iot-api, iot-apps, iot-components, ostd
+kernel local closure: align_ext, aster-iot, ext-app, ext-selector, id-alloc, int-to-c-enum, int-to-c-enum-derive, iot-api, iot-apps, iot-components, linux-boot-params, ostd, ostd-macros, ostd-pod, ostd-pod-macros, ostd-test, padding-struct
+     Locking 2 packages to highest Rust 1.102.0-nightly compatible versions
+      Adding osdk-frame-allocator v0.19.0 (/dev/shm/iotref/osdk/deps/frame-allocator)
+      Adding osdk-heap-allocator v0.19.0 (/dev/shm/iotref/osdk/deps/heap-allocator)
+   Compiling iot-api v0.1.0 (/dev/shm/iotref/test-x/kernel/crates/api)
+   Compiling ext-app v0.1.0 (/dev/shm/iotref/test-x/kernel/crates/ext-app)
+   Compiling iot-components v0.1.0 (/dev/shm/iotref/test-x/kernel/crates/components)
+   Compiling ext-selector v0.1.0 (/dev/shm/iotref/test-x/kernel/crates/ext-selector)
+   Compiling iot-apps v0.1.0 (/dev/shm/iotref/test-x/kernel/crates/apps)
+   Compiling aster-iot v0.1.0 (/dev/shm/iotref/test-x/kernel)
+warning: type alias `Handler` is never used
+ --> /dev/shm/iotref/test-x/kernel/src/registry.rs:3:6
+  |
+3 | type Handler<C, I, O> = fn(&mut C, I) -> O;
+  |      ^^^^^^^
+  |
+  = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: struct `Registry` is never constructed
+ --> /dev/shm/iotref/test-x/kernel/src/registry.rs:4:19
+  |
+4 | pub(crate) struct Registry<C, I, O, const N: usize> {
+  |                   ^^^^^^^^
+
+warning: enum `Error` is never used
+ --> /dev/shm/iotref/test-x/kernel/src/registry.rs:9:17
+  |
+9 | pub(crate) enum Error {
+  |                 ^^^^^
+
+warning: associated items `new`, `register`, `replace`, `remove`, and `invoke` are never used
+  --> /dev/shm/iotref/test-x/kernel/src/registry.rs:15:19
+   |
+14 | impl<C, I, O, const N: usize> Registry<C, I, O, N> {
+   | -------------------------------------------------- associated items in this implementation
+15 |     pub(crate) fn new(state: C) -> Self {
+   |                   ^^^
+...
+21 |     pub(crate) fn register(&mut self, id: usize, h: Handler<C, I, O>) -> Result<(), Error> {
+   |                   ^^^^^^^^
+...
+29 |     pub(crate) fn replace(
+   |                   ^^^^^^^
+...
+42 |     pub(crate) fn remove(&mut self, id: usize) -> Result<(), Error> {
+   |                   ^^^^^^
+...
+50 |     pub(crate) fn invoke(&mut self, id: usize, input: I) -> Result<O, Error> {
+   |                   ^^^^^^
+
+warning: type alias `Mapper` is never used
+  --> /dev/shm/iotref/test-x/kernel/src/runtime.rs:15:6
+   |
+15 | type Mapper = <Image as SystemRecipe>::Map;
+   |      ^^^^^^
+
+warning: variants `Idle` and `Events` are never constructed
+   --> /dev/shm/iotref/test-x/kernel/src/runtime.rs:192:5
+    |
+191 | pub(crate) enum Job {
+    |                 --- variants in this enum
+192 |     Idle,
+    |     ^^^^
+193 |     Thread(fn(&mut dyn ThreadContext)),
+194 |     Events(fn(&mut Context, &[u32]), &'static [u32]),
+    |     ^^^^^^
+
+warning: function `events` is never used
+   --> /dev/shm/iotref/test-x/kernel/src/runtime.rs:197:15
+    |
+197 | pub(crate) fn events<A: EventApplication, const PERIOD: usize>(ctx: &mut Context, inputs: &[u32]) {
+    |               ^^^^^^
+
+warning: `aster-iot` (lib) generated 7 warnings
+   Compiling aster-iot-osdk-bin v0.1.0 (/dev/shm/iotref/test-x/kernel/target/osdk/aster-iot-run-base)
+    Finished `dev` profile [unoptimized] target(s) in 11.54s
+warning: the following packages contain code that will be rejected by a future version of Rust: core v0.0.0 (/root/.rustup/toolchains/nightly-2026-11-16-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core)
+note: to see what the problems were, use the option `--future-incompat-report`, or run `cargo report future-incompatibilities --id 1`
+grub-mkrescue: warning: cannot open directory `/usr/local/grub/share/locale': No such file or directory.
+xorriso 1.5.6 : RockRidge filesystem manipulator, libburnia project.
+
+Drive current: -outdev 'stdio:/dev/shm/iotref/test-x/kernel/target/osdk/aster-iot-osdk-bin.iso'
+Media current: stdio file, overwriteable
+Media status : is blank
+Media summary: 0 sessions, 0 data blocks, 0 data, 2235m free
+Added to ISO image: directory '/'='/tmp/grub.JnDkwW'
+xorriso : UPDATE :     298 files added in 1 seconds
+Added to ISO image: directory '/'='/dev/shm/iotref/test-x/kernel/target/osdk/iso_root'
+xorriso : UPDATE :     302 files added in 1 seconds
+xorriso : UPDATE :  75.69% done
+ISO image produced: 7035 sectors
+Written to medium : 7035 sectors at LBA 0
+Writing to 'stdio:/dev/shm/iotref/test-x/kernel/target/osdk/aster-iot-osdk-bin.iso' completed successfully.
+
+    Blocking waiting for file lock on package cache
+kernel direct: ext-app, ext-selector, iot-api, iot-apps, iot-components, ostd
+kernel local closure: align_ext, aster-iot, ext-app, ext-selector, id-alloc, int-to-c-enum, int-to-c-enum-derive, iot-api, iot-apps, iot-components, linux-boot-params, ostd, ostd-macros, ostd-pod, ostd-pod-macros, ostd-test, padding-struct
+aster-iot-run-base direct: aster-iot, osdk-frame-allocator, osdk-heap-allocator, ostd
+aster-iot-run-base local closure: align_ext, aster-iot, aster-iot-osdk-bin, ext-app, ext-selector, id-alloc, int-to-c-enum, int-to-c-enum-derive, iot-api, iot-apps, iot-components, linux-boot-params, osdk-frame-allocator, osdk-heap-allocator, ostd, ostd-macros, ostd-pod, ostd-pod-macros, ostd-test, padding-struct
+Matched 77 resolved x86_64 package IDs in the boot graph.
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+{
+  "text": 2690570,
+  "data": 14942,
+  "bss": 282528,
+  "iot_heap": 1048576,
+  "iot_image": 3004096,
+  "iot_limit": 8388608,
+  "iot_stacks": 4194304,
+  "slack": 141632,
+  "features": [
+    "assembled",
+    "heap-check",
+    "heap-slab",
+    "priority",
+    "runtime"
+  ],
+  "elf_sha256": "6bc030d8e613555543a36be5c0db40f56d48eecb3b0e0f5003a6e01bc86bc3ba",
+  "image_sha256": "fd5c8645340f7b856bef074a8c22c302409d6c0e2b09edd1f92a4dca58147b63",
+  "lock_sha256": "642919ae96e0cc0ff0aea544eaaf12d5deee9a008ea37a258952f57deb7eecb7",
+  "image": "target/osdk/aster-iot/aster-iot-osdk-bin.iso",
+  "rustc": "rustc 1.102.0-nightly (5f4effd57 2026-11-13)"
+}
+BUILT x86_64 cooperative
+/dev/shm/iotref/dev-x/tmpug15p4he/quantum/system.toml
+kernel direct: ext-app, ext-selector, ext-timeslice, iot-api, iot-apps, iot-components, ostd
+kernel local closure: align_ext, aster-iot, ext-app, ext-selector, ext-timeslice, id-alloc, int-to-c-enum, int-to-c-enum-derive, iot-api, iot-apps, iot-components, linux-boot-params, ostd, ostd-macros, ostd-pod, ostd-pod-macros, ostd-test, padding-struct
+     Locking 2 packages to highest Rust 1.102.0-nightly compatible versions
+      Adding osdk-frame-allocator v0.19.0 (/dev/shm/iotref/osdk/deps/frame-allocator)
+      Adding osdk-heap-allocator v0.19.0 (/dev/shm/iotref/osdk/deps/heap-allocator)
+   Compiling iot-api v0.1.0 (/dev/shm/iotref/test-x/kernel/crates/api)
+   Compiling ext-selector v0.1.0 (/dev/shm/iotref/test-x/kernel/crates/ext-selector)
+   Compiling ext-timeslice v0.1.0 (/dev/shm/iotref/test-x/kernel/crates/ext-timeslice)
+   Compiling iot-apps v0.1.0 (/dev/shm/iotref/test-x/kernel/crates/apps)
+   Compiling ext-app v0.1.0 (/dev/shm/iotref/test-x/kernel/crates/ext-app)
+   Compiling iot-components v0.1.0 (/dev/shm/iotref/test-x/kernel/crates/components)
+   Compiling aster-iot v0.1.0 (/dev/shm/iotref/test-x/kernel)
+warning: type alias `Handler` is never used
+ --> /dev/shm/iotref/test-x/kernel/src/registry.rs:3:6
+  |
+3 | type Handler<C, I, O> = fn(&mut C, I) -> O;
+  |      ^^^^^^^
+  |
+  = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: struct `Registry` is never constructed
+ --> /dev/shm/iotref/test-x/kernel/src/registry.rs:4:19
+  |
+4 | pub(crate) struct Registry<C, I, O, const N: usize> {
+  |                   ^^^^^^^^
+
+warning: enum `Error` is never used
+ --> /dev/shm/iotref/test-x/kernel/src/registry.rs:9:17
+  |
+9 | pub(crate) enum Error {
+  |                 ^^^^^
+
+warning: associated items `new`, `register`, `replace`, `remove`, and `invoke` are never used
+  --> /dev/shm/iotref/test-x/kernel/src/registry.rs:15:19
+   |
+14 | impl<C, I, O, const N: usize> Registry<C, I, O, N> {
+   | -------------------------------------------------- associated items in this implementation
+15 |     pub(crate) fn new(state: C) -> Self {
+   |                   ^^^
+...
+21 |     pub(crate) fn register(&mut self, id: usize, h: Handler<C, I, O>) -> Result<(), Error> {
+   |                   ^^^^^^^^
+...
+29 |     pub(crate) fn replace(
+   |                   ^^^^^^^
+...
+42 |     pub(crate) fn remove(&mut self, id: usize) -> Result<(), Error> {
+   |                   ^^^^^^
+...
+50 |     pub(crate) fn invoke(&mut self, id: usize, input: I) -> Result<O, Error> {
+   |                   ^^^^^^
+
+warning: type alias `Mapper` is never used
+  --> /dev/shm/iotref/test-x/kernel/src/runtime.rs:15:6
+   |
+15 | type Mapper = <Image as SystemRecipe>::Map;
+   |      ^^^^^^
+
+warning: variants `Idle` and `Events` are never constructed
+   --> /dev/shm/iotref/test-x/kernel/src/runtime.rs:192:5
+    |
+191 | pub(crate) enum Job {
+    |                 --- variants in this enum
+192 |     Idle,
+    |     ^^^^
+193 |     Thread(fn(&mut dyn ThreadContext)),
+194 |     Events(fn(&mut Context, &[u32]), &'static [u32]),
+    |     ^^^^^^
+
+warning: function `events` is never used
+   --> /dev/shm/iotref/test-x/kernel/src/runtime.rs:197:15
+    |
+197 | pub(crate) fn events<A: EventApplication, const PERIOD: usize>(ctx: &mut Context, inputs: &[u32]) {
+    |               ^^^^^^
+
+warning: `aster-iot` (lib) generated 7 warnings
+   Compiling aster-iot-osdk-bin v0.1.0 (/dev/shm/iotref/test-x/kernel/target/osdk/aster-iot-run-base)
+    Finished `dev` profile [unoptimized] target(s) in 7.34s
+warning: the following packages contain code that will be rejected by a future version of Rust: core v0.0.0 (/root/.rustup/toolchains/nightly-2026-11-16-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core)
+note: to see what the problems were, use the option `--future-incompat-report`, or run `cargo report future-incompatibilities --id 1`
+grub-mkrescue: warning: cannot open directory `/usr/local/grub/share/locale': No such file or directory.
+xorriso 1.5.6 : RockRidge filesystem manipulator, libburnia project.
+
+Drive current: -outdev 'stdio:/dev/shm/iotref/test-x/kernel/target/osdk/aster-iot-osdk-bin.iso'
+Media current: stdio file, overwriteable
+Media status : is blank
+Media summary: 0 sessions, 0 data blocks, 0 data, 2313m free
+Added to ISO image: directory '/'='/tmp/grub.ZFDKNn'
+xorriso : UPDATE :     298 files added in 1 seconds
+Added to ISO image: directory '/'='/dev/shm/iotref/test-x/kernel/target/osdk/iso_root'
+xorriso : UPDATE :     302 files added in 1 seconds
+xorriso : UPDATE :  82.57% done
+ISO image produced: 7035 sectors
+Written to medium : 7035 sectors at LBA 0
+Writing to 'stdio:/dev/shm/iotref/test-x/kernel/target/osdk/aster-iot-osdk-bin.iso' completed successfully.
+
+kernel direct: ext-app, ext-selector, ext-timeslice, iot-api, iot-apps, iot-components, ostd
+kernel local closure: align_ext, aster-iot, ext-app, ext-selector, ext-timeslice, id-alloc, int-to-c-enum, int-to-c-enum-derive, iot-api, iot-apps, iot-components, linux-boot-params, ostd, ostd-macros, ostd-pod, ostd-pod-macros, ostd-test, padding-struct
+aster-iot-run-base direct: aster-iot, osdk-frame-allocator, osdk-heap-allocator, ostd
+aster-iot-run-base local closure: align_ext, aster-iot, aster-iot-osdk-bin, ext-app, ext-selector, ext-timeslice, id-alloc, int-to-c-enum, int-to-c-enum-derive, iot-api, iot-apps, iot-components, linux-boot-params, osdk-frame-allocator, osdk-heap-allocator, ostd, ostd-macros, ostd-pod, ostd-pod-macros, ostd-test, padding-struct
+Matched 78 resolved x86_64 package IDs in the boot graph.
+    Blocking waiting for file lock on package cache
+{
+  "text": 2690530,
+  "data": 14942,
+  "bss": 282528,
+  "iot_heap": 1048576,
+  "iot_image": 3004096,
+  "iot_limit": 8388608,
+  "iot_stacks": 4194304,
+  "slack": 141632,
+  "features": [
+    "assembled",
+    "heap-check",
+    "heap-slab",
+    "priority",
+    "runtime"
+  ],
+  "elf_sha256": "571997c4f0e9968d9aa9762f1a9d53e5d255e4e1424cddc39c0ca52527a4b004",
+  "image_sha256": "54d2f191846f05afe0bb4f82c2089133a32efc0c8b96cf6c8af55332195776fd",
+  "lock_sha256": "208edc8813e1945ccfbaa14bf0f3ce5f0d865a8a998010be0c57ad7a8b333e00",
+  "image": "target/osdk/aster-iot/aster-iot-osdk-bin.iso",
+  "rustc": "rustc 1.102.0-nightly (5f4effd57 2026-11-13)"
+}
+BUILT x86_64 quantum
+START cooperative (16.34521484375, 24.203125, 24.837890625) 1797772489.6977603
+PASS x86_64 cooperative
+START quantum (15.6708984375, 23.66943359375, 24.65283203125) 1797772500.8081596
+Traceback (most recent call last):
+  File "/dev/shm/iotref/client2/replay.py", line 176, in <module>
+    run(case)
+  File "/dev/shm/iotref/client2/replay.py", line 165, in run
+    assert mark in log, (mark, log[-670:])
+           ^^^^^^^^^^^
+AssertionError: ('EXT OUTPUT [1]', 'tected, assuming that the isa-debug-exit device exists\r\nDEBUG: Try to acquire PIO range: 0xf4..0xf8\r\nIOT INIT policy=priority spawn=root\r\nIOT HEAP max=2048 spread=false cache=false boot=26 alloc=154 free=154 slab=152 start=6 peak=11 end=6 acquired=10 rounds=5,5\r\nIOT ORDER 231\r\nIOT MIGRATED 45\r\nIOT IRQ arrival=2 start=8 before_yield=false\r\nIOT LIFE live=1 finalized=6 rollback=ok\r\nIOT ROUTE create=8 mismatch=reject tick=ok\r\nIOT SAFE pool=256 stale=reject device=reject rollback=ok\r\nEXT RUN rank=2\r\nEXT LABEL 2\r\nEXT MODEL thread\r\nEXT OUTPUT [0]\r\nEXT RUN rank=1\r\nEXT LABEL 1\r\nEXT MODEL thread\r\nEXT OUTPUT [42]\r\nEXT ORDER 21 finalized=2 tag=1 quantum=1\r\nIOT DONE\r\nERROR: ')

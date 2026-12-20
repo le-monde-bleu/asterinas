@@ -1,0 +1,94 @@
+test replace_restore ... ok
+test countdown ... ok
+test independent_event_handlers ... ok
+test split_coalesce_scrub ... ok
+test transitions ... ok
+test placement_oracle ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.51s
+
+Building parity-worker-dense
+PASS parity-worker-dense peak 11
+Building parity-worker-heap-slab
+PASS parity-worker-heap-slab peak 9
+Building parity-worker-heap-pages
+PASS parity-worker-heap-pages peak 72
+Building parity-inline-dense
+PASS parity-inline-dense peak 11
+Building parity-inline-heap-slab
+PASS parity-inline-heap-slab peak 9
+Building parity-inline-heap-pages
+PASS parity-inline-heap-pages peak 72
+Building levels-worker-dense
+PASS levels-worker-dense peak 11
+Building levels-worker-heap-slab
+PASS levels-worker-heap-slab peak 9
+Building levels-worker-heap-pages
+PASS levels-worker-heap-pages peak 72
+Building levels-inline-dense
+PASS levels-inline-dense peak 11
+Building levels-inline-heap-slab
+PASS levels-inline-heap-slab peak 9
+Building levels-inline-heap-pages
+PASS levels-inline-heap-pages peak 72
+Building quantum3-worker-dense
+PASS quantum3-worker-dense peak 11
+Building quantum3-worker-heap-slab
+PASS quantum3-worker-heap-slab peak 9
+Building quantum3-worker-heap-pages
+PASS quantum3-worker-heap-pages peak 72
+Building quantum3-inline-dense
+PASS quantum3-inline-dense peak 11
+Building quantum3-inline-heap-slab
+PASS quantum3-inline-heap-slab peak 9
+Building quantum3-inline-heap-pages
+PASS quantum3-inline-heap-pages peak 72
+Building slice-worker-dense
+PASS slice-worker-dense peak 11
+Building slice-worker-heap-slab
+PASS slice-worker-heap-slab peak 9
+Building slice-worker-heap-pages
+PASS slice-worker-heap-pages peak 72
+Building slice-inline-dense
+PASS slice-inline-dense peak 11
+Building slice-inline-heap-slab
+PASS slice-inline-heap-slab peak 9
+Building slice-inline-heap-pages
+PASS slice-inline-heap-pages peak 72
+Building gateway-buddy-dense
+PASS gateway-buddy-dense peak 11
+Building gateway-first-dense
+PASS gateway-first-dense peak 11
+Building gateway-reverse-dense
+PASS gateway-reverse-dense peak 11
+Building gateway-best-fit-dense
+PASS gateway-best-fit-dense peak 11
+Building gateway-worst-fit-dense
+PASS gateway-worst-fit-dense peak 11
+Building gateway-buddy-heap-slab
+PASS gateway-buddy-heap-slab peak 9
+Building gateway-first-heap-slab
+PASS gateway-first-heap-slab peak 9
+Building gateway-reverse-heap-slab
+PASS gateway-reverse-heap-slab peak 9
+Building gateway-best-fit-heap-slab
+PASS gateway-best-fit-heap-slab peak 9
+Building gateway-worst-fit-heap-slab
+PASS gateway-worst-fit-heap-slab peak 9
+Building monitor-worker
+PASS monitor-worker peak 11
+Building monitor-inline
+PASS monitor-inline peak 11
+REJECT thread-events
+REJECT levels,exit-fifo
+REJECT best-fit,worst-fit
+REJECT reverse,worst-fit
+REJECT buddy,reverse
+REJECT dense,heap-pages
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+labrv direct: iot-api, iot-apps, iot-components, ostd
+labrv local closure: align_ext, aster-iot, id-alloc, iot-api, iot-apps, iot-components, ostd, ostd-macros, ostd-pod, ostd-pod-macros, ostd-test, padding-struct
+aster-iot-run-base direct: aster-iot, osdk-frame-allocator, osdk-heap-allocator, ostd
+aster-iot-run-base local closure: align_ext, aster-iot, aster-iot-osdk-bin, id-alloc, iot-api, iot-apps, iot-components, osdk-frame-allocator, osdk-heap-allocator, ostd, ostd-macros, ostd-pod, ostd-pod-macros, ostd-test, padding-struct
+Matched 59 resolved riscv64 package IDs in the boot graph.
