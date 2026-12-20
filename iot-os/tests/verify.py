@@ -9,7 +9,8 @@ import tempfile
 from pathlib import Path
 
 ARCH = os.environ.get("IOT_ARCH", "x86_64")
-TARGET = {"x86_64": "x86_64-unknown-none", "aarch64": "aarch64-unknown-none-softfloat"}[ARCH]
+TARGET = {"x86_64": "x86_64-unknown-none", "aarch64": "aarch64-unknown-none-softfloat",
+          "riscv64": "riscv64imac-unknown-none-elf"}[ARCH]
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -22,7 +23,13 @@ def host_tests(tmp):
     exe = tmp / "authority"
     run("rustc", "--edition=2024", "--test", "tests/host.rs", "-o", exe)
     run(exe, "--test-threads=1")
+    run("rustc", "--edition=2024", "--test", "tests/services.rs", "-o", exe)
+    run(exe, "--test-threads=1")
     cases = {
+        "double_entry": ("let s=Slots::<1>::new(); let e=Controller(&s).prepare(&(),||{}).unwrap(); e.run(); e.run();", "E0382"),
+        "event_blocking_route": ("impl Route<Event,Wait> for Map { const ID:u16=1; }", "E0277"),
+        "missing_service": ("let _=Dispatcher(Map,()).dispatch(Thread,1,Wait);", "E0277"),
+        "wrong_attributes": ("struct Check; impl Init<Ranked> for Check { type Guard=(); fn init(&self,_:&Ranked)->Result<(),lifecycle::Error>{Ok(())} } let _=Controller(Check).prepare(&(),||{});", "E0308"),
         "priority_without_rank": ("bind(Priority, ());", "E0308"),
         "round_robin_without_timer": ("bind(RoundRobin, ());", "E0308"),
         "blocking_event": ("blocking(Event);", "E0277"),
@@ -38,6 +45,16 @@ def host_tests(tmp):
         path.write_text(f'''#![forbid(unsafe_code)]
 #[path="{ROOT}/src/assembly.rs"] mod assembly;
 #[path="{ROOT}/src/contract.rs"] mod contract;
+#[path="{ROOT}/src/lifecycle.rs"] mod lifecycle;
+#[path="{ROOT}/src/dispatch.rs"] mod dispatch;
+use lifecycle::{{Controller,Init,Slots}};
+use dispatch::*;
+struct Wait;
+struct Map;
+impl<C:MayBlock> Routine<C> for Wait {{
+    type Output=();
+    fn serve(self,_:C){{}}
+}}
 use assembly::*;
 use contract::*;
 fn main() {{ {body} }}''')

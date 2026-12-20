@@ -14,8 +14,8 @@ if [[ -f $stage ]]; then unlink "$stage"; fi
 cargo osdk build "${target_args[@]}" --features mixed > "$out/whole.build" 2>&1
 cmp "$control/boot.lock" target/osdk/aster-iot-run-base/Cargo.lock
 mkdir -p "$out/whole"
-cp "$bin.$image_ext" "$out/whole/fifo-1-whole.$image_ext"
-size "$bin" | awk -v iso="$(stat -c%s "$bin.$image_ext")" 'NR==1 {print "image text data bss boot_bytes"} NR==2 {print "fifo-1-whole",$1,$2,$3,iso}' > "$out/whole/sizes.txt"
+cp "$boot_file" "$out/whole/fifo-1-whole.$image_ext"
+size "$bin" | awk -v iso="$(stat -c%s "$boot_file")" 'NR==1 {print "image text data bss boot_bytes"} NR==2 {print "fifo-1-whole",$1,$2,$3,iso}' > "$out/whole/sizes.txt"
 python3 tests/mixed.py "$out/whole" fifo-1-whole
 python3 tests/summarize.py "$out/whole" | tee "$out/whole/summary.txt"
 for pair in second third; do

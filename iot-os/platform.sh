@@ -10,7 +10,14 @@ case "$IOT_ARCH" in
         target_args=(--scheme arm --target-arch aarch64)
         image_ext=qemu_bin
         ;;
+    riscv64)
+        target_args=(--scheme riscv --target-arch riscv64)
+        image_ext=elf
+        ;;
     *) echo "Unsupported IOT_ARCH: $IOT_ARCH" >&2; exit 2 ;;
 esac
 bin=target/osdk/aster-iot/aster-iot-osdk-bin
 if [[ $IOT_ARCH == aarch64 ]]; then bin=target/osdk/aster-iot-osdk-bin.elf; fi
+
+boot_file=$bin.$image_ext
+if [[ $IOT_ARCH == riscv64 ]]; then bin=$boot_file; fi

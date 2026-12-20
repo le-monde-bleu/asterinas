@@ -45,9 +45,9 @@ for policy in fifo priority; do
         if [[ $policy-$role == fifo-base ]]; then
             sha256sum "$bin" > "$out/base.sha256"
         fi
-        cp "$bin.$image_ext" "$name.$image_ext"
+        cp "$boot_file" "$name.$image_ext"
         nm -n -C "$bin" | gzip -n > "$name.symbols.gz"
-        size "$bin" | awk -v name="$policy-$role" -v iso="$(stat -c%s "$bin.$image_ext")" 'NR==2 {print name,$1,$2,$3,iso}' >> "$out/sizes.txt"
+        size "$bin" | awk -v name="$policy-$role" -v iso="$(stat -c%s "$boot_file")" 'NR==2 {print name,$1,$2,$3,iso}' >> "$out/sizes.txt"
     done
 done
 # Return to the first configuration with a warm cache after all switches.
@@ -56,8 +56,8 @@ sha256sum --check "$out/base.sha256"
 cmp "$out/boot.lock" "$boot/Cargo.lock"
 build_image --features slice > "$out/slice.build" 2>&1 || { tail -60 "$out/slice.build"; exit 1; }
 cmp "$out/boot.lock" "$boot/Cargo.lock"
-size "$bin" | awk -v iso="$(stat -c%s "$bin.$image_ext")" 'NR==2 {print "fifo-base-slice",$1,$2,$3,iso}' >> "$out/sizes.txt"
-cp "$bin.$image_ext" "$out/fifo-base-slice.$image_ext"
+size "$bin" | awk -v iso="$(stat -c%s "$boot_file")" 'NR==2 {print "fifo-base-slice",$1,$2,$3,iso}' >> "$out/sizes.txt"
+cp "$boot_file" "$out/fifo-base-slice.$image_ext"
 nm -n -C "$bin" | gzip -n > "$out/fifo-base-slice.symbols.gz"
 # Single-factor images and a combined Gateway, using the same OSDK boot graph.
 for variant in priority-base-exit priority-base-passive fifo-base-counted fifo-gateway-reverse priority-gateway-combined fifo-base-ring priority-base-ring priority-gateway-ring \
@@ -83,8 +83,8 @@ for variant in priority-base-exit priority-base-passive fifo-base-counted fifo-g
     echo "Building $variant"
     build_image --features "$features" > "$out/$variant.build" 2>&1 || { tail -60 "$out/$variant.build"; exit 1; }
     cmp "$out/boot.lock" "$boot/Cargo.lock"
-    size "$bin" | awk -v variant="$variant" -v iso="$(stat -c%s "$bin.$image_ext")" 'NR==2 {print variant,$1,$2,$3,iso}' >> "$out/sizes.txt"
-    cp "$bin.$image_ext" "$out/$variant.$image_ext"
+    size "$bin" | awk -v variant="$variant" -v iso="$(stat -c%s "$boot_file")" 'NR==2 {print variant,$1,$2,$3,iso}' >> "$out/sizes.txt"
+    cp "$boot_file" "$out/$variant.$image_ext"
     nm -n -C "$bin" | gzip -n > "$out/$variant.symbols.gz"
 done
 for mix in monitor,actuator monitor,gateway actuator,gateway monitor,actuator,gateway; do

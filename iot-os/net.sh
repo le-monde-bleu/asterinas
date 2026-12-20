@@ -27,7 +27,7 @@ for name in fifo-udp priority-udp; do
     if [[ $name == priority-udp ]]; then features=udp,priority,ring,heap-cache,heap-spread; fi
     build "$features" > "$out/$name.build" 2>&1 || { tail -55 "$out/$name.build"; exit 1; }
     cmp "$control/boot.lock" "$boot/Cargo.lock"
-    cp "$bin.$image_ext" "$out/$name.$image_ext"
+    cp "$boot_file" "$out/$name.$image_ext"
     size "$bin" | awk -v name="$name" 'NR==2 {print name,$1,$2,$3}'
     python3 tests/udp.py "$out" "$name"
 done

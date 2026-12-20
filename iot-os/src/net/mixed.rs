@@ -6,7 +6,6 @@ use core::sync::atomic::{AtomicBool, AtomicUsize, Ordering::SeqCst};
 use iot_api::{Device, Message};
 use ostd::{
     sync::{SpinLock, WaitQueue},
-    task::{Task, TaskOptions},
     timer,
 };
 
@@ -15,7 +14,7 @@ use super::{
     nic::Nic,
     wire::{self, Packet},
 };
-use crate::{contract, now, recipe, serial};
+use crate::{contract, now, serial};
 
 const N: usize = if cfg!(feature = "dual") { 2 } else { 1 };
 const SPLIT: bool = cfg!(feature = "reserved");
@@ -107,7 +106,7 @@ impl Worker {
                             core::hint::spin_loop();
                         }
                         if cfg!(feature = "segmented") {
-                            Task::yield_now();
+                            crate::services::yield_now();
                         }
                     }
                     total
@@ -127,17 +126,11 @@ pub(crate) fn run(mut port: serial::Port, context: contract::Thread) {
     let (base, _) = crate::heap::pages(true);
     *NIC.lock() = Some(Nic::open());
     *VALVE.lock() = Some(iot_apps::Actuator::default());
-    TaskOptions::new(sampler)
-        .data(recipe::task(9))
-        .spawn()
-        .unwrap();
+    crate::services::spawn(9, sampler).unwrap();
     for w in &WORKERS {
-        TaskOptions::new(move || w.work())
-            .data(recipe::task(1))
-            .spawn()
-            .unwrap();
+        crate::services::spawn(1, move || w.work()).unwrap();
     }
-    Task::yield_now();
+    crate::services::yield_now();
     timer::register_callback_on_cpu(|| {
         let t = now();
         if t != 0 && t.is_multiple_of(5) {
@@ -165,7 +158,7 @@ pub(crate) fn run(mut port: serial::Port, context: contract::Thread) {
             break;
         }
         if DUE.load(SeqCst) != 0 {
-            Task::yield_now();
+            crate::services::yield_now();
         }
         for _ in 0..16 {
             let got = NIC.lock().as_mut().unwrap().recv(&mut buf);

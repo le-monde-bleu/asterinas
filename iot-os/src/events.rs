@@ -37,8 +37,78 @@ fn dispatch(queue: &mut VecDeque<Event>, urgent: &mut Option<Event>) -> Option<E
     urgent.take().or_else(|| queue.pop_front())
 }
 
-pub(super) fn run(mut port: serial::Port, _context: crate::contract::Event) {
-    let mut dev = Service::default();
+type Table = crate::registry::Registry<Service, Message, u16, 7>;
+fn table() -> Table {
+    let mut t = Table::new(Service::default());
+    #[cfg(feature = "monitor")]
+    let ids = [3];
+    #[cfg(feature = "actuator")]
+    let ids = [4, 5, 6];
+    for id in ids {
+        t.register(id, Service::apply).unwrap();
+    }
+    // Replace and restore at an event boundary, before publishing READY.
+    let id = ids[0];
+    let original = t.replace(id, |_, _| 1234).unwrap();
+    assert_eq!(
+        t.invoke(
+            id,
+            Message {
+                kind: id as u16,
+                value: 0
+            }
+        ),
+        Ok(1234)
+    );
+    t.remove(id).unwrap();
+    t.register(id, original).unwrap();
+    ostd::early_println!("IOT REGISTRY replace=ok restore=ok");
+    t
+}
+fn execute(t: &mut Table, m: Message, _: crate::contract::Event) -> u16 {
+    t.invoke(usize::from(m.kind), m).unwrap_or(u16::MAX)
+}
+
+#[cfg(feature = "thread-events")]
+mod worker {
+    use ostd::sync::{SpinLock, WaitQueue};
+
+    use super::{Message, execute, table};
+    use crate::contract::{self, Thread};
+    static IN: SpinLock<Option<Message>> = SpinLock::new(None);
+    static OUT: SpinLock<Option<u16>> = SpinLock::new(None);
+    static READY: WaitQueue = WaitQueue::new();
+    static DONE: WaitQueue = WaitQueue::new();
+    pub(super) fn start(context: Thread) -> impl FnMut(Message) -> u16 {
+        contract::blocking(context);
+        let mut t = table();
+        crate::services::spawn(2, move || {
+            loop {
+                let m = READY.wait_until(|| IN.lock().take());
+                let answer = execute(&mut t, m, contract::Event);
+                assert!(OUT.lock().replace(answer).is_none());
+                DONE.wake_one();
+            }
+        })
+        .unwrap();
+        crate::services::yield_now();
+        ostd::early_println!("IOT EXEC worker");
+        |m| {
+            assert!(IN.lock().replace(m).is_none());
+            READY.wake_one();
+            DONE.wait_until(|| OUT.lock().take())
+        }
+    }
+}
+pub(super) fn run(mut port: serial::Port) {
+    #[cfg(feature = "thread-events")]
+    let mut invoke = worker::start(crate::contract::Thread);
+    #[cfg(not(feature = "thread-events"))]
+    let mut invoke = {
+        let mut t = table();
+        ostd::early_println!("IOT EXEC inline");
+        move |m| execute(&mut t, m, crate::contract::Event)
+    };
     let mut wire = Wire::default();
     let mut queue = VecDeque::with_capacity(LIMIT);
     let mut urgent: Option<Event>;
@@ -76,7 +146,7 @@ pub(super) fn run(mut port: serial::Port, _context: crate::contract::Event) {
         while now() - begin < 6 {
             core::hint::spin_loop();
         }
-        assert_eq!(dev.apply(sample.message()), 0);
+        assert_eq!(invoke(sample.message()), 0);
         let end = now();
         let arrival = POSTED.load(SeqCst);
         assert!(arrival > begin && arrival <= end);
@@ -143,7 +213,7 @@ pub(super) fn run(mut port: serial::Port, _context: crate::contract::Event) {
                 let addr = core::ptr::from_ref(&e).addr();
                 assert_eq!(*anchor.get_or_insert(addr), addr);
             }
-            let result = dev.apply(e.message());
+            let result = invoke(e.message());
             #[cfg(feature = "monitor")]
             if matches!(result, DRY | WET) {
                 urgent = Some(Event {

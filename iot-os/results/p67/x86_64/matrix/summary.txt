@@ -1,0 +1,65 @@
+image phase kind offered ok busy timeout ok_per_sec rtt50_ms rtt99_ms max_ms wait99_ticks
+RESOURCE fifo-1-shared queue_B 592 peak_jobs 8 job_B 64 heap_pages_start_end_peak 7 7 7 workers 601
+SAMPLE fifo-1-shared n 493 missed 155 p50_p99_max_ticks 1 26 30
+fifo-1-shared idle control 100 100 0 0 118.02 15.208 21.425 21.911 5
+fifo-1-shared mixed control 100 100 0 0 27.89 69.703 75.824 76.584 27
+fifo-1-shared mixed report 300 300 0 0 83.67 49.07 68.633 70.683 25
+fifo-1-shared burst control 24 0 24 0 0.0 - - - -
+fifo-1-shared burst report 120 96 24 0 76.63 80.946 111.87 111.87 47
+fifo-1-shared recover control 4 4 0 0 120.42 15.221 17.702 17.702 4
+RESOURCE fifo-1-reserved queue_B 592 peak_jobs 8 job_B 64 heap_pages_start_end_peak 7 7 7 workers 601
+SAMPLE fifo-1-reserved n 494 missed 157 p50_p99_max_ticks 1 26 30
+fifo-1-reserved idle control 100 100 0 0 105.43 16.038 65.066 69.55 5
+fifo-1-reserved mixed control 100 100 0 0 27.41 31.627 42.422 43.039 5
+fifo-1-reserved mixed report 300 300 0 0 82.24 56.831 78.587 87.225 29
+fifo-1-reserved burst control 24 24 0 0 20.39 57.998 64.514 64.514 3
+fifo-1-reserved burst report 120 72 48 0 61.17 82.511 99.848 99.848 43
+fifo-1-reserved recover control 4 4 0 0 127.92 13.637 16.28 16.28 4
+RESOURCE fifo-2-shared queue_B 592 peak_jobs 8 job_B 64 heap_pages_start_end_peak 7 7 7 workers 403 198
+SAMPLE fifo-2-shared n 453 missed 206 p50_p99_max_ticks 2 28 37
+fifo-2-shared idle control 100 100 0 0 120.21 15.23 19.689 20.272 5
+fifo-2-shared mixed control 100 100 0 0 27.44 67.957 74.9 77.336 27
+fifo-2-shared mixed report 300 300 0 0 82.33 52.497 76.573 80.158 22
+fifo-2-shared burst control 24 0 24 0 0.0 - - - -
+fifo-2-shared burst report 120 96 24 0 72.34 88.128 120.711 120.711 46
+fifo-2-shared recover control 4 4 0 0 106.88 16.686 20.492 20.492 5
+RESOURCE fifo-2-reserved queue_B 592 peak_jobs 8 job_B 64 heap_pages_start_end_peak 7 7 7 workers 415 186
+SAMPLE fifo-2-reserved n 470 missed 169 p50_p99_max_ticks 2 25 31
+fifo-2-reserved idle control 100 100 0 0 118.17 15.223 20.231 23.388 5
+fifo-2-reserved mixed control 100 100 0 0 27.1 31.644 37.918 38.87 3
+fifo-2-reserved mixed report 300 300 0 0 81.3 58.8 80.436 88.864 25
+fifo-2-reserved burst control 24 24 0 0 20.56 55.834 61.203 61.203 3
+fifo-2-reserved burst report 120 72 48 0 61.68 82.883 104.525 104.525 43
+fifo-2-reserved recover control 4 4 0 0 126.39 13.365 15.805 15.805 4
+RESOURCE priority-1-shared queue_B 592 peak_jobs 8 job_B 64 heap_pages_start_end_peak 7 7 7 workers 601
+SAMPLE priority-1-shared n 500 missed 176 p50_p99_max_ticks 1 28 48
+priority-1-shared idle control 100 100 0 0 119.52 14.86 21.165 25.509 6
+priority-1-shared mixed control 100 100 0 0 27.17 71.018 83.936 87.16 32
+priority-1-shared mixed report 300 300 0 0 81.5 50.421 73.145 80.38 27
+priority-1-shared burst control 24 0 24 0 0.0 - - - -
+priority-1-shared burst report 120 96 24 0 70.72 89.233 136.636 136.636 55
+priority-1-shared recover control 4 4 0 0 125.22 13.45 16.064 16.064 4
+RESOURCE priority-1-reserved queue_B 592 peak_jobs 8 job_B 64 heap_pages_start_end_peak 7 7 7 workers 601
+SAMPLE priority-1-reserved n 504 missed 158 p50_p99_max_ticks 1 25 29
+priority-1-reserved idle control 100 100 0 0 119.48 15.053 18.845 18.994 6
+priority-1-reserved mixed control 100 100 0 0 26.99 32.293 44.95 46.457 4
+priority-1-reserved mixed report 300 300 0 0 80.98 57.532 83.916 90.442 33
+priority-1-reserved burst control 24 24 0 0 20.12 57.858 65.138 65.138 3
+priority-1-reserved burst report 120 72 48 0 60.37 82.096 106.118 106.118 42
+priority-1-reserved recover control 4 4 0 0 108.74 16.142 20.272 20.272 4
+RESOURCE priority-2-shared queue_B 592 peak_jobs 8 job_B 64 heap_pages_start_end_peak 7 7 7 workers 403 198
+SAMPLE priority-2-shared n 512 missed 163 p50_p99_max_ticks 0 28 32
+priority-2-shared idle control 100 100 0 0 109.84 16.197 23.619 26.751 6
+priority-2-shared mixed control 100 100 0 0 26.54 69.6 101.62 105.396 29
+priority-2-shared mixed report 300 300 0 0 79.63 53.798 80.476 109.414 23
+priority-2-shared burst control 24 0 24 0 0.0 - - - -
+priority-2-shared burst report 120 96 24 0 71.66 89.802 117.64 117.64 43
+priority-2-shared recover control 4 4 0 0 98.66 16.319 20.323 20.323 6
+RESOURCE priority-2-reserved queue_B 592 peak_jobs 8 job_B 64 heap_pages_start_end_peak 7 7 7 workers 415 186
+SAMPLE priority-2-reserved n 498 missed 155 p50_p99_max_ticks 1 26 28
+priority-2-reserved idle control 100 100 0 0 118.33 15.431 19.723 22.537 6
+priority-2-reserved mixed control 100 100 0 0 26.64 32.293 38.377 40.275 3
+priority-2-reserved mixed report 300 300 0 0 79.93 60.38 81.383 84.627 27
+priority-2-reserved burst control 24 24 0 0 19.98 56.101 67.279 67.279 4
+priority-2-reserved burst report 120 72 48 0 59.94 83.971 109.965 109.965 40
+priority-2-reserved recover control 4 4 0 0 130.01 12.83 15.365 15.365 5

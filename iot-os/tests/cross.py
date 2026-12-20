@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MPL-2.0
-"""Compare completed x86-64 and ARM64 target directories or P5 archives."""
+"""Compare completed x86-64 and a second platform (target directories or archives)."""
 import csv
 from pathlib import Path
 import re
@@ -7,7 +7,7 @@ import sys
 
 if not __debug__:
     raise RuntimeError("run without -O")
-x, arm = map(Path, sys.argv[1:])
+x, peer = map(Path, sys.argv[1:])
 
 
 def tables(root, file):
@@ -55,35 +55,35 @@ def frames(path):
 
 
 for path in ("pre", "matrix", "matrix/whole"):
-    left, right = (tables(r / path, "sizes.txt") for r in (x, arm))
+    left, right = (tables(r / path, "sizes.txt") for r in (x, peer))
     assert left.keys() == right.keys()
-    print(path, "image x86_text data bss arm_text data bss")
+    print(path, "image x86_text data bss peer_text data bss")
     for name, values in left.items():
         print(name, *values[:3], *right[name][:3])
 assert len(tables(x/"pre", "sizes.txt")) == 26
 for f in ("layout.txt", "boundary.txt"):
-    assert (x/"pre"/f).read_bytes() == (arm/"pre"/f).read_bytes(), f
-for root in (x, arm):
+    assert (x/"pre"/f).read_bytes() == (peer/"pre"/f).read_bytes(), f
+for root in (x, peer):
     assert len(tables(root/"pre", "budget.txt")) == 26
     assert len(list((root/"pre").glob("*.uart"))) == 28
 for p in sorted((x/"pre").glob("*.uart")):
-    a, b = list(marks(p)), list(marks(arm/"pre"/p.name))
+    a, b = list(marks(p)), list(marks(peer/"pre"/p.name))
     assert a == b, (p.name, a, b)
 print("MATCH 28 serial boots and P2 host boundary results")
 for n in ("fifo-udp", "priority-udp"):
-    a, b = (frames(root/"net"/(n+".frames")) for root in (x, arm))
+    a, b = (frames(root/"net"/(n+".frames")) for root in (x, peer))
     assert [q for q, r in a] == [q for q, r in b]
     print("UDP", n, "requests", len(a), "different replies", sum(i != j for i, j in zip(a, b)))
-for root in (x, arm):
+for root in (x, peer):
     assert len(list((root/"matrix").rglob("*.csv"))) == 13
 for p in sorted((x/"matrix").rglob("*.csv")):
     path = p.relative_to(x)
-    a, b = results(p), results(arm/path)
+    a, b = results(p), results(peer/path)
     assert a.keys() == b.keys()
     changes = [k for k in a if a[k] != b[k]]
     assert all(k[0] == "burst" for k in changes)
     print("MIX", path.as_posix(), "status changes", len(changes), "of", len(a))
-a, b = inventory(x), inventory(arm)
-print("Review closure x86", len(a), "arm", len(b), "common", len(a & b))
+a, b = inventory(x), inventory(peer)
+print("Review closure x86", len(a), "peer", len(b), "common", len(a & b))
 print("x86 only", *sorted(a-b))
-print("ARM only", *sorted(b-a))
+print("peer only", *sorted(b-a))

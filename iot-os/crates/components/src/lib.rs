@@ -166,3 +166,38 @@ pub struct KeepOne;
 impl iot_api::Reclaim for KeepOne {
     const KEEP_ONE: bool = true;
 }
+
+/// Choose the smallest or largest suitable free run. Break ties by
+/// lowest aligned offset. The owning kernel revalidates the proposal.
+pub struct Fit<const BYTES: usize, const UNIT: usize, const LARGEST: bool>;
+impl<const B: usize, const U: usize, const W: bool> Placement for Fit<B, U, W> {
+    fn propose(view: &impl FreeRegions, layout: Layout) -> Option<usize> {
+        const {
+            assert!(U.is_power_of_two() && B > 0 && B.is_multiple_of(U));
+        }
+        let unit = Layout::from_size_align(U, U).ok()?;
+        let mut best = None;
+        let mut pos = 0;
+        while pos < B {
+            if !view.fits(pos, unit) {
+                pos += U;
+                continue;
+            }
+            let start = pos;
+            let mut candidate = None;
+            while pos < B && view.fits(pos, unit) {
+                if candidate.is_none() && view.fits(pos, layout) {
+                    candidate = Some(pos);
+                }
+                pos += U;
+            }
+            let length = pos - start;
+            if let Some(offset) = candidate
+                && best.is_none_or(|(n, _)| if W { length > n } else { length < n })
+            {
+                best = Some((length, offset));
+            }
+        }
+        best.map(|(_, offset)| offset)
+    }
+}

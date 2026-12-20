@@ -4,7 +4,7 @@
 //! in the NIC's own RAM. No guest physical addresses are given to the NIC.
 #[cfg(target_arch = "x86_64")]
 use ostd::{arch::device::io_port::ReadWriteAccess, io::IoPort};
-#[cfg(target_arch = "aarch64")]
+#[cfg(any(target_arch = "aarch64", target_arch = "riscv64"))]
 use ostd::{io::IoMem, mm::VmIoOnce};
 
 use super::wire::MAC;
@@ -16,7 +16,7 @@ const TX: u8 = 0x40;
 const DATA: usize = 16;
 
 pub(super) struct Nic {
-    #[cfg(target_arch = "aarch64")]
+    #[cfg(any(target_arch = "aarch64", target_arch = "riscv64"))]
     ports: IoMem,
     #[cfg(target_arch = "x86_64")]
     ports: [IoPort<u8, ReadWriteAccess>; 17],
@@ -25,13 +25,13 @@ pub(super) struct Nic {
 
 impl Nic {
     fn put(&self, r: usize, v: u8) {
-        #[cfg(target_arch = "aarch64")]
+        #[cfg(any(target_arch = "aarch64", target_arch = "riscv64"))]
         self.ports.write_once(r, &v).unwrap();
         #[cfg(target_arch = "x86_64")]
         self.ports[r].write(v);
     }
     fn get(&self, r: usize) -> u8 {
-        #[cfg(target_arch = "aarch64")]
+        #[cfg(any(target_arch = "aarch64", target_arch = "riscv64"))]
         {
             self.ports.read_once(r).unwrap()
         }
@@ -44,7 +44,7 @@ impl Nic {
     pub(super) fn open() -> Self {
         let grant = Lease::claim().expect("NIC lease");
         let dev = Self {
-            #[cfg(target_arch = "aarch64")]
+            #[cfg(any(target_arch = "aarch64", target_arch = "riscv64"))]
             ports: Self::bind_pci(),
             #[cfg(target_arch = "x86_64")]
             ports: core::array::from_fn(|i| IoPort::acquire(0x300 + i as u16).expect("NIC port")),
@@ -56,11 +56,17 @@ impl Nic {
         dev
     }
 
-    // QEMU virt, highmem=off. Only device 00:01.0 and its I/O BAR.
+    // QEMU virt, highmem=off on ARM. Only device 00:01.0 and its I/O BAR.
     // No bus mastering, interrupt routing or PCI enumeration.
-    #[cfg(target_arch = "aarch64")]
+    #[cfg(any(target_arch = "aarch64", target_arch = "riscv64"))]
     fn bind_pci() -> IoMem {
+        #[cfg(target_arch = "riscv64")]
+        const ECAM: usize = 0x3000_0000 + (1 << 15);
+        #[cfg(target_arch = "riscv64")]
+        const PORTS: usize = 0x0300_0000 + 0x300;
+        #[cfg(target_arch = "aarch64")]
         const ECAM: usize = 0x3f00_0000 + (1 << 15);
+        #[cfg(target_arch = "aarch64")]
         const PORTS: usize = 0x3eff_0000 + 0x300;
         let cfg = IoMem::acquire(ECAM..ECAM + 4096).expect("ECAM");
         let id = cfg.read_once::<u32>(0).unwrap();

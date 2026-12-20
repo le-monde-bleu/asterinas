@@ -20,7 +20,8 @@ with TemporaryDirectory() as tmp:
 #[path="ROOT/src/recipe.rs"] mod recipe;
 use recipe::{Metadata, OnDispatch, ReadyStore};
 fn main(){
-    let data = recipe::task(4);
+    let data = recipe::task(4, 7);
+    assert_eq!(data.slot, 7);
     assert_eq!(data.attributes.0, 4);
     data.extension.dispatched();
     #[cfg(feature="counted")]

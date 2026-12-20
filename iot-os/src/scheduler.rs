@@ -26,7 +26,7 @@ impl PartialEq for Handle {
 }
 impl Eq for Handle {}
 
-const LIMIT: usize = 8;
+pub(super) const LIMIT: usize = 8;
 #[cfg(feature = "slice")]
 static SLICING: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(false);
 #[cfg(feature = "slice")]
@@ -35,8 +35,22 @@ pub(super) fn enable_slice(_: crate::contract::Timer) {
     ostd::early_println!("IOT SLICE enabled");
 }
 struct Policy(SpinLock<Queue>);
+#[cfg(feature = "slice")]
+type Slice = crate::quantum::Quantum<{ if cfg!(feature = "quantum3") { 3 } else { 1 } }>;
+#[cfg(feature = "levels")]
+use crate::levels::{Cause, Ranked, Routes};
+#[cfg(all(feature = "levels", not(feature = "wait-oldest")))]
+type Events = Routes<Ranked, Ranked, Ranked, Ranked>;
+#[cfg(feature = "wait-oldest")]
+type Events = Routes<Ranked, crate::levels::Oldest, Ranked, Ranked>;
 struct Queue {
+    #[cfg(feature = "levels")]
+    cause: Cause,
+    #[cfg(feature = "slice")]
+    quantum: Slice,
     tasks: Tasks<Handle, LIMIT, recipe::ReadyStore<LIMIT>>,
+    #[cfg(feature = "levels")]
+    levels: crate::levels::Levels<crate::levels::ByParity<{ cfg!(feature = "parity") }>, LIMIT>,
     priority: bool,
     exiting: bool,
 }
@@ -47,7 +61,16 @@ fn metadata(task: &Task) -> &Metadata {
         .expect("assembled task")
 }
 fn rank(task: &Task) -> u8 {
-    metadata(task).attributes.0
+    let data = metadata(task);
+    debug_assert!(usize::from(data.slot) < LIMIT);
+    #[cfg(feature = "levels")]
+    {
+        data.dynamic.load(core::sync::atomic::Ordering::Relaxed)
+    }
+    #[cfg(not(feature = "levels"))]
+    {
+        data.attributes.0
+    }
 }
 
 #[cfg(feature = "counted")]
@@ -58,7 +81,13 @@ pub(super) fn dispatches() -> usize {
         .load(core::sync::atomic::Ordering::Relaxed)
 }
 static POLICY: Policy = Policy(SpinLock::new(Queue {
+    #[cfg(feature = "slice")]
+    quantum: Slice::new(),
+    #[cfg(feature = "levels")]
+    cause: Cause::Yield,
     tasks: Tasks::new(),
+    #[cfg(feature = "levels")]
+    levels: crate::levels::Levels::new(),
     priority: cfg!(feature = "priority"),
     exiting: false,
 }));
@@ -100,6 +129,16 @@ pub(super) fn migration_probe() {
 }
 
 impl Queue {
+    #[cfg(feature = "levels")]
+    fn refresh(&mut self) {
+        let view = self.tasks.ready();
+        let mut ranks = [0; LIMIT];
+        let n = if self.priority { view.items().len() } else { 0 };
+        for (dst, &id) in ranks[..n].iter_mut().zip(view.items()) {
+            *dst = rank(&self.tasks.candidate(id).unwrap().0);
+        }
+        self.levels.rebuild(&ranks[..n]);
+    }
     fn request(&self, event: Event, task: &Task) -> bool {
         let Some(cur) = self.current() else {
             return false;
@@ -118,6 +157,8 @@ impl Queue {
         let pending = self.tasks.ready();
         self.tasks.migrate(pending.items(), capacity)?;
         self.priority = priority;
+        #[cfg(feature = "levels")]
+        self.refresh();
         Ok(())
     }
 }
@@ -140,6 +181,8 @@ impl Scheduler<Task> for Policy {
             EnqueueFlags::Spawn => q.tasks.spawn(handle).expect("task budget"),
             EnqueueFlags::Wake => q.tasks.wake(&handle).expect("blocked task"),
         };
+        #[cfg(feature = "levels")]
+        q.refresh();
         urgent.then_some(CpuId::bsp())
     }
     fn local_rq_with(&self, f: &mut dyn FnMut(&dyn LocalRunQueue<Task>)) {
@@ -154,6 +197,15 @@ impl LocalRunQueue<Task> for Queue {
         self.tasks.current().map(|h| &h.0)
     }
     fn update_current(&mut self, flags: UpdateFlags) -> bool {
+        #[cfg(feature = "levels")]
+        {
+            self.cause = match flags {
+                UpdateFlags::Wait => Cause::Wait,
+                UpdateFlags::Exit => Cause::Exit,
+                UpdateFlags::Tick => Cause::Tick,
+                UpdateFlags::Yield => Cause::Yield,
+            };
+        }
         self.exiting = flags == UpdateFlags::Exit;
         let ready = self.tasks.ready();
         if flags == UpdateFlags::Tick {
@@ -161,6 +213,8 @@ impl LocalRunQueue<Task> for Queue {
                 .items()
                 .iter()
                 .any(|&id| self.request(Event::Tick, &self.tasks.candidate(id).unwrap().0));
+            #[cfg(feature = "slice")]
+            let request = self.quantum.tick(request);
             #[cfg(feature = "slice")]
             if request && SLICING.load(core::sync::atomic::Ordering::Acquire) {
                 REQUESTS.fetch_add(1, core::sync::atomic::Ordering::Relaxed);
@@ -182,12 +236,23 @@ impl LocalRunQueue<Task> for Queue {
         // ready task, with the final state check still performed by dispatch.
         let ranks = &priorities[..ids.len()];
         let choice = if self.priority {
+            #[cfg(feature = "levels")]
+            {
+                Events::choose(&self.cause, self.levels.pick())
+            }
+            #[cfg(not(feature = "levels"))]
             recipe::Priority::pick(ranks, after_exit)
         } else {
             recipe::Fifo::pick(ranks, after_exit)
         };
         let ticket = choice.and_then(|i| ids.get(i)).copied().unwrap_or(first);
         self.tasks.dispatch(ticket).expect("ready under lock");
+        #[cfg(feature = "levels")]
+        self.refresh();
+        #[cfg(feature = "slice")]
+        {
+            self.quantum = Slice::new();
+        }
         let current = self.current()?;
         metadata(current).extension.dispatched();
         Some(current)
@@ -203,4 +268,37 @@ impl LocalRunQueue<Task> for Queue {
         task.schedule_info().cpu.set_to_none();
         Some(task)
     }
+}
+
+// Only live ready tickets or the running task can be targeted. Commit
+// and re-index under one IRQ guard. Reschedule at the next safe point.
+#[cfg(feature = "levels")]
+impl Queue {
+    fn change(&mut self, id: Option<crate::assembly::Ticket>, value: u8) -> Result<u8, Reject> {
+        let task = match id {
+            Some(t) => &self.tasks.candidate(t).ok_or(Reject::Stale)?.0,
+            None => self.current().ok_or(Reject::Stale)?,
+        };
+        let old = metadata(task)
+            .dynamic
+            .swap(value, core::sync::atomic::Ordering::Relaxed);
+        self.refresh();
+        Ok(old)
+    }
+}
+#[cfg(feature = "levels")]
+pub(super) fn change(id: Option<crate::assembly::Ticket>, value: u8) -> Result<u8, Reject> {
+    POLICY.0.disable_irq().lock().change(id, value)
+}
+#[cfg(feature = "levels")]
+pub(super) fn last_ready() -> crate::assembly::Ticket {
+    *POLICY
+        .0
+        .disable_irq()
+        .lock()
+        .tasks
+        .ready()
+        .items()
+        .last()
+        .unwrap()
 }

@@ -18,12 +18,21 @@ QEMU += (["-accel", "kvm", "-cpu", "host"] if os.access("/dev/kvm", os.W_OK)
          else ["-accel", "tcg", "-cpu", "max"])
 
 
-ARM = {"aarch64": True, "x86_64": False}[os.environ.get("IOT_ARCH", "x86_64")]
-if ARM:
+ARCH = os.environ.get("IOT_ARCH", "x86_64")
+EXT = {"x86_64": ".iso", "aarch64": ".qemu_bin", "riscv64": ".elf"}[ARCH]
+PCI = ARCH != "x86_64"
+if ARCH == "riscv64":
+    QEMU = ("qemu-system-riscv64 -machine virt -cpu rv64 -m 512M -smp 1 -accel tcg "
+            "-display none -monitor none -serial stdio -nic none -no-reboot").split()
+if ARCH == "aarch64":
     QEMU = ("qemu-system-aarch64 -machine virt,gic-version=3,highmem=off -cpu cortex-a72 "
             "-m 512M -smp 1 -accel tcg -display none -monitor none -serial stdio -nic none -no-reboot").split()
-NIC = ("ne2k_pci,addr=0x1" if ARM else "ne2k_isa,iobase=0x300") + ",netdev=n,mac=52:54:00:12:34:56"
-SUCCESS = 0 if ARM else 33
+# TCG may spend nearly all guest time catching up on timer interrupts
+# under CPU contention. Use instruction time only for functional tests.
+if ARCH == "aarch64" and os.environ.get("IOT_ARM_ICOUNT") == "1":
+    QEMU.extend(["-icount", "shift=2,sleep=off"])
+NIC = ("ne2k_pci,addr=0x1" if PCI else "ne2k_isa,iobase=0x300") + ",netdev=n,mac=52:54:00:12:34:56"
+SUCCESS = 0 if PCI else 33
 
 
 def message(kind, value=0):
@@ -42,8 +51,8 @@ class Board:
     def __init__(self, name):
         self.log = bytearray()
         self.pending = bytearray()
-        self.proc = subprocess.Popen(QEMU + ["-kernel" if ARM else "-cdrom",
-                                             str(OUT / (name + (".qemu_bin" if ARM else ".iso")))],
+        self.proc = subprocess.Popen(QEMU + ["-kernel" if PCI else "-cdrom",
+                                             str(OUT / (name + EXT))],
                                      stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                      stderr=subprocess.STDOUT, bufsize=0)
 
@@ -98,6 +107,8 @@ def device(policy, role, repeat="", variant=""):
         board.marker(b"IOT DONE")
         assert board.proc.wait(timeout=10) == SUCCESS
         expected_order = b"213" if variant in ("-exit", "-combined") else b"123" if policy == "fifo" else b"231"
+        assert board.log.count(b"IOT LIFE live=1 finalized=6 rollback=ok") == 1
+        assert board.log.count(b"IOT ROUTE create=8 mismatch=reject tick=ok") == 1
         assert b"IOT ORDER " + expected_order in board.log
         if variant in ("-counted", "-combined"):
             assert re.search(rb"IOT DISPATCH root=[1-9]\d* metadata=16", board.log)

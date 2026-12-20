@@ -1,0 +1,25 @@
+running 6 tests
+test countdown ... ok
+test replace_restore ... ok
+test independent_event_handlers ... ok
+test split_coalesce_scrub ... ok
+test transitions ... ok
+test placement_oracle ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.82s
+
+Building parity-worker-dense
+PASS parity-worker-dense peak 11
+Building parity-worker-heap-slab
+PASS parity-worker-heap-slab peak 9
+Building parity-worker-heap-pages
+b'Try to reserve security-sensitive MMIO range: 0x80a0000..0x80c0000 with cache policy: Uncacheable\nINFO: Found and initialized GICv3\nINFO: PSCI detected: Hvc\nIOT INIT policy=priority spawn=root\nIOT HEAP max=0 spread=false cache=false boot=18 alloc=154 free=154 slab=0 start=16 peak=68 end=16 acquired=156 rounds=78,78\nIOT ORDER 231\nIOT MIGRATED 45\nIOT IRQ arrival=29 start=17042 before_yield=false\nIOT LIFE live=1 finalized=6 rollback=ok\nIOT ROUTE create=8 mismatch=reject tick=ok\n'
+Traceback (most recent call last):
+  File "/dev/shm/iot810/labarm/tests/replay.py", line 17, in <module>
+    b.marker(b"IOT READY " + role.encode())
+  File "/dev/shm/iot810/labarm/board.py", line 72, in marker
+    b = self.read(1, deadline)
+        ^^^^^^^^^^^^^^^^^^^^^^
+  File "/dev/shm/iot810/labarm/board.py", line 58, in read
+    raise TimeoutError(self.log[-240:])
+TimeoutError: bytearray(b' alloc=154 free=154 slab=0 start=16 peak=68 end=16 acquired=156 rounds=78,78\nIOT ORDER 231\nIOT MIGRATED 45\nIOT IRQ arrival=29 start=17042 before_yield=false\nIOT LIFE live=1 finalized=6 rollback=ok\nIOT ROUTE create=8 mismatch=reject tick=ok\n')

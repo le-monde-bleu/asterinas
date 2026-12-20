@@ -1,0 +1,429 @@
+Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on build directory
+    Finished `dev` profile [unoptimized] target(s) in 0.61s
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+arm-os direct: iot-api, iot-apps, iot-components, ostd
+arm-os local closure: align_ext, aster-iot, id-alloc, iot-api, iot-apps, iot-components, ostd, ostd-macros, ostd-pod, ostd-pod-macros, ostd-test, padding-struct
+counted rank metadata alignment fifo priority placement store8
+false 1 2 1 0 0 0 72
+true 1 16 8 0 0 0 72
+false 1 2 1 0 0 0 80
+
+running 3 tests
+test both_placement_orders_obey_the_same_authority ... ok
+test change_one_hook_without_reordering_others ... ok
+test nested_service_filters_invalid_and_unknown_identifiers ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+PASS 32 scheduler compositions x 64 rank triples x 5 decisions
+REJECT heap_slot_role E0277
+REJECT heap_reclaim_role E0277
+REJECT no_rank E0277
+REJECT wrong_hook E0599
+REJECT wrong_stage E0599
+REJECT bad_unit E0080
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+PASS isolated workspace
+BLOCK iot-api use ostd::arch::serial::SERIAL_PORT; E0433
+BLOCK iot-api use aster_iot::assembly::Pool; E0433
+BLOCK iot-api pub unsafe fn bypass() {} declaration of an `unsafe` function
+BLOCK iot-apps use ostd::arch::serial::SERIAL_PORT; E0433
+BLOCK iot-apps use aster_iot::assembly::Pool; E0433
+BLOCK iot-apps pub unsafe fn bypass() {} declaration of an `unsafe` function
+BLOCK iot-components use ostd::arch::serial::SERIAL_PORT; E0433
+BLOCK iot-components use aster_iot::assembly::Pool; E0433
+BLOCK iot-components pub unsafe fn bypass() {} declaration of an `unsafe` function
+BLOCK metadata iot-api optional alias iot-api: forbidden dependency
+BLOCK metadata iot-api build script iot-api: only a library is allowed
+BLOCK metadata iot-api build dependency iot-api: forbidden dependency
+BLOCK metadata iot-apps optional alias iot-apps: forbidden dependency
+BLOCK metadata iot-apps build script iot-apps: only a library is allowed
+BLOCK metadata iot-apps build dependency iot-apps: forbidden dependency
+BLOCK metadata iot-components optional alias iot-components: forbidden dependency
+BLOCK metadata iot-components build script iot-components: only a library is allowed
+BLOCK metadata iot-components build dependency iot-components: forbidden dependency
+    Blocking waiting for file lock on package cache
+     Locking 2 packages to highest Rust 1.102.0-nightly compatible versions
+      Adding osdk-frame-allocator v0.19.0 (/dev/shm/iot67/osdk/deps/frame-allocator)
+      Adding osdk-heap-allocator v0.19.0 (/dev/shm/iot67/osdk/deps/heap-allocator)
+    Blocking waiting for file lock on package cache
+arm-os direct: iot-api, iot-apps, iot-components, ostd
+arm-os local closure: align_ext, aster-iot, id-alloc, iot-api, iot-apps, iot-components, ostd, ostd-macros, ostd-pod, ostd-pod-macros, ostd-test, padding-struct
+aster-iot-run-base direct: aster-iot, osdk-frame-allocator, osdk-heap-allocator, ostd
+aster-iot-run-base local closure: align_ext, aster-iot, aster-iot-osdk-bin, id-alloc, iot-api, iot-apps, iot-components, osdk-frame-allocator, osdk-heap-allocator, ostd, ostd-macros, ostd-pod, ostd-pod-macros, ostd-test, padding-struct
+Matched 50 resolved aarch64 package IDs in the boot graph.
+Building target/pre/fifo-base
+Building target/pre/fifo-actuator
+Building target/pre/fifo-monitor
+Building target/pre/fifo-gateway
+Building target/pre/fifo-gateway-single
+Building target/pre/priority-base
+Building target/pre/priority-actuator
+Building target/pre/priority-monitor
+Building target/pre/priority-gateway
+Building target/pre/priority-gateway-single
+target/osdk/aster-iot-osdk-bin.elf: OK
+Building priority-base-exit
+Building priority-base-passive
+Building fifo-base-counted
+Building fifo-gateway-reverse
+Building priority-gateway-combined
+Building fifo-base-ring
+Building priority-base-ring
+Building priority-gateway-ring
+Building fifo-base-pages
+Building fifo-base-slab
+Building fifo-base-cache
+Building fifo-base-spread
+Building fifo-base-small
+Building fifo-base-plain
+Building priority-gateway-heap
+REJECT monitor,actuator
+REJECT monitor,gateway
+REJECT actuator,gateway
+REJECT monitor,actuator,gateway
+REJECT single
+REJECT priority,slice
+REJECT reverse
+REJECT passive
+REJECT exit-fifo
+REJECT heap-pages,heap-cache
+REJECT heap-check
+
+running 8 tests
+test competing_claims_have_one_winner ... ok
+test cross_table_and_recycled_slot ... ok
+test every_overlap_and_fragmentation ... ok
+test failed_migrations_preserve_the_current_and_ready_set ... ok
+test interchangeable_storage_preserves_logical_order ... ok
+test positive_bindings_and_timer_absence ... ok
+test same_faults_as_boot ... ok
+test wrong_pool_and_bad_layout_do_not_mutate ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+
+
+running 3 tests
+test initialization_and_reverse_teardown ... ok
+test map_replacement_and_error_path_injection ... ok
+test saturation_reuse_and_failed_launch ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+REJECT double_entry E0382
+REJECT event_blocking_route E0277
+REJECT missing_service E0277
+REJECT wrong_attributes E0308
+REJECT priority_without_rank E0308
+REJECT round_robin_without_timer E0308
+REJECT blocking_event E0277
+REJECT duplicated_driver E0382
+REJECT cloned_grant E0599
+REJECT forged_ticket E0423
+REJECT double_release E0382
+REVIEW incl. build dependencies 50
+PASS ld budget; REJECT one-byte deficit for 26 images
+PASS optional slice code and counters
+LINK fifo-base V W
+LINK fifo-actuator V W
+LINK fifo-monitor V W
+LINK fifo-gateway V W
+LINK fifo-gateway-single V W
+LINK priority-base V W
+LINK priority-actuator V W
+LINK priority-monitor V W
+LINK priority-gateway V W
+LINK priority-gateway-single V W
+LINK fifo-base-slice V W
+LINK priority-base-exit V W
+LINK priority-base-passive V W
+LINK fifo-base-counted V W
+LINK fifo-gateway-reverse V W
+LINK priority-gateway-combined V W
+LINK fifo-base-ring V W
+LINK priority-base-ring V W
+LINK priority-gateway-ring V W
+LINK fifo-base-pages R T
+LINK fifo-base-slab R T
+LINK fifo-base-cache R T
+LINK fifo-base-spread R T
+LINK fifo-base-small R T
+LINK fifo-base-plain R T
+LINK priority-gateway-heap R T
+PASS fifo-base-pages
+pages IOT HEAP max=0 spread=false cache=false boot=18 alloc=154 free=154 slab=0 start=16 peak=68 end=16 acquired=156 rounds=78,78
+PASS fifo-base-slab
+slab IOT HEAP max=2048 spread=false cache=false boot=18 alloc=154 free=154 slab=152 start=4 peak=9 end=4 acquired=10 rounds=5,5
+PASS fifo-base-cache
+cache IOT HEAP max=2048 spread=false cache=true boot=18 alloc=154 free=154 slab=152 start=4 peak=9 end=5 acquired=9 rounds=5,4
+PASS fifo-base-spread
+spread IOT HEAP max=2048 spread=true cache=false boot=18 alloc=154 free=154 slab=152 start=4 peak=9 end=4 acquired=10 rounds=5,5
+PASS fifo-base-small
+small IOT HEAP max=256 spread=false cache=false boot=18 alloc=154 free=154 slab=150 start=6 peak=11 end=6 acquired=12 rounds=6,6
+PASS fifo-base-plain
+PASS priority-gateway-heap
+PASS global heap composition
+qemu-system-aarch64 -machine virt,gic-version=3,highmem=off -cpu cortex-a72 -m 512M -smp 1 -accel tcg -display none -monitor none -serial stdio -nic none -no-reboot
+PASS fifo-base-ring
+PASS priority-base-ring
+PASS priority-gateway-ring
+PASS priority-base-exit
+PASS priority-base-passive
+PASS fifo-base-counted
+PASS fifo-gateway-reverse
+PASS priority-gateway-combined
+PASS fifo-base-slice
+PASS fifo-base0
+PASS fifo-base1
+PASS fifo-gateway-single
+PASS fifo-actuator
+PASS fifo-monitor
+PASS fifo-gateway
+PASS priority-base0
+PASS priority-base1
+PASS priority-gateway-single
+PASS priority-actuator
+PASS priority-monitor
+PASS priority-gateway
+
+running 3 tests
+test reply_lengths_and_padding ... ok
+test arp_target ... ok
+test truncated_and_corrupt ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 2 tests
+test ordered_session ... ok
+test validate_before_admission ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+fifo-udp 1632576 10096 15520
+READY fifo-udp
+PASS dry, replay, conflict, wet, stale, control, empty
+PASS malformed timeout and recovery
+PASS burst=128 busy=96 applied=38 recovery=134
+IOT UDP rx=146 applied=38 dup=1 reject=2 bad=8 busy=96 peak=4 txerr=0
+PASS fifo-udp
+priority-udp 1543644 10112 15056
+READY priority-udp
+PASS dry, replay, conflict, wet, stale, control, empty
+PASS malformed timeout and recovery
+PASS burst=128 busy=96 applied=38 recovery=134
+IOT UDP rx=146 applied=38 dup=1 reject=2 bad=8 busy=96 peak=4 txerr=0
+PASS priority-udp
+REJECT udp,gateway
+arm-os direct: iot-api, iot-apps, iot-components, ostd
+arm-os local closure: align_ext, aster-iot, id-alloc, iot-api, iot-apps, iot-components, ostd, ostd-macros, ostd-pod, ostd-pod-macros, ostd-test, padding-struct
+aster-iot-run-base direct: aster-iot, osdk-frame-allocator, osdk-heap-allocator, ostd
+aster-iot-run-base local closure: align_ext, aster-iot, aster-iot-osdk-bin, id-alloc, iot-api, iot-apps, iot-components, osdk-frame-allocator, osdk-heap-allocator, ostd, ostd-macros, ostd-pod, ostd-pod-macros, ostd-test, padding-struct
+Matched 50 resolved aarch64 package IDs in the boot graph.
+PASS fifo-udp capture ARP + IPv4 checksums + UDP payloads rx=145 tx=137
+PASS priority-udp capture ARP + IPv4 checksums + UDP payloads rx=145 tx=137
+REJECT missing PCI NIC before gateway ready
+
+running 2 tests
+test protocol ... ok
+test compare ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+Building fifo-1-shared mixed,segmented
+Building fifo-1-reserved mixed,segmented,reserved
+Building fifo-2-shared mixed,segmented,dual
+Building fifo-2-reserved mixed,segmented,dual,reserved
+Building priority-1-shared mixed,segmented,priority
+Building priority-1-reserved mixed,segmented,priority,reserved
+Building priority-2-shared mixed,segmented,priority,dual
+Building priority-2-reserved mixed,segmented,priority,dual,reserved
+arm-os direct: iot-api, iot-apps, iot-components, ostd
+arm-os local closure: align_ext, aster-iot, id-alloc, iot-api, iot-apps, iot-components, ostd, ostd-macros, ostd-pod, ostd-pod-macros, ostd-test, padding-struct
+aster-iot-run-base direct: aster-iot, osdk-frame-allocator, osdk-heap-allocator, ostd
+aster-iot-run-base local closure: align_ext, aster-iot, aster-iot-osdk-bin, id-alloc, iot-api, iot-apps, iot-components, osdk-frame-allocator, osdk-heap-allocator, ostd, ostd-macros, ostd-pod, ostd-pod-macros, ostd-test, padding-struct
+Matched 50 resolved aarch64 package IDs in the boot graph.
+IOT MIX workers=1 reserved=false segmented=true bytes=592 job=64
+IOT BATCH peak=8 busy=48 stale=1 invalid=1 base=5 end=5 high=5
+IOT JOBS 601
+IOT LAG max=82 missed=492 hist=[102, 196, 168, 119, 71, 45, 33, 34, 33, 27, 18, 10, 10, 8, 4, 4, 4, 6, 1, 5, 2, 4, 4, 3, 0, 2, 4, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 1, 0, 0, 0, 1, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 1]
+PASS fifo-1-shared ok 600 busy 48
+IOT MIX workers=1 reserved=true segmented=true bytes=592 job=64
+IOT BATCH peak=8 busy=48 stale=1 invalid=1 base=5 end=5 high=5
+IOT JOBS 601
+IOT LAG max=51 missed=290 hist=[82, 224, 155, 119, 63, 46, 24, 14, 17, 11, 9, 8, 6, 9, 2, 5, 1, 2, 1, 2, 1, 2, 0, 0, 1, 2, 3, 2, 0, 1, 0, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+PASS fifo-1-reserved ok 600 busy 48
+IOT MIX workers=1 reserved=true segmented=true bytes=592 job=64
+IOT BATCH peak=8 busy=48 stale=1 invalid=1 base=5 end=5 high=5
+IOT JOBS 601
+IOT LAG max=36 missed=255 hist=[65, 267, 179, 110, 83, 36, 30, 18, 8, 13, 11, 8, 9, 10, 3, 1, 1, 2, 1, 2, 1, 3, 3, 1, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+PASS priority-1-reserved ok 600 busy 48
+IOT MIX workers=1 reserved=false segmented=true bytes=592 job=64
+IOT BATCH peak=8 busy=48 stale=1 invalid=1 base=5 end=5 high=5
+IOT JOBS 601
+IOT LAG max=102 missed=254 hist=[74, 273, 173, 99, 78, 35, 27, 10, 20, 18, 7, 8, 5, 4, 2, 2, 1, 2, 3, 2, 3, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2]
+PASS priority-1-shared ok 600 busy 48
+IOT MIX workers=2 reserved=true segmented=true bytes=592 job=64
+IOT BATCH peak=8 busy=48 stale=1 invalid=1 base=5 end=5 high=5
+IOT JOBS 415
+IOT JOBS 186
+IOT LAG max=50 missed=402 hist=[43, 86, 65, 69, 103, 57, 69, 49, 30, 30, 9, 12, 9, 3, 4, 5, 2, 2, 2, 1, 0, 0, 1, 0, 1, 2, 4, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+PASS fifo-2-reserved ok 600 busy 48
+IOT MIX workers=2 reserved=false segmented=true bytes=592 job=64
+IOT BATCH peak=8 busy=48 stale=1 invalid=1 base=5 end=5 high=5
+IOT JOBS 403
+IOT JOBS 198
+IOT LAG max=27 missed=425 hist=[34, 69, 84, 77, 83, 60, 74, 49, 32, 27, 21, 14, 8, 10, 7, 6, 1, 2, 1, 1, 0, 1, 2, 1, 0, 0, 2, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+PASS fifo-2-shared ok 600 busy 48
+IOT MIX workers=2 reserved=false segmented=true bytes=592 job=64
+IOT BATCH peak=8 busy=48 stale=1 invalid=1 base=5 end=5 high=5
+IOT JOBS 403
+IOT JOBS 198
+IOT LAG max=91 missed=351 hist=[72, 249, 163, 152, 116, 65, 36, 31, 17, 4, 15, 7, 11, 7, 3, 2, 3, 4, 2, 0, 5, 1, 1, 4, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1]
+PASS priority-2-shared ok 600 busy 48
+IOT MIX workers=2 reserved=true segmented=true bytes=592 job=64
+IOT BATCH peak=8 busy=48 stale=1 invalid=1 base=5 end=5 high=5
+IOT JOBS 415
+IOT JOBS 186
+IOT LAG max=67 missed=290 hist=[94, 233, 191, 157, 80, 49, 40, 19, 13, 7, 16, 6, 7, 7, 4, 2, 2, 1, 1, 3, 1, 1, 0, 3, 1, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]
+PASS priority-2-reserved ok 600 busy 48
+image phase kind offered ok busy timeout ok_per_sec rtt50_ms rtt99_ms max_ms wait99_ticks
+RESOURCE fifo-1-shared queue_B 592 peak_jobs 8 job_B 64 heap_pages_start_end_peak 5 5 5 workers 601
+SAMPLE fifo-1-shared n 925 missed 492 p50_p99_max_ticks 2 26 82
+fifo-1-shared idle control 100 100 0 0 96.18 15.58 107.858 112.562 28
+fifo-1-shared mixed control 100 100 0 0 21.08 82.498 204.635 209.634 139
+fifo-1-shared mixed report 300 300 0 0 63.24 56.625 161.617 198.335 118
+fifo-1-shared burst control 24 0 24 0 0.0 - - - -
+fifo-1-shared burst report 120 96 24 0 89.75 64.92 123.304 123.304 109
+fifo-1-shared recover control 4 4 0 0 114.66 15.047 17.324 17.324 9
+RESOURCE fifo-1-reserved queue_B 592 peak_jobs 8 job_B 64 heap_pages_start_end_peak 5 5 5 workers 601
+SAMPLE fifo-1-reserved n 815 missed 290 p50_p99_max_ticks 2 26 51
+fifo-1-reserved idle control 100 100 0 0 125.36 14.663 29.946 32.045 25
+fifo-1-reserved mixed control 100 100 0 0 29.3 22.708 36.079 37.775 16
+fifo-1-reserved mixed report 300 300 0 0 87.91 48.082 109.606 163.67 65
+fifo-1-reserved burst control 24 24 0 0 22.48 35.725 49.661 49.661 12
+fifo-1-reserved burst report 120 72 48 0 67.44 63.288 136.126 136.126 110
+fifo-1-reserved recover control 4 4 0 0 119.51 14.044 17.715 17.715 10
+RESOURCE fifo-2-shared queue_B 592 peak_jobs 8 job_B 64 heap_pages_start_end_peak 5 5 5 workers 403 198
+SAMPLE fifo-2-shared n 667 missed 425 p50_p99_max_ticks 4 21 27
+fifo-2-shared idle control 100 100 0 0 101.44 17.241 37.091 38.258 23
+fifo-2-shared mixed control 100 100 0 0 31.57 57.829 87.962 89.607 70
+fifo-2-shared mixed report 300 300 0 0 94.7 44.673 81.044 98.017 50
+fifo-2-shared burst control 24 0 24 0 0.0 - - - -
+fifo-2-shared burst report 120 96 24 0 90.01 64.693 102.238 102.238 75
+fifo-2-shared recover control 4 4 0 0 105.87 18.152 19.338 19.338 11
+RESOURCE fifo-2-reserved queue_B 592 peak_jobs 8 job_B 64 heap_pages_start_end_peak 5 5 5 workers 415 186
+SAMPLE fifo-2-reserved n 661 missed 402 p50_p99_max_ticks 4 26 50
+fifo-2-reserved idle control 100 100 0 0 128.44 14.301 22.992 24.286 12
+fifo-2-reserved mixed control 100 100 0 0 30.61 19.865 32.34 33.032 12
+fifo-2-reserved mixed report 300 300 0 0 91.84 48.977 95.358 114.393 75
+fifo-2-reserved burst control 24 24 0 0 23.69 33.528 45.802 45.802 12
+fifo-2-reserved burst report 120 72 48 0 71.08 64.403 113.295 113.295 79
+fifo-2-reserved recover control 4 4 0 0 97.17 18.776 21.189 21.189 8
+RESOURCE priority-1-shared queue_B 592 peak_jobs 8 job_B 64 heap_pages_start_end_peak 5 5 5 workers 601
+SAMPLE priority-1-shared n 851 missed 254 p50_p99_max_ticks 2 19 102
+priority-1-shared idle control 100 100 0 0 109.32 16.902 29.128 30.407 17
+priority-1-shared mixed control 100 100 0 0 29.31 64.197 236.263 236.934 149
+priority-1-shared mixed report 300 300 0 0 87.93 42.25 109.349 234.406 65
+priority-1-shared burst control 24 0 24 0 0.0 - - - -
+priority-1-shared burst report 120 96 24 0 102.04 53.422 103.658 103.658 84
+priority-1-shared recover control 4 4 0 0 131.19 14.467 15.489 15.489 11
+RESOURCE priority-1-reserved queue_B 592 peak_jobs 8 job_B 64 heap_pages_start_end_peak 5 5 5 workers 601
+SAMPLE priority-1-reserved n 868 missed 255 p50_p99_max_ticks 2 21 36
+priority-1-reserved idle control 100 100 0 0 116.76 15.543 24.757 25.749 17
+priority-1-reserved mixed control 100 100 0 0 28.66 22.023 35.165 37.481 10
+priority-1-reserved mixed report 300 300 0 0 85.99 48.814 83.854 89.684 62
+priority-1-reserved burst control 24 24 0 0 23.97 31.643 47.6 47.6 14
+priority-1-reserved burst report 120 72 48 0 71.91 60.757 105.763 105.763 87
+priority-1-reserved recover control 4 4 0 0 57.43 31.447 37.917 37.917 15
+RESOURCE priority-2-shared queue_B 592 peak_jobs 8 job_B 64 heap_pages_start_end_peak 5 5 5 workers 403 198
+SAMPLE priority-2-shared n 973 missed 351 p50_p99_max_ticks 3 20 91
+priority-2-shared idle control 100 100 0 0 92.66 20.253 30.051 30.752 18
+priority-2-shared mixed control 100 100 0 0 24.18 73.761 150.252 150.256 130
+priority-2-shared mixed report 300 300 0 0 72.53 55.904 146.413 155.536 100
+priority-2-shared burst control 24 0 24 0 0.0 - - - -
+priority-2-shared burst report 120 96 24 0 85.39 67.478 102.812 102.812 73
+priority-2-shared recover control 4 4 0 0 89.37 15.486 29.138 29.138 11
+RESOURCE priority-2-reserved queue_B 592 peak_jobs 8 job_B 64 heap_pages_start_end_peak 5 5 5 workers 415 186
+SAMPLE priority-2-reserved n 942 missed 290 p50_p99_max_ticks 2 20 67
+priority-2-reserved idle control 100 100 0 0 85.15 19.667 91.422 96.542 18
+priority-2-reserved mixed control 100 100 0 0 26.49 22.042 34.195 35.959 11
+priority-2-reserved mixed report 300 300 0 0 79.47 56.662 88.239 125.87 58
+priority-2-reserved burst control 24 24 0 0 24.83 29.82 35.611 35.611 11
+priority-2-reserved burst report 120 72 48 0 74.48 62.011 97.063 97.063 73
+priority-2-reserved recover control 4 4 0 0 140.7 13.219 15.008 15.008 7
+IOT MIX workers=1 reserved=false segmented=false bytes=592 job=64
+IOT BATCH peak=8 busy=48 stale=1 invalid=1 base=5 end=5 high=5
+IOT JOBS 601
+IOT LAG max=91 missed=448 hist=[28, 52, 29, 30, 25, 13, 13, 13, 16, 11, 5, 2, 5, 1, 1, 4, 0, 3, 4, 1, 9, 5, 3, 6, 6, 4, 6, 4, 6, 2, 2, 1, 1, 1, 0, 1, 1, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2]
+PASS fifo-1-whole ok 600 busy 48
+image phase kind offered ok busy timeout ok_per_sec rtt50_ms rtt99_ms max_ms wait99_ticks
+RESOURCE fifo-1-whole queue_B 592 peak_jobs 8 job_B 64 heap_pages_start_end_peak 5 5 5 workers 601
+SAMPLE fifo-1-whole n 318 missed 448 p50_p99_max_ticks 4 38 91
+fifo-1-whole idle control 100 100 0 0 116.74 14.742 63.129 64.964 51
+fifo-1-whole mixed control 100 100 0 0 50.39 38.089 48.192 49.529 33
+fifo-1-whole mixed report 300 300 0 0 151.17 27.79 44.199 47.192 28
+fifo-1-whole burst control 24 0 24 0 0.0 - - - -
+fifo-1-whole burst report 120 96 24 0 123.98 42.423 126.121 126.121 100
+fifo-1-whole recover control 4 4 0 0 164.11 10.335 13.81 13.81 7
+IOT MIX workers=1 reserved=true segmented=true bytes=592 job=64
+IOT BATCH peak=8 busy=48 stale=1 invalid=1 base=5 end=5 high=5
+IOT JOBS 601
+IOT LAG max=201 missed=249 hist=[98, 222, 155, 76, 42, 27, 23, 13, 3, 11, 12, 12, 2, 2, 2, 2, 0, 2, 0, 3, 2, 1, 1, 0, 1, 2, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]
+PASS fifo-1-reserved ok 600 busy 48
+IOT MIX workers=1 reserved=false segmented=true bytes=592 job=64
+IOT BATCH peak=8 busy=48 stale=1 invalid=1 base=5 end=5 high=5
+IOT JOBS 601
+IOT LAG max=25 missed=150 hist=[112, 270, 126, 75, 45, 14, 19, 13, 14, 8, 6, 9, 2, 0, 0, 0, 3, 3, 1, 0, 3, 1, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+PASS fifo-1-shared ok 600 busy 48
+image phase kind offered ok busy timeout ok_per_sec rtt50_ms rtt99_ms max_ms wait99_ticks
+RESOURCE fifo-1-shared queue_B 592 peak_jobs 8 job_B 64 heap_pages_start_end_peak 5 5 5 workers 601
+SAMPLE fifo-1-shared n 726 missed 150 p50_p99_max_ticks 1 17 25
+fifo-1-shared idle control 100 100 0 0 143.5 13.226 17.82 18.637 11
+fifo-1-shared mixed control 100 100 0 0 37.87 50.315 63.882 64.884 51
+fifo-1-shared mixed report 300 300 0 0 113.61 34.121 59.783 60.852 41
+fifo-1-shared burst control 24 0 24 0 0.0 - - - -
+fifo-1-shared burst report 120 96 24 0 116.86 49.051 82.821 82.821 66
+fifo-1-shared recover control 4 4 0 0 141.97 12.598 15.324 15.324 9
+RESOURCE fifo-1-reserved queue_B 592 peak_jobs 8 job_B 64 heap_pages_start_end_peak 5 5 5 workers 601
+SAMPLE fifo-1-reserved n 718 missed 249 p50_p99_max_ticks 2 22 201
+fifo-1-reserved idle control 100 100 0 0 125.02 14.425 23.855 24.918 16
+fifo-1-reserved mixed control 100 100 0 0 34.41 17.879 214.642 216.555 197
+fifo-1-reserved mixed report 300 300 0 0 103.24 39.524 233.765 248.924 218
+fifo-1-reserved burst control 24 24 0 0 28.81 29.636 39.871 39.871 7
+fifo-1-reserved burst report 120 72 48 0 86.43 52.61 85.493 85.493 66
+fifo-1-reserved recover control 4 4 0 0 125.73 13.869 17.68 17.68 10
+IOT MIX workers=1 reserved=false segmented=true bytes=592 job=64
+IOT BATCH peak=8 busy=48 stale=1 invalid=1 base=5 end=5 high=5
+IOT JOBS 601
+IOT LAG max=60 missed=221 hist=[88, 268, 115, 85, 55, 30, 27, 22, 17, 10, 11, 7, 4, 4, 2, 3, 1, 4, 2, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0]
+PASS fifo-1-shared ok 600 busy 48
+IOT MIX workers=1 reserved=true segmented=true bytes=592 job=64
+IOT BATCH peak=8 busy=48 stale=1 invalid=1 base=5 end=5 high=5
+IOT JOBS 601
+IOT LAG max=27 missed=193 hist=[98, 237, 144, 85, 56, 30, 17, 15, 6, 14, 12, 4, 5, 5, 0, 0, 0, 5, 2, 2, 1, 2, 1, 0, 1, 0, 2, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+PASS fifo-1-reserved ok 600 busy 48
+image phase kind offered ok busy timeout ok_per_sec rtt50_ms rtt99_ms max_ms wait99_ticks
+RESOURCE fifo-1-shared queue_B 592 peak_jobs 8 job_B 64 heap_pages_start_end_peak 5 5 5 workers 601
+SAMPLE fifo-1-shared n 759 missed 221 p50_p99_max_ticks 2 17 60
+fifo-1-shared idle control 100 100 0 0 113.41 14.94 59.948 59.991 16
+fifo-1-shared mixed control 100 100 0 0 32.86 57.525 112.144 113.232 96
+fifo-1-shared mixed report 300 300 0 0 98.57 38.055 74.701 110.458 52
+fifo-1-shared burst control 24 0 24 0 0.0 - - - -
+fifo-1-shared burst report 120 96 24 0 127.99 42.76 69.147 69.147 55
+fifo-1-shared recover control 4 4 0 0 182.54 10.173 10.929 10.929 7
+RESOURCE fifo-1-reserved queue_B 592 peak_jobs 8 job_B 64 heap_pages_start_end_peak 5 5 5 workers 601
+SAMPLE fifo-1-reserved n 745 missed 193 p50_p99_max_ticks 2 20 27
+fifo-1-reserved idle control 100 100 0 0 134.64 13.809 22.349 23.431 11
+fifo-1-reserved mixed control 100 100 0 0 34.8 18.985 31.48 32.225 10
+fifo-1-reserved mixed report 300 300 0 0 104.39 41.226 74.051 79.806 51
+fifo-1-reserved burst control 24 24 0 0 27.85 29.9 37.42 37.42 8
+fifo-1-reserved burst report 120 72 48 0 83.54 52.665 91.858 91.858 75
+fifo-1-reserved recover control 4 4 0 0 154.69 12.159 12.856 12.856 6

@@ -142,6 +142,9 @@ macro_rules! classes {
         }
     }
 }
+#[cfg(feature = "dense")]
+classes!(s16:16,s32:32,s64:64,s128:128,s256:256,s512:512,s1024:1024,s2048:2048);
+#[cfg(not(feature = "dense"))]
 classes!(s16: 16, s64: 64, s256: 256, s1024: 1024, s2048: 2048);
 
 pub(crate) struct Heap<M, P, R>(PhantomData<fn() -> (M, P, R)>);

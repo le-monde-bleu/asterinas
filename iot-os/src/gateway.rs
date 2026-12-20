@@ -6,25 +6,35 @@ use core::{
     sync::atomic::{AtomicUsize, Ordering::SeqCst},
 };
 
+#[cfg(not(feature = "buddy"))]
 use iot_api::Placement;
-use ostd::{
-    sync::{SpinLock, WaitQueue},
-    task::{Task, TaskOptions},
-};
+use ostd::sync::{SpinLock, WaitQueue};
 
-use crate::{
-    assembly::{Block, Free, Pool},
-    serial,
-};
+#[cfg(not(feature = "buddy"))]
+use crate::assembly::{Block, Free, Pool};
+#[cfg(feature = "buddy")]
+use crate::buddy::{Block, Pool};
+use crate::serial;
 const WORKERS: usize = if cfg!(feature = "single") { 1 } else { 3 };
 
 static FRAMES: SpinLock<Option<Pool>> = SpinLock::new(None);
+#[cfg(not(feature = "buddy"))]
 impl iot_api::FreeRegions for Free {
     fn fits(&self, offset: usize, layout: Layout) -> bool {
         Free::fits(self, offset, layout)
     }
 }
 
+#[cfg(feature = "buddy")]
+fn stage(frame: [u8; 32]) -> (Block, usize) {
+    let mut guard = FRAMES.lock();
+    let pool = guard.as_mut().unwrap();
+    let (block, offset) = pool.allocate(Layout::new::<[u8; 32]>()).unwrap();
+    pool.bytes(&block).unwrap().copy_from_slice(&frame);
+    (block, offset)
+}
+
+#[cfg(not(feature = "buddy"))]
 fn stage(frame: [u8; 32]) -> (Block, usize) {
     let layout = Layout::new::<[u8; 32]>();
     let snapshot = FRAMES.lock().as_ref().unwrap().view();
@@ -66,7 +76,7 @@ impl Worker {
                 pool.release(block).unwrap();
                 bytes
             };
-            let payload = iot_apps::parse(&frame);
+            let payload = crate::services::decode(&frame);
             self.jobs.fetch_add(1, SeqCst);
             *self.output.lock() = Some(payload);
             self.done.wake_one();
@@ -86,12 +96,9 @@ pub(super) fn run(mut port: serial::Port, context: crate::contract::Thread) {
     crate::contract::blocking(context);
     *FRAMES.lock() = Some(Pool::new().unwrap());
     for (i, w) in POOL.iter().enumerate() {
-        TaskOptions::new(move || w.run())
-            .data(crate::recipe::task((i + 1) as u8))
-            .spawn()
-            .unwrap();
+        crate::services::spawn((i + 1) as u8, move || w.run()).unwrap();
     }
-    Task::yield_now();
+    crate::services::yield_now();
     ostd::early_println!("IOT READY gateway");
     let mut first_offset = None;
     let (mut busy, mut wakes, mut peak) = (0, 0, 0);

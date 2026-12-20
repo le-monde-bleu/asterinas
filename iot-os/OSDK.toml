@@ -18,3 +18,9 @@ supported_archs = ["aarch64"]
 boot.method = "vmm-direct"
 build.strip_elf = false
 qemu.args = "-machine virt,gic-version=3,highmem=off -cpu cortex-a72 -m 512M -smp 1 -display none -monitor none -serial stdio -nic none -no-reboot"
+
+[scheme.riscv]
+supported_archs = ["riscv64"]
+boot.method = "vmm-direct"
+build.strip_elf = false
+qemu.args = "-machine virt -cpu rv64 -m 512M -smp 1 -display none -monitor none -serial stdio -nic none -no-reboot"

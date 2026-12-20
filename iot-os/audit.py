@@ -7,7 +7,8 @@ import sys
 from pathlib import Path
 
 ARCH = os.environ.get("IOT_ARCH", "x86_64")
-TARGET = {"x86_64": "x86_64-unknown-none", "aarch64": "aarch64-unknown-none-softfloat"}[ARCH]
+TARGET = {"x86_64": "x86_64-unknown-none", "aarch64": "aarch64-unknown-none-softfloat",
+          "riscv64": "riscv64imac-unknown-none-elf"}[ARCH]
 
 ROOT = Path(__file__).resolve().parent
 OSTD = ROOT.parent / "ostd"

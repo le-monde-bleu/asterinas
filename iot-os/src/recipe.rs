@@ -22,6 +22,11 @@ pub(super) type Sliced = Schedule<Oldest, Defer, Defer, iot_components::Always, 
 
 /// Task extensions are installed with TaskOptions::data, never in OSTD's TCB.
 pub(super) struct Record<A, X> {
+    // Reusable controller slot, never used as a capability.
+    #[cfg(feature = "levels")]
+    pub(super) dynamic: core::sync::atomic::AtomicU8,
+    pub(super) slot: u8,
+    #[cfg_attr(feature = "levels", allow(dead_code))]
     pub(super) attributes: A,
     pub(super) extension: X,
 }
@@ -43,14 +48,25 @@ impl OnDispatch for Extra {
 #[cfg(not(feature = "counted"))]
 pub(super) type Extra = ();
 pub(super) type Metadata = Record<Ranked, Extra>;
-pub(super) fn task(rank: u8) -> Metadata {
+pub(super) fn task(rank: u8, slot: u8) -> Metadata {
+    let attributes = contract::attributes(rank);
     Record {
-        attributes: contract::attributes(rank),
+        #[cfg(feature = "levels")]
+        dynamic: core::sync::atomic::AtomicU8::new(attributes.0),
+        slot,
+        attributes,
         extension: Extra::default(),
     }
 }
 
-#[cfg(feature = "gateway")]
+#[cfg(feature = "best-fit")]
+pub(super) type Placement = iot_components::Fit<256, 16, false>;
+#[cfg(all(feature = "worst-fit", not(feature = "best-fit")))]
+pub(super) type Placement = iot_components::Fit<256, 16, true>;
+#[cfg(all(
+    feature = "gateway",
+    not(any(feature = "best-fit", feature = "worst-fit", feature = "buddy"))
+))]
 pub(super) type Placement = iot_components::Scan<256, 16, { cfg!(feature = "reverse") }>;
 
 #[cfg(any(feature = "monitor", feature = "actuator"))]
