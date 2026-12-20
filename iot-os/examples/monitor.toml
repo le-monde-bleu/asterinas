@@ -1,0 +1,16 @@
+[system]
+version = 1
+name = "monitor"
+platform = "aarch64"
+
+[application]
+package = "monitor"
+
+[devices]
+uart = "uart0"
+
+[scheduler]
+policy = "multilevel"
+ready_queue = "ring"
+[execution]
+model = "thread"

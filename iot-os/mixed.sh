@@ -25,7 +25,7 @@ for policy in fifo priority; do
             echo "Building $name $opts"
             stage=target/osdk/aster-iot-osdk-bin.elf
             if [[ -f $stage ]]; then unlink "$stage"; fi
-            cargo osdk build "${target_args[@]}" --features "$opts" > "$out/$name.build" 2>&1 || { tail -40 "$out/$name.build"; exit 1; }
+            build_kernel --features "$opts" > "$out/$name.build" 2>&1 || { tail -40 "$out/$name.build"; exit 1; }
             cmp "$control/boot.lock" "$boot/Cargo.lock"
             cp "$boot_file" "$out/$name.$image_ext"
             size "$bin" | awk -v name="$name" -v iso="$(stat -c%s "$boot_file")" 'NR==2 {print name,$1,$2,$3,iso}' >> "$out/sizes.txt"

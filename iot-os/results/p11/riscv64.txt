@@ -1,0 +1,57 @@
+pre image x86_text data bss peer_text data bss
+fifo-base 2736894 14841 282912 1405098 10168 15416
+fifo-actuator 2767666 14841 282912 1432252 10168 15416
+fifo-monitor 2769238 14841 282928 1433510 10168 15432
+fifo-gateway 2766394 15321 284016 1432140 10648 16488
+fifo-gateway-single 2766514 15001 284016 1432608 10328 16488
+priority-base 2736894 14841 282912 1405098 10168 15416
+priority-actuator 2767650 14841 282912 1432252 10168 15416
+priority-monitor 2769222 14841 282928 1433526 10168 15432
+priority-gateway 2766362 15321 284016 1432132 10648 16488
+priority-gateway-single 2766554 15001 284016 1432608 10328 16488
+fifo-base-slice 2740834 14841 282928 1408072 10168 15432
+priority-base-exit 2736918 14841 282912 1405098 10168 15416
+priority-base-passive 2736862 14841 282912 1405022 10168 15416
+fifo-base-counted 2737682 14841 282912 1405614 10168 15416
+fifo-gateway-reverse 2766914 15321 284016 1432620 10648 16488
+priority-gateway-combined 2767542 15321 284016 1433168 10648 16488
+fifo-base-ring 2739750 14857 282912 1407034 10184 15416
+priority-base-ring 2739734 14857 282912 1407034 10184 15416
+priority-gateway-ring 2768810 15337 283984 1434072 10664 16536
+fifo-base-pages 2666762 14841 282496 1354176 10168 15000
+fifo-base-slab 2666698 14841 282496 1354180 10168 15000
+fifo-base-cache 2666834 14841 282496 1354616 10168 15000
+fifo-base-spread 2666802 14841 282496 1354212 10168 15000
+fifo-base-small 2666786 14841 282496 1354192 10168 15000
+fifo-base-plain 2640354 14841 282448 1333538 10168 14952
+priority-gateway-heap 2672246 15337 283648 1362708 10664 15976
+matrix image x86_text data bss peer_text data bss
+fifo-1-shared 2724894 15689 283040 1405762 11000 15560
+fifo-1-reserved 2726414 15689 283040 1407050 11000 15560
+fifo-2-shared 2724902 15753 283040 1405770 11064 15560
+fifo-2-reserved 2726446 15753 283040 1407050 11064 15560
+priority-1-shared 2724910 15689 283040 1405762 11000 15560
+priority-1-reserved 2726430 15689 283040 1407050 11000 15560
+priority-2-shared 2724878 15753 283040 1405786 11064 15560
+priority-2-reserved 2726478 15753 283040 1407050 11064 15560
+matrix/whole image x86_text data bss peer_text data bss
+fifo-1-whole 2724870 15689 283040 1405742 11000 15560
+MATCH 28 serial boots and P2 host boundary results
+UDP fifo-udp requests 145 different replies 0
+UDP priority-udp requests 145 different replies 0
+MIX matrix/fifo-1-reserved.csv status changes 0 of 648
+MIX matrix/fifo-1-shared.csv status changes 0 of 648
+MIX matrix/fifo-2-reserved.csv status changes 0 of 648
+MIX matrix/fifo-2-shared.csv status changes 0 of 648
+MIX matrix/priority-1-reserved.csv status changes 0 of 648
+MIX matrix/priority-1-shared.csv status changes 0 of 648
+MIX matrix/priority-2-reserved.csv status changes 0 of 648
+MIX matrix/priority-2-shared.csv status changes 0 of 648
+MIX matrix/second/fifo-1-reserved.csv status changes 0 of 648
+MIX matrix/second/fifo-1-shared.csv status changes 0 of 648
+MIX matrix/third/fifo-1-reserved.csv status changes 0 of 648
+MIX matrix/third/fifo-1-shared.csv status changes 0 of 648
+MIX matrix/whole/fifo-1-whole.csv status changes 0 of 648
+Review closure x86 75 peer 58 common 50
+x86 only acpi@5.2.0 bitflags@1.3.2 const_fn@0.4.12 iced-x86@1.22.0 int-to-c-enum-derive@0.2.0 int-to-c-enum@0.2.0 lazy_static@1.5.1 linux-boot-params@0.19.0 multiboot2-common@0.3.0 multiboot2@0.24.1 ptr_meta@0.3.2 ptr_meta_derive@0.3.2 raw-cpuid@10.7.0 rustversion@1.0.23 syn@3.0.10 tdx-guest@0.5.0 thiserror-impl@2.0.21 thiserror@2.0.21 uefi-raw@0.12.0 uefi-raw@0.14.0 uguid@2.2.1 volatile@0.4.6 volatile@0.6.1 x86@0.52.0 x86_64@0.15.5
+peer only critical-section@1.2.0 embedded-hal@1.0.0 fdt@0.1.5 riscv-macros@0.3.0 riscv-pac@0.2.0 riscv@0.15.0 sbi-rt@0.0.3 sbi-spec@0.0.7

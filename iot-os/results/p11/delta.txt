@@ -1,0 +1,36 @@
+x86_64 73 paired images, P11 minus P10 (bytes)
+text 73 min -24 max 576 equal 0
+data 73 min -8 max -8 equal 0
+bss 73 min -176 max 176 equal 30
+span 62 min -4112 max 4096 equal 35
+boot 35 min 0 max 4096 equal 29
+heap peak pages 54 min 0 max 0 equal 54
+same layout, boundary results and boot.lock
+same-path base 8 0 0 0
+same-path mixed -8 0 0 0
+same-path gateway,levels,ring,dense,heap-check,best-fit 80 0 64 64
+same-path actuator,quantum3,dense,heap-check,thread-events -88 0 0 0
+aarch64 73 paired images, P11 minus P10 (bytes)
+text 73 min -2612 max -92 equal 0
+data 73 min -8 max -8 equal 0
+bss 73 min -208 max 64 equal 67
+span 62 min -2392 max -104 equal 0
+boot 35 min -2632 max -280 equal 0
+heap peak pages 54 min 0 max 0 equal 54
+same layout, boundary results and boot.lock
+same-path base 48 0 0 48
+same-path mixed -8 0 0 0
+same-path gateway,levels,ring,dense,heap-check,best-fit -72 0 0 0
+same-path actuator,quantum3,dense,heap-check,thread-events -200 0 -8 -216
+riscv64 73 paired images, P11 minus P10 (bytes)
+text 73 min -142 max 298 equal 0
+data 73 min 0 max 0 equal 73
+bss 73 min -48 max 112 equal 22
+span 62 min -304 max 624 equal 1
+boot 35 min 1000 max 1184 equal 0
+heap peak pages 54 min 0 max 0 equal 54
+same layout, boundary results and boot.lock
+same-path base -16 0 0 -16
+same-path mixed 16 0 0 16
+same-path gateway,levels,ring,dense,heap-check,best-fit -16 0 0 0
+same-path actuator,quantum3,dense,heap-check,thread-events -8 0 0 0

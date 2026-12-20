@@ -1,0 +1,17 @@
+[system]
+version = 1
+name = "mixed"
+platform = "riscv64"
+
+[application]
+package = "mixed"
+
+[devices]
+uart = "uart0"
+network = "ne2000"
+
+[network]
+queue = "reserved"
+admission = "segmented"
+[execution]
+workers = 2

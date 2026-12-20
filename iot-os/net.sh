@@ -20,7 +20,7 @@ boot=target/osdk/aster-iot-run-base
 build() {
     local stage=target/osdk/aster-iot-osdk-bin.elf
     if [[ -f $stage ]]; then unlink "$stage"; fi
-    cargo osdk build "${target_args[@]}" --features "$1"
+    build_kernel --features "$1"
 }
 for name in fifo-udp priority-udp; do
     features=udp
@@ -31,7 +31,7 @@ for name in fifo-udp priority-udp; do
     size "$bin" | awk -v name="$name" 'NR==2 {print name,$1,$2,$3}'
     python3 tests/udp.py "$out" "$name"
 done
-if build udp,gateway > "$out/conflict.build" 2>&1; then exit 1; fi
+if IOT_LEGACY=1 build udp,gateway > "$out/conflict.build" 2>&1; then exit 1; fi
 grep -Fq 'UDP gateway owns its board role' "$out/conflict.build"
 echo 'REJECT udp,gateway'
 python3 audit.py --boot

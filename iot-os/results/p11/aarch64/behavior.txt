@@ -1,0 +1,57 @@
+pre image P10_text data bss peer_text data bss
+fifo-base 1592268 10096 15520 1591888 10088 15520
+fifo-actuator 1622248 10096 15520 1621916 10088 15520
+fifo-monitor 1624352 10096 15536 1624084 10088 15536
+fifo-gateway 1623012 10576 16592 1622680 10568 16592
+fifo-gateway-single 1623044 10256 16592 1622704 10248 16592
+priority-base 1592228 10096 15520 1591896 10088 15520
+priority-actuator 1622256 10096 15520 1621924 10088 15520
+priority-monitor 1624424 10096 15536 1624092 10088 15536
+priority-gateway 1623012 10576 16592 1622688 10568 16592
+priority-gateway-single 1623036 10256 16592 1622712 10248 16592
+fifo-base-slice 1595620 10096 15536 1595288 10088 15536
+priority-base-exit 1592276 10096 15520 1591952 10088 15520
+priority-base-passive 1592196 10096 15520 1591872 10088 15520
+fifo-base-counted 1592568 10096 15520 1592244 10088 15520
+fifo-gateway-reverse 1623188 10576 16632 1622856 10568 16632
+priority-gateway-combined 1623216 10576 16592 1622884 10568 16592
+fifo-base-ring 1593108 10112 15520 1592776 10104 15520
+priority-base-ring 1593124 10112 15520 1592792 10104 15520
+priority-gateway-ring 1623620 10592 16632 1623288 10584 16632
+fifo-base-pages 1524796 10096 15104 1524480 10088 15104
+fifo-base-slab 1524820 10096 15104 1524480 10088 15104
+fifo-base-cache 1524932 10096 15104 1524616 10088 15104
+fifo-base-spread 1524820 10096 15104 1524488 10088 15104
+fifo-base-small 1524812 10096 15104 1524496 10088 15104
+fifo-base-plain 1498640 10096 15056 1498308 10088 15056
+priority-gateway-heap 1531868 10592 16080 1531552 10584 16080
+matrix image P10_text data bss peer_text data bss
+fifo-1-shared 1589380 10928 15656 1588808 10920 15656
+fifo-1-reserved 1591868 10928 15656 1589256 10920 15656
+fifo-2-shared 1589372 10992 15656 1588824 10984 15656
+fifo-2-reserved 1591860 10992 15656 1589256 10984 15656
+priority-1-shared 1589372 10928 15656 1588808 10920 15656
+priority-1-reserved 1591868 10928 15656 1589256 10920 15656
+priority-2-shared 1589380 10992 15656 1588808 10984 15656
+priority-2-reserved 1591868 10992 15656 1589264 10984 15656
+matrix/whole image P10_text data bss peer_text data bss
+fifo-1-whole 1589356 10928 15656 1588808 10920 15656
+MATCH 28 serial boots and P2 host boundary results
+UDP fifo-udp requests 145 different replies 0
+UDP priority-udp requests 145 different replies 0
+MIX matrix/fifo-1-reserved.csv status changes 0 of 648
+MIX matrix/fifo-1-shared.csv status changes 0 of 648
+MIX matrix/fifo-2-reserved.csv status changes 0 of 648
+MIX matrix/fifo-2-shared.csv status changes 0 of 648
+MIX matrix/priority-1-reserved.csv status changes 0 of 648
+MIX matrix/priority-1-shared.csv status changes 0 of 648
+MIX matrix/priority-2-reserved.csv status changes 0 of 648
+MIX matrix/priority-2-shared.csv status changes 0 of 648
+MIX matrix/second/fifo-1-reserved.csv status changes 0 of 648
+MIX matrix/second/fifo-1-shared.csv status changes 0 of 648
+MIX matrix/third/fifo-1-reserved.csv status changes 0 of 648
+MIX matrix/third/fifo-1-shared.csv status changes 0 of 648
+MIX matrix/whole/fifo-1-whole.csv status changes 0 of 648
+Review closure P10 50 peer 50 common 50
+P10 only
+peer only

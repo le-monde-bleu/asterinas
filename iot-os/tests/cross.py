@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MPL-2.0
-"""Compare completed x86-64 and a second platform (target directories or archives)."""
+"""Compare two completed platforms or two revisions of one platform (target directories or archives)."""
 import csv
 from pathlib import Path
 import re
@@ -7,7 +7,8 @@ import sys
 
 if not __debug__:
     raise RuntimeError("run without -O")
-x, peer = map(Path, sys.argv[1:])
+x, peer = map(Path, sys.argv[1:3])
+label = sys.argv[3] if len(sys.argv) > 3 else "x86"
 
 
 def tables(root, file):
@@ -57,12 +58,12 @@ def frames(path):
 for path in ("pre", "matrix", "matrix/whole"):
     left, right = (tables(r / path, "sizes.txt") for r in (x, peer))
     assert left.keys() == right.keys()
-    print(path, "image x86_text data bss peer_text data bss")
+    print(path, f"image {label}_text data bss peer_text data bss")
     for name, values in left.items():
         print(name, *values[:3], *right[name][:3])
 assert len(tables(x/"pre", "sizes.txt")) == 26
 for f in ("layout.txt", "boundary.txt"):
-    assert (x/"pre"/f).read_bytes() == (peer/"pre"/f).read_bytes(), f
+    assert (x/"pre"/f).read_text() == (peer/"pre"/f).read_text(), f
 for root in (x, peer):
     assert len(tables(root/"pre", "budget.txt")) == 26
     assert len(list((root/"pre").glob("*.uart"))) == 28
@@ -84,6 +85,6 @@ for p in sorted((x/"matrix").rglob("*.csv")):
     assert all(k[0] == "burst" for k in changes)
     print("MIX", path.as_posix(), "status changes", len(changes), "of", len(a))
 a, b = inventory(x), inventory(peer)
-print("Review closure x86", len(a), "peer", len(b), "common", len(a & b))
-print("x86 only", *sorted(a-b))
+print("Review closure", label, len(a), "peer", len(b), "common", len(a & b))
+print(label, "only", *sorted(a-b))
 print("peer only", *sorted(b-a))

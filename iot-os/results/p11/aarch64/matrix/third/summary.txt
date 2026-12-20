@@ -1,0 +1,17 @@
+image phase kind offered ok busy timeout ok_per_sec rtt50_ms rtt99_ms max_ms wait99_ticks
+RESOURCE fifo-1-shared queue_B 592 peak_jobs 8 job_B 64 heap_pages_start_end_peak 5 5 5 workers 601
+SAMPLE fifo-1-shared n 267 missed 0 p50_p99_max_ticks 0 1 1
+fifo-1-shared idle control 100 100 0 0 58.97 29.1 64.753 68.395 5
+fifo-1-shared mixed control 100 100 0 0 29.9 65.278 80.879 81.084 15
+fifo-1-shared mixed report 300 300 0 0 89.7 46.272 76.395 79.647 13
+fifo-1-shared burst control 24 0 24 0 0.0 - - - -
+fifo-1-shared burst report 120 96 24 0 75.85 66.581 189.635 189.635 17
+fifo-1-shared recover control 4 4 0 0 25.87 43.865 110.467 110.467 4
+RESOURCE fifo-1-reserved queue_B 592 peak_jobs 8 job_B 64 heap_pages_start_end_peak 5 5 5 workers 601
+SAMPLE fifo-1-reserved n 254 missed 0 p50_p99_max_ticks 0 1 2
+fifo-1-reserved idle control 100 100 0 0 43.68 40.377 97.173 97.515 5
+fifo-1-reserved mixed control 100 100 0 0 25.93 27.009 59.966 60.346 3
+fifo-1-reserved mixed report 300 300 0 0 77.8 55.387 107.972 123.245 13
+fifo-1-reserved burst control 24 24 0 0 28.49 22.831 44.29 44.29 1
+fifo-1-reserved burst report 120 72 48 0 85.47 51.081 83.923 83.923 13
+fifo-1-reserved recover control 4 4 0 0 67.7 21.003 37.768 37.768 4

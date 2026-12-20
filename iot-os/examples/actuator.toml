@@ -1,0 +1,14 @@
+[system]
+version = 1
+name = "actuator"
+platform = "x86_64"
+
+[application]
+package = "actuator"
+
+[devices]
+uart = "uart0"
+
+[scheduler]
+policy = "round-robin"
+quantum = 3

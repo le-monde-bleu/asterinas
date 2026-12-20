@@ -11,7 +11,7 @@ unset CARGO_TARGET_DIR
 source ./platform.sh
 stage=target/osdk/aster-iot-osdk-bin.elf
 if [[ -f $stage ]]; then unlink "$stage"; fi
-cargo osdk build "${target_args[@]}" --features mixed > "$out/whole.build" 2>&1
+build_kernel --features mixed > "$out/whole.build" 2>&1
 cmp "$control/boot.lock" target/osdk/aster-iot-run-base/Cargo.lock
 mkdir -p "$out/whole"
 cp "$boot_file" "$out/whole/fifo-1-whole.$image_ext"

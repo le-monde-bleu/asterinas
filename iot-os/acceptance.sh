@@ -21,7 +21,7 @@ if ! cmp -s "$control/boot.lock" "$boot/Cargo.lock"; then cp "$control/boot.lock
 build(){
     local stage=target/osdk/aster-iot-osdk-bin.elf
     if [[ -f $stage ]]; then unlink "$stage"; fi
-    cargo osdk build "${target_args[@]}" --features "$1"
+    build_kernel --features "$1"
 }
 echo "name features text data bss span slack" > "$out/sizes.txt"
 run(){
@@ -56,7 +56,7 @@ done
 run monitor-worker monitor,thread-events,wait-oldest,dense,heap-check
 run monitor-inline monitor,levels,dense,heap-check
 for f in thread-events levels,exit-fifo best-fit,worst-fit reverse,worst-fit buddy,reverse dense,heap-pages; do
-    if build "$f" > "$out/$f.build" 2>&1; then exit 1; fi
+    if IOT_LEGACY=1 build "$f" > "$out/$f.build" 2>&1; then exit 1; fi
     case "$f" in
         thread-events) why="thread-events requires event role";;
         levels,exit-fifo) why="levels owns exit selection";;

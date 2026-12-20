@@ -1,0 +1,93 @@
+# SPDX-License-Identifier: MPL-2.0
+platforms = ["x86_64", "aarch64", "riscv64"]
+
+# First entry is the default. Keys select an exclusive implementation.
+[choices]
+"application.package" = {base="", monitor="monitor", actuator="actuator", gateway="gateway", udp="udp", mixed="mixed"}
+"scheduler.policy" = {fifo="", priority="priority", multilevel="levels", round-robin="slice"}
+"scheduler.ready_queue" = {packed="", ring="ring"}
+"scheduler.events.wake" = {higher-priority="", defer="passive"}
+"scheduler.events.exit" = {highest-priority="", oldest="exit-fifo"}
+"scheduler.partition" = {rank="", parity="parity"}
+"scheduler.wait" = {highest="", oldest="wait-oldest"}
+"memory.heap" = {default="", pages="heap-pages", slab="heap-slab", dense="dense"}
+"memory.placement" = {first="", reverse="reverse", best-fit="best-fit", worst-fit="worst-fit", buddy="buddy"}
+"memory.reclaim" = {release-empty="", keep-one="heap-cache"}
+"memory.order" = {recent="", rotate="heap-spread"}
+"memory.classes" = {standard="", small="heap-small"}
+"network.queue" = {shared="", reserved="reserved"}
+"network.admission" = {whole="", segmented="segmented"}
+
+[component]
+kernel = {implementation="services", requires=["timer","ready-queue","task","heap"], resources=["scheduler","timer-callback"]}
+task = {implementation="recipe::Record", requires=["priority-attribute"], resources=["8 slots"]}
+timer = {implementation="ostd::timer"}
+ready-queue = {implementation="assembly::queues::QueueStore",resources=["8 entries"]}
+heap = {implementation="GlobalAlloc", resources=["global-heap"]}
+base = {implementation="probe"}
+monitor = {implementation="iot_apps::Monitor", requires=["event","uart"]}
+actuator = {implementation="iot_apps::Actuator", requires=["event","uart"]}
+gateway = {implementation="gateway::run", requires=["uart","thread"]}
+udp = {implementation="net::run", requires=["uart","network","thread"]}
+mixed = {implementation="net::run", requires=["udp","heap-slab","heap-check"]}
+uart = {implementation="serial", resources=["uart0"]}
+network = {implementation="net", resources=["ne2000"]}
+event = {implementation="registry::Registry"}
+thread = {implementation="contract::Thread"}
+priority-attribute = {implementation="contract::Ranked"}
+priority = {implementation="iot_components::Highest", requires=["priority-attribute","ready-queue"]}
+levels = {implementation="levels::Levels",requires=["priority"],conflicts=["exit-fifo"]}
+slice = {implementation="quantum", requires=["ready-queue","timer"], conflicts=["priority"]}
+heap-pages = {implementation="SlabThrough<0>",conflicts=["heap-slab"]}
+heap-slab = {implementation="heap::Heap"}
+heap-check = {implementation="heap::verify"}
+thread-events = {implementation="events", requires=["event","thread"]}
+passive = {implementation="Defer",requires=["priority"]}
+exit-fifo = {implementation="Oldest",requires=["priority"]}
+reverse = {implementation="Scan",requires=["gateway"],resources=["gateway-pool"]}
+single = {implementation="gateway",requires=["gateway"]}
+fifo = {implementation="Schedule<Oldest, ...>",requires=["ready-queue"]}
+packed = {implementation="assembly::queues::Packed",requires=["ready-queue"]}
+ring = {implementation="assembly::queues::Ring",requires=["ready-queue"]}
+counted = {implementation="AtomicUsize",requires=["task"]}
+quantum3 = {implementation="quantum::Quantum<3>"}
+parity = {implementation="levels::ByParity<true>"}
+wait-oldest = {implementation="Oldest"}
+heap-cache = {implementation="iot_components::KeepOne"}
+heap-spread = {implementation="iot_components::Rotate"}
+heap-small = {implementation="SlabThrough<256>"}
+dense = {implementation="heap::Class"}
+buddy = {implementation="buddy",resources=["gateway-pool"]}
+best-fit = {implementation="Fit<256,16,false>",resources=["gateway-pool"]}
+worst-fit = {implementation="Fit<256,16,true>",resources=["gateway-pool"]}
+dual = {implementation="net::mixed"}
+reserved = {implementation="net::mixed"}
+segmented = {implementation="net::mixed"}
+first = {implementation="Scan<256,16,false>",resources=["gateway-pool"]}
+default = {implementation="osdk-heap-allocator"}
+shared = {implementation="net::mixed"}
+whole = {implementation="net::mixed"}
+release-empty = {implementation="iot_components::ReleaseEmpty"}
+recent = {implementation="iot_components::RecentFirst"}
+standard = {implementation="SlabThrough<2048>"}
+
+[parameters]
+"scheduler.quantum" = [1,3]
+"task.max_tasks" = [8]
+"scheduler.capacity" = [8]
+"resources.memory_budget" = ["6MiB","7MiB","8MiB"]
+
+[boards.x86_64]
+scheme = ""
+uart0 = "COM1"
+ne2000 = "ne2k_isa"
+
+[boards.aarch64]
+scheme = "arm"
+uart0 = "PL011"
+ne2000 = "ne2k_pci"
+
+[boards.riscv64]
+scheme = "riscv"
+uart0 = "16550"
+ne2000 = "ne2k_pci"

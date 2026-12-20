@@ -21,3 +21,11 @@ if [[ $IOT_ARCH == aarch64 ]]; then bin=target/osdk/aster-iot-osdk-bin.elf; fi
 
 boot_file=$bin.$image_ext
 if [[ $IOT_ARCH == riscv64 ]]; then bin=$boot_file; fi
+
+build_kernel() {
+    if [[ ${IOT_LEGACY:-0} == 1 ]]; then
+        cargo osdk build "${target_args[@]}" "$@"
+    else
+        python3 -B tools/iot-build matrix "$@"
+    fi
+}

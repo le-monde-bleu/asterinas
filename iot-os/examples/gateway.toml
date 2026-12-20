@@ -1,0 +1,17 @@
+[system]
+version = 1
+name = "gateway"
+platform = "x86_64"
+
+[application]
+package = "gateway"
+
+[devices]
+uart = "uart0"
+
+[scheduler]
+policy = "priority"
+ready_queue = "ring"
+[memory]
+heap = "slab"
+placement = "best-fit"

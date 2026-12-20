@@ -22,7 +22,7 @@ python3 tests/boundary.py | tee "$out/boundary.txt"
 build_image() {
     local staging=target/osdk/aster-iot-osdk-bin.elf
     if [[ -f $staging ]]; then unlink "$staging"; fi
-    cargo osdk build "${target_args[@]}" "$@"
+    build_kernel "$@"
 }
 boot=target/osdk/aster-iot-run-base
 build_image > "$out/bootstrap.build" 2>&1 || { tail -60 "$out/bootstrap.build"; exit 1; }
@@ -89,7 +89,7 @@ for variant in priority-base-exit priority-base-passive fifo-base-counted fifo-g
 done
 for mix in monitor,actuator monitor,gateway actuator,gateway monitor,actuator,gateway; do
     log="$out/invalid-$mix.build"
-    if build_image --features "$mix" > "$log" 2>&1; then
+    if IOT_LEGACY=1 build_image --features "$mix" > "$log" 2>&1; then
         echo "invalid role mix was accepted: $mix" >&2
         exit 1
     fi
@@ -98,7 +98,7 @@ for mix in monitor,actuator monitor,gateway actuator,gateway monitor,actuator,ga
 done
 for mix in single priority,slice reverse passive exit-fifo heap-pages,heap-cache heap-check; do
     log="$out/invalid-$mix.build"
-    if build_image --features "$mix" > "$log" 2>&1; then exit 1; fi
+    if IOT_LEGACY=1 build_image --features "$mix" > "$log" 2>&1; then exit 1; fi
     case $mix in
         single) expected="single requires gateway" ;;
         priority,slice) expected="time slicing requires FIFO" ;;
