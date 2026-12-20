@@ -23,6 +23,8 @@ use crate::recipe::GlobalHeap;
 #[cfg(feature = "heap-check")]
 #[path = "../tests/heap_probe.rs"]
 mod probe;
+#[cfg(feature = "mixed")]
+pub(crate) use probe::pages;
 #[cfg(feature = "heap-check")]
 pub(super) use probe::verify;
 

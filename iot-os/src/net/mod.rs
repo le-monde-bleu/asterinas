@@ -1,13 +1,23 @@
 // SPDX-License-Identifier: MPL-2.0
 
+#[cfg(feature = "mixed")]
+mod admission;
+#[cfg(feature = "mixed")]
+mod mixed;
 mod nic;
+#[cfg(not(feature = "mixed"))]
 mod service;
+#[cfg(feature = "mixed")]
+pub(super) use mixed::run;
 mod wire;
 
+#[cfg(not(feature = "mixed"))]
 use wire::Packet;
 
+#[cfg(not(feature = "mixed"))]
 use crate::{contract, now};
 
+#[cfg(not(feature = "mixed"))]
 pub(super) fn run(mut port: crate::serial::Port, context: contract::Thread) {
     contract::blocking(context);
     let mut nic = nic::Nic::open();

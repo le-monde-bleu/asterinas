@@ -139,3 +139,12 @@ pub(crate) fn verify() {
         rounds[1]
     );
 }
+
+#[cfg(feature = "mixed")]
+pub(crate) fn pages(reset: bool) -> (usize, usize) {
+    let current = PAGES.load(Relaxed);
+    if reset {
+        PEAK.store(current, Relaxed);
+    }
+    (current, PEAK.load(Relaxed))
+}
