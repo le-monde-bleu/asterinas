@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! QEMU ISA NE2000, 8-bit programmed I/O. Remote DMA addresses are offsets
+//! QEMU NE2000, 8-bit programmed I/O. Remote DMA addresses are offsets
 //! in the NIC's own RAM. No guest physical addresses are given to the NIC.
+#[cfg(target_arch = "x86_64")]
 use ostd::{arch::device::io_port::ReadWriteAccess, io::IoPort};
+#[cfg(target_arch = "aarch64")]
+use ostd::{io::IoMem, mm::VmIoOnce};
 
 use super::wire::MAC;
 use crate::assembly::Lease;
@@ -13,27 +16,67 @@ const TX: u8 = 0x40;
 const DATA: usize = 16;
 
 pub(super) struct Nic {
+    #[cfg(target_arch = "aarch64")]
+    ports: IoMem,
+    #[cfg(target_arch = "x86_64")]
     ports: [IoPort<u8, ReadWriteAccess>; 17],
     _grant: Lease<16>,
 }
 
 impl Nic {
     fn put(&self, r: usize, v: u8) {
+        #[cfg(target_arch = "aarch64")]
+        self.ports.write_once(r, &v).unwrap();
+        #[cfg(target_arch = "x86_64")]
         self.ports[r].write(v);
     }
     fn get(&self, r: usize) -> u8 {
-        self.ports[r].read()
+        #[cfg(target_arch = "aarch64")]
+        {
+            self.ports.read_once(r).unwrap()
+        }
+        #[cfg(target_arch = "x86_64")]
+        {
+            self.ports[r].read()
+        }
     }
 
     pub(super) fn open() -> Self {
         let grant = Lease::claim().expect("NIC lease");
         let dev = Self {
+            #[cfg(target_arch = "aarch64")]
+            ports: Self::bind_pci(),
+            #[cfg(target_arch = "x86_64")]
             ports: core::array::from_fn(|i| IoPort::acquire(0x300 + i as u16).expect("NIC port")),
             _grant: grant,
         };
+        #[cfg(target_arch = "x86_64")]
         assert!(IoPort::<u8, ReadWriteAccess>::acquire(0x300).is_err());
         dev.init();
         dev
+    }
+
+    // QEMU virt, highmem=off. Only device 00:01.0 and its I/O BAR.
+    // No bus mastering, interrupt routing or PCI enumeration.
+    #[cfg(target_arch = "aarch64")]
+    fn bind_pci() -> IoMem {
+        const ECAM: usize = 0x3f00_0000 + (1 << 15);
+        const PORTS: usize = 0x3eff_0000 + 0x300;
+        let cfg = IoMem::acquire(ECAM..ECAM + 4096).expect("ECAM");
+        let id = cfg.read_once::<u32>(0).unwrap();
+        if id != 0x8029_10ec || cfg.read_once::<u32>(0x10).unwrap() & 1 == 0 {
+            // Reject before changing the BAR or enabling I/O on an unknown device.
+            ostd::early_println!("IOT REJECT PCI 00:01.0 expected RTL8029 id={:#x}", id);
+            ostd::power::poweroff(ostd::power::ExitCode::Failure);
+        }
+        let io = IoMem::acquire(PORTS..PORTS + 32).expect("PCI I/O");
+        assert!(IoMem::acquire(PORTS..PORTS + 32).is_err());
+        cfg.write_once(4, &0u16).unwrap();
+        cfg.write_once(0x10, &0x301u32).unwrap();
+        cfg.write_once(4, &1u16).unwrap();
+        assert_eq!(cfg.read_once::<u32>(0x10).unwrap(), 0x301);
+        assert_eq!(cfg.read_once::<u16>(4).unwrap() & 7, 1);
+        io
     }
 
     fn init(&self) {

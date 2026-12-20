@@ -7,7 +7,7 @@ import struct
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from board import Board, QEMU, OUT
+from board import Board, QEMU, OUT, NIC, SUCCESS
 
 
 def request(seq, kind=3, value=40):
@@ -116,7 +116,7 @@ def main(name):
     idx = QEMU.index("-nic")
     QEMU[idx:idx+2] = ["-object", f"filter-dump,id=c,netdev=n,file={OUT}/{name}.pcap",
                        "-netdev", f"user,id=n,hostfwd=udp:127.0.0.1:{port}-10.0.2.15:10086",
-                       "-device", "ne2k_isa,netdev=n,iobase=0x300,mac=52:54:00:12:34:56"]
+                       "-device", NIC]
     b = Board(name)
     try:
         b.marker(b"IOT READY udp")
@@ -128,7 +128,7 @@ def main(name):
                 count, busy, duplicates = exercise(s, trace)
         b.proc.stdin.write(b"\x00")
         b.marker(b"IOT DONE")
-        assert b.proc.wait(timeout=10) == 33
+        assert b.proc.wait(timeout=10) == SUCCESS
         line = re.search(rb"IOT UDP [ -~]+", b.log).group().decode()
         print(line)
         stats = dict(pair.split("=") for pair in line.split()[2:])

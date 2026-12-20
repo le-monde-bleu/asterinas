@@ -1,0 +1,29 @@
+INFO: Initializing frame metadata for physical memory 40000000..60000000
+INFO: Adding free frames to the allocator: 40000000..40200000
+INFO: Adding free frames to the allocator: 40385000..48000000
+INFO: Adding free frames to the allocator: 48906000..60000000
+INFO: Initializing the kernel page table
+INFO: Creating new I/O memory allocator builder, ranges: [
+    0x0..0x40000000,
+    0x60000000..0xffffffffffffffff,
+]
+DEBUG: Try to reserve security-sensitive MMIO range: 0x8000000..0x8010000 with cache policy: Uncacheable
+DEBUG: Try to reserve security-sensitive MMIO range: 0x80a0000..0x80c0000 with cache policy: Uncacheable
+INFO: Found and initialized GICv3
+INFO: PSCI detected: Hvc
+IOT INIT policy=fifo spawn=root
+IOT HEAP max=2048 spread=false cache=false boot=17 alloc=154 free=154 slab=152 start=4 peak=9 end=4 acquired=10 rounds=5,5
+IOT ORDER 123
+IOT MIGRATED 54
+IOT IRQ arrival=9 start=20 before_yield=false
+IOT SAFE pool=256 stale=reject device=reject rollback=ok
+IOT UART exclusive
+DEBUG: Try to acquire security-insensitive MMIO range: 0x3f008000..0x3f009000 with cache policy: Uncacheable
+DEBUG: Try to acquire security-insensitive MMIO range: 0x3eff0300..0x3eff0320 with cache policy: Uncacheable
+DEBUG: Try to acquire security-insensitive MMIO range: 0x3eff0300..0x3eff0320 with cache policy: Uncacheable
+IOT MIX workers=1 reserved=false segmented=true bytes=592 job=64
+IOT READY mixed
+IOT BATCH peak=8 busy=48 stale=1 invalid=1 base=5 end=5 high=5
+IOT JOBS 601
+IOT LAG max=26 missed=239 hist=[112, 235, 139, 86, 57, 37, 24, 16, 13, 15, 7, 12, 8, 5, 3, 4, 0, 3, 3, 2, 0, 0, 1, 1, 2, 1, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+IOT DONE

@@ -9,7 +9,7 @@ import sys
 import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from board import Board, QEMU, OUT
+from board import Board, QEMU, OUT, NIC, SUCCESS
 
 clock = time.monotonic_ns
 
@@ -72,7 +72,7 @@ def run(name):
     cmd = QEMU.copy()
     idx = cmd.index("-nic")
     cmd[idx:idx+2] = ["-netdev", f"user,id=n,hostfwd=udp:127.0.0.1:{port}-10.0.2.15:10086",
-                      "-device", "ne2k_isa,netdev=n,iobase=0x300,mac=52:54:00:12:34:56"]
+                      "-device", NIC]
     QEMU[:] = cmd
     b = Board(name)
     try:
@@ -86,7 +86,7 @@ def run(name):
                 ok, busy = exercise(s, writer)
         b.proc.stdin.write(b"\x00")
         b.marker(b"IOT DONE")
-        assert b.proc.wait(timeout=10) == 33
+        assert b.proc.wait(timeout=10) == SUCCESS
         text = b.log.decode(errors="replace")
         assert f"IOT BATCH peak=8 busy={busy} stale=1" in text
         jobs = list(map(int, re.findall(r"IOT JOBS (\d+)", text)))

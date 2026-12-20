@@ -1,0 +1,7 @@
+IOT INIT policy=fifo spawn=root
+IOT ORDER 123
+IOT MIGRATED 54
+IOT IRQ arrival=5 start=12 before_yield=false
+IOT SAFE pool=256 stale=reject device=reject rollback=ok
+IOT UART exclusive
+IOT REJECT PCI 00:01.0 expected RTL8029 id=0xffffffff

@@ -1,0 +1,68 @@
+IOT MIX workers=1 reserved=false segmented=false bytes=592 job=64
+IOT BATCH peak=8 busy=48 stale=1 invalid=1 base=5 end=5 high=5
+IOT JOBS 601
+IOT LAG max=56 missed=442 hist=[26, 48, 42, 33, 22, 9, 6, 11, 7, 12, 8, 5, 2, 3, 2, 0, 0, 1, 4, 1, 5, 5, 11, 9, 4, 2, 7, 3, 6, 1, 6, 2, 1, 1, 0, 0, 1, 0, 2, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0]
+PASS fifo-1-whole ok 600 busy 48
+image phase kind offered ok busy timeout ok_per_sec rtt50_ms rtt99_ms max_ms wait99_ticks
+RESOURCE fifo-1-whole queue_B 592 peak_jobs 8 job_B 64 heap_pages_start_end_peak 5 5 5 workers 601
+SAMPLE fifo-1-whole n 311 missed 442 p50_p99_max_ticks 4 38 56
+fifo-1-whole idle control 100 100 0 0 138.65 13.423 20.112 20.185 12
+fifo-1-whole mixed control 100 100 0 0 49.28 39.395 49.379 53.471 33
+fifo-1-whole mixed report 300 300 0 0 147.83 28.969 44.581 47.476 28
+fifo-1-whole burst control 24 0 24 0 0.0 - - - -
+fifo-1-whole burst report 120 96 24 0 122.64 50.704 89.053 89.053 67
+fifo-1-whole recover control 4 4 0 0 98.26 15.59 22.237 22.237 11
+IOT MIX workers=1 reserved=true segmented=true bytes=592 job=64
+IOT BATCH peak=8 busy=48 stale=1 invalid=1 base=5 end=5 high=5
+IOT JOBS 601
+IOT LAG max=30 missed=220 hist=[92, 222, 155, 107, 51, 27, 23, 15, 13, 6, 8, 10, 8, 4, 3, 2, 0, 0, 2, 0, 1, 2, 0, 1, 4, 1, 2, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+PASS fifo-1-reserved ok 600 busy 48
+IOT MIX workers=1 reserved=false segmented=true bytes=592 job=64
+IOT BATCH peak=8 busy=48 stale=1 invalid=1 base=5 end=5 high=5
+IOT JOBS 601
+IOT LAG max=30 missed=222 hist=[101, 221, 140, 93, 41, 31, 32, 20, 11, 12, 7, 12, 5, 2, 1, 3, 1, 5, 0, 1, 0, 3, 2, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+PASS fifo-1-shared ok 600 busy 48
+image phase kind offered ok busy timeout ok_per_sec rtt50_ms rtt99_ms max_ms wait99_ticks
+RESOURCE fifo-1-shared queue_B 592 peak_jobs 8 job_B 64 heap_pages_start_end_peak 5 5 5 workers 601
+SAMPLE fifo-1-shared n 746 missed 222 p50_p99_max_ticks 2 19 30
+fifo-1-shared idle control 100 100 0 0 132.48 14.021 22.301 24.935 12
+fifo-1-shared mixed control 100 100 0 0 34.52 56.212 78.319 79.487 62
+fifo-1-shared mixed report 300 300 0 0 103.55 37.243 66.673 76.026 45
+fifo-1-shared burst control 24 0 24 0 0.0 - - - -
+fifo-1-shared burst report 120 96 24 0 102.65 55.36 90.331 90.331 68
+fifo-1-shared recover control 4 4 0 0 117.85 15.191 17.046 17.046 10
+RESOURCE fifo-1-reserved queue_B 592 peak_jobs 8 job_B 64 heap_pages_start_end_peak 5 5 5 workers 601
+SAMPLE fifo-1-reserved n 761 missed 220 p50_p99_max_ticks 2 24 30
+fifo-1-reserved idle control 100 100 0 0 124.06 14.335 37.899 40.987 32
+fifo-1-reserved mixed control 100 100 0 0 33.27 19.617 36.514 38.755 11
+fifo-1-reserved mixed report 300 300 0 0 99.82 43.787 74.983 77.169 56
+fifo-1-reserved burst control 24 24 0 0 27.43 32.064 37.673 37.673 8
+fifo-1-reserved burst report 120 72 48 0 82.29 54.45 85.996 85.996 72
+fifo-1-reserved recover control 4 4 0 0 143.81 12.855 14.423 14.423 8
+IOT MIX workers=1 reserved=false segmented=true bytes=592 job=64
+IOT BATCH peak=8 busy=48 stale=1 invalid=1 base=5 end=5 high=5
+IOT JOBS 601
+IOT LAG max=36 missed=208 hist=[94, 251, 134, 78, 42, 37, 23, 15, 14, 5, 15, 7, 3, 1, 1, 2, 3, 0, 3, 1, 0, 1, 0, 1, 0, 1, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+PASS fifo-1-shared ok 600 busy 48
+IOT MIX workers=1 reserved=true segmented=true bytes=592 job=64
+IOT BATCH peak=8 busy=48 stale=1 invalid=1 base=5 end=5 high=5
+IOT JOBS 601
+IOT LAG max=52 missed=218 hist=[107, 216, 127, 92, 52, 31, 22, 15, 12, 20, 8, 5, 7, 5, 2, 2, 2, 1, 1, 4, 1, 1, 2, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+PASS fifo-1-reserved ok 600 busy 48
+image phase kind offered ok busy timeout ok_per_sec rtt50_ms rtt99_ms max_ms wait99_ticks
+RESOURCE fifo-1-shared queue_B 592 peak_jobs 8 job_B 64 heap_pages_start_end_peak 5 5 5 workers 601
+SAMPLE fifo-1-shared n 735 missed 208 p50_p99_max_ticks 2 18 36
+fifo-1-shared idle control 100 100 0 0 128.92 14.604 22.168 24.377 14
+fifo-1-shared mixed control 100 100 0 0 35.85 54.099 77.057 77.089 59
+fifo-1-shared mixed report 300 300 0 0 107.55 36.462 64.957 72.346 48
+fifo-1-shared burst control 24 0 24 0 0.0 - - - -
+fifo-1-shared burst report 120 96 24 0 102.81 54.664 100.062 100.062 73
+fifo-1-shared recover control 4 4 0 0 174.93 11.165 11.582 11.582 7
+RESOURCE fifo-1-reserved queue_B 592 peak_jobs 8 job_B 64 heap_pages_start_end_peak 5 5 5 workers 601
+SAMPLE fifo-1-reserved n 738 missed 218 p50_p99_max_ticks 2 19 52
+fifo-1-reserved idle control 100 100 0 0 124.95 14.071 35.711 35.778 16
+fifo-1-reserved mixed control 100 100 0 0 33.95 18.249 30.917 34.83 14
+fifo-1-reserved mixed report 300 300 0 0 101.86 40.26 104.697 123.131 87
+fifo-1-reserved burst control 24 24 0 0 30.0 29.543 33.924 33.924 8
+fifo-1-reserved burst report 120 72 48 0 90.01 50.672 90.298 90.298 68
+fifo-1-reserved recover control 4 4 0 0 107.66 16.122 20.666 20.666 8

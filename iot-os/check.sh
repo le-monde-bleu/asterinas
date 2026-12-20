@@ -5,6 +5,7 @@ cd "$(dirname "$0")"
 export CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0
 # Local-development OSDK embeds its own source path at compile time.
 unset CARGO_TARGET_DIR
+source ./platform.sh
 export OSDK_LOCAL_DEV=1 OSTD_TASK_STACK_SIZE_IN_PAGES=128
 cargo build --locked --manifest-path ../osdk/Cargo.toml
 export PATH="$PWD/../osdk/target/debug:$PATH"
@@ -21,7 +22,7 @@ python3 tests/boundary.py | tee "$out/boundary.txt"
 build_image() {
     local staging=target/osdk/aster-iot-osdk-bin.elf
     if [[ -f $staging ]]; then unlink "$staging"; fi
-    cargo osdk build "$@"
+    cargo osdk build "${target_args[@]}" "$@"
 }
 boot=target/osdk/aster-iot-run-base
 build_image > "$out/bootstrap.build" 2>&1 || { tail -60 "$out/bootstrap.build"; exit 1; }
@@ -31,8 +32,7 @@ cp Cargo.lock "$boot/Cargo.lock"
 cargo metadata --offline --format-version 1 --manifest-path "$boot/Cargo.toml" >/dev/null
 python3 audit.py --boot | tee "$out/dependencies.txt"
 cp "$boot/Cargo.lock" "$out/boot.lock"
-bin=target/osdk/aster-iot/aster-iot-osdk-bin
-echo "image text data bss iso" > "$out/sizes.txt"
+echo "image text data bss boot_bytes" > "$out/sizes.txt"
 for policy in fifo priority; do
     for role in base actuator monitor gateway gateway-single; do
         name=$out/$policy-$role
@@ -45,9 +45,9 @@ for policy in fifo priority; do
         if [[ $policy-$role == fifo-base ]]; then
             sha256sum "$bin" > "$out/base.sha256"
         fi
-        cp "$bin.iso" "$name.iso"
+        cp "$bin.$image_ext" "$name.$image_ext"
         nm -n -C "$bin" | gzip -n > "$name.symbols.gz"
-        size "$bin" | awk -v name="$policy-$role" -v iso="$(stat -c%s "$bin.iso")" 'NR==2 {print name,$1,$2,$3,iso}' >> "$out/sizes.txt"
+        size "$bin" | awk -v name="$policy-$role" -v iso="$(stat -c%s "$bin.$image_ext")" 'NR==2 {print name,$1,$2,$3,iso}' >> "$out/sizes.txt"
     done
 done
 # Return to the first configuration with a warm cache after all switches.
@@ -56,8 +56,8 @@ sha256sum --check "$out/base.sha256"
 cmp "$out/boot.lock" "$boot/Cargo.lock"
 build_image --features slice > "$out/slice.build" 2>&1 || { tail -60 "$out/slice.build"; exit 1; }
 cmp "$out/boot.lock" "$boot/Cargo.lock"
-size "$bin" | awk -v iso="$(stat -c%s "$bin.iso")" 'NR==2 {print "fifo-base-slice",$1,$2,$3,iso}' >> "$out/sizes.txt"
-cp "$bin.iso" "$out/fifo-base-slice.iso"
+size "$bin" | awk -v iso="$(stat -c%s "$bin.$image_ext")" 'NR==2 {print "fifo-base-slice",$1,$2,$3,iso}' >> "$out/sizes.txt"
+cp "$bin.$image_ext" "$out/fifo-base-slice.$image_ext"
 nm -n -C "$bin" | gzip -n > "$out/fifo-base-slice.symbols.gz"
 # Single-factor images and a combined Gateway, using the same OSDK boot graph.
 for variant in priority-base-exit priority-base-passive fifo-base-counted fifo-gateway-reverse priority-gateway-combined fifo-base-ring priority-base-ring priority-gateway-ring \
@@ -83,8 +83,8 @@ for variant in priority-base-exit priority-base-passive fifo-base-counted fifo-g
     echo "Building $variant"
     build_image --features "$features" > "$out/$variant.build" 2>&1 || { tail -60 "$out/$variant.build"; exit 1; }
     cmp "$out/boot.lock" "$boot/Cargo.lock"
-    size "$bin" | awk -v variant="$variant" -v iso="$(stat -c%s "$bin.iso")" 'NR==2 {print variant,$1,$2,$3,iso}' >> "$out/sizes.txt"
-    cp "$bin.iso" "$out/$variant.iso"
+    size "$bin" | awk -v variant="$variant" -v iso="$(stat -c%s "$bin.$image_ext")" 'NR==2 {print variant,$1,$2,$3,iso}' >> "$out/sizes.txt"
+    cp "$bin.$image_ext" "$out/$variant.$image_ext"
     nm -n -C "$bin" | gzip -n > "$out/$variant.symbols.gz"
 done
 for mix in monitor,actuator monitor,gateway actuator,gateway monitor,actuator,gateway; do

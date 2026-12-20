@@ -8,14 +8,14 @@ control=${2:-target/pre}
 export PATH="$PWD/../osdk/target/debug:$PATH"
 export CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 OSDK_LOCAL_DEV=1 OSTD_TASK_STACK_SIZE_IN_PAGES=128
 unset CARGO_TARGET_DIR
-bin=target/osdk/aster-iot/aster-iot-osdk-bin
+source ./platform.sh
 stage=target/osdk/aster-iot-osdk-bin.elf
 if [[ -f $stage ]]; then unlink "$stage"; fi
-cargo osdk build --features mixed > "$out/whole.build" 2>&1
+cargo osdk build "${target_args[@]}" --features mixed > "$out/whole.build" 2>&1
 cmp "$control/boot.lock" target/osdk/aster-iot-run-base/Cargo.lock
 mkdir -p "$out/whole"
-cp "$bin.iso" "$out/whole/fifo-1-whole.iso"
-size "$bin" | awk -v iso="$(stat -c%s "$bin.iso")" 'NR==1 {print "image text data bss iso"} NR==2 {print "fifo-1-whole",$1,$2,$3,iso}' > "$out/whole/sizes.txt"
+cp "$bin.$image_ext" "$out/whole/fifo-1-whole.$image_ext"
+size "$bin" | awk -v iso="$(stat -c%s "$bin.$image_ext")" 'NR==1 {print "image text data bss boot_bytes"} NR==2 {print "fifo-1-whole",$1,$2,$3,iso}' > "$out/whole/sizes.txt"
 python3 tests/mixed.py "$out/whole" fifo-1-whole
 python3 tests/summarize.py "$out/whole" | tee "$out/whole/summary.txt"
 for pair in second third; do
@@ -26,7 +26,7 @@ for pair in second third; do
     if [[ $pair == third ]]; then order="shared reserved"; fi
     for queue in $order; do
         name=fifo-1-$queue
-        cp "$out/$name.iso" "$folder/$name.iso"
+        cp "$out/$name.$image_ext" "$folder/$name.$image_ext"
         python3 tests/mixed.py "$folder" "$name"
     done
     python3 tests/summarize.py "$folder" | tee "$folder/summary.txt"

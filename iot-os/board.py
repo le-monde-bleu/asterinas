@@ -18,6 +18,14 @@ QEMU += (["-accel", "kvm", "-cpu", "host"] if os.access("/dev/kvm", os.W_OK)
          else ["-accel", "tcg", "-cpu", "max"])
 
 
+ARM = {"aarch64": True, "x86_64": False}[os.environ.get("IOT_ARCH", "x86_64")]
+if ARM:
+    QEMU = ("qemu-system-aarch64 -machine virt,gic-version=3,highmem=off -cpu cortex-a72 "
+            "-m 512M -smp 1 -accel tcg -display none -monitor none -serial stdio -nic none -no-reboot").split()
+NIC = ("ne2k_pci,addr=0x1" if ARM else "ne2k_isa,iobase=0x300") + ",netdev=n,mac=52:54:00:12:34:56"
+SUCCESS = 0 if ARM else 33
+
+
 def message(kind, value=0):
     return struct.pack("<HHI", 0x4657, kind, value)
 
@@ -34,7 +42,8 @@ class Board:
     def __init__(self, name):
         self.log = bytearray()
         self.pending = bytearray()
-        self.proc = subprocess.Popen(QEMU + ["-cdrom", str(OUT / (name + ".iso"))],
+        self.proc = subprocess.Popen(QEMU + ["-kernel" if ARM else "-cdrom",
+                                             str(OUT / (name + (".qemu_bin" if ARM else ".iso")))],
                                      stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                      stderr=subprocess.STDOUT, bufsize=0)
 
@@ -87,7 +96,7 @@ def device(policy, role, repeat="", variant=""):
         if role != "base":
             board.proc.stdin.write(b"\0")
         board.marker(b"IOT DONE")
-        assert board.proc.wait(timeout=10) == 33
+        assert board.proc.wait(timeout=10) == SUCCESS
         expected_order = b"213" if variant in ("-exit", "-combined") else b"123" if policy == "fifo" else b"231"
         assert b"IOT ORDER " + expected_order in board.log
         if variant in ("-counted", "-combined"):

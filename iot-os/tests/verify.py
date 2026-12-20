@@ -2,10 +2,14 @@
 """Standalone checks against the same authority and type rules as the images."""
 import gzip
 import json
+import os
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
+
+ARCH = os.environ.get("IOT_ARCH", "x86_64")
+TARGET = {"x86_64": "x86_64-unknown-none", "aarch64": "aarch64-unknown-none-softfloat"}[ARCH]
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -48,7 +52,7 @@ def inventory(out):
     # Include build helpers and proc macros conservatively. Exclude only the
     # safe IoT client edge from the boot wrapper's dependency closure.
     graph = json.loads(run("cargo", "metadata", "--locked", "--format-version", "1",
-                           "--filter-platform", "x86_64-unknown-none",
+                           "--filter-platform", TARGET,
                            "--manifest-path", "target/osdk/aster-iot-run-base/Cargo.toml",
                            capture_output=True).stdout)
     packages = {p["id"]: p for p in graph["packages"]}

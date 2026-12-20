@@ -8,12 +8,12 @@ control=${2:-target/pre}
 export PATH="$PWD/../osdk/target/debug:$PATH"
 export CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 OSDK_LOCAL_DEV=1 OSTD_TASK_STACK_SIZE_IN_PAGES=128
 unset CARGO_TARGET_DIR
+source ./platform.sh
 mkdir -p "$out"
 rustc --edition=2024 --test tests/admission.rs -o "$out/admission"
 "$out/admission"
 boot=target/osdk/aster-iot-run-base
-bin=target/osdk/aster-iot/aster-iot-osdk-bin
-printf 'image text data bss iso\n' > "$out/sizes.txt"
+printf 'image text data bss boot_bytes\n' > "$out/sizes.txt"
 for policy in fifo priority; do
     for n in 1 2; do
         for queue in shared reserved; do
@@ -25,10 +25,10 @@ for policy in fifo priority; do
             echo "Building $name $opts"
             stage=target/osdk/aster-iot-osdk-bin.elf
             if [[ -f $stage ]]; then unlink "$stage"; fi
-            cargo osdk build --features "$opts" > "$out/$name.build" 2>&1 || { tail -40 "$out/$name.build"; exit 1; }
+            cargo osdk build "${target_args[@]}" --features "$opts" > "$out/$name.build" 2>&1 || { tail -40 "$out/$name.build"; exit 1; }
             cmp "$control/boot.lock" "$boot/Cargo.lock"
-            cp "$bin.iso" "$out/$name.iso"
-            size "$bin" | awk -v name="$name" -v iso="$(stat -c%s "$bin.iso")" 'NR==2 {print name,$1,$2,$3,iso}' >> "$out/sizes.txt"
+            cp "$bin.$image_ext" "$out/$name.$image_ext"
+            size "$bin" | awk -v name="$name" -v iso="$(stat -c%s "$bin.$image_ext")" 'NR==2 {print name,$1,$2,$3,iso}' >> "$out/sizes.txt"
         done
     done
 done

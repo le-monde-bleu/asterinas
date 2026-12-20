@@ -12,3 +12,9 @@ args = "-machine q35 -bios /root/ovmf/release/OVMF.fd -cpu max -m 512M -smp 1 -d
 [build]
 # Relative to target/osdk/aster-iot-run-base
 rustflags = "-C link-arg=-T../../../budget.ld"
+
+[scheme.arm]
+supported_archs = ["aarch64"]
+boot.method = "vmm-direct"
+build.strip_elf = false
+qemu.args = "-machine virt,gic-version=3,highmem=off -cpu cortex-a72 -m 512M -smp 1 -display none -monitor none -serial stdio -nic none -no-reboot"

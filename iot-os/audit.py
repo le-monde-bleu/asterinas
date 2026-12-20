@@ -1,9 +1,13 @@
 # SPDX-License-Identifier: MPL-2.0
 """Check declared (including optional and target-specific) and resolved edges."""
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
+
+ARCH = os.environ.get("IOT_ARCH", "x86_64")
+TARGET = {"x86_64": "x86_64-unknown-none", "aarch64": "aarch64-unknown-none-softfloat"}[ARCH]
 
 ROOT = Path(__file__).resolve().parent
 OSTD = ROOT.parent / "ostd"
@@ -37,7 +41,7 @@ def check_client(package, name):
 def audit(project, expected):
     meta = json.loads(subprocess.check_output(
         ["cargo", "metadata", "--locked", "--format-version", "1",
-         "--filter-platform", "x86_64-unknown-none"], cwd=project))
+         "--filter-platform", TARGET], cwd=project))
     require(Path(meta["workspace_root"]) == project, "unexpected workspace root")
     packages = {p["id"]: p for p in meta["packages"]}
     root = meta["resolve"]["root"]
@@ -89,4 +93,4 @@ if __name__ == "__main__":
     if "--boot" in sys.argv:
         linked = audit(BOOT, [KERNEL, "ostd", "osdk-frame-allocator", "osdk-heap-allocator"])
         require(kernel <= linked, f"package versions differ in OSDK: {kernel - linked}")
-        print(f"Matched {len(kernel)} resolved x86_64 package IDs in the boot graph.")
+        print(f"Matched {len(kernel)} resolved {ARCH} package IDs in the boot graph.")

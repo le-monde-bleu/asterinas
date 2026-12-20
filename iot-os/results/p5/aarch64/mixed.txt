@@ -1,0 +1,129 @@
+
+running 2 tests
+test protocol ... ok
+test compare ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
+
+Building fifo-1-shared mixed,segmented
+Building fifo-1-reserved mixed,segmented,reserved
+Building fifo-2-shared mixed,segmented,dual
+Building fifo-2-reserved mixed,segmented,dual,reserved
+Building priority-1-shared mixed,segmented,priority
+Building priority-1-reserved mixed,segmented,priority,reserved
+Building priority-2-shared mixed,segmented,priority,dual
+Building priority-2-reserved mixed,segmented,priority,dual,reserved
+rv-os direct: iot-api, iot-apps, iot-components, ostd
+rv-os local closure: align_ext, aster-iot, id-alloc, iot-api, iot-apps, iot-components, ostd, ostd-macros, ostd-pod, ostd-pod-macros, ostd-test, padding-struct
+aster-iot-run-base direct: aster-iot, osdk-frame-allocator, osdk-heap-allocator, ostd
+aster-iot-run-base local closure: align_ext, aster-iot, aster-iot-osdk-bin, id-alloc, iot-api, iot-apps, iot-components, osdk-frame-allocator, osdk-heap-allocator, ostd, ostd-macros, ostd-pod, ostd-pod-macros, ostd-test, padding-struct
+Matched 50 resolved aarch64 package IDs in the boot graph.
+IOT MIX workers=1 reserved=false segmented=true bytes=592 job=64
+IOT BATCH peak=8 busy=48 stale=1 invalid=1 base=5 end=5 high=5
+IOT JOBS 601
+IOT LAG max=26 missed=239 hist=[112, 235, 139, 86, 57, 37, 24, 16, 13, 15, 7, 12, 8, 5, 3, 4, 0, 3, 3, 2, 0, 0, 1, 1, 2, 1, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+PASS fifo-1-shared ok 600 busy 48
+IOT MIX workers=1 reserved=true segmented=true bytes=592 job=64
+IOT BATCH peak=8 busy=48 stale=1 invalid=1 base=5 end=5 high=5
+IOT JOBS 601
+IOT LAG max=28 missed=246 hist=[109, 214, 133, 97, 50, 39, 26, 15, 15, 7, 9, 3, 10, 5, 6, 4, 3, 2, 3, 0, 1, 1, 0, 3, 0, 2, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+PASS fifo-1-reserved ok 600 busy 48
+IOT MIX workers=1 reserved=true segmented=true bytes=592 job=64
+IOT BATCH peak=8 busy=48 stale=1 invalid=1 base=5 end=5 high=5
+IOT JOBS 601
+IOT LAG max=38 missed=277 hist=[89, 226, 149, 94, 78, 46, 29, 16, 11, 5, 8, 14, 10, 1, 5, 2, 2, 2, 3, 4, 2, 1, 1, 0, 1, 1, 1, 1, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+PASS priority-1-reserved ok 600 busy 48
+IOT MIX workers=1 reserved=false segmented=true bytes=592 job=64
+IOT BATCH peak=8 busy=48 stale=1 invalid=1 base=5 end=5 high=5
+IOT JOBS 601
+IOT LAG max=25 missed=242 hist=[88, 232, 157, 102, 61, 40, 37, 15, 16, 12, 4, 7, 11, 6, 1, 1, 2, 2, 1, 0, 4, 2, 2, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+PASS priority-1-shared ok 600 busy 48
+IOT MIX workers=2 reserved=true segmented=true bytes=592 job=64
+IOT BATCH peak=8 busy=48 stale=1 invalid=1 base=5 end=5 high=5
+IOT JOBS 415
+IOT JOBS 186
+IOT LAG max=30 missed=437 hist=[43, 58, 62, 91, 73, 62, 69, 39, 33, 33, 17, 14, 9, 9, 7, 3, 3, 0, 3, 3, 4, 2, 1, 0, 0, 2, 1, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+PASS fifo-2-reserved ok 600 busy 48
+IOT MIX workers=2 reserved=false segmented=true bytes=592 job=64
+IOT BATCH peak=8 busy=48 stale=1 invalid=1 base=5 end=5 high=5
+IOT JOBS 403
+IOT JOBS 198
+IOT LAG max=41 missed=446 hist=[37, 53, 70, 69, 76, 71, 64, 45, 31, 26, 21, 17, 6, 7, 4, 7, 1, 0, 5, 0, 3, 3, 0, 0, 1, 0, 1, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+PASS fifo-2-shared ok 600 busy 48
+IOT MIX workers=2 reserved=false segmented=true bytes=592 job=64
+IOT BATCH peak=8 busy=48 stale=1 invalid=1 base=5 end=5 high=5
+IOT JOBS 403
+IOT JOBS 198
+IOT LAG max=26 missed=290 hist=[75, 254, 175, 133, 88, 46, 38, 21, 16, 10, 17, 5, 9, 9, 2, 1, 2, 1, 1, 0, 2, 2, 3, 1, 3, 1, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+PASS priority-2-shared ok 600 busy 48
+IOT MIX workers=2 reserved=true segmented=true bytes=592 job=64
+IOT BATCH peak=8 busy=48 stale=1 invalid=1 base=5 end=5 high=5
+IOT JOBS 415
+IOT JOBS 186
+IOT LAG max=102 missed=298 hist=[96, 215, 159, 161, 96, 51, 26, 12, 8, 6, 14, 15, 5, 14, 5, 2, 3, 3, 3, 4, 0, 3, 1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]
+PASS priority-2-reserved ok 600 busy 48
+image phase kind offered ok busy timeout ok_per_sec rtt50_ms rtt99_ms max_ms wait99_ticks
+RESOURCE fifo-1-shared queue_B 592 peak_jobs 8 job_B 64 heap_pages_start_end_peak 5 5 5 workers 601
+SAMPLE fifo-1-shared n 788 missed 239 p50_p99_max_ticks 2 19 26
+fifo-1-shared idle control 100 100 0 0 122.75 14.65 26.882 28.371 14
+fifo-1-shared mixed control 100 100 0 0 31.83 60.493 92.675 93.565 73
+fifo-1-shared mixed report 300 300 0 0 95.48 39.936 77.248 91.13 51
+fifo-1-shared burst control 24 0 24 0 0.0 - - - -
+fifo-1-shared burst report 120 96 24 0 101.88 54.334 101.249 101.249 76
+fifo-1-shared recover control 4 4 0 0 150.54 12.574 13.712 13.712 7
+RESOURCE fifo-1-reserved queue_B 592 peak_jobs 8 job_B 64 heap_pages_start_end_peak 5 5 5 workers 601
+SAMPLE fifo-1-reserved n 759 missed 246 p50_p99_max_ticks 2 21 28
+fifo-1-reserved idle control 100 100 0 0 132.82 14.037 19.447 19.764 13
+fifo-1-reserved mixed control 100 100 0 0 32.5 20.283 35.241 37.468 17
+fifo-1-reserved mixed report 300 300 0 0 97.49 44.207 77.84 95.055 58
+fifo-1-reserved burst control 24 24 0 0 25.13 30.733 36.62 36.62 12
+fifo-1-reserved burst report 120 72 48 0 75.4 54.833 134.374 134.374 106
+fifo-1-reserved recover control 4 4 0 0 157.02 11.253 14.014 14.014 8
+RESOURCE fifo-2-shared queue_B 592 peak_jobs 8 job_B 64 heap_pages_start_end_peak 5 5 5 workers 403 198
+SAMPLE fifo-2-shared n 622 missed 446 p50_p99_max_ticks 5 21 41
+fifo-2-shared idle control 100 100 0 0 108.72 17.277 24.259 25.085 16
+fifo-2-shared mixed control 100 100 0 0 30.92 57.509 125.785 127.337 91
+fifo-2-shared mixed report 300 300 0 0 92.75 44.749 109.115 129.564 64
+fifo-2-shared burst control 24 0 24 0 0.0 - - - -
+fifo-2-shared burst report 120 96 24 0 99.57 59.383 103.769 103.769 74
+fifo-2-shared recover control 4 4 0 0 146.55 12.668 14.453 14.453 8
+RESOURCE fifo-2-reserved queue_B 592 peak_jobs 8 job_B 64 heap_pages_start_end_peak 5 5 5 workers 415 186
+SAMPLE fifo-2-reserved n 643 missed 437 p50_p99_max_ticks 4 21 30
+fifo-2-reserved idle control 100 100 0 0 95.13 18.767 31.534 33.416 25
+fifo-2-reserved mixed control 100 100 0 0 31.32 20.435 31.898 32.652 12
+fifo-2-reserved mixed report 300 300 0 0 93.96 47.952 86.919 92.607 61
+fifo-2-reserved burst control 24 24 0 0 26.55 30.4 41.197 41.197 8
+fifo-2-reserved burst report 120 72 48 0 79.64 57.519 86.749 86.749 57
+fifo-2-reserved recover control 4 4 0 0 122.88 15.297 17.061 17.061 10
+RESOURCE priority-1-shared queue_B 592 peak_jobs 8 job_B 64 heap_pages_start_end_peak 5 5 5 workers 601
+SAMPLE priority-1-shared n 806 missed 242 p50_p99_max_ticks 2 20 25
+priority-1-shared idle control 100 100 0 0 113.93 15.075 36.321 37.848 21
+priority-1-shared mixed control 100 100 0 0 32.38 60.047 104.149 105.315 90
+priority-1-shared mixed report 300 300 0 0 97.13 40.248 69.614 102.876 51
+priority-1-shared burst control 24 0 24 0 0.0 - - - -
+priority-1-shared burst report 120 96 24 0 92.7 60.08 99.957 99.957 79
+priority-1-shared recover control 4 4 0 0 88.33 20.123 24.909 24.909 13
+RESOURCE priority-1-reserved queue_B 592 peak_jobs 8 job_B 64 heap_pages_start_end_peak 5 5 5 workers 601
+SAMPLE priority-1-reserved n 805 missed 277 p50_p99_max_ticks 2 21 38
+priority-1-reserved idle control 100 100 0 0 118.16 15.075 30.431 31.948 17
+priority-1-reserved mixed control 100 100 0 0 30.71 21.98 31.326 34.507 9
+priority-1-reserved mixed report 300 300 0 0 92.13 47.807 80.073 84.852 57
+priority-1-reserved burst control 24 24 0 0 22.83 35.217 51.911 51.911 17
+priority-1-reserved burst report 120 72 48 0 68.5 65.814 122.625 122.625 101
+priority-1-reserved recover control 4 4 0 0 82.39 19.332 28.914 28.914 11
+RESOURCE priority-2-shared queue_B 592 peak_jobs 8 job_B 64 heap_pages_start_end_peak 5 5 5 workers 403 198
+SAMPLE priority-2-shared n 917 missed 290 p50_p99_max_ticks 2 22 26
+priority-2-shared idle control 100 100 0 0 100.63 18.22 30.205 30.913 16
+priority-2-shared mixed control 100 100 0 0 27.82 66.036 96.08 97.254 73
+priority-2-shared mixed report 300 300 0 0 83.46 48.474 93.594 103.464 49
+priority-2-shared burst control 24 0 24 0 0.0 - - - -
+priority-2-shared burst report 120 96 24 0 79.78 72.376 116.202 116.202 86
+priority-2-shared recover control 4 4 0 0 119.16 15.672 17.617 17.617 8
+RESOURCE priority-2-reserved queue_B 592 peak_jobs 8 job_B 64 heap_pages_start_end_peak 5 5 5 workers 415 186
+SAMPLE priority-2-reserved n 905 missed 298 p50_p99_max_ticks 2 19 102
+priority-2-reserved idle control 100 100 0 0 102.0 17.658 45.652 47.2 16
+priority-2-reserved mixed control 100 100 0 0 25.51 22.739 34.317 34.934 14
+priority-2-reserved mixed report 300 300 0 0 76.53 56.833 101.289 185.52 62
+priority-2-reserved burst control 24 24 0 0 27.39 29.298 36.266 36.266 9
+priority-2-reserved burst report 120 72 48 0 82.17 56.937 84.035 84.035 55
+priority-2-reserved recover control 4 4 0 0 114.3 16.458 18.278 18.278 9
