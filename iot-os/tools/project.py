@@ -72,7 +72,7 @@ def generate(project, plan):
     return profile
 
 
-def build(project, plan, profile):
+def build(project, plan, profile, *, isolated=False):
     arch = plan[0]["system.platform"]
     os.environ.update(
         IOT_ARCH=arch,
@@ -87,7 +87,15 @@ def build(project, plan, profile):
     def run(args):
         subprocess.run(args, cwd=project, check=True)
 
-    run(["cargo", "build", "--locked", "--manifest-path", str(BASE / "osdk/Cargo.toml")])
+    osdk = ["cargo", "build", "--locked", "--manifest-path", str(BASE / "osdk/Cargo.toml")]
+    if isolated:
+        # A read-only checkout can provide the matching trusted OSDK binary.
+        if not (BASE / "osdk/target/debug/cargo-osdk").is_file():
+            tools = project / "target/host-tools"
+            run(osdk + ["--target-dir", str(tools)])
+            os.environ["PATH"] = str(tools / "debug") + os.pathsep + os.environ["PATH"]
+    else:
+        run(osdk)
     run([sys.executable, "-B", "audit.py"])
     lock = project / BOOT / "Cargo.lock"
     if not lock.exists():

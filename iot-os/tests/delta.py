@@ -46,11 +46,14 @@ def peaks(root):
     return result
 
 
-old, new = map(Path, sys.argv[1:])
+old, new = map(Path, sys.argv[1:3])
+baseline, revision = sys.argv[3:] or ("P10", "P11")
 columns = ["text", "data", "bss", "span", "boot"]
 with (new / "delta.csv").open("w", newline="") as out:
     w = csv.writer(out, lineterminator="\n")
-    w.writerow(["arch", "image"] + [x + "_" + y for x in ("P10", "P11", "delta") for y in columns])
+    w.writerow(
+        ["arch", "image"] + [x + "_" + y for x in (baseline, revision, "delta") for y in columns]
+    )
     for arch in ("x86_64", "aarch64", "riscv64"):
         left, right = [images(root / arch) for root in (old, new)]
         assert left.keys() == right.keys()
@@ -61,7 +64,7 @@ with (new / "delta.csv").open("w", newline="") as out:
             delta = [None if x is None else y - x for x, y in zip(a, b)]
             w.writerow([arch, key, *a, *b, *delta])
             changes.append(delta)
-        print(arch, "73 paired images, P11 minus P10 (bytes)")
+        print(arch, f"73 paired images, {revision} minus {baseline} (bytes)")
         for name, series in zip(columns, zip(*changes)):
             valid = [x for x in series if x is not None]
             print(name, len(valid), "min", min(valid), "max", max(valid), "equal", valid.count(0))
@@ -83,6 +86,8 @@ with (new / "delta.csv").open("w", newline="") as out:
                 new / arch / "pre" / filename
             ).read_text(), filename
         print("same layout, boundary results and boot.lock")
+        if revision != "P11":
+            continue
         pairs = list(rows(new / arch / "paired.txt"))
         assert len(pairs) == 8
         for (a, key, *before), (b, k, *after) in zip(pairs[:4], pairs[4:]):

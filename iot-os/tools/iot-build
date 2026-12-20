@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MPL-2.0
 import argparse
+import tomllib
 import json
 from pathlib import Path
 import os
@@ -19,8 +20,8 @@ if sys.argv[1:2] == ["matrix"]:
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Assemble one built-in IoT system")
-    parser.add_argument("action", choices="list check graph generate build run size".split())
+    parser = argparse.ArgumentParser(description="Assemble an IoT system")
+    parser.add_argument("action", choices="new list check graph generate build run size".split())
     parser.add_argument("config", type=Path, nargs="?")
     args = parser.parse_args()
     if args.action == "list":
@@ -28,9 +29,19 @@ def main():
         return
     if not args.config:
         parser.error("system.toml is required")
+    import extensions
+
+    if args.action == "new":
+        extensions.new(args.config.absolute())
+        return
     path = args.config.resolve()
     try:
-        plan = resolve(path.read_text(encoding="utf-8"))
+        raw = path.read_text(encoding="utf-8")
+        config = tomllib.loads(raw)
+        if isinstance(config.get("system"), dict) and config["system"].get("version") == 2:
+            extensions.execute(path, extensions.inspect(path), args.action)
+            return
+        plan = resolve(raw)
     except (ValueError, OSError) as error:
         parser.error(f"{path}: {error}")
     if args.action == "check":

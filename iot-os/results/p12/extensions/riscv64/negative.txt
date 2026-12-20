@@ -1,0 +1,8 @@
+BLOCK app unsafe error: declaration of an `unsafe` function
+BLOCK app yield_now error[E0599]: no method named `yield_now` found for mutable reference `&mut dyn EventContext` in the current scope
+BLOCK app network error[E0599]: no method named `network` found for mutable reference `&mut dyn EventContext` in the current scope
+BLOCK app ostd error[E0433]: cannot find module or crate `ostd` in this scope
+BLOCK app aster_iot error[E0433]: cannot find module or crate `aster_iot` in this scope
+BLOCK selector pick error[E0599]: no associated function or constant named `pick` found for struct `ext_selector::Plugin` in the current scope
+BLOCK memory E0080 error[E0080]: evaluation panicked: assertion failed: Memory::MAX == if cfg!(feature = "heap-small") { 256 } else { 2048 }
+BLOCK task cannot be sent between threads error[E0277]: `*mut u8` cannot be sent between threads safely

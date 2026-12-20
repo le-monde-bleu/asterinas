@@ -1,0 +1,51 @@
+[application]
+package = "my_app"
+
+[components.my_app]
+path = "app"
+
+[components.my_events]
+path = "components/my_events"
+
+[components.my_memory]
+path = "components/my_memory"
+
+[components.my_selector]
+path = "components/my_selector"
+
+[components.my_service]
+path = "components/my_service"
+
+[components.my_task]
+path = "components/my_task"
+
+[devices]
+sensor = true
+
+[execution]
+events = "my_events"
+model = "thread"
+
+[memory]
+check = true
+classes = "small"
+heap = "slab"
+order = "rotate"
+strategy = "my_memory"
+
+[scheduler]
+policy = "custom"
+ready_queue = "ring"
+selector = "my_selector"
+
+[services]
+routine = "my_service"
+
+[system]
+name = "thread"
+platform = "riscv64"
+version = 2
+
+[task]
+extension = "my_task"
+
