@@ -201,3 +201,43 @@ impl<const B: usize, const U: usize, const W: bool> Placement for Fit<B, U, W> {
         best.map(|(_, offset)| offset)
     }
 }
+
+/// Standard implementations share the public client contracts.
+pub struct Standard;
+impl iot_api::TaskAttribute for Standard {
+    type Value = u8;
+    fn label(value: u8) -> u32 {
+        u32::from(value)
+    }
+}
+impl iot_api::TaskInitializer for Standard {
+    fn init(rank: u8) -> Result<u8, iot_api::Denied> {
+        Ok(rank)
+    }
+}
+impl iot_api::TaskFinalizer for Standard {
+    fn finish(_: u8) {}
+}
+impl iot_api::SchedulerEventHandler for Standard {
+    const PREEMPT_HIGHER: bool = true;
+    const QUANTUM: u8 = 0;
+}
+impl iot_api::ServiceRoutine for Standard {
+    fn call(value: u32) -> Result<u32, iot_api::Denied> {
+        Ok(value)
+    }
+}
+impl iot_api::ServiceInjector for Standard {
+    fn enter(_: u16) {}
+    fn leave(_: u16) {}
+}
+impl iot_api::EventHandler for Standard {
+    fn map(value: u32) -> u32 {
+        value
+    }
+}
+impl iot_api::AdmissionPolicy for Standard {
+    fn accept(used: usize, capacity: usize) -> bool {
+        used < capacity
+    }
+}

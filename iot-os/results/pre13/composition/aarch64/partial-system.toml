@@ -1,0 +1,51 @@
+[application]
+package = "my_app"
+
+[components.my_app]
+path = "app"
+
+[components.my_events]
+path = "components/my_events"
+
+[components.my_memory]
+path = "components/my_memory"
+
+[components.my_selector]
+path = "components/my_selector"
+
+[components.my_service]
+path = "components/my_service"
+
+[components.my_task]
+path = "components/my_task"
+
+[devices]
+sensor = true
+
+[execution]
+entries = ["idle", "main", "builtin", "idle"]
+inputs = [4, 6]
+model = "event"
+ranks = [7, 2, 2, 4]
+
+[memory]
+check = true
+classes = "small"
+heap = "slab"
+order = "rotate"
+reclaim = "release-empty"
+
+[resources]
+memory_budget = "8MiB"
+
+[scheduler]
+hooks = "builtin"
+policy = "custom"
+ready_queue = "ring"
+selector = "my_selector"
+
+[system]
+name = "partial"
+platform = "aarch64"
+version = 2
+

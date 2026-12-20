@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 #![forbid(unsafe_code)]
-#[path = "../src/levels.rs"]
+#[path = "../src/policies/levels.rs"]
 mod levels;
-#[path = "../src/quantum.rs"]
+#[path = "../src/policies/quantum.rs"]
 mod quantum;
 #[path = "../src/registry.rs"]
 mod registry;

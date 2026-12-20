@@ -69,3 +69,21 @@ pub fn response(bytes: Payload) -> [u8; HEADER.len() + 4] {
     out[HEADER.len()..].copy_from_slice(&bytes);
     out
 }
+
+#[derive(Default)]
+pub struct Echo;
+impl iot_api::EventApplication for Echo {
+    fn init(&mut self, _: &mut dyn iot_api::EventContext) {}
+    fn handle(&mut self, value: u32, context: &mut dyn iot_api::EventContext) {
+        if let Ok(result) = context.service(value) {
+            let _ = context.publish(result);
+        }
+    }
+}
+impl iot_api::ThreadApplication for Echo {
+    fn run(context: &mut dyn iot_api::ThreadContext) {
+        if let Ok(result) = context.service(context.task_label()) {
+            let _ = context.publish(result);
+        }
+    }
+}

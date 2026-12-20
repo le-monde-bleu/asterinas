@@ -37,7 +37,7 @@ fn fresh() -> Result<usize, Reject> {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) struct Ticket(usize);
 
-#[path = "ready.rs"]
+#[path = "policies/ready.rs"]
 pub(crate) mod queues;
 use queues::{Packed, QueueStore};
 
@@ -225,7 +225,7 @@ impl Free {
         }
     }
     /// Determine if the proposed layout currently fits.
-    #[cfg(any(feature = "gateway", test))]
+    #[cfg(any(feature = "gateway", feature = "runtime", test))]
     pub(crate) fn fits(&self, offset: usize, layout: Layout) -> bool {
         self.mask(offset, layout).is_ok()
     }

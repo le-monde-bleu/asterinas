@@ -3,6 +3,26 @@
 // Only the generated image selects implementations. The kernel retains the
 // bounds, handles and resource commits. Both policies support migration.
 pub(super) trait SystemRecipe {
+    #[cfg(target_os = "none")]
+    fn start();
+    #[cfg(feature = "runtime")]
+    type Task: iot_api::TaskInitializer + iot_api::TaskFinalizer;
+    #[cfg(feature = "runtime")]
+    type Selector: iot_api::Select<u8>;
+    #[cfg(feature = "runtime")]
+    type Hooks: iot_api::SchedulerEventHandler;
+    #[cfg(feature = "runtime")]
+    type Routine: iot_api::ServiceRoutine;
+    #[cfg(feature = "runtime")]
+    type Injector: iot_api::ServiceInjector;
+    #[cfg(feature = "runtime")]
+    type Map: iot_api::EventHandler;
+    #[cfg(feature = "runtime")]
+    type Admission: iot_api::AdmissionPolicy;
+    #[cfg(feature = "runtime")]
+    type Pool: iot_api::Placement;
+    #[cfg(feature = "runtime")]
+    const SENSOR: bool;
     type Extra: OnDispatch;
     type Store<const N: usize>: crate::assembly::queues::QueueStore<N>;
     type Fifo: iot_components::Policy<u8>;
@@ -21,7 +41,10 @@ pub(super) trait SystemRecipe {
     type Retention: iot_api::Reclaim;
 }
 
-include!(concat!(env!("CARGO_MANIFEST_DIR"), "/target/iot-profile.rs"));
+include!(concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/target/iot-profile.rs"
+));
 
 pub(super) type Extra = <Image as SystemRecipe>::Extra;
 pub(super) type ReadyStore<const N: usize> = <Image as SystemRecipe>::Store<N>;

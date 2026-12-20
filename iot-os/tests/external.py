@@ -170,6 +170,7 @@ def replay(arch, work):
                 break
             values, plan, sources = snapshot
             if case == "control":
+                plan = sdk.backend(values)
                 profile = sdk.project.generate(target, plan)
             else:
                 profile = sdk.assemble(target, snapshot)
@@ -249,7 +250,7 @@ def compile_rejects(target, report, snapshot):
             "let _ = aster_iot::now(); self.0 = ctx.sample()",
             "aster_iot",
         ),
-        ("selector", "impl<T: Rank> Select", "#[cfg(any())] impl<T: Rank> Select", "pick"),
+        ("selector", "impl<T: Rank> Select", "#[cfg(any())] impl<T: Rank> Select", "Select"),
         ("memory", "MAX: usize = 256", "MAX: usize = 128", "E0080"),
         ("task", "struct Tag(u16);", "struct Tag(u16, *mut u8);", "cannot be sent between threads"),
     ]:

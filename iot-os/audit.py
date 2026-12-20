@@ -78,7 +78,7 @@ def audit(project, expected):
         if p["source"] is None:
             allowed = path == ROOT or name in CLIENT or path.is_relative_to(OSTD.resolve())
             if not normal:
-                allowed |= path == BOOT or path.is_relative_to(ROOT.parent / "osdk/deps")
+                allowed |= path == BOOT or path.is_relative_to(OSTD.parent / "osdk/deps")
             require(allowed, f"unexpected local dependency {path}")
             local.append(name)
         todo.extend(nodes[key])
@@ -90,6 +90,16 @@ def audit(project, expected):
 
 
 if __name__ == "__main__":
+    import argparse
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--framework", type=Path, default=ROOT.parent)
+    parser.add_argument("--client", action="append", default=[])
+    parser.add_argument("--boot", action="store_true")
+    args = parser.parse_args()
+    OSTD = args.framework.resolve() / "ostd"
+    for name in args.client:
+        require(name.startswith("ext-") and Path(name).name == name, "bad client")
+        CLIENT[name] = ROOT / "crates" / name
     kernel = audit(ROOT, ["ostd", *CLIENT])
     if "--boot" in sys.argv:
         linked = audit(BOOT, [KERNEL, "ostd", "osdk-frame-allocator", "osdk-heap-allocator"])

@@ -47,11 +47,21 @@ def config_tests(tmp):
     external = tmp / "system.toml"
     external.write_text((ROOT / "examples/gateway.toml").read_text())
     project = Path(cli("generate", external).strip())
-    assert project.is_relative_to(tmp) and project == Path(cli("generate", external).strip())
+    again = Path(cli("generate", external).strip())
+    assert project.is_relative_to(tmp) and project != again and project.parent == again.parent
+    for name in (
+        "target/iot-profile.rs",
+        "Cargo.toml",
+        "Cargo.lock",
+        "system.toml",
+        "src/lib.rs",
+        "audit.py",
+    ):
+        assert (project / name).read_bytes() == (again / name).read_bytes()
     assert (project / "target/iot-profile.rs").read_text() == rust(resolve(external.read_text()))
     assert (project / "src/lib.rs").read_bytes() == (ROOT / "src/lib.rs").read_bytes()
     external.write_text(external.read_text().replace("best-fit", "buddy"))
-    assert project != Path(cli("generate", external).strip())
+    assert project.parent != Path(cli("generate", external).strip()).parent
     plain = resolve((ROOT / "examples/base.toml").read_text())[0]
     for key, val, why in [
         ("system.version", 2, "system.version"),

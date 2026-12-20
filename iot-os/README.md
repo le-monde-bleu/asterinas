@@ -18,6 +18,45 @@
 
 以下按时间保留既有实验。旧路线中的 MCU、共享栈抢占计划不再作为后续验收条件。
 
+## 2026-12-20 · P13 前架构重构
+
+基线为已推送的 [P12 ba660fbe0](https://github.com/le-monde-bleu/asterinas/commit/ba660fbe09aa15fea65e9436fdb9e23eaaa235d7)。本轮验证开发者能否使用同一条构建路径，在保留内核资源检查的前提下自由组合已有契约的实现。接口、示例与迁移说明见[组装指南](docs/REFACTOR.md)，依赖和安全边界见[台账 S24](OSTD_INVARIANTS.md)。
+
+### 改动与取舍
+
+| P12 的问题 | 本轮处理 | 验证方法 |
+| --- | --- | --- |
+| 两套组装路径 | 保留两个配置版本，统一检查、选择、构建图、SystemRecipe、临时构建、审计和导出。配置版本描述工作负载，构件来源可混用 | 版本 2 的纯内置 Echo，版本 1 的外部 Gateway 放置策略 |
+| 内核与标准构件耦合 | 核心保留状态、凭证、资源提交和 OSTD 适配。标准实现放在 iot-components 和 iot-apps。内核专用策略、驱动、工作负载按职责分开，配方提供启动入口 | [配置及类型拒绝](results/pre13/config.txt)、每平台 73 份编译配方及 26 组符号检查 |
+| 六个绑定和三任务预排序 | 注册表按声明解析，组合提供者可逐项覆盖，未选中包不进入构建图。根据真实就绪队列在锁外选择并两次复核快照和票据。允许重复秩与线程动态创建 | [0、2、8 包混装](tests/mix.py)检查实际指纹，未选中包内的编译错误不影响所选系统 |
+| 生成器改写内核副本 | 删除逐段源码替换和追加。统一 API、托管运行时、审计参数与关联类型。清单和锁按结构生成 | 复制文件哈希核对，混装测试再逐字节检查内核、标准 crate 与审计器。重复生成用新目录，比对配方、清单和源码 |
+
+关键取舍是让应用、策略提供建议，内核保留最终决定权。单核下启动、主动让出和终结时可调用选择器。中断内只读受限参数，过期建议丢弃。选择器执行中虽未持有队列锁，仍禁止抢占。不能由此推导实时上界或调度公平性。新增一种既有契约的实现只改开发者工作区，全新权限或契约仍需修改框架。与 OSTD 交互的驱动和内置业务适配模块仍在内核 crate，目录分离不产生权限隔离。
+
+### 试验与纠错
+
+- 从 P12 工作树归档搭建三套构建目录，复用离线依赖和预热的 OSDK，主回归和组合套件按架构分目录，共用同版启动锁。x86-64 用 QEMU/KVM，AArch64、RV64 用 QEMU/TCG，单核。记录[输入摘要](results/pre13/inputs.sha256)。资源比较使用既有 [P12 数据](results/p12)和本轮相同配置。未修改 OSTD 或 OSDK。
+- 每平台 43 次基础、网络和混合负载回放，加 [36 次组合回放](results/pre13/accept.txt)。共 79 次正常启动，覆盖 73 个不同配置。另在 ARM64、RV64 各验证缺失网卡和错误设备的拒绝路径。对照 [x86-64](results/pre13/x86_64/behavior.txt)、[ARM64](results/pre13/aarch64/behavior.txt)、[RV64](results/pre13/riscv64/behavior.txt)。
+- 每平台复跑 [P12 的 7 个案例](results/pre13/extensions/summary.txt)，含无扩展对照。主机拒绝 [23 个错误输入](results/pre13/extensions/host.txt)。每平台 8 个编译负例，覆盖 unsafe、越权依赖、事件上下文、类型和常量约束。缺失 Select 在关联类型绑定时即被拒绝，测试改为核验该 trait 错误。另做一次 [RV64 新建工程至启动](results/pre13/extensions/cli.txt)。
+- 每平台增加 3 个托管组合和 2 个 Gateway 组合，见[结果](results/pre13/composition.txt)。部分替换时秩 2 的两个不同应用均执行，顺序 2247。动态测试同时使用两个外部应用、独立准入构件和一组组合策略。四个初始任务，拒绝一次初始化后成功新增子线程，共终结五次。每平台另做 15 次配置拒绝。
+- [Gateway](tests/bridge.py) 使用同一外部内存构件，首次偏移从内置 first 的 0 变为 224。原有设备业务假设放置建议始终有效，直接对结果解包。开放外部策略时增加[受检回退](src/policies/checked.rs)，用 usize::MAX 触发越界路径并回退到 0。每个镜像回放 1,000 个顺序请求及忙、错误帧、分片输入，最后 256 B 全部归还。三平台合计 273 次矩阵正常启动，另有一次独立 CLI 启动。
+
+### 同配置资源差
+
+下表均为本轮减 P12，单位 B。每平台内置 73 对 ELF、62 对可读取链接跨度的镜像、35 对有启动文件大小的镜像和 54 对堆探针。详见[范围](results/pre13/delta.txt)、[逐镜像明细](results/pre13/delta.csv)、[外部同案例差值](results/pre13/external-delta.csv)。[扩展资源表](results/pre13/extensions/resources.csv)中的 delta 则以本轮 control 为基准。
+
+| 平台 | 内置 text 范围 | 内置链接跨度差 | 外部 event 的 text / 跨度差 | 外部 thread 的 text / 跨度差 | 内置已测最小预算余量 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| x86-64 | −276 至 +508 | −144 至 +4,080 | −2,720 / 0 | +996 / 0 | 62,112 |
+| ARM64 | −272 至 +2,224 | −416 至 +2,312 | −3,576 / −3,472 | +752 / +848 | 1,493,808 |
+| RV64 | −12 至 +416 | −16 至 +448 | −2,948 / −2,864 | +420 / +512 | 1,684,360 |
+
+- 原有启动锁、布局和边界测试结果保持一致，162 对内置堆探针峰值相同。链接预算固定为 8 MiB，栈预留 4 MiB、堆预留 1 MiB。探针运行在业务之前，不能据此判断动态任务的栈水位或长期内存峰值。
+- 外部事件应用省去了整批预排序和对应的映射，线程侧增加了创建子任务的入口。两类应用都增加快照与提议校验。数据段分别增加 77、80、73 B，BSS 分别增加 16、16、0 B。差值包含链接对齐、编译布局和工具链产物变化，未做逐项消融。x86-64 上即便代码段缩小，链接跨度也可能不变。
+- 每平台两个 UDP 用例各 145 个请求与 P12 回复一致。混合负载每平台共 8,424 条，正常及恢复阶段全部成功，突发阶段 1,248 次成功、624 次忙。平台间和相对 P12 的逐请求差异见 [ARM64 对照](results/pre13/compare.txt)、[RV64 对照](results/pre13/riscv64.txt)与各自的 behavior.txt。模拟器、并行编译和宿主负载都影响时延，不推导实机性能。
+
+P13 独立开发者验收仍单独执行。本轮验证的是现有契约和生成机制，尚未以两项全新业务度量开发者接入成本。
+
 ## 2026-12-20 · P12 外部应用与自定义构件
 
 基线 [P11 fcf6ae665](https://github.com/le-monde-bleu/asterinas/commit/fcf6ae665314f9048ba3b89fb753afd140e33971)。P12 检验独立开发者是否能只改自己的工作区，接入应用和策略并生成可启动的系统。用法见[外部开发指南](docs/P12.md)，信任假设和资源边界见[安全台账 S23](OSTD_INVARIANTS.md)。
@@ -25,8 +64,8 @@
 ### 实现与取舍
 
 - [新建、审核和组装](tools/extensions.py)使用版本 2 配置。开发者项目包含单独的 Cargo 工作区、锁文件、API 快照、应用和五个策略 crate。支持独立修改任意一个实现，保留其他模板。框架没有接受任意 Cargo 工程或动态加载二进制插件。
-- [公共契约](tools/sdk/api.rs)通过借用授予运行上下文。事件处理函数无法调用线程让出接口。模拟传感器按授权返回样本，未提供原始 UART、网卡或网络发送句柄。每个外部应用使用有限输入，输出队列容量固定为 4。
-- [内核适配](tools/sdk/runtime.rs)把外部选择器的作用范围限制为三个真实工作任务。锁外选择器逐个给出索引，内核验证后生成秩顺序。锁内只查询该顺序和关联常量。外部初始化器接入现有生命周期链，属性随任务元数据保存，外部终结器先于内部资源回收。服务仍由 Dispatcher 检查请求类型和路由。256 B 服务池的放置建议由 Pool 复核，通用堆的分类和回收绑定为同一类型。
+- [公共契约](crates/api/src/lib.rs)通过借用授予运行上下文。事件处理函数无法调用线程让出接口。模拟传感器按授权返回样本，未提供原始 UART、网卡或网络发送句柄。每个外部应用使用有限输入，输出队列容量固定为 4。
+- [内核适配](src/runtime.rs)把外部选择器的作用范围限制为三个真实工作任务。锁外选择器逐个给出索引，内核验证后生成秩顺序。锁内只查询该顺序和关联常量。外部初始化器接入现有生命周期链，属性随任务元数据保存，外部终结器先于内部资源回收。服务仍由 Dispatcher 检查请求类型和路由。256 B 服务池的放置建议由 Pool 复核，通用堆的分类和回收绑定为同一类型。
 - 开发者命令在私有临时目录生成启动工程，编译受信任的清单和复制后的客户端源文件。复用 P11 的内核入口、生命周期和调度器。接入点在生成副本中按唯一匹配替换，框架源文件发生变化导致匹配失败时终止构建。代价是需要跟踪上游源码结构，且默认不共享开发者的构建缓存。
 - 本轮未修改 `iot-os/src`、`iot-os/crates`、OSTD、OSDK。新增的主机生成器与生成到镜像内的适配器仍需审查。受控构建和 Safe Rust 无法保证外部实现一定返回、按时执行或遵守业务语义。
 
@@ -110,7 +149,7 @@ P11 只开放内置构件和已支持的参数组合。任务数与队列容量�
 
 ### P8 调度事件构件、多优先级队列、动态优先级与时间片
 
-- 原版 Scheduler 的 PolicyMaker 按优先级创建层内策略，PrioritizedMultiQueue 管理各层队列，EventHandler 分别参与调度。IoT 内核沿用已有 Spawn、Wake、Tick 请求接口，新增 [Routes](src/levels.rs) 对 Yield、Wait、Exit、Tick 的后继选择。wait-oldest 将阻塞交接改为选择最早就绪任务，其他交接保留分级选择。时间片由 [Quantum](src/quantum.rs) 处理。宿主测试分别置换处理函数。
+- 原版 Scheduler 的 PolicyMaker 按优先级创建层内策略，PrioritizedMultiQueue 管理各层队列，EventHandler 分别参与调度。IoT 内核沿用已有 Spawn、Wake、Tick 请求接口，新增 [Routes](src/policies/levels.rs) 对 Yield、Wait、Exit、Tick 的后继选择。wait-oldest 将阻塞交接改为选择最早就绪任务，其他交接保留分级选择。时间片由 [Quantum](src/policies/quantum.rs) 处理。宿主测试分别置换处理函数。
 - [levels](src/scheduler.rs) 支持 0–255 级。8 个任务最多使用 8 个活跃层。每层一个 u8 成员掩码，位号指向同一份就绪票据快照。保留非空层策略、丢弃空层，重建成本至多 O(N²)，以小规模有界扫描换取锁内无堆分配。levels 在同级采用 FIFO，parity 在奇数级选择最后就绪者。后者用来检验层内顺序可替换，持续到达时可能导致旧任务饥饿。
 - 当前任务可调整自身优先级，其他任务需提交有效就绪票据。更改后在下一次调度时体现，未提供任意外部任务句柄。探针创建三个任务，优先级分别为 3、3、2，将第三个提高到 255，根任务从 0 改到 1 再恢复。两种层内顺序分别得到 312 和 321，退出后用旧票据修改必须失败。仍保留原迁移容量不足回滚验证。
 - slice 与 quantum3 分别使用 1、3 个有竞争的 tick。竞争消失及任务派发重置计数器。内核验证发生抢占请求，精确到期序列由宿主测试核对。时间片目前与 FIFO 配套，仍拒绝与优先级抢占同时启用。
@@ -119,7 +158,7 @@ P11 只开放内置构件和已支持的参数组合。任务数与队列容量�
 
 参考 TableBasedEventController、SyscallSendEvent 和 EventHandlerReturn。[Registry](src/registry.rs) 对注册、替换、撤销和调用分别检查，替换可拿回旧函数且不重置设备状态。每次启动在发布 READY 前安装临时处理函数、调用并检查返回值、撤销、恢复原函数，随后回放实际业务。
 
-[Monitor 和 Actuator](src/events.rs)可以选择内联事件循环或 thread-events。后者将相同表与状态移入独立 OSTD 线程，根任务负责读串口、通知排序与结果回送，工作线程通过单槽信箱执行处理函数。处理函数不跨锁运行，处理完当前请求后才取下一个请求。两种执行方式共用同一协议和设备状态机。处理函数替换只能在所有者控制的事件边界进行。没有开放来自网络的处理函数安装接口，也未复刻共享用户栈跳板。
+[Monitor 和 Actuator](src/workloads/events.rs)可以选择内联事件循环或 thread-events。后者将相同表与状态移入独立 OSTD 线程，根任务负责读串口、通知排序与结果回送，工作线程通过单槽信箱执行处理函数。处理函数不跨锁运行，处理完当前请求后才取下一个请求。两种执行方式共用同一协议和设备状态机。处理函数替换只能在所有者控制的事件边界进行。没有开放来自网络的处理函数安装接口，也未复刻共享用户栈跳板。
 
 ### P10 内存分配算法构件化
 
@@ -213,8 +252,8 @@ done
 ### RV64 移植
 
 - [riscv 方案](OSDK.toml)选用 riscv64imac-unknown-none-elf、QEMU 10.2.1 virt、rv64、TCG、单核、512 MiB、OpenSBI 和 vmm-direct。直接加载未剥离的 ELF，使用同一文件检查符号和链接预算。用 OSTD 原有定时器、任务、内存接口和 SBI 关机。
-- 原版 RISC-V 串口对象只在 OSTD 内可见。[上层驱动](src/serial.rs)通过公开 IoMem 申请 0x10000000 起的 8 字节 NS16550A 窗口，轮询状态寄存器，保留固件初始化配置。未改变 OSTD 的早期日志输出。
-- 从 QEMU 内存映射核对 [PCI 网卡](src/net/nic.rs) 的 00:01.0 配置页 0x30008000 和 I/O 窗口 0x03000300。与 ARM64 共用设备检查和 NE2000 收发代码。移除设备时要求[明确拒绝](results/p67/riscv64/net/absent.txt)，不能进入网关服务。
+- 原版 RISC-V 串口对象只在 OSTD 内可见。[上层驱动](src/drivers/serial.rs)通过公开 IoMem 申请 0x10000000 起的 8 字节 NS16550A 窗口，轮询状态寄存器，保留固件初始化配置。未改变 OSTD 的早期日志输出。
+- 从 QEMU 内存映射核对 [PCI 网卡](src/drivers/nic.rs) 的 00:01.0 配置页 0x30008000 和 I/O 窗口 0x03000300。与 ARM64 共用设备检查和 NE2000 收发代码。移除设备时要求[明确拒绝](results/p67/riscv64/net/absent.txt)，不能进入网关服务。
 
 ### 验证与资源
 
@@ -284,7 +323,7 @@ done
 ### 适配和问题定位
 
 - [OSDK 配置](OSDK.toml)增加 arm 方案，默认仍为 x86-64。ARM64 用未剥离 ELF 进行尺寸、符号和预算检查，用 qemu_bin 启动。保留相同 8 MiB 预算与少一字节的链接拒绝测试。宿主 Rust 单元测试与 ld 负例都在 x86-64 容器运行，目标 ELF 链接和 QEMU 回放覆盖各自架构。
-- 相对 P4，IoT 内核 Rust 改动只在[网卡绑定](src/net/nic.rs)，按 Git 行统计增加 45 行、删除 2 行，包含注释和格式变化。两端共用 NE2000 控制逻辑、串口调用方、调度、堆、队列、应用、网络协议与混合负载。未引入 kernel/libos 和新的 Rust 依赖，原版 OSTD、OSDK 保持不变。
+- 相对 P4，IoT 内核 Rust 改动只在[网卡绑定](src/drivers/nic.rs)，按 Git 行统计增加 45 行、删除 2 行，包含注释和格式变化。两端共用 NE2000 控制逻辑、串口调用方、调度、堆、队列、应用、网络协议与混合负载。未引入 kernel/libos 和新的 Rust 依赖，原版 OSTD、OSDK 保持不变。
 - 根据 QEMU 板级映射，ARM64 配置页为 0x3f008000，I/O 窗口从 0x3eff0300 开始。通过 OSTD IoMem 和 VmIoOnce 访问，检查标识 10ec:8029、BAR 类型和写回值，只启用 I/O 解码。无网卡时原先会因标识不匹配而[触发断言](results/p5/aarch64/net/before.txt)。现于写配置前报告错误并关机。[负例](tests/no_nic.py)要求[拒绝记录](results/p5/aarch64/net/absent.txt)、无 panic、未进入服务。PSCI 关机没有业务成功码，所有正常回放还须核对结束标记及业务结果。
 - [安全台账](OSTD_INVARIANTS.md)新增 S15、IoT-Inv.16。ARM64 原版 PL011 初始化仍有地址预留的 FIXME，应用依赖限制和设备凭证不构成对其他内核代码的物理地址隔离。PCI 绑定依赖固定拓扑，没有验证替换硬件、设备热插拔、DMA 或多核。
 
@@ -355,12 +394,12 @@ done
 
 P3 验证了报文收发，但串口翻译与 UDP 网关采用不同的工作模型，无法据此推断慢上报对控制的影响。P4 检验方案中的 H3，在同一网络路径、总容量、工作线程数和输入下，分队列能否降低控制 p99，改善是否依赖丢弃更多上报。
 
-[混合网关](src/net/mixed.rs)复用 P3 的 NE2000、ARP 和 IPv4 UDP 接口。Cargo 特性 mixed 选择版本 2 协议、Slab 堆和计数探针。未开启 mixed 时原 P3 版本 1 保持原有语义。按需叠加 priority、dual、reserved、segmented。未修改 OSTD 和 OSDK。
+[混合网关](src/workloads/net/mixed.rs)复用 P3 的 NE2000、ARP 和 IPv4 UDP 接口。Cargo 特性 mixed 选择版本 2 协议、Slab 堆和计数探针。未开启 mixed 时原 P3 版本 1 保持原有语义。按需叠加 priority、dual、reserved、segmented。未修改 OSTD 和 OSDK。
 
 - **周期采样**　每 5 个 1 kHz tick 发布一次采样。独立任务按 20、60 交替模拟干湿读数，运行原 Monitor 和 Actuator。存在未处理触发时保留最早的时间戳，其余触发合并计数。采样任务等级 9，工作线程等级 1，接收任务等级 0。FIFO 不使用等级排序。
 - **控制与批量上报**　请求仍为 12 B，版本改为 2。操作 4 写入水源状态 0 或 1。操作 3 携带 4 个 0–100 的读数，返回总和，按两段各等待一个 tick 边界模拟同步慢上报。segmented 在每段结束显式让出。该模型模拟处理占用，没有连接云服务，等待 tick 边界不等于执行固定数量的指令。宿主收到的实际应答走 UDP。
 - **顺序与结果**　两类分别维护最后准入的非零 u32 序号。已准入的序号不可重复使用，过旧或重复返回 1，满队列返回 2，不推进水位。成功返回 0。16 B 应答的第 10–11 字节存放从解析后到出队的 tick 数，第 12–15 字节存放计算结果，偏移从零起算。支持多工作线程乱序完成。此版本没有 P3 的末条应答缓存。
-- **背压**　[准入构件](src/net/admission.rs)共用一个 8 槽数组。共享 FIFO 按到达次序接收和派发。分队列让上报最多占 6 槽，控制可以使用任一空槽，派发时先取最早的控制，再取上报。两类各自保持 FIFO。此对照同时改变了准入与派发，不能把全部效果归因于保留容量。
+- **背压**　[准入构件](src/workloads/net/admission.rs)共用一个 8 槽数组。共享 FIFO 按到达次序接收和派发。分队列让上报最多占 6 槽，控制可以使用任一空槽，派发时先取最早的控制，再取上报。两类各自保持 FIFO。此对照同时改变了准入与派发，不能把全部效果归因于保留容量。
 - **执行**　接收任务从首项入队起合并 4 个 tick，每轮最多读 16 帧。一次发布一个批次，1 或 2 个真实 OSTD 工作线程竞争取走工作项并直接发送应答。接收任务在整个批次排空后继续轮询。控制优先只作用于已接收的队列，不能抢占已经开始的慢请求或处理仍滞留在网卡中的报文。
 
 ### 实验方法
@@ -432,10 +471,10 @@ python3 tests/capture.py results/mixed
 
 宿主在 Docker 内运行 Python UDP 套接字，向 QEMU 回环端口发包。QEMU user 网络转发到 10.0.2.15 的 UDP 10086 端口。网关经 NE2000、ARP、IPv4、UDP 收到请求，将采样或控制事件交给已有 [Monitor 和 Actuator](crates/apps/src/lib.rs)，按源端口发回应答。串口只提供诊断和本地退出，不承载业务。当前路径模拟传感器和执行器在网关上的业务状态，未连接物理阀门。
 
-- [设备](src/net/nic.rs)使用 x86-64 QEMU 的 ISA NE2000 和原版 OSTD 安全端口接口。轮询收发，关闭网卡中断，无需为设备映射客体内存。选择这条路径是为了独立验证网络语义，代价是逐字节 I/O 和空闲轮询开销。它不代表现代网卡的吞吐率。
-- [协议](src/net/wire.rs)只处理本机 ARP 请求和静态 IPv4 单播 UDP，限定宿主 10.0.2.2。拒绝 IP 选项、分片、长度不一致、错误 IPv4 校验和及非零但错误的 UDP 校验和。允许 IPv4 UDP 不附校验和，发出应答时计算校验和。无 DHCP、路由、分片重组或通用套接字层。
-- [队列](src/net/mod.rs)每轮最多读取 16 帧。使用 1,514 B 接收缓冲区和 4 个固定槽，每槽仅保留 42 B 报头和 12 B 请求，合计 216 B。首项入队后等待 10 个 tick 再按序处理，给突发测试留下明确的合并窗口。窗口并非时延上界。满队列直接回复 busy，避免覆盖已经接收的控制请求。队列在任务栈内，与串口网关的 256 B 报文池分开。
-- [会话](src/net/service.rs)每次启动维护一个有序控制端。只接受大于最后执行序号的新请求。最后一个请求逐字节重发时返回原应答，同号异值或更旧请求拒绝，busy 不推进序号。允许跳号，不支持回绕、重启后去重、多端隔离或身份认证。若要重试 busy 或超时的旧命令，应先重试再提交更大的序号。
+- [设备](src/drivers/nic.rs)使用 x86-64 QEMU 的 ISA NE2000 和原版 OSTD 安全端口接口。轮询收发，关闭网卡中断，无需为设备映射客体内存。选择这条路径是为了独立验证网络语义，代价是逐字节 I/O 和空闲轮询开销。它不代表现代网卡的吞吐率。
+- [协议](src/workloads/net/wire.rs)只处理本机 ARP 请求和静态 IPv4 单播 UDP，限定宿主 10.0.2.2。拒绝 IP 选项、分片、长度不一致、错误 IPv4 校验和及非零但错误的 UDP 校验和。允许 IPv4 UDP 不附校验和，发出应答时计算校验和。无 DHCP、路由、分片重组或通用套接字层。
+- [队列](src/workloads/net/mod.rs)每轮最多读取 16 帧。使用 1,514 B 接收缓冲区和 4 个固定槽，每槽仅保留 42 B 报头和 12 B 请求，合计 216 B。首项入队后等待 10 个 tick 再按序处理，给突发测试留下明确的合并窗口。窗口并非时延上界。满队列直接回复 busy，避免覆盖已经接收的控制请求。队列在任务栈内，与串口网关的 256 B 报文池分开。
+- [会话](src/workloads/net/service.rs)每次启动维护一个有序控制端。只接受大于最后执行序号的新请求。最后一个请求逐字节重发时返回原应答，同号异值或更旧请求拒绝，busy 不推进序号。允许跳号，不支持回绕、重启后去重、多端隔离或身份认证。若要重试 busy 或超时的旧命令，应先重试再提交更大的序号。
 - 沿用 S1、S2、S7、S8，新增 [S13、IoT-Inv.12 和 IoT-Inv.13](OSTD_INVARIANTS.md)。设备位占用、端口取得、协议检查和业务状态分别核对。无需在 OSTD 增加网络授权机制。安全边界仍依赖可信的内核配方和依赖审计。
 
 ### 线格式
@@ -496,7 +535,7 @@ python3 tests/capture.py target/net
 
 [安全不变量与接口约束台账](OSTD_INVARIANTS.md) 分三部分维护。论文 Inv.1–10 记录继承条件，IoT-Inv.1–10 记录上层组件组合需要维持的约束，S1–S10 保留接口前提与实验缺口。三组编号分别引用，不按序号配对。
 
-**应用为什么在内核态运行？** 当前每个镜像选择一个角色。[启动入口](src/lib.rs)用 `TaskOptions::new(run)` 创建内核任务。[Gateway](src/gateway.rs) 直接调用 `iot_apps::parse` 和 `response`，Monitor 和 Actuator 通过[处理器配方](src/recipe.rs)接入。同一镜像内用 Rust 函数调用传值，便于先比较组件组合与调度行为，省去用户程序加载、地址空间管理和系统调用 ABI。独立 crate 限制编译期可见性，应用仍共享内核地址空间。应用死循环或 panic 可能影响整机，不能把组件编译拒绝测试当作用户态隔离证据。若要运行不可信二进制或独立恢复应用，需重新评估用户态方案和 Inv.5。
+**应用为什么在内核态运行？** 当前每个镜像选择一个角色。[启动入口](src/lib.rs)用 `TaskOptions::new(run)` 创建内核任务。[Gateway](src/workloads/gateway.rs) 直接调用 `iot_apps::parse` 和 `response`，Monitor 和 Actuator 通过[处理器配方](src/recipe.rs)接入。同一镜像内用 Rust 函数调用传值，便于先比较组件组合与调度行为，省去用户程序加载、地址空间管理和系统调用 ABI。独立 crate 限制编译期可见性，应用仍共享内核地址空间。应用死循环或 panic 可能影响整机，不能把组件编译拒绝测试当作用户态隔离证据。若要运行不可信二进制或独立恢复应用，需重新评估用户态方案和 Inv.5。
 
 **本次核对结果。** 直接依赖 Inv.2、4、7、8，经任务栈和堆间接依赖 Inv.1、9、10。Inv.3、6 的设备保护取决于平台和设备配置，P3 接入虚拟网卡时应检查中断路由、DMA 映射及撤销。资源授权仍依赖上层适配器和构建约束，回调有界性依赖审查。此次只复核源码和既有[组件边界](results/assembly/boundary.txt)、[组合测试](results/assembly/combinations.txt)与[调度记录](results/assembly/delta.txt)，未新增运行时实验。
 
@@ -564,7 +603,7 @@ PATH="$PWD/../osdk/target/debug:$PATH" OSDK_LOCAL_DEV=1 OSTD_TASK_STACK_SIZE_IN_
 
 ### 队列可以独立更换哪些部分
 
-过去 [Tasks](src/assembly.rs) 同时负责状态迁移和连续数组搬移。现在 `Tasks<T, N, S>` 只通过 [QueueStore](src/ready.rs) 的 EMPTY、snapshot、push、remove 和 replace 操作就绪票据。应用与策略的权限保持不变。[recipe.rs](src/recipe.rs) 指定 ReadyStore，实际 [OSTD 适配器](src/scheduler.rs) 只有一个注入点。更换存储不需要修改调度策略。
+过去 [Tasks](src/assembly.rs) 同时负责状态迁移和连续数组搬移。现在 `Tasks<T, N, S>` 只通过 [QueueStore](src/policies/ready.rs) 的 EMPTY、snapshot、push、remove 和 replace 操作就绪票据。应用与策略的权限保持不变。[recipe.rs](src/recipe.rs) 指定 ReadyStore，实际 [OSTD 适配器](src/scheduler.rs) 只有一个注入点。更换存储不需要修改调度策略。
 
 - 默认 Packed 将票据连续存放，删除时前移后缀。Ring 用头下标定位环形数组，删除中间票据时移动较短的一侧。删除队首无须整体搬移，生成有序快照仍需线性扫描。两者都不向堆申请内存。没有据此声称调度耗时变短。
 - 快照只暴露按入队顺序排列的有效票据。状态、任务对象、票据签发与迁移合法性由 Tasks 负责。迁移先验证容量和集合，验证通过后重建存储再替换。切换 FIFO 和优先级不改变后端类型。更换存储通过编译期选择完成。
@@ -617,8 +656,8 @@ python3 tests/measure.py results/assembly results/queues
 | --- | --- | --- |
 | [Monitor 调度器](https://github.com/0xTinkertoy/Kernel-Moisture/blob/74094b9b6563e9ecf1314f5107fd6a575af22367/Sources/EventScheduler.hpp) 与 [Actuator 调度器](https://github.com/0xTinkertoy/Kernel-Actuator/blob/e1cfe22e68e9c7d54e6a49e8f83f5c69641f318d/Sources/EventScheduler.hpp) 分别组合优先级抢占和 FIFO 协作 | [Schedule](crates/components/src/lib.rs) 将常规选择、创建请求、唤醒请求、时钟请求、退出后选择分成五个类型参数 | 保留单一受检查的 Tasks 存储和 OSTD 切换路径。替换的是选取和请求规则，未开放链表结构或跨核迁移 |
 | [EventControlBlock](https://github.com/0xTinkertoy/Kernel-Moisture/blob/74094b9b6563e9ecf1314f5107fd6a575af22367/Sources/EventControlBlock.hpp) 通过继承组合多个属性 | [Record 属性与扩展](src/recipe.rs) 通过 TaskOptions::data 附着到任务，派发后运行可选计数构件 | 真实 OSTD Task 和内核栈不变。镜像保留 Ranked 以支持运行时切换，纯 FIFO 无优先级属性另做宿主测试 |
-| [EventDispatcher](https://github.com/0xTinkertoy/Kernel-Moisture/blob/74094b9b6563e9ecf1314f5107fd6a575af22367/Sources/EventDispatcher.hpp) 组合映射、切换和上下文处理 | [Stage](crates/api/src/lib.rs) 的输入和输出类型限制相邻构件，Then 可递归嵌套。[事件路径](src/events.rs) 在入队前解码，出队后通过 Route 和 Handler 处理 | 实现的是应用消息路由，不重写 x86 中断分发或 Cortex-M 的 SVC。Monitor 只接受编号 3，Actuator 接受 4、5、6。未知编号归为无效消息 |
-| [Main.cpp](https://github.com/0xTinkertoy/Kernel-Moisture/blob/74094b9b6563e9ecf1314f5107fd6a575af22367/Sources/Main.cpp) 选择分配器并完成启动绑定 | [Gateway](src/gateway.rs) 使用 Scan 的容量、步长和方向参数提出偏移，Pool 复核原始请求 | 仅作用于 256 B 帧池，未替换 OSTD 通用堆。反向首次适配与正向搜索共享同一份占用、代次和清零检查 |
+| [EventDispatcher](https://github.com/0xTinkertoy/Kernel-Moisture/blob/74094b9b6563e9ecf1314f5107fd6a575af22367/Sources/EventDispatcher.hpp) 组合映射、切换和上下文处理 | [Stage](crates/api/src/lib.rs) 的输入和输出类型限制相邻构件，Then 可递归嵌套。[事件路径](src/workloads/events.rs) 在入队前解码，出队后通过 Route 和 Handler 处理 | 实现的是应用消息路由，不重写 x86 中断分发或 Cortex-M 的 SVC。Monitor 只接受编号 3，Actuator 接受 4、5、6。未知编号归为无效消息 |
+| [Main.cpp](https://github.com/0xTinkertoy/Kernel-Moisture/blob/74094b9b6563e9ecf1314f5107fd6a575af22367/Sources/Main.cpp) 选择分配器并完成启动绑定 | [Gateway](src/workloads/gateway.rs) 使用 Scan 的容量、步长和方向参数提出偏移，Pool 复核原始请求 | 仅作用于 256 B 帧池，未替换 OSTD 通用堆。反向首次适配与正向搜索共享同一份占用、代次和清零检查 |
 
 ### 如何组装
 
@@ -699,7 +738,7 @@ python3 tests/measure.py results/assembly/control results/assembly
 | [iot-components](crates/components/src/lib.rs) | iot-api | 在有界输入中选 FIFO 或最高优先级下标，按首次适配提出偏移。没有修改账本的接口 |
 | [aster-iot](src/lib.rs) | 上述三者和原版 OSTD | 持有真实任务和串口，执行 [契约](src/contract.rs)、[任务表、凭证与缓冲池](src/assembly.rs) 检查，负责事件与线程上下文、唤醒和 I/O |
 
-[调度器](src/scheduler.rs) 在关中断锁下把最多 8 个候选的优先级复制到局部数组。组件只返回下标，空建议或越界回退至队首，提交时检查 Ticket。[Gateway](src/gateway.rs) 在锁外查询快照，回到锁内按原始 Layout、来源、代次和占用复核。无效提案无法写入池，但当前封闭负载下 `expect/unwrap` 仍可能令系统停止。任务饥饿、策略死循环、内存耗尽和错误业务结果均在此边界之外。
+[调度器](src/scheduler.rs) 在关中断锁下把最多 8 个候选的优先级复制到局部数组。组件只返回下标，空建议或越界回退至队首，提交时检查 Ticket。[Gateway](src/workloads/gateway.rs) 在锁外查询快照，回到锁内按原始 Layout、来源、代次和占用复核。无效提案无法写入池，但当前封闭负载下 `expect/unwrap` 仍可能令系统停止。任务饥饿、策略死循环、内存耗尽和错误业务结果均在此边界之外。
 
 ### 安全保证和可信计算基
 
@@ -707,7 +746,7 @@ python3 tests/measure.py results/assembly/control results/assembly
 | --- | --- | --- |
 | 内存安全 | OSTD 及底层代码承担 unsafe 契约。新增装配模块为安全 Rust | 回到上游 OSTD。四个上层 crate 均禁止 unsafe。仍依赖编译器、底层分配器、启动代码及其依赖的健全性 |
 | 任务、资源和池状态合法 | OSTD 装配模块检查，调用方遵守接入协议 | 同一检查移至内核私有模块，内核适配器和账本必须可信。策略选错候选不应直接破坏状态 |
-| 直接访问 UART | 开启 assembly 后 OSTD 隐藏 SERIAL_PORT，连持有 OSTD 依赖的旧驱动都报 [E0603](results/p2/compat.txt) | 三个组件 crate 未获 OSTD 依赖，直接导入报 E0433。[串口适配器](src/serial.rs) 仍能访问公开对象，内核其他模块在技术上也能访问，独占依赖内核遵守约定 |
+| 直接访问 UART | 开启 assembly 后 OSTD 隐藏 SERIAL_PORT，连持有 OSTD 依赖的旧驱动都报 [E0603](results/p2/compat.txt) | 三个组件 crate 未获 OSTD 依赖，直接导入报 E0433。[串口适配器](src/drivers/serial.rs) 仍能访问公开对象，内核其他模块在技术上也能访问，独占依赖内核遵守约定 |
 | 授权边界 | 应用与内核同一 crate，可以调用其他公开 OSTD 接口 | 受审计的组件不能直接调用 OSTD 或内核。依赖白名单、API 不转交特权对象、受控构建流程和代码审查属于授权保证的前提 |
 
 原 OSTD 补丁共 384 个新增物理行，包含 346 行装配模块、35 行串口改动及 3 行入口与功能声明。移动代码减轻了上游合并维护负担。**不能把它按 384 行计为内存安全 TCB 的净缩减**，安全 Rust 逻辑仍参与授权，且原版公开串口使需要信任的上层调用者增加。
@@ -759,8 +798,8 @@ python3 tests/compare.py results/refactor/baseline results/refactor
 | [类型约束](src/contract.rs) | 优先级绑定 Ranked，轮转绑定已观察到 tick 的 Timer，Gateway 以 Thread 上下文进入阻塞工作路径 | 无优先级属性、无时钟源及 Event 传给阻塞接口均在编译期拒绝。约束适用于这些接口，不能禁止上层自行调用其他 OSTD API |
 | [任务表与队列](https://github.com/le-monde-bleu/asterinas/blob/6a3ac03679bb5e4c4661c7c266593d601055afe3/ostd/src/assembly.rs) | [调度器](src/scheduler.rs) 持有最多 8 个 OSTD 任务。表中每个任务仅有一个当前状态，就绪队列只存 Ticket。入队、重新入队、唤醒均换发编号 | 旧编号、已运行及已阻塞任务不能再次派发。编号用原子计数分发，耗尽时报错，不回绕。表满不会覆盖槽位。现有 OSTD enqueue 返回的是抢占请求，接入层限定为最多 4 个活跃任务的封闭负载，超出约定会触发断言 |
 | 策略切换 | 同一个 OSTD 适配器在 FIFO 与优先级之间切换。启动时先让 3 个任务等待，故意给出容量 2，再正常切换 | 容量、集合和重复项在提交前验证。失败保留原策略、运行任务和等待顺序。容量是迁移时的检查参数，实际存储上限为 8。内置排序在单核关中断锁下做有界扫描，没有在锁内调用可插拔回调 |
-| [静态缓冲池](src/gateway.rs) | 256 B 数据区分为 16 个单位。Gateway 在锁外按只读快照做首次适配，锁内按原始 Layout 复核候选。工作线程接收不可复制的 Block，复制请求后释放并清零 | 复核来源与代次、占用、对齐、长度和越界。撤回跨池释放时归还原凭证。快照在任何一次提交或释放后失效。保守策略可能使互不重叠的并发请求重试。数据区大小不含元数据和对齐开销，未替换 OSTD 通用堆 |
-| [设备绑定](src/serial.rs) | OSTD 一次取得完整资源掩码。串口与模拟传感器、采样计时源或阀门按角色组合，持有到角色退出。[x86 串口](../ostd/src/arch/x86/serial.rs) 在此模式下隐藏原始全局入口 | 已占资源冲突时整组失败，不会占走空闲部分。实机接口只覆盖 QEMU UART，传感器和阀门为模型，计时位表示应用采样用途。早期诊断仍共享 TX，未实现 DMA 隔离 |
+| [静态缓冲池](src/workloads/gateway.rs) | 256 B 数据区分为 16 个单位。Gateway 在锁外按只读快照做首次适配，锁内按原始 Layout 复核候选。工作线程接收不可复制的 Block，复制请求后释放并清零 | 复核来源与代次、占用、对齐、长度和越界。撤回跨池释放时归还原凭证。快照在任何一次提交或释放后失效。保守策略可能使互不重叠的并发请求重试。数据区大小不含元数据和对齐开销，未替换 OSTD 通用堆 |
+| [设备绑定](src/drivers/serial.rs) | OSTD 一次取得完整资源掩码。串口与模拟传感器、采样计时源或阀门按角色组合，持有到角色退出。[x86 串口](../ostd/src/arch/x86/serial.rs) 在此模式下隐藏原始全局入口 | 已占资源冲突时整组失败，不会占走空闲部分。实机接口只覆盖 QEMU UART，传感器和阀门为模型，计时位表示应用采样用途。早期诊断仍共享 TX，未实现 DMA 隔离 |
 | [预算](budget.ld) | 链接时按内核首尾符号的跨度，计入 8 个 128 页任务栈和 1 MiB 堆预留，检查 8 MiB 上限 | 这些值是验证用的 x86-64 工程假设。堆预留没有变成运行时硬限额。预算不包括全部平台页表、固件和设备内存，不能据此选择 MCU 容量 |
 
 ### 兼容性与可信依赖
@@ -886,9 +925,9 @@ python3 audit.py
 
 | 角色 | 执行方式 | 验证内容 |
 | --- | --- | --- |
-| [Monitor](src/events.rs) | 单任务，普通 FIFO 容量 4，加一个优先通知槽。每个输入样本在下一个 100 tick 边界处理 | 初始等待干燥，低于 30 产生 DRY，高于 50 产生 WET。30、50 不翻转。记录入队、开始和完成 tick |
-| [Actuator](src/events.rs) | 单任务 FIFO，事件处理到完成，共用任务栈 | 初始有水，DRY 开阀，WET 关闭已打开的阀门时确认一次。水量为零时收到 DRY 报 EMPTY，补水后可以重新打开 |
-| [Gateway](src/gateway.rs) | 1 或 3 个独立 OSTD 工作任务，各有输入槽、结果槽及等待队列。接收完整批次后短暂禁止抢占，一次唤醒各工作者，按请求顺序回收 | 拒绝超容量、坏帧，校验分片和突发、二进制负载。只支持原实验固定 32 字节请求和 localhost:10086 的 POST 模板，没有通用 CoAP/HTTP 协议栈 |
+| [Monitor](src/workloads/events.rs) | 单任务，普通 FIFO 容量 4，加一个优先通知槽。每个输入样本在下一个 100 tick 边界处理 | 初始等待干燥，低于 30 产生 DRY，高于 50 产生 WET。30、50 不翻转。记录入队、开始和完成 tick |
+| [Actuator](src/workloads/events.rs) | 单任务 FIFO，事件处理到完成，共用任务栈 | 初始有水，DRY 开阀，WET 关闭已打开的阀门时确认一次。水量为零时收到 DRY 报 EMPTY，补水后可以重新打开 |
+| [Gateway](src/workloads/gateway.rs) | 1 或 3 个独立 OSTD 工作任务，各有输入槽、结果槽及等待队列。接收完整批次后短暂禁止抢占，一次唤醒各工作者，按请求顺序回收 | 拒绝超容量、坏帧，校验分片和突发、二进制负载。只支持原实验固定 32 字节请求和 localhost:10086 的 POST 模板，没有通用 CoAP/HTTP 协议栈 |
 
 灌溉帧是小端 `<HHI>`，魔数 0x4657，类型 3–8 依次为湿度、水量、干燥、湿润、确认、缺水。周期采样由输入驱动，没有新输入时不生成样本。阀门和水量为软件状态。Gateway 同批可有多个在途任务，单 CPU 上依次执行。
 

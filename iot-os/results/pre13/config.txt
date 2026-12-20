@@ -1,0 +1,35 @@
+PASS actuator three targets
+PASS base three targets
+PASS gateway three targets
+PASS mixed three targets
+PASS monitor three targets
+PASS udp three targets
+REJECT system.version system.version
+REJECT system.platform system.platform
+REJECT system.name system.name
+REJECT scheduler.name unknown field
+REJECT scheduler.capacity scheduler.capacity
+REJECT task.max_tasks expected int
+REJECT task.attributes requires priority
+REJECT task.attributes requires priority
+REJECT scheduler.quantum scheduler.quantum
+REJECT execution.model execution.model
+REJECT scheduler.policy scheduler.policy
+REJECT services.timer kernel -> timer
+REJECT memory.placement requires gateway
+REJECT network.queue require mixed
+REJECT memory.check custom heap
+REJECT memory.reclaim requires slab
+REJECT resources.memory_budget memory_budget
+REJECT devices.uart devices.uart
+REJECT devices.network devices.network
+REJECT scheduler.partition multilevel
+REJECT quantum quantum
+REJECT overwrite overwrite
+REJECT conflict conflict
+REJECT cycle cycle
+REJECT uart0 claimed
+REJECT global-heap claimed
+PASS rustc generated gateway
+REJECT rustc QueueStore
+REJECT rustc profile mismatch

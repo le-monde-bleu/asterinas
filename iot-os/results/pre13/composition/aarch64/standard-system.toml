@@ -1,0 +1,28 @@
+[devices]
+sensor = false
+
+[execution]
+entries = ["main"]
+inputs = [13, 17]
+model = "event"
+ranks = [1]
+
+[memory]
+check = false
+classes = "standard"
+heap = "slab"
+order = "recent"
+reclaim = "release-empty"
+
+[resources]
+memory_budget = "8MiB"
+
+[scheduler]
+policy = "custom"
+ready_queue = "packed"
+
+[system]
+name = "standard"
+platform = "aarch64"
+version = 2
+

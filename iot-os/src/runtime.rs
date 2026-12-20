@@ -1,0 +1,300 @@
+// SPDX-License-Identifier: MPL-2.0
+//! Trusted capability adapter for configurations with managed tasks. No application
+//! callback is invoked under the run queue or allocator lock.
+use core::{
+    alloc::Layout,
+    sync::atomic::{AtomicUsize, Ordering::SeqCst},
+};
+
+use crate::recipe::{Image, SystemRecipe};
+use core::sync::atomic::AtomicBool;
+type Task = <Image as SystemRecipe>::Task;
+type Memory = <Image as SystemRecipe>::Pool;
+type Selector = <Image as SystemRecipe>::Selector;
+type Hooks = <Image as SystemRecipe>::Hooks;
+type Mapper = <Image as SystemRecipe>::Map;
+type Admission = <Image as SystemRecipe>::Admission;
+type Service = <Image as SystemRecipe>::Routine;
+type Interceptor = <Image as SystemRecipe>::Injector;
+use iot_api::*;
+use iot_components::Event;
+
+use crate::{
+    assembly::{Free, Pool},
+    dispatch::{Dispatcher, Injector, Route, Routine},
+    services,
+};
+
+static ACTIVE: AtomicBool = AtomicBool::new(false);
+static LIVE: AtomicUsize = AtomicUsize::new(0);
+pub(crate) fn active() -> bool {
+    ACTIVE.load(SeqCst)
+}
+static EXECUTED: AtomicUsize = AtomicUsize::new(0);
+static FINALIZED: AtomicUsize = AtomicUsize::new(0);
+static TICKS: AtomicUsize = AtomicUsize::new(0);
+
+pub(crate) type Value = <Task as TaskAttribute>::Value;
+pub(crate) struct Field(Option<Value>);
+impl Default for Field {
+    fn default() -> Self {
+        Self(None)
+    }
+}
+impl crate::recipe::OnDispatch for Field {
+    fn dispatched(&self) {}
+}
+
+pub(crate) struct Guard(Option<Value>);
+impl Drop for Guard {
+    fn drop(&mut self) {
+        if let Some(value) = self.0.take() {
+            Task::finish(value);
+            FINALIZED.fetch_add(1, SeqCst);
+            LIVE.fetch_sub(1, SeqCst);
+            crate::scheduler::propose();
+        }
+    }
+}
+pub(crate) struct Initialize;
+impl crate::lifecycle::Init<Option<u8>> for Initialize {
+    type Guard = Guard;
+    fn init(&self, rank: &Option<u8>) -> Result<Guard, crate::lifecycle::Error> {
+        use crate::lifecycle::Error;
+        if !active() {
+            return Ok(Guard(None));
+        }
+        Task::init(rank.ok_or(Error::Invalid)?)
+            .map(|value| {
+                LIVE.fetch_add(1, SeqCst);
+                Guard(Some(value))
+            })
+            .map_err(|_| Error::Invalid)
+    }
+}
+impl Guard {
+    pub(crate) fn field(&self) -> Field {
+        Field(self.0)
+    }
+}
+impl Field {
+    pub(crate) fn value(&self) -> Option<Value> {
+        self.0
+    }
+}
+
+pub(crate) fn choose(ranks: &[u8]) -> usize {
+    Selector::pick(ranks)
+        .filter(|&i| i < ranks.len())
+        .unwrap_or_else(|| {
+            ostd::early_println!("EXT REJECT selector");
+            0
+        })
+}
+pub(crate) fn request(event: Event, cur: u8, new: u8) -> bool {
+    matches!(event, Event::Wake) && Hooks::PREEMPT_HIGHER && new > cur
+}
+pub(crate) fn tick() -> bool {
+    let q = usize::from(Hooks::QUANTUM);
+    q != 0 && (TICKS.fetch_add(1, SeqCst) + 1).is_multiple_of(q)
+}
+
+impl FreeRegions for Free {
+    fn fits(&self, offset: usize, layout: Layout) -> bool {
+        Free::fits(self, offset, layout)
+    }
+}
+struct Map;
+struct Check;
+struct RequestValue(u32);
+impl Routine<()> for RequestValue {
+    type Output = Result<u32, Denied>;
+    fn serve(self, _: ()) -> Self::Output {
+        Service::call(self.0)
+    }
+}
+impl Route<(), RequestValue> for Map {
+    const ID: u16 = 42;
+}
+impl Injector for Check {
+    fn enter(&self, id: u16) {
+        Interceptor::enter(id)
+    }
+    fn leave(&self, id: u16) {
+        Interceptor::leave(id)
+    }
+}
+
+// Only a borrowed trait object crosses the boundary. No task, pool, raw
+// device or network handle is exposed. A service failure releases its block.
+pub(crate) struct Context {
+    pool: Pool,
+    values: [u32; 4],
+    used: usize,
+}
+impl EventContext for Context {
+    fn task_label(&self) -> u32 {
+        Task::label(crate::scheduler::current_value())
+    }
+    fn ticks(&self) -> usize {
+        crate::now()
+    }
+    fn service(&mut self, value: u32) -> Result<u32, Denied> {
+        let layout = Layout::from_size_align(16, 16).unwrap();
+        let view = self.pool.view();
+        let offset = Memory::propose(&view, layout).ok_or(Denied)?;
+        let block = self
+            .pool
+            .commit(layout, view.propose(offset))
+            .map_err(|_| Denied)?;
+        let result = (|| {
+            let buf = self.pool.bytes(&block).map_err(|_| Denied)?;
+            buf[..4].copy_from_slice(&value.to_le_bytes());
+            let input = u32::from_le_bytes(buf[..4].try_into().unwrap());
+            Dispatcher(Map, Check)
+                .dispatch((), 42, RequestValue(input))
+                .map_err(|_| Denied)?
+        })();
+        assert!(self.pool.release(block).is_ok());
+        ostd::early_println!("EXT SERVICE offset={} ok={}", offset, result.is_ok());
+        result
+    }
+    fn publish(&mut self, value: u32) -> Result<(), Denied> {
+        if !Admission::accept(self.used, self.values.len()) {
+            return Err(Denied);
+        }
+        let dst = self.values.get_mut(self.used).ok_or(Denied)?;
+        *dst = value;
+        self.used += 1;
+        Ok(())
+    }
+    fn sample(&self) -> Result<u32, Denied> {
+        if Image::SENSOR {
+            Ok(10)
+        } else {
+            Err(Denied)
+        }
+    }
+}
+impl ThreadContext for Context {
+    fn yield_now(&self) {
+        crate::scheduler::propose();
+        services::yield_now();
+    }
+    fn spawn(&mut self, rank: u8, body: fn(&mut dyn ThreadContext)) -> Result<(), Denied> {
+        spawn(rank, Job::Thread(body))
+    }
+}
+
+#[derive(Clone, Copy)]
+pub(crate) enum Job {
+    Idle,
+    Thread(fn(&mut dyn ThreadContext)),
+    Events(fn(&mut Context, &[u32]), &'static [u32]),
+}
+
+pub(crate) fn events<A: EventApplication>(ctx: &mut Context, inputs: &[u32]) {
+    let mut app = A::default();
+    app.init(ctx);
+    let mut events = crate::registry::Registry::<_, u32, (), 1>::new((app, ctx));
+    events
+        .register(0, |(app, ctx), v| app.handle(v, *ctx))
+        .unwrap();
+    let old = events
+        .replace(0, |(app, ctx), v| app.handle(Mapper::map(v), *ctx))
+        .unwrap();
+    for &value in inputs {
+        events.invoke(0, value).unwrap();
+    }
+    events.replace(0, old).unwrap();
+    events.remove(0).unwrap();
+}
+
+fn spawn(rank: u8, job: Job) -> Result<(), Denied> {
+    services::spawn(rank, move || worker(rank, job)).map_err(|_| Denied)
+}
+fn worker(rank: u8, job: Job) {
+    // The rank trace is diagnostic only. It never determines task identity.
+    EXECUTED
+        .try_update(SeqCst, SeqCst, |old| {
+            Some(old.wrapping_mul(10).wrapping_add(rank.into()))
+        })
+        .unwrap();
+    ostd::early_println!("EXT RUN rank={}", rank);
+    if matches!(job, Job::Idle) {
+        return;
+    }
+    let mut ctx = Context {
+        pool: Pool::new().unwrap(),
+        values: [0; 4],
+        used: 0,
+    };
+    let header = ctx
+        .pool
+        .commit(
+            Layout::from_size_align(16, 16).unwrap(),
+            ctx.pool.view().propose(0),
+        )
+        .unwrap();
+    if !Image::SENSOR {
+        assert!(ctx.sample().is_err());
+        ostd::early_println!("EXT REJECT sensor");
+    }
+    ostd::early_println!("EXT LABEL {}", ctx.task_label());
+    match job {
+        Job::Idle => unreachable!(),
+        Job::Thread(body) => {
+            body(&mut ctx);
+            ostd::early_println!("EXT MODEL thread");
+        }
+        Job::Events(body, inputs) => {
+            body(&mut ctx, inputs);
+            ostd::early_println!("EXT MODEL event");
+        }
+    }
+    assert!(ctx.pool.release(header).is_ok());
+    ostd::early_println!("EXT OUTPUT {:?}", &ctx.values[..ctx.used]);
+}
+
+pub(crate) fn run(jobs: &[(u8, Job)]) {
+    const {
+        assert!(matches!(Hooks::QUANTUM, 0 | 1 | 3));
+    }
+    const {
+        assert!(size_of::<Value>() <= 64);
+    }
+    const {
+        assert!(matches!(<Image as SystemRecipe>::Classes::MAX, 256 | 2048));
+        assert!(
+            <Image as SystemRecipe>::Classes::MAX
+                == if cfg!(feature = "heap-small") {
+                    256
+                } else {
+                    2048
+                }
+        );
+        assert!(<Image as SystemRecipe>::Order::OLDEST_FIRST == cfg!(feature = "heap-spread"));
+        assert!(<Image as SystemRecipe>::Retention::KEEP_ONE == cfg!(feature = "heap-cache"));
+    }
+    ACTIVE.store(true, SeqCst);
+    let guard = ostd::task::disable_preempt();
+    for &(rank, job) in jobs {
+        if spawn(rank, job).is_err() {
+            ostd::early_println!("EXT REJECT init rank={}", rank);
+        }
+    }
+    crate::scheduler::propose();
+    drop(guard);
+    while LIVE.load(SeqCst) != 0 {
+        crate::scheduler::propose();
+        services::yield_now();
+    }
+    ACTIVE.store(false, SeqCst);
+    ostd::early_println!(
+        "EXT ORDER {} finalized={} tag={} quantum={}",
+        EXECUTED.load(SeqCst),
+        FINALIZED.load(SeqCst),
+        size_of::<Value>(),
+        Hooks::QUANTUM
+    );
+}

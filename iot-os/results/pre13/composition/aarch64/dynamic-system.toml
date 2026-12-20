@@ -1,0 +1,66 @@
+[application]
+package = "my_app"
+
+[components.gate]
+path = "components/gate"
+
+[components.my_app]
+path = "app"
+
+[components.my_events]
+path = "components/my_events"
+
+[components.my_memory]
+path = "components/my_memory"
+
+[components.my_selector]
+path = "components/my_selector"
+
+[components.my_service]
+path = "components/my_service"
+
+[components.my_task]
+path = "components/my_task"
+
+[components.peer]
+path = "components/peer"
+
+[devices]
+sensor = true
+
+[execution]
+admission = "gate"
+entries = ["peer", "main", "idle", "builtin"]
+events = "my_events"
+inputs = [4, 6]
+model = "thread"
+ranks = [6, 1, 6, 4]
+
+[memory]
+check = true
+classes = "small"
+heap = "slab"
+order = "rotate"
+reclaim = "release-empty"
+strategy = "my_memory"
+
+[resources]
+memory_budget = "8MiB"
+
+[scheduler]
+hooks = "builtin"
+policy = "custom"
+ready_queue = "ring"
+selector = "my_selector"
+
+[services]
+routine = "my_service"
+
+[system]
+name = "dynamic"
+platform = "aarch64"
+version = 2
+
+[task]
+extension = "my_task"
+

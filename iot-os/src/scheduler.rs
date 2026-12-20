@@ -44,6 +44,8 @@ type Events = Routes<Ranked, Ranked, Ranked, Ranked>;
 #[cfg(feature = "wait-oldest")]
 type Events = Routes<Ranked, crate::levels::Oldest, Ranked, Ranked>;
 struct Queue {
+    #[cfg(feature = "runtime")]
+    proposed: Option<(crate::assembly::Ready<LIMIT>, crate::assembly::Ticket)>,
     #[cfg(feature = "levels")]
     cause: Cause,
     #[cfg(feature = "slice")]
@@ -81,6 +83,8 @@ pub(super) fn dispatches() -> usize {
         .load(core::sync::atomic::Ordering::Relaxed)
 }
 static POLICY: Policy = Policy(SpinLock::new(Queue {
+    #[cfg(feature = "runtime")]
+    proposed: None,
     #[cfg(feature = "slice")]
     quantum: Slice::new(),
     #[cfg(feature = "levels")]
@@ -147,6 +151,10 @@ impl Queue {
         if SLICING.load(core::sync::atomic::Ordering::Acquire) {
             return recipe::Sliced::request(event, &rank(cur), &rank(task));
         }
+        #[cfg(feature = "runtime")]
+        if crate::runtime::active() {
+            return crate::runtime::request(event, rank(cur), rank(task));
+        }
         if self.priority {
             recipe::Priority::request(event, &rank(cur), &rank(task))
         } else {
@@ -209,6 +217,10 @@ impl LocalRunQueue<Task> for Queue {
         self.exiting = flags == UpdateFlags::Exit;
         let ready = self.tasks.ready();
         if flags == UpdateFlags::Tick {
+            #[cfg(feature = "runtime")]
+            if crate::runtime::active() {
+                return !ready.items().is_empty() && crate::runtime::tick();
+            }
             let request = ready
                 .items()
                 .iter()
@@ -244,6 +256,15 @@ impl LocalRunQueue<Task> for Queue {
             recipe::Priority::pick(ranks, after_exit)
         } else {
             recipe::Fifo::pick(ranks, after_exit)
+        };
+        #[cfg(feature = "runtime")]
+        let choice = if crate::runtime::active() {
+            self.proposed
+                .take()
+                .filter(|(snapshot, _)| snapshot == &view)
+                .and_then(|(_, id)| ids.iter().position(|t| *t == id))
+        } else {
+            choice
         };
         let ticket = choice.and_then(|i| ids.get(i)).copied().unwrap_or(first);
         self.tasks.dispatch(ticket).expect("ready under lock");
@@ -301,4 +322,45 @@ pub(super) fn last_ready() -> crate::assembly::Ticket {
         .items()
         .last()
         .unwrap()
+}
+
+#[cfg(feature = "runtime")]
+pub(crate) fn current_value() -> crate::runtime::Value {
+    let queue = POLICY.0.disable_irq().lock();
+    metadata(queue.current().unwrap())
+        .extension
+        .value()
+        .expect("managed task")
+}
+
+/// Prepare at voluntary scheduling boundaries. No third-party code runs
+/// under the IRQ lock. Enqueue/requeue changes the snapshot and invalidates
+/// the proposal, including when the same task acquired a fresh ticket.
+#[cfg(feature = "runtime")]
+pub(crate) fn propose() {
+    let _guard = ostd::task::disable_preempt();
+    let mut ranks = [0u8; LIMIT];
+    let mut positions = [0usize; LIMIT];
+    let mut n = 0;
+    let view = {
+        let queue = POLICY.0.disable_irq().lock();
+        let view = queue.tasks.ready();
+        for (index, id) in view.items().iter().enumerate() {
+            let task = &queue.tasks.candidate(*id).unwrap().0;
+            if metadata(task).extension.value().is_some() {
+                ranks[n] = rank(task);
+                positions[n] = index;
+                n += 1;
+            }
+        }
+        view
+    };
+    if n == 0 {
+        return;
+    }
+    let chosen = crate::runtime::choose(&ranks[..n]);
+    let mut queue = POLICY.0.disable_irq().lock();
+    if queue.tasks.ready() == view {
+        queue.proposed = Some((view, view.items()[positions[chosen]]));
+    }
 }

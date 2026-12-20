@@ -37,9 +37,21 @@ const TIMER: u16 = 0x100;
 impl<C: MayBlock, F: FnOnce() + Send + 'static> Routine<C> for Create<F> {
     type Output = Result<(), Error>;
     fn serve(self, _: C) -> Self::Output {
-        let entry = Controller(Chain(&SLOTS, Validate)).prepare(&self.0, self.1)?;
-        let (rank, slot) = entry.guard();
+        let init = Chain(&SLOTS, Validate);
+        #[cfg(feature = "runtime")]
+        let init = Chain(init, crate::runtime::Initialize);
+        let entry = Controller(init).prepare(&self.0, self.1)?;
+        #[cfg(feature = "runtime")]
+        let (tag, attrs) = entry.guard();
+        #[cfg(not(feature = "runtime"))]
+        let attrs = entry.guard();
+        let (rank, slot) = attrs;
         let data = recipe::task(rank.0, slot.1);
+        #[cfg(feature = "runtime")]
+        let data = recipe::Record {
+            extension: tag.field(),
+            ..data
+        };
         TaskOptions::new(move || entry.run())
             .data(data)
             .spawn()

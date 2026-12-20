@@ -7,8 +7,9 @@ from pathlib import Path
 import shutil
 import subprocess
 import sys
+import tomllib
 
-from assembly import ROOT, command, emit, need, serialize
+from assembly import ROOT, command, emit, need
 
 BASE = ROOT.parent
 STAGE = Path("target/osdk/aster-iot-osdk-bin.elf")
@@ -39,8 +40,59 @@ def inputs():
         yield from ROOT.glob(pattern)
 
 
-def generate(project, plan):
-    d, flags, _ = plan
+def inline(value):
+    if isinstance(value, dict):
+        return "{ " + ", ".join(k + " = " + inline(v) for k, v in value.items()) + " }"
+    return json.dumps(value)
+
+
+def manifest(name, api_path):
+    text = f'[package]\nname = "{name}"\nversion = "0.1.0"\nedition = "2024"\npublish = false\n'
+    if api_path:
+        text += f'\n[dependencies]\niot-api = {{ path = "{api_path}" }}\n'
+    return text
+
+
+WRAPPER = "#![no_std]\n#![forbid(unsafe_code)]\nmod plugin;\npub use plugin::Plugin;\n"
+
+
+def workspace(project, flags, sources):
+    cargo = tomllib.loads((ROOT / "Cargo.toml").read_text())
+    cargo["dependencies"]["ostd"]["path"] = (BASE / "ostd").as_posix()
+    cargo["features"]["default"] = ["assembled", *flags]
+    lock = tomllib.loads((ROOT / "Cargo.lock").read_text())
+    (kernel,) = (p for p in lock["package"] if p["name"] == "aster-iot")
+    for role, source in sorted(sources.items()):
+        name = "ext-" + role
+        rel = "crates/" + name
+        folder = project / rel
+        (folder / "src").mkdir(parents=True, exist_ok=True)
+        (folder / "Cargo.toml").write_text(manifest(name, "../api"))
+        (folder / "src/plugin.rs").write_text(source)
+        (folder / "src/lib.rs").write_text(WRAPPER)
+        cargo["dependencies"][name] = {"path": rel}
+        cargo["workspace"]["members"].append(rel)
+        kernel["dependencies"].append(name)
+        lock["package"].append(dict(name=name, version="0.1.0", dependencies=["iot-api"]))
+
+    def fields(table):
+        return "".join(f"{k} = {inline(v)}\n" for k, v in table.items())
+
+    (project / "Cargo.toml").write_text("".join(f"[{k}]\n" + fields(v) for k, v in cargo.items()))
+    if sources:
+        kernel["dependencies"].sort()
+        (project / "Cargo.lock").write_text(
+            f'version = {lock["version"]}\n'
+            + "".join("\n[[package]]\n" + fields(p) for p in lock["package"])
+        )
+
+
+def generate(project, plan, sources=None):
+    d, flags, graph = plan
+    need(
+        {"ext-" + role for role in (sources or {})} == {k for k in graph if k.startswith("ext-")},
+        "provider graph and sources disagree",
+    )
     hashes = {}
     for source in sorted(inputs()):
         rel = source.relative_to(ROOT)
@@ -48,16 +100,25 @@ def generate(project, plan):
         target = project / rel
         target.parent.mkdir(parents=True, exist_ok=True)
         if rel == Path("Cargo.toml"):
-            text = source.read_text().replace('"../ostd"', json.dumps((BASE / "ostd").as_posix()))
-            defaults = json.dumps(["assembled", *flags])
-            target.write_text(text.replace("[features]", f"[features]\ndefault = {defaults}"))
-        elif rel == Path("budget.ld"):
+            continue
+        if rel == Path("budget.ld"):
             limit = int(d["resources.memory_budget"][:-3]) << 20
-            target.write_text(source.read_text().replace("8388608", str(limit)))
-        elif rel == Path("audit.py"):
-            target.write_text(source.read_text().replace("ROOT.parent /", f"Path({str(BASE)!r}) /"))
+            # Treat the linker budget as configuration. Only its assignment varies.
+            body = source.read_text().splitlines()
+            need(
+                sum(row.startswith("iot_limit = ") for row in body) == 1,
+                "missing budget assignment",
+            )
+            target.write_text(
+                "".join(
+                    (f"iot_limit = {limit};" if row.startswith("iot_limit = ") else row) + "\n"
+                    for row in body
+                )
+            )
         elif rel.parts[0] != "tools":
             shutil.copyfile(source, target)
+            need(digest(target) == hashes[str(rel)], f"source drift: {rel}")
+    workspace(project, flags, sources or {})
     shutil.copyfile(BASE / "rust-toolchain.toml", project / "rust-toolchain.toml")
     version = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True)
     profile = emit(plan, project)
@@ -96,7 +157,11 @@ def build(project, plan, profile, *, isolated=False):
             os.environ["PATH"] = str(tools / "debug") + os.pathsep + os.environ["PATH"]
     else:
         run(osdk)
-    run([sys.executable, "-B", "audit.py"])
+    audit = [sys.executable, "-B", "audit.py", "--framework", str(BASE)]
+    for dep in tomllib.loads((project / "Cargo.toml").read_text())["dependencies"]:
+        if dep.startswith("ext-"):
+            audit.extend(["--client", dep])
+    run(audit)
     lock = project / BOOT / "Cargo.lock"
     if not lock.exists():
         (project / STAGE).unlink(missing_ok=True)
@@ -120,7 +185,7 @@ def build(project, plan, profile, *, isolated=False):
     (project / STAGE).unlink(missing_ok=True)
     run(command(plan))
     need(digest(lock) == before, "boot lock drift")
-    run([sys.executable, "-B", "audit.py", "--boot"])
+    run(audit + ["--boot"])
     meta = json.loads(
         subprocess.check_output(
             [
@@ -175,31 +240,3 @@ def build(project, plan, profile, *, isolated=False):
     (project / "size.json").write_text(text + "\n")
     print(text, flush=True)
     return image
-
-
-def execute(path, plan, action):
-    d = plan[0]
-    key = hashlib.sha256(serialize(d).encode()).hexdigest()[:16]
-    project = path.parent / "target/iot-build" / d["system.platform"] / key
-    project.mkdir(parents=True, exist_ok=True)
-    print(project, flush=True)
-    with (project / ".lock").open("a") as guard:
-        if os.name == "posix":
-            import fcntl
-
-            fcntl.flock(guard, fcntl.LOCK_EX)
-        (project / "size.json").unlink(missing_ok=True)
-        profile = generate(project, plan)
-        if action == "generate":
-            return
-        image = build(project, plan, profile)
-        if action == "run":
-            sys.path.insert(0, str(ROOT))
-            import board
-
-            qemu = list(board.QEMU)
-            if "udp" in plan[1]:
-                i = qemu.index("-nic")
-                qemu[i : i + 2] = ["-netdev", "user,id=n", "-device", board.NIC]
-            status = subprocess.call(qemu + ["-kernel" if board.PCI else "-cdrom", image])
-            need(status == board.SUCCESS, f"QEMU exited {status}")

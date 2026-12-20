@@ -13,8 +13,11 @@ import tomllib
 
 from assembly import ROOT, need, resolve, serialize, flatten
 import project
+from project import manifest
+from providers import KINDS, SETTINGS, connect
 
 SDK = ROOT / "tools/sdk"
+# Only the "new" command uses the starter set. It does not limit the registry.
 ROLES = ("app", "selector", "memory", "task", "service", "events")
 BINDINGS = {
     "application.package": "app",
@@ -27,14 +30,7 @@ BINDINGS = {
 
 
 def api():
-    return (ROOT / "crates/api/src/lib.rs").read_text() + "\n" + (SDK / "api.rs").read_text()
-
-
-def manifest(role, api_path):
-    text = f'[package]\nname = "{role}"\nversion = "0.1.0"\nedition = "2024"\npublish = false\n'
-    if api_path:
-        text += f'\n[dependencies]\niot-api = {{ path = "{api_path}" }}\n'
-    return text
+    return (ROOT / "crates/api/src/lib.rs").read_text()
 
 
 def paths(names):
@@ -45,12 +41,12 @@ def workspace(dirs):
     return '[workspace]\nresolver = "2"\nmembers = ' + json.dumps(["api", *dirs.values()]) + "\n"
 
 
-def lock():
+def lock(roles=ROLES):
     return (
         "version = 4\n"
         + "".join(
             f'\n[[package]]\nname = "ext-{role}"\nversion = "0.1.0"\ndependencies = ["iot-api"]\n'
-            for role in ROLES
+            for role in roles
         )
         + '\n[[package]]\nname = "iot-api"\nversion = "0.1.0"\n'
     )
@@ -66,6 +62,9 @@ def new(path):
         "system.platform": "riscv64",
         "system.name": path.name,
         "execution.model": "event",
+        "execution.ranks": [3, 1, 2],
+        "execution.entries": ["idle", "main", "idle"],
+        "execution.inputs": [4, 6],
         "scheduler.policy": "custom",
         "scheduler.ready_queue": "ring",
         "memory.heap": "slab",
@@ -102,228 +101,150 @@ def read(base, rel):
     return file.read_text(encoding="utf-8")
 
 
+BASE_KEYS = {
+    "system.name",
+    "system.platform",
+    "memory.heap",
+    "scheduler.ready_queue",
+    "memory.check",
+    "memory.classes",
+    "memory.order",
+    "memory.reclaim",
+    "resources.memory_budget",
+}
+
+
+def backend(values):
+    base = {k: v for k, v in values.items() if k in BASE_KEYS}
+    base.update({"application.package": "base", "scheduler.policy": "priority"})
+    return resolve(serialize(base))
+
+
 def inspect(path):
     base = path.parent
-    values = dict(flatten(tomllib.loads(read(base, path.name))))
-    names = {role: values.get(field) for field, role in BINDINGS.items()}
+    raw = read(base, path.name)
+    d = dict(flatten(tomllib.loads(raw)))
     need(
-        all(type(v) is str and re.fullmatch("[a-z][a-z0-9_]{0,39}", v) for v in names.values())
-        and len(set(names.values())) == len(names),
-        "missing or duplicate component binding",
+        all(re.fullmatch(r"[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)+", key) for key in d),
+        "invalid configuration key",
     )
-    dirs = paths(names)
-    fixed = {"system.version": 2, "scheduler.policy": "custom", "memory.heap": "slab"}
-    for key, val in fixed.items():
-        need(type(values.get(key)) is type(val) and values[key] == val, f"{key} requires {val}")
-    need(
-        values.get("execution.model") in ("thread", "event"),
-        "execution.model requires thread or event",
-    )
-    need(type(values.get("devices.sensor")) is bool, "devices.sensor requires boolean")
-    need(
-        values.get("scheduler.hooks", "custom") in ("custom", "builtin"),
-        "scheduler.hooks requires custom or builtin",
-    )
-    allowed = (
-        set(fixed)
-        | set(BINDINGS)
-        | {
-            "scheduler.hooks",
-            "execution.model",
-            "system.name",
-            "system.platform",
-            "devices.sensor",
-            "scheduler.ready_queue",
-            "memory.check",
-            "memory.classes",
-            "memory.order",
-            "memory.reclaim",
-            "resources.memory_budget",
-        }
-    )
-    for role, name in names.items():
-        key = f"components.{name}.path"
-        allowed.add(key)
-        rel = values.get(key)
+    config = {k: v for k, v in d.items() if k.startswith("components.")}
+    for k in config:
+        d.pop(k)
+    managed = d.get("system.version", 1) == 2
+    if managed:
+        for key, val in {
+            "system.version": 2,
+            "scheduler.policy": "custom",
+            "memory.heap": "slab",
+        }.items():
+            need(type(d.get(key)) is type(val) and d[key] == val, f"{key} requires {val}")
         need(
-            type(rel) is str
-            and rel.removeprefix("./") in (dirs[role], dirs[role].replace("_", "-")),
-            f"{key} expected {dirs[role]}",
+            d.get("execution.model") in ("thread", "event"),
+            "execution.model requires thread or event",
         )
-        dirs[role] = rel.removeprefix("./")
-    need(not (values.keys() - allowed), f"unapproved settings {sorted(values.keys()-allowed)}")
-    backend = {
-        k: v
-        for k, v in values.items()
-        if k
-        in (
-            "system.name",
-            "system.platform",
-            "memory.heap",
-            "scheduler.ready_queue",
-            "memory.check",
-            "memory.classes",
-            "memory.order",
-            "memory.reclaim",
-            "resources.memory_budget",
+        need(type(d.get("devices.sensor")) is bool, "devices.sensor requires boolean")
+        allowed = (
+            SETTINGS
+            | BASE_KEYS
+            | {
+                "system.version",
+                "scheduler.policy",
+                "execution.model",
+                "execution.ranks",
+                "execution.entries",
+                "execution.inputs",
+                "devices.sensor",
+            }
         )
-    }
-    backend.update({"application.package": "base", "scheduler.policy": "priority"})
-    plan = resolve(serialize(backend))
-
-    # Allowlist the complete input graph, including sections Cargo might
-    # otherwise ignore for the current target. Snapshot bytes once.
-    def exact(rel, text):
+        need(not (d.keys() - allowed), f"unapproved settings {d.keys()-allowed}")
+        normalized, flags, graph = backend(d)
+        for k in BASE_KEYS:
+            if k in normalized:
+                d.setdefault(k, normalized[k])
+        d.setdefault("execution.ranks", [1])
+        d.setdefault("execution.entries", ["main"])
+        d.setdefault("execution.inputs", [4, 6])
+        flags = sorted([*flags, "runtime"])
+    else:
+        override = d.pop("memory.placement_provider", "builtin")
+        d, flags, graph = resolve(serialize(d))
+        if override != "builtin":
+            need(
+                "gateway" in flags and "buddy" not in flags,
+                "placement provider requires Gateway frame pool",
+            )
+            d["memory.placement_provider"] = override
+    d.update(config)
+    dirs = {}
+    for key in config:
+        m = re.fullmatch(r"components\.([a-z][a-z0-9_]{0,39})\.path", key)
+        need(m and m[1] not in ("idle", "main", "builtin", "custom"), f"unapproved settings {key}")
+        rel = d[key]
         need(
-            tomllib.loads(read(base, rel)) == tomllib.loads(text),
-            f"unapproved manifest or lock: {rel}",
+            isinstance(rel, str)
+            and re.fullmatch(r"(?:\./)?(?:app|components/[a-z][a-z0-9_-]*)", rel),
+            f"{key} expected components/...",
         )
-
-    exact("Cargo.toml", workspace(dirs))
-    exact("Cargo.lock", lock())
-    exact("api/Cargo.toml", manifest("iot-api", None))
-    need(read(base, "api/src/lib.rs") == api(), "unexpected API snapshot")
+        dirs[m[1]] = rel.removeprefix("./")
+    registry = {}
     sources = {}
-    for role, folder in dirs.items():
-        exact(
-            folder + "/Cargo.toml",
-            manifest("ext-" + role, "../api" if role == "app" else "../../api"),
-        )
-        desc = tomllib.loads(read(base, folder + "/component.toml"))
+
+    def exact(rel, text, order=None):
+        actual = tomllib.loads(read(base, rel))
+        expected = tomllib.loads(text)
+        if order:
+            try:
+                order(actual).sort(key=lambda item: json.dumps(item, sort_keys=True))
+                order(expected).sort(key=lambda item: json.dumps(item, sort_keys=True))
+            except (AttributeError, KeyError, TypeError):
+                raise ValueError(f"unapproved manifest or lock: {rel}")
+        need(actual == expected, f"unapproved manifest or lock: {rel}")
+
+    if dirs:
+        exact("Cargo.toml", workspace(dirs), lambda t: t["workspace"]["members"])
+        exact("api/Cargo.toml", manifest("iot-api", None))
+        need(read(base, "api/src/lib.rs") == api(), "unexpected API snapshot")
+    for name, folder in sorted(dirs.items()):
+        rel = folder + "/Cargo.toml"
+        pkg = tomllib.loads(read(base, rel)).get("package", {})
+        package = pkg.get("name") if isinstance(pkg, dict) else None
         need(
-            desc == {"component": {"name": names[role], "kind": role, "implementation": "Plugin"}},
-            f"component contract mismatch: {role}",
+            isinstance(package, str) and re.fullmatch("ext-[a-z][a-z0-9-]{0,43}", package),
+            "unapproved manifest",
         )
+        exact(rel, manifest(package, "../api" if folder == "app" else "../../api"))
+        role = package[4:]
+        need(role not in sources, "duplicate package")
+        desc = tomllib.loads(read(base, folder + "/component.toml"))
+        component = desc.get("component")
+        kind = component.get("kind") if isinstance(component, dict) else None
+        need(
+            isinstance(kind, str)
+            and kind in KINDS
+            and desc == {"component": {"name": name, "kind": kind, "implementation": "Plugin"}},
+            f"component contract mismatch: {name}",
+        )
+        registry[name] = (kind, role)
         sources[role] = read(base, folder + "/src/lib.rs")
+    if dirs:
+        exact("Cargo.lock", lock(sources), lambda t: t["package"])
     for folder in ("", "api", *dirs.values()):
         for file in ("build.rs", ".cargo", "rust-toolchain", "rust-toolchain.toml"):
             need(not (base / folder / file).exists(), f"forbidden host input {folder}/{file}")
-    return values, plan, sources
-
-
-def substitute(file, old, new):
-    text = file.read_text()
-    need(text.count(old) == 1, f"kernel integration point changed: {file.name} {old}")
-    file.write_text(text.replace(old, new))
+    selected = connect(d, registry, graph)
+    return d, (d, flags, graph), {k: sources[k] for k in sorted(selected)}
 
 
 def assemble(target, snapshot):
     values, plan, sources = snapshot
-    profile = project.generate(target, plan)
-    shutil.copyfile(profile / "system.toml", profile / "backend.toml")
-    (profile / "system.toml").write_text(serialize(values))
-    graph = json.loads((profile / "plan.json").read_text())
-    graph["clients"] = {
-        role: {"name": values[field], "dependencies": ["iot-api"]}
-        for field, role in BINDINGS.items()
-    }
-    (profile / "plan.json").write_text(json.dumps(graph, indent=2) + "\n")
-    (target / "system.toml").write_text(serialize(values))
-    (target / "crates/api/src/lib.rs").write_text(api())
-    client_names = ["ext-" + key for key in ROLES]
-    additions = []
-    for key, source in sources.items():
-        name = "ext-" + key
-        folder = target / "crates" / name
-        (folder / "src").mkdir(parents=True, exist_ok=True)
-        (folder / "Cargo.toml").write_text(manifest(name, "../api"))
-        (folder / "src/plugin.rs").write_text(source)
-        (folder / "src/lib.rs").write_text(
-            "#![no_std]\n#![forbid(unsafe_code)]\nmod plugin;\npub use plugin::Plugin;\n"
-        )
-        additions.append(f'{name} = {{ path = "crates/{name}" }}')
-    substitute(target / "Cargo.toml", "[dependencies]", "[dependencies]\n" + "\n".join(additions))
-    substitute(
-        target / "Cargo.toml",
-        'members = ["crates/api",',
-        "members = [" + "".join(f'"crates/{name}", ' for name in client_names) + '"crates/api",',
-    )
-    substitute(
-        target / "audit.py",
-        'KERNEL = "aster-iot"',
-        f'CLIENT.update({{n: ROOT / "crates" / n for n in {client_names!r}}})\nKERNEL = "aster-iot"',
-    )
-    # Extend the trusted kernel lock by exactly six path packages.
-    substitute(
-        target / "Cargo.lock",
-        'name = "aster-iot"\nversion = "0.1.0"\ndependencies = [',
-        'name = "aster-iot"\nversion = "0.1.0"\ndependencies = ['
-        + "".join(f'\n "{name}",' for name in client_names),
-    )
-    with (target / "Cargo.lock").open("a") as f:
-        f.write(lock().split("version = 4\n")[1].split('[[package]]\nname = "iot-api"')[0])
-
-    src = target / "src"
-    shutil.copyfile(SDK / "runtime.rs", src / "external.rs")
-    substitute(
-        src / "lib.rs",
-        "mod services;",
-        "mod services;\nmod external;"
-        + (
-            '\n#[path="registry.rs"] mod extension_registry;'
-            if values["execution.model"] == "event"
-            else ""
-        ),
-    )
-    substitute(
-        src / "lib.rs",
-        'ostd::early_println!("IOT DONE");',
-        'external::run();\n    ostd::early_println!("IOT DONE");',
-    )
-    substitute(src / "assembly.rs", '#[cfg(any(feature = "gateway", test))]', "")
-    substitute(src / "recipe.rs", "Defer, Highest, Oldest", "Defer, Oldest")
-    substitute(
-        src / "services.rs",
-        "Controller(Chain(&SLOTS, Validate)).prepare(&self.0, self.1)?",
-        "Controller(Chain(Chain(&SLOTS, Validate), crate::external::Initialize)).prepare(&self.0, self.1)?",
-    )
-    substitute(
-        src / "services.rs",
-        "let (rank, slot) = entry.guard();",
-        "let (tag, (rank, slot)) = entry.guard();",
-    )
-    substitute(
-        src / "services.rs",
-        "let data = recipe::task(rank.0, slot.1);",
-        "let mut data = recipe::task(rank.0, slot.1); data.extension=tag.field();",
-    )
-    with (src / "scheduler.rs").open("a") as f:
-        f.write(
-            """
-pub(crate) fn external_value() -> <ext_task::Plugin as iot_api::TaskAttribute>::Value {
-    let queue = POLICY.0.disable_irq().lock();
-    metadata(queue.current().unwrap()).extension.value().expect("external task")
-}
-"""
-        )
-    file = target / "target/iot-profile.rs"
-    builtin = next(s for s in file.read_text().splitlines() if "type Priority =" in s)
-    substitute(file, builtin, "    type Priority = crate::external::Dispatch;")
-    substitute(file, "type Extra = ();", "type Extra = crate::external::Field;")
-    for key in ("Classes", "Order", "Retention"):
-        line = next(s for s in file.read_text().splitlines() if "type " + key + " =" in s)
-        substitute(file, line, f"    type {key} = ext_memory::Plugin;")
-    shutil.copyfile(file, profile / "recipe.rs")
-    sensor = str(values["devices.sensor"]).lower()
-    model = values["execution.model"]
-    binding = "use iot_components::{Schedule,Highest,Defer};\n" + builtin.replace(
-        "Priority", "Builtin"
-    )
-    binding += f"\nconst SENSOR: bool = {sensor};\n"
-    if values.get("scheduler.hooks") == "builtin":
-        # Retain P11's wake/tick behavior independently of selection.
-        binding += "struct Hooks; impl SchedulerEventHandler for Hooks { const PREEMPT_HIGHER:bool=true; const QUANTUM:u8=0; }\n"
-        binding += "const BUILTIN_HOOKS:bool=true;\n"
-    else:
-        binding += "type Hooks=Selector; const BUILTIN_HOOKS:bool=false;\n"
-    binding += (SDK / (model + ".rs")).read_text()
-    (src / "bindings.rs").write_text(binding)
+    profile = project.generate(target, plan, sources)
     report = {
         "configuration": values,
         "clients": {r: hashlib.sha256(s.encode()).hexdigest() for r, s in sources.items()},
         "sdk": {p.name: project.digest(p) for p in SDK.glob("*.rs")},
-        "safe_root": project.digest(target / "crates/ext-app/src/lib.rs"),
-        "profile": project.digest(file),
+        "safe_root": hashlib.sha256(project.WRAPPER.encode()).hexdigest(),
+        "profile": project.digest(profile / "recipe.rs"),
         "lock": project.digest(target / "Cargo.lock"),
     }
     (target / "extensions.json").write_text(json.dumps(report, indent=2) + "\n")
@@ -333,10 +254,12 @@ pub(crate) fn external_value() -> <ext_task::Plugin as iot_api::TaskAttribute>::
 def fingerprints(root):
     """Verify the effective client crate edges and flags of the pinned Cargo."""
     reports = {}
-    for role in ROLES:
+    for role in json.loads((root / "extensions.json").read_text())["clients"]:
         name = "ext-" + role
         matches = list(
-            (root / "target").glob(f"*/debug/build/{name}/*/fingerprint/lib-ext_{role}.json")
+            (root / "target").glob(
+                f"*/debug/build/{name}/*/fingerprint/lib-ext_{role.replace('-', '_')}.json"
+            )
         )
         need(bool(matches), f"missing Cargo fingerprint for {name}")
         for file in matches:
@@ -373,11 +296,11 @@ def environment():
 def execute(path, snapshot, action):
     values, plan, sources = snapshot
     if action == "check":
-        print(serialize(values))
+        print(serialize(values), "features", *plan[1])
         return
     if action == "graph":
-        for role, name in [(r, values[f]) for f, r in BINDINGS.items()]:
-            print("kernel ->", role, name, "-> iot-api")
+        for node, deps in plan[2].items():
+            print(node, "->", *deps)
         return
     # Treat even developer target/ as untrusted input. Only export artifacts
     # after generation/build. Never reuse manifests, executables or caches there.
@@ -415,5 +338,9 @@ def execute(path, snapshot, action):
             sys.path.insert(0, str(ROOT))
             import board
 
-            code = subprocess.call(board.QEMU + ["-kernel" if board.PCI else "-cdrom", image])
+            qemu = list(board.QEMU)
+            if "udp" in plan[1]:
+                i = qemu.index("-nic")
+                qemu[i : i + 2] = ["-netdev", "user,id=n", "-device", board.NIC]
+            code = subprocess.call(qemu + ["-kernel" if board.PCI else "-cdrom", image])
             need(code == board.SUCCESS, f"QEMU exited {code}")

@@ -274,8 +274,27 @@ def rust(plan):
         types["Retention"] = "iot_components::" + (
             "KeepOne" if "heap-cache" in f else "ReleaseEmpty"
         )
-    code = ["pub(super) struct Image;", "impl SystemRecipe for Image {"]
+    start = "crate::workloads::launch()"
+    if "runtime" in f:
+        from providers import bind
+
+        start = bind(d, types, plan[2])
+    code = []
+    if "port.Placement" in plan[2]:
+        from providers import path
+
+        client = path(plan[2]["port.Placement"][0], None)
+        types["Placement"] = f"Checked<{client}, {types['Placement']}>"
+        code.append('include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/policies/checked.rs"));')
+    code += [
+        "pub(super) struct Image;",
+        "impl SystemRecipe for Image {",
+        '    #[cfg(target_os="none")]',
+        "    fn start() { " + start + " }",
+    ]
     code.extend(f"    type {key} = {value};" for key, value in types.items())
+    if "runtime" in f:
+        code.append("    const SENSOR: bool = " + str(d["devices.sensor"]).lower() + ";")
     code.append("}")
     code.append(f'const _: () = assert!(cfg!(target_arch = "{d["system.platform"]}"));')
     for flag in sorted(FEATURES):

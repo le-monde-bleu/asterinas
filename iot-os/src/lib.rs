@@ -23,10 +23,12 @@ compile_error!("select exactly one IoT role per image");
     all(feature = "monitor", not(feature = "actuator")),
     all(feature = "actuator", not(feature = "monitor"))
 ))]
+#[path = "workloads/events.rs"]
 mod events;
 #[cfg(feature = "gateway")]
+#[path = "workloads/gateway.rs"]
 mod gateway;
-#[cfg(any(feature = "monitor", feature = "actuator"))]
+#[cfg(any(feature = "monitor", feature = "actuator", feature = "runtime"))]
 mod registry;
 #[cfg(all(
     feature = "udp",
@@ -34,6 +36,7 @@ mod registry;
 ))]
 compile_error!("UDP gateway owns its board role");
 #[cfg(feature = "udp")]
+#[path = "workloads/net/mod.rs"]
 mod net;
 #[cfg(all(feature = "priority", feature = "slice"))]
 compile_error!("time slicing requires FIFO");
@@ -61,6 +64,7 @@ compile_error!("levels owns exit selection");
 ))]
 compile_error!("thread-events requires event role");
 #[cfg(feature = "levels")]
+#[path = "policies/levels.rs"]
 mod levels;
 #[cfg(any(
     all(
@@ -80,8 +84,11 @@ mod dispatch;
 mod heap;
 mod lifecycle;
 #[cfg(feature = "slice")]
+#[path = "policies/quantum.rs"]
 mod quantum;
 mod recipe;
+#[cfg(feature = "runtime")]
+mod runtime;
 mod safety;
 mod scheduler;
 #[cfg(any(
@@ -90,8 +97,13 @@ mod scheduler;
     feature = "gateway",
     feature = "udp"
 ))]
+#[path = "drivers/serial.rs"]
 mod serial;
 mod services;
+#[cfg(not(feature = "runtime"))]
+mod workloads;
+#[cfg(all(feature = "runtime", not(feature = "assembled")))]
+compile_error!("runtime requires a generated system recipe");
 
 static TICKS: AtomicUsize = AtomicUsize::new(0);
 fn now() -> usize {
@@ -209,27 +221,10 @@ fn run() {
         #[cfg(feature = "quantum3")]
         ostd::early_println!("IOT QUANTUM ticks=3");
     }
-    #[cfg(any(
-        feature = "monitor",
-        feature = "actuator",
-        feature = "gateway",
-        feature = "udp"
-    ))]
-    let port = {
-        let port = serial::Port::bind().expect("board conflict");
-        assert!(matches!(serial::Port::bind(), Err(assembly::Reject::Busy)));
-        ostd::early_println!("IOT UART exclusive");
-        port
-    };
-    #[cfg(any(
-        all(feature = "monitor", not(feature = "actuator")),
-        all(feature = "actuator", not(feature = "monitor"))
-    ))]
-    events::run(port);
-    #[cfg(feature = "gateway")]
-    gateway::run(port, contract::Thread);
-    #[cfg(feature = "udp")]
-    net::run(port, contract::Thread);
+    #[cfg(feature = "assembled")]
+    <recipe::Image as recipe::SystemRecipe>::start();
+    #[cfg(not(feature = "assembled"))]
+    workloads::launch();
     ostd::early_println!("IOT DONE");
     poweroff(ExitCode::Success);
 }

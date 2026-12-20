@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MPL-2.0
 import argparse
-import tomllib
 import json
 from pathlib import Path
 import os
@@ -9,7 +8,7 @@ import subprocess
 import sys
 
 sys.dont_write_bytecode = True
-from assembly import CAT, ROOT, command, emit, migrate, resolve, serialize
+from assembly import CAT, ROOT, command, emit, migrate
 
 if sys.argv[1:2] == ["matrix"]:
     parser = argparse.ArgumentParser()
@@ -35,24 +34,7 @@ def main():
         extensions.new(args.config.absolute())
         return
     path = args.config.resolve()
-    try:
-        raw = path.read_text(encoding="utf-8")
-        config = tomllib.loads(raw)
-        if isinstance(config.get("system"), dict) and config["system"].get("version") == 2:
-            extensions.execute(path, extensions.inspect(path), args.action)
-            return
-        plan = resolve(raw)
-    except (ValueError, OSError) as error:
-        parser.error(f"{path}: {error}")
-    if args.action == "check":
-        print(serialize(plan[0]), "features", *plan[1])
-    elif args.action == "graph":
-        for node, deps in plan[2].items():
-            print(node, "->", *deps)
-    else:
-        from project import execute
-
-        execute(path, plan, args.action)
+    extensions.execute(path, extensions.inspect(path), args.action)
 
 
 try:

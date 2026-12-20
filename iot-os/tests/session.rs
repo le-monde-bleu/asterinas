@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 #![forbid(unsafe_code)]
-#[path = "../src/net/service.rs"]
+#[path = "../src/workloads/net/service.rs"]
 mod service;
 use service::{Gateway, valid};
 
