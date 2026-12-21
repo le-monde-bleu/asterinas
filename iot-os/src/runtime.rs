@@ -84,8 +84,7 @@ impl Field {
 }
 
 pub(crate) fn choose(ranks: &[u8]) -> usize {
-    Selector::pick(ranks)
-        .filter(|&i| i < ranks.len())
+    crate::framework::select::<Selector>(ranks)
         .unwrap_or_else(|| {
             ostd::early_println!("EXT REJECT selector");
             0
@@ -131,7 +130,7 @@ pub(crate) struct Context {
     pool: Pool,
     values: [u32; 4],
     used: usize,
-    reading: u32,
+    sensor: crate::framework::Sensor,
 }
 impl EventContext for Context {
     fn task_label(&self) -> u32 {
@@ -170,11 +169,7 @@ impl EventContext for Context {
         Ok(())
     }
     fn sample(&self) -> Result<u32, Denied> {
-        if Image::SENSOR {
-            Ok(self.reading)
-        } else {
-            Err(Denied)
-        }
+        self.sensor.sample()
     }
 }
 impl ThreadContext for Context {
@@ -204,9 +199,9 @@ pub(crate) fn events<A: EventApplication, const PERIOD: usize>(ctx: &mut Context
     let old = events
         .replace(0, |(app, ctx), v| {
             if PERIOD != 0 {
-                ctx.reading = v;
+                ctx.sensor.observe(v);
             }
-            app.handle(Mapper::map(v), *ctx)
+            app.handle(crate::framework::map::<Mapper>(v), *ctx)
         })
         .unwrap();
     let mut deadline = crate::now();
@@ -252,7 +247,7 @@ fn worker(rank: u8, job: Job) {
         pool: Pool::new().unwrap(),
         values: [0; 4],
         used: 0,
-        reading: 10,
+        sensor: crate::framework::Sensor::new(Image::SENSOR),
     };
     let header = ctx
         .pool

@@ -10,7 +10,6 @@ use core::sync::atomic::{AtomicUsize, Ordering::SeqCst};
 use ostd::{
     power::{ExitCode, poweroff},
     sync::WaitQueue,
-    timer,
 };
 
 #[cfg(any(
@@ -76,6 +75,10 @@ mod levels;
 ))]
 compile_error!("select one placement");
 mod assembly;
+#[cfg(feature = "runtime")]
+mod framework;
+#[path = "platform/ostd/mod.rs"]
+mod platform;
 #[cfg(feature = "buddy")]
 mod buddy;
 mod contract;
@@ -240,12 +243,7 @@ fn probe() {
     })
     .unwrap();
     services::yield_now();
-    timer::register_callback_on_cpu(services::tick);
-    ostd::task::scheduler::enable_preemption_on_cpu();
-    let guard = ostd::irq::disable_local();
-    let t = now();
-    ALARM.store(t + 2, SeqCst);
-    drop(guard);
+    let t = platform::arm_probe();
     while now() - t < 8 {
         core::hint::spin_loop();
     }

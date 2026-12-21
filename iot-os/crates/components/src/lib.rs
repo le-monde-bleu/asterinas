@@ -7,22 +7,10 @@ use core::{alloc::Layout, marker::PhantomData};
 
 use iot_api::{Device, FreeRegions, Message, Placement, Rank, Request, Select, Stage};
 
-pub struct Oldest;
-impl<A> Select<A> for Oldest {
-    fn pick(ready: &[A]) -> Option<usize> {
-        (!ready.is_empty()).then_some(0)
-    }
-}
-pub struct Highest;
-impl<A: Rank> Select<A> for Highest {
-    fn pick(ready: &[A]) -> Option<usize> {
-        ready
-            .iter()
-            .enumerate()
-            .min_by_key(|(_, p)| u8::MAX - p.rank())
-            .map(|(i, _)| i)
-    }
-}
+mod events;
+mod selector;
+pub use selector::{Highest, Oldest};
+
 pub struct Defer;
 impl<A> Request<A> for Defer {
     fn request(_: &A, _: &A) -> bool {
@@ -230,11 +218,6 @@ impl iot_api::ServiceRoutine for Standard {
 impl iot_api::ServiceInjector for Standard {
     fn enter(_: u16) {}
     fn leave(_: u16) {}
-}
-impl iot_api::EventHandler for Standard {
-    fn map(value: u32) -> u32 {
-        value
-    }
 }
 impl iot_api::AdmissionPolicy for Standard {
     fn accept(used: usize, capacity: usize) -> bool {

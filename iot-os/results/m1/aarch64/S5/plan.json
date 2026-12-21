@@ -1,0 +1,54 @@
+{
+  "features": [
+    "buddy",
+    "gateway",
+    "heap-slab",
+    "priority"
+  ],
+  "graph": {
+    "thread": [],
+    "uart": [],
+    "gateway": [
+      "thread",
+      "uart"
+    ],
+    "buddy": [
+      "gateway"
+    ],
+    "heap": [],
+    "heap-slab": [],
+    "ready-queue": [],
+    "priority-attribute": [],
+    "task": [
+      "priority-attribute"
+    ],
+    "timer": [],
+    "kernel": [
+      "heap",
+      "ready-queue",
+      "task",
+      "timer"
+    ],
+    "packed": [
+      "ready-queue"
+    ],
+    "priority": [
+      "priority-attribute",
+      "ready-queue"
+    ],
+    "recent": [],
+    "release-empty": [],
+    "standard": []
+  },
+  "command": [
+    "cargo",
+    "osdk",
+    "build",
+    "--scheme",
+    "arm",
+    "--target-arch",
+    "aarch64",
+    "--features",
+    "assembled,buddy,gateway,heap-slab,priority"
+  ]
+}

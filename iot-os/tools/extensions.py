@@ -124,6 +124,9 @@ def inspect(path):
     base = path.parent
     raw = read(base, path.name)
     d = dict(flatten(tomllib.loads(raw)))
+    for key in d:
+        need(not {"trusted", "critical", "approved", "reviewed"}.intersection(key.split(".")),
+             "critical-path authority cannot be declared by a client")
     need(
         all(re.fullmatch(r"[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)+", key) for key in d),
         "invalid configuration key",
@@ -229,6 +232,9 @@ def inspect(path):
         need(role not in sources, "duplicate package")
         desc = tomllib.loads(read(base, folder + "/component.toml"))
         component = desc.get("component")
+        if isinstance(component, dict):
+            need(not {"trusted", "critical", "approved", "reviewed"}.intersection(component),
+                 "critical-path authority cannot be declared by a client")
         kind = component.get("kind") if isinstance(component, dict) else None
         need(
             isinstance(kind, str)

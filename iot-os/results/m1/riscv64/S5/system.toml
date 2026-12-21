@@ -1,0 +1,15 @@
+[system]
+version = 1
+name = "S5"
+platform = "riscv64"
+[application]
+package = "gateway"
+[scheduler]
+policy = "priority"
+[execution]
+model = "thread"
+[memory]
+heap = "slab"
+placement = "buddy"
+[devices]
+uart = "uart0"

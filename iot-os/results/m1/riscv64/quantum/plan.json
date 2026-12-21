@@ -1,0 +1,96 @@
+{
+  "features": [
+    "heap-check",
+    "heap-slab",
+    "priority",
+    "runtime"
+  ],
+  "graph": {
+    "base": [],
+    "heap": [],
+    "heap-check": [],
+    "heap-slab": [],
+    "ready-queue": [],
+    "priority-attribute": [],
+    "task": [
+      "priority-attribute"
+    ],
+    "timer": [],
+    "kernel": [
+      "heap",
+      "ready-queue",
+      "task",
+      "timer"
+    ],
+    "packed": [
+      "ready-queue"
+    ],
+    "priority": [
+      "priority-attribute",
+      "ready-queue"
+    ],
+    "recent": [],
+    "release-empty": [],
+    "standard": [],
+    "thread": [],
+    "ext-selector": [
+      "iot-api"
+    ],
+    "port.Selector": [
+      "ext-selector"
+    ],
+    "port.Task": [
+      "builtin"
+    ],
+    "port.Routine": [
+      "builtin"
+    ],
+    "ext-timeslice": [
+      "iot-api"
+    ],
+    "port.Hooks": [
+      "ext-timeslice"
+    ],
+    "port.Injector": [
+      "builtin"
+    ],
+    "port.Admission": [
+      "builtin"
+    ],
+    "port.Map": [
+      "builtin"
+    ],
+    "port.Pool": [
+      "builtin"
+    ],
+    "port.Classes": [
+      "builtin"
+    ],
+    "port.Order": [
+      "builtin"
+    ],
+    "port.Retention": [
+      "builtin"
+    ],
+    "ext-app": [
+      "iot-api"
+    ],
+    "job.0": [
+      "ext-app"
+    ],
+    "job.1": [
+      "ext-app"
+    ]
+  },
+  "command": [
+    "cargo",
+    "osdk",
+    "build",
+    "--scheme",
+    "riscv",
+    "--target-arch",
+    "riscv64",
+    "--features",
+    "assembled,heap-check,heap-slab,priority,runtime"
+  ]
+}

@@ -33,6 +33,8 @@ def check_client(package, name):
         require(dep["kind"] is None and not dep["optional"] and not dep["rename"]
                 and Path(dep.get("path", "")).resolve() == CLIENT["iot-api"],
                 f"{name}: expected a direct local API dependency")
+    require(not package.get("links"), f"{name}: native links forbidden")
+    require(not (folder / "build.rs").exists(), f"{name}: build script forbidden")
     targets = package["targets"]
     require(len(targets) == 1 and targets[0]["kind"] == ["lib"]
             and Path(targets[0]["src_path"]).resolve() == folder / "src/lib.rs",
@@ -73,6 +75,13 @@ def audit(project, expected):
             clients.add(name)
         if name == KERNEL:
             require(path == ROOT, "wrong kernel source")
+            require(sorted(d["name"] for d in p["dependencies"]) == sorted([*CLIENT, "ostd"]),
+                    "unexpected framework dependency")
+            require(all(d["kind"] is None and not d["optional"] and not d["rename"]
+                        and not d["target"] for d in p["dependencies"]),
+                    "conditional or renamed framework dependency")
+            require(len(p["targets"]) == 1 and p["targets"][0]["kind"] == ["lib"],
+                    "unexpected kernel build target")
         if name == "ostd":
             require(path == OSTD.resolve(), "OSDK and IoT must use the same local OSTD")
         if p["source"] is None:

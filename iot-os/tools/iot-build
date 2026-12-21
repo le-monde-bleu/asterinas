@@ -22,9 +22,15 @@ def main():
     parser = argparse.ArgumentParser(description="Assemble an IoT system")
     parser.add_argument("action", choices="new list check graph generate build run size".split())
     parser.add_argument("config", type=Path, nargs="?")
+    parser.add_argument("--category", help="list by category, or all for the full interface inventory")
     args = parser.parse_args()
+    if args.category is not None and args.action != "list":
+        parser.error("--category is only valid with list")
     if args.action == "list":
-        print(json.dumps(CAT, indent=2))
+        from catalog import catalog
+
+        selected = args.category or (str(args.config) if args.config else None)
+        print(json.dumps(catalog(selected) if selected else CAT, indent=2))
         return
     if not args.config:
         parser.error("system.toml is required")

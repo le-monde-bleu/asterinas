@@ -1,0 +1,56 @@
+{
+  "configuration": {
+    "system.version": 2,
+    "system.name": "standard",
+    "system.platform": "riscv64",
+    "application.package": "my_app",
+    "scheduler.selector": "my_selector",
+    "scheduler.hooks": "builtin",
+    "scheduler.policy": "custom",
+    "execution.model": "event",
+    "execution.inputs": [
+      6,
+      13
+    ],
+    "execution.entries": [
+      "idle",
+      "main",
+      "idle"
+    ],
+    "execution.ranks": [
+      3,
+      2,
+      1
+    ],
+    "memory.heap": "slab",
+    "memory.check": true,
+    "devices.sensor": true,
+    "scheduler.ready_queue": "packed",
+    "memory.order": "recent",
+    "memory.reclaim": "release-empty",
+    "resources.memory_budget": "8MiB",
+    "memory.classes": "standard",
+    "execution.period_ticks": 0,
+    "components.my_app.path": "app",
+    "components.my_events.path": "components/my_events",
+    "components.my_memory.path": "components/my_memory",
+    "components.my_selector.path": "components/my_selector",
+    "components.my_service.path": "components/my_service",
+    "components.my_task.path": "components/my_task"
+  },
+  "clients": {
+    "app": "5e2dd5cce6c43801037adf783165e979bb86a184fdf28cb91cb7f78918082979",
+    "selector": "d25e074c971bfa97cf7e41f3a906fe08db7da5217748832c4de9faae9ebeb5b8"
+  },
+  "sdk": {
+    "task.rs": "cdd3b19cdec8d8d278a20cc17885958b2b4a5416eaccbbd59961f79f018f214a",
+    "service.rs": "62fe22c884ac1456e935580fa3792a714619cbe4688a7bd6b4e7609c39f1565a",
+    "selector.rs": "1a720ff3b7625b1fa9c3eff67c7135181a19f44a1877aeb60a18661b1c786303",
+    "memory.rs": "e8b5a0ea7d1a8b2b95899284a1df00210aa8de0039255e8e43b50cc9d8060e38",
+    "events.rs": "5b1838a776a17354b2dd458b5a9ba5b58e5532c6e39bb4623cf7b0b2eb6cedde",
+    "app.rs": "469cd6dc6e4fe21ba1640dbdc6cb911018af2652f0c92117994471617af8481c"
+  },
+  "safe_root": "27473526f52aaead208aca18d07c108c1e6ba6ccfc0080571edf59a51222d38b",
+  "profile": "8e054392cc223a6da1cbbcc5c4a060ca3ab55d4cb84ecb8565bd9980fefc83eb",
+  "lock": "1d155533fc9f7973538f1af8f72f49425c6c1b1557b41a1e1251753b08b4aaf4"
+}
