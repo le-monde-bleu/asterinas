@@ -1,0 +1,51 @@
+{
+  "configuration": {
+    "system.version": 2,
+    "system.name": "temperature",
+    "system.platform": "riscv64",
+    "application.package": "my_app",
+    "scheduler.policy": "custom",
+    "execution.model": "event",
+    "execution.inputs": [
+      29,
+      30,
+      200,
+      28
+    ],
+    "execution.period_ticks": 3,
+    "memory.heap": "slab",
+    "memory.check": false,
+    "devices.sensor": true,
+    "memory.classes": "standard",
+    "scheduler.ready_queue": "packed",
+    "memory.order": "recent",
+    "resources.memory_budget": "8MiB",
+    "memory.reclaim": "release-empty",
+    "execution.ranks": [
+      1
+    ],
+    "execution.entries": [
+      "main"
+    ],
+    "components.my_app.path": "app",
+    "components.my_events.path": "components/my_events",
+    "components.my_memory.path": "components/my_memory",
+    "components.my_selector.path": "components/my_selector",
+    "components.my_service.path": "components/my_service",
+    "components.my_task.path": "components/my_task"
+  },
+  "clients": {
+    "app": "07165ae9b2914795a048994e282d66e1e6058058f309349a8ac15c2578d95411"
+  },
+  "sdk": {
+    "task.rs": "2a6a697920632fe1fc7450e016fcfa76f89b52024015e647e912a1df89cc59cd",
+    "service.rs": "e3ce7cc6b99e5c9f463be8912ffc75129bf32a99873ca3ee2938538fad524fd8",
+    "selector.rs": "9e28ba33c84d1e0c914494abfa450b446c2d49eff8d614eb599635d341bd92a4",
+    "memory.rs": "6e7fe5016f0c45fe938b81942477de5e5a39a92130bb69d1760f13bfb0f5f08e",
+    "events.rs": "84220cb3f3ca337275c44286946ded69f659aea0cc3621b471acdc509bff010b",
+    "app.rs": "b45f62206d623731c25a59065c38803107ea7df6180c2375da1bbbfce2bfb437"
+  },
+  "safe_root": "27473526f52aaead208aca18d07c108c1e6ba6ccfc0080571edf59a51222d38b",
+  "profile": "2d9819ad24d3382881baa99c71c9d974bc0b1f5bb9ae54d80d5f105b9245e84b",
+  "lock": "753c201370abc05ae961b72f13de7656b5716155f3fe506703888c2f71e778ef"
+}

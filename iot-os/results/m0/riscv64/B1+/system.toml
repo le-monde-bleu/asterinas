@@ -1,0 +1,50 @@
+[application]
+package = "my_app"
+
+[components.my_app]
+path = "app"
+
+[components.my_events]
+path = "components/my_events"
+
+[components.my_memory]
+path = "components/my_memory"
+
+[components.my_selector]
+path = "components/my_selector"
+
+[components.my_service]
+path = "components/my_service"
+
+[components.my_task]
+path = "components/my_task"
+
+[devices]
+sensor = true
+
+[execution]
+entries = ["main"]
+inputs = [29, 30, 200, 28]
+model = "event"
+period_ticks = 3
+ranks = [1]
+
+[memory]
+check = true
+classes = "standard"
+heap = "slab"
+order = "recent"
+reclaim = "release-empty"
+
+[resources]
+memory_budget = "8MiB"
+
+[scheduler]
+policy = "custom"
+ready_queue = "packed"
+
+[system]
+name = "temperature"
+platform = "riscv64"
+version = 2
+

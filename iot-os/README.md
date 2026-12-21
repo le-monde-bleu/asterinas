@@ -20,6 +20,16 @@ P13 后的主线是[面向应用需求的可组装架构](docs/application-compo
 
 以下按时间保留既有实验。旧路线中的 MCU、共享栈抢占计划不再作为后续验收条件。
 
+## 2026-12-21 · M0 三平台基线与完整模块替换探针
+
+[实验设计、数据解释与复测](experiments/m0/README.md) · [静态和启动表](results/m0/sizes.csv) · [页与堆](results/m0/memory.csv) · [安全台账](OSTD_INVARIANTS.md)
+
+以 `2d5a6a19b` 为代码基线，沿用原版 OSTD/OSDK、单核和 8 MiB 链接预算。M0 在独立实验目录验证方案，P13 正式入口和历史回归不变。三端均跑通默认堆最小入口、统一 Slab 堆的 B0 启动、B1 根任务与时钟、B2 空事件应用、B3 温度业务，另有堆与物理页探针对照。
+
+- **成本**。按 x86-64、ARM64、RV64 顺序，B0 链接跨度为 2,819,624、1,389,928、1,254,432 字节。B3 相对 B0 增加 98,400、98,680、75,840 字节，B3 帧池采样占用 525、522、522 页，其中堆持有页独立观测峰值为 8、6、5 页。4 MiB 栈和 1 MiB 堆仅用于预算。优先保留可调整的任务数量与栈页参数。
+- **边界**。x86-64 的 128 MiB 启动链页故障，256 MiB 成功。ARM64、RV64 的 4 MiB 设备树装载失败，8 MiB 成功。不能把这些区间解释为 OSTD 自身最低内存。默认目标仍为有 MMU 的网关和边缘设备。
+- **设计决定**。[调度探针](results/m0/x86_64/sched/first.uart)替换真实就绪顺序，观察到唤醒和定时请求，仍依赖让出点。[堆探针](results/m0/x86_64/bank/first.uart)在全局路径完成真实小块和跨页大块分配释放。两者可由无 OSTD 直接依赖的独立 Safe Rust 模块承担，锁、任务句柄与底层资源操作留在适配器。进入 M1 时将这两类关键路径与普通应用分开，正式可配置替换和失败处理分别留给 M4、M5。
+
 ## 2026-12-20 · P13 独立开发者验收
 
 [上手指南](docs/getting-started.md) · [架构](docs/architecture.md) · [配置](docs/configuration.md) · [应用](docs/application-development.md) · [构件](docs/component-development.md) · [安全](docs/security.md) · [复测命令](developer/p13/README.md) · [台账 S25](OSTD_INVARIANTS.md)
