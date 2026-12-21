@@ -310,10 +310,32 @@ def rust(plan):
         '    #[cfg(target_os="none")]',
         "    fn start() { " + start + " }",
     ]
+    if hasattr(plan[2], "demand"):
+        from demand import VIEWS
+
+        info = plan[2].demand
+        code.append("    const PRODUCT: bool = true;")
+        for key, port in VIEWS.items():
+            if key != "SENSOR":
+                code.append(
+                    f"    const {key}: bool = {str(port in info['view']).lower()};"
+                )
+    if "runtime" in f:
+        source = getattr(plan[2], "demand", {}).get("selected", {}).get("sensor.read@1")
+        types["Source"] = "crate::framework::" + (
+            "Offset" if source == "offset-sensor" else "Simulated"
+        )
     code.extend(f"    type {key} = {value};" for key, value in types.items())
     if "runtime" in f:
         code.append("    const SENSOR: bool = " + str(d["devices.sensor"]).lower() + ";")
     code.append("}")
+    if hasattr(plan[2], "demand"):
+        from providers import path
+
+        entry = path(plan[2]["application.manifest"][0], None)
+        code.append(
+            f"const _: () = assert!(core::mem::size_of::<{entry}>() <= {info['state_bytes']});"
+        )
     code.append(f'const _: () = assert!(cfg!(target_arch = "{d["system.platform"]}"));')
     for flag in sorted(FEATURES):
         neg = "" if flag in f or flag == "assembled" else "!"
@@ -337,12 +359,20 @@ def command(plan):
 def emit(plan, project):
     d, features, graph = plan
     canonical = serialize(d)
-    key = hashlib.sha256(canonical.encode()).hexdigest()[:16]
+    info = getattr(graph, "demand", None)
+    extra = json.dumps(info, sort_keys=True, indent=2) + "\n" if info else ""
+    key = hashlib.sha256((canonical + extra).encode()).hexdigest()[:16]
     folder = project / "target/profiles" / key
     folder.mkdir(parents=True, exist_ok=True)
+    if info:
+        (folder / "bindings.json").write_text(extra)
+        (project / "bindings.json").write_text(extra)
     (folder / "system.toml").write_text(canonical)
     (folder / "plan.json").write_text(
-        json.dumps(dict(features=features, graph=graph, command=command(plan)), indent=2) + "\n"
+        json.dumps(
+            dict(features=features, graph=graph, command=command(plan)), indent=2
+        )
+        + "\n"
     )
     source = rust(plan)
     (folder / "recipe.rs").write_text(source)

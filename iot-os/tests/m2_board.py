@@ -55,8 +55,12 @@ def serial(role, rec, medium, vectors):
 
 
 def test(name):
-    role = name.removeprefix("legacy-")
-    legacy = name != role
+    product = name.startswith("product-")
+    case = name.removeprefix("product-")
+    role = case.removeprefix("legacy-")
+    if case in ("offset", "pruned", "renamed"):
+        role = "window"
+    legacy = case.startswith("legacy-")
     rec = out / name
     rec.mkdir(exist_ok=True, parents=True)
     with tempfile.TemporaryDirectory() as tmp:
@@ -68,8 +72,19 @@ def test(name):
         )
         if role == "custom":
             flags = []
-        subprocess.run([sys.executable, "-B", tool, "new", app, *flags], check=True)
-        cfg = app / "system.toml"
+        if role in ("standard-service", "external-service"):
+            from m3_fixture import thread_service
+
+            thread_service(app, role == "external-service")
+        elif role == "window":
+            shutil.copytree(
+                root / "applications/window",
+                app,
+                ignore=shutil.ignore_patterns("target"),
+            )
+        else:
+            subprocess.run([sys.executable, "-B", tool, "new", app, *flags], check=True)
+        cfg = app / ("product.toml" if product and role != "window" else "system.toml")
         text = cfg.read_text().replace('platform = "riscv64"', f'platform = "{arch}"')
         if role == "custom":
             shutil.copyfile(
@@ -77,6 +92,14 @@ def test(name):
             )
         if legacy:
             text = text.replace('logic = "my_app"', "").split("[components.my_app]")[0]
+        if case == "offset":
+            text += '\n[bindings]\n"sensor.read@1" = "offset-sensor"\n'
+        if case == "renamed":
+            text = text.replace('name = "window"', 'name = "arbitrary_name"')
+        if case == "pruned":
+            from m3_fixture import unused
+
+            text += unused(app)
         cfg.write_text(text)
         snap = sdk.inspect(cfg)
         profile = sdk.assemble(p, snap)
@@ -90,6 +113,10 @@ def test(name):
                 )
             }
         )
+        if case == "offset":
+            vectors["expected"] = vectors["offset"]
+        if product:
+            shutil.copyfile(app / "app.toml", rec / "app.toml")
     lock = p / sdk.project.BOOT / "Cargo.lock"
     lock.parent.mkdir(parents=True, exist_ok=True)
     lock.write_text(
@@ -101,6 +128,9 @@ def test(name):
         shutil.copyfile(p / f, rec / f)
     for f in ("plan.json", "recipe.rs"):
         shutil.copyfile(profile / f, rec / f)
+    if product:
+        for f in ("bindings.json", "inputs.json", "closure.json"):
+            shutil.copyfile(p / f, rec / f)
     if role in ("monitor", "actuator", "gateway"):
         assert ("port.Logic" in snap[1][2]) != legacy
         medium = rec / ("kernel" + board.EXT)
@@ -111,6 +141,12 @@ def test(name):
             medium.unlink()
     else:
         run(image, role, arch, rec, vectors)
+    uart = (rec / "run.uart").read_bytes()
+    assert (b"IOT PRODUCT" in uart) == product and (
+        b"IOT SAFE" in uart
+    ) != product, name
+    if product:
+        assert b"IOT ORDER" not in uart and b"IOT IRQ" not in uart
 
 
 for case in (

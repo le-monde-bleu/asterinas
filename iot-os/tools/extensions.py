@@ -78,6 +78,8 @@ def example(path, name):
         "system.toml",
         "README.md",
         "vectors.json",
+        "app.toml",
+        "product.toml",
     ):
         dest = path / rel
         dest.parent.mkdir(parents=True, exist_ok=True)
@@ -210,7 +212,14 @@ def backend(values):
 def inspect(path):
     base = path.parent
     raw = read(base, path.name)
-    d = dict(flatten(tomllib.loads(raw)))
+    doc = tomllib.loads(raw)
+    demand = None
+    if isinstance(doc.get("application"), dict) and "manifest" in doc["application"]:
+        from demand import lower
+
+        doc, demand = lower(doc, lambda file: read(base, file))
+        demand["system_sha256"] = hashlib.sha256(raw.encode()).hexdigest()
+    d = dict(flatten(doc))
     for key in d:
         need(
             not {"trusted", "critical", "approved", "reviewed"}.intersection(
@@ -365,7 +374,28 @@ def inspect(path):
                 not (base / folder / file).exists(),
                 f"forbidden host input {folder}/{file}",
             )
+    if demand and "services.routine" in d:
+        client = d["services.routine"]
+        need(
+            client in registry and registry[client][0] == "service",
+            f"app.requires -> bindings.service.call@1 -> components.{client} expected service",
+        )
     selected = connect(d, registry, graph)
+    if demand is not None:
+        from demand import BindingGraph
+
+        graph = BindingGraph(graph)
+        graph.demand = demand
+        graph["application.manifest"] = [
+            "ext-" + registry[demand.pop("package")][1],
+            *demand["view"],
+        ]
+        for port, provider in demand["selected"].items():
+            graph[port] = [provider, *demand["edges"][port]]
+        demand["unused_packages"] = sorted(set(sources) - selected)
+        demand["client_sha256"] = {
+            k: hashlib.sha256(sources[k].encode()).hexdigest() for k in sorted(selected)
+        }
     return d, (d, flags, graph), {k: sources[k] for k in sorted(selected)}
 
 
@@ -382,6 +412,8 @@ def assemble(target, snapshot):
         "profile": project.digest(profile / "recipe.rs"),
         "lock": project.digest(target / "Cargo.lock"),
     }
+    if hasattr(plan[2], "demand"):
+        report["bindings_sha256"] = project.digest(target / "bindings.json")
     (target / "extensions.json").write_text(json.dumps(report, indent=2) + "\n")
     return profile
 
@@ -439,6 +471,8 @@ def environment():
 def execute(path, snapshot, action):
     values, plan, sources = snapshot
     if action == "check":
+        if hasattr(plan[2], "demand"):
+            print(json.dumps(plan[2].demand, sort_keys=True))
         print(serialize(values), "features", *plan[1])
         return
     if action == "graph":

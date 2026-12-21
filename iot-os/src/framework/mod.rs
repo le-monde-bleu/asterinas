@@ -28,3 +28,22 @@ impl Sensor {
         self.0.ok_or(Denied)
     }
 }
+
+/// Statically selected conversion of the trusted input stream.
+pub(crate) trait SampleSource {
+    fn read(value: u32) -> u32;
+}
+
+pub(crate) struct Simulated;
+impl SampleSource for Simulated {
+    fn read(value: u32) -> u32 {
+        value
+    }
+}
+
+pub(crate) struct Offset;
+impl SampleSource for Offset {
+    fn read(value: u32) -> u32 {
+        value.saturating_add(10)
+    }
+}

@@ -7,10 +7,7 @@ extern crate alloc;
 
 use core::sync::atomic::{AtomicUsize, Ordering::SeqCst};
 
-use ostd::{
-    power::{ExitCode, poweroff},
-    sync::WaitQueue,
-};
+use platform::sync::WaitQueue;
 
 #[cfg(any(
     all(feature = "monitor", feature = "actuator"),
@@ -75,17 +72,18 @@ mod levels;
 ))]
 compile_error!("select one placement");
 mod assembly;
-#[cfg(feature = "runtime")]
-mod framework;
-#[path = "platform/ostd/mod.rs"]
-mod platform;
 #[cfg(feature = "buddy")]
 mod buddy;
 mod contract;
 mod dispatch;
+#[cfg(feature = "runtime")]
+mod framework;
 #[cfg(any(feature = "heap-pages", feature = "heap-slab"))]
+#[path = "platform/ostd/heap.rs"]
 mod heap;
 mod lifecycle;
+#[path = "platform/ostd/mod.rs"]
+mod platform;
 #[cfg(feature = "slice")]
 #[path = "policies/quantum.rs"]
 mod quantum;
@@ -100,7 +98,7 @@ mod scheduler;
     feature = "gateway",
     feature = "udp"
 ))]
-#[path = "drivers/serial.rs"]
+#[path = "platform/ostd/serial.rs"]
 mod serial;
 mod services;
 #[cfg(not(feature = "runtime"))]
@@ -108,27 +106,38 @@ mod workloads;
 #[cfg(all(feature = "runtime", not(feature = "assembled")))]
 compile_error!("runtime requires a generated system recipe");
 
+// OSDK discovers the kernel by scanning the crate root for this attribute.
+#[ostd::main]
+fn main() {
+    platform::boot();
+}
+
 static TICKS: AtomicUsize = AtomicUsize::new(0);
 fn now() -> usize {
     TICKS.load(SeqCst)
 }
 
-#[ostd::main]
-fn main() {
-    assert_eq!(ostd::cpu::num_cpus(), 1);
-    scheduler::install();
-    ostd::early_println!(
-        "IOT INIT policy={} spawn=root",
-        if cfg!(feature = "priority") {
-            "priority"
-        } else {
-            "fifo"
-        }
-    );
-    services::spawn(0u8, run).expect("start IoT task");
-}
+#[cfg(feature = "assembled")]
+const PRODUCT: bool = <recipe::Image as recipe::SystemRecipe>::PRODUCT;
+#[cfg(not(feature = "assembled"))]
+const PRODUCT: bool = false;
 
 fn run() {
+    if PRODUCT {
+        platform::start_clock();
+        platform::early_println!("IOT PRODUCT");
+    } else {
+        experiments();
+    }
+    #[cfg(feature = "assembled")]
+    <recipe::Image as recipe::SystemRecipe>::start();
+    #[cfg(not(feature = "assembled"))]
+    workloads::launch();
+    platform::early_println!("IOT DONE");
+    platform::finish();
+}
+
+fn experiments() {
     #[cfg(all(
         feature = "heap-check",
         any(feature = "heap-pages", feature = "heap-slab")
@@ -144,7 +153,7 @@ fn run() {
     scheduler::migration_probe();
     services::yield_now();
     let order = ORDER.load(SeqCst);
-    ostd::early_println!("IOT ORDER {}", order);
+    crate::platform::early_println!("IOT ORDER {}", order);
     assert_eq!(
         order,
         if cfg!(feature = "exit-fifo") {
@@ -167,14 +176,14 @@ fn run() {
     scheduler::switch(cfg!(feature = "priority"));
     let migrated = ORDER.load(SeqCst);
     assert_eq!(migrated, if cfg!(feature = "priority") { 45 } else { 54 });
-    ostd::early_println!("IOT MIGRATED {}", migrated);
+    crate::platform::early_println!("IOT MIGRATED {}", migrated);
     probe();
     services::verify();
     #[cfg(feature = "counted")]
     {
         let count = scheduler::dispatches();
         assert!(count >= 3);
-        ostd::early_println!(
+        crate::platform::early_println!(
             "IOT DISPATCH root={} metadata={}",
             count,
             size_of::<recipe::Metadata>()
@@ -183,7 +192,7 @@ fn run() {
     #[cfg(feature = "levels")]
     {
         ORDER.store(0, SeqCst);
-        let guard = ostd::task::disable_preempt();
+        let guard = crate::platform::disable_preempt();
         for (id, rank) in [(1, 3), (2, 3), (3, 2)] {
             services::spawn(rank, move || {
                 ORDER.store(10 * ORDER.load(SeqCst) + id, SeqCst)
@@ -202,10 +211,10 @@ fn run() {
         ));
         let tie = ORDER.load(SeqCst);
         assert_eq!(tie, if cfg!(feature = "parity") { 321 } else { 312 });
-        ostd::early_println!("IOT LEVELS tie={}", tie);
+        crate::platform::early_println!("IOT LEVELS tie={}", tie);
     }
     safety::verify();
-    ostd::early_println!("IOT SAFE pool=256 stale=reject device=reject rollback=ok");
+    crate::platform::early_println!("IOT SAFE pool=256 stale=reject device=reject rollback=ok");
     #[cfg(feature = "slice")]
     {
         scheduler::enable_slice(contract::bind(
@@ -220,16 +229,10 @@ fn run() {
         services::yield_now();
         let requests = scheduler::slice_requests();
         assert!(requests > 0);
-        ostd::early_println!("IOT SLICE requests={}", requests);
+        crate::platform::early_println!("IOT SLICE requests={}", requests);
         #[cfg(feature = "quantum3")]
-        ostd::early_println!("IOT QUANTUM ticks=3");
+        crate::platform::early_println!("IOT QUANTUM ticks=3");
     }
-    #[cfg(feature = "assembled")]
-    <recipe::Image as recipe::SystemRecipe>::start();
-    #[cfg(not(feature = "assembled"))]
-    workloads::launch();
-    ostd::early_println!("IOT DONE");
-    poweroff(ExitCode::Success);
 }
 
 // The only work between arming and the explicit yield is atomic polling.
@@ -250,7 +253,7 @@ fn probe() {
     let before = START.load(SeqCst) != 0;
     services::yield_now();
     assert_ne!(START.load(SeqCst), 0);
-    ostd::early_println!(
+    crate::platform::early_println!(
         "IOT IRQ arrival={} start={} before_yield={}",
         ARRIVAL.load(SeqCst),
         START.load(SeqCst),

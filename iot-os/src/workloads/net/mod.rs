@@ -4,7 +4,7 @@
 mod admission;
 #[cfg(feature = "mixed")]
 mod mixed;
-#[path="../../drivers/nic.rs"]
+#[path="../../platform/ostd/nic.rs"]
 mod nic;
 #[cfg(not(feature="mixed"))]
 pub(crate) mod datagram;
@@ -30,7 +30,7 @@ pub(super) fn run(mut port: crate::serial::Port, context: contract::Thread) {
     let mut used = 0;
     let mut first = 0;
     let (mut rx, mut bad, mut busy, mut errors, mut peak) = (0u64, 0u64, 0u64, 0u64, 0);
-    ostd::early_println!("IOT READY udp");
+    crate::platform::early_println!("IOT READY udp");
     loop {
         if port.stopped() {
             break;
@@ -73,7 +73,7 @@ pub(super) fn run(mut port: crate::serial::Port, context: contract::Thread) {
         }
         core::hint::spin_loop();
     }
-    ostd::early_println!(
+    crate::platform::early_println!(
         "IOT UDP rx={} applied={} dup={} reject={} bad={} busy={} peak={} txerr={}",
         rx,
         gateway.applied,

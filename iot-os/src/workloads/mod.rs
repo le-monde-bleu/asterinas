@@ -12,8 +12,10 @@ pub(crate) fn launch() {
     ))]
     let port = {
         let port = serial::Port::bind().expect("board conflict");
-        assert!(matches!(serial::Port::bind(), Err(assembly::Reject::Busy)));
-        ostd::early_println!("IOT UART exclusive");
+        if !PRODUCT {
+            assert!(matches!(serial::Port::bind(), Err(assembly::Reject::Busy)));
+        }
+        crate::platform::early_println!("IOT UART exclusive");
         port
     };
     #[cfg(any(

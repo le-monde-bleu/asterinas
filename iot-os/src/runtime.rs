@@ -3,11 +3,10 @@
 //! callback is invoked under the run queue or allocator lock.
 use core::{
     alloc::Layout,
-    sync::atomic::{AtomicUsize, Ordering::SeqCst},
+    sync::atomic::{AtomicBool, AtomicUsize, Ordering::SeqCst},
 };
 
 use crate::recipe::{Image, SystemRecipe};
-use core::sync::atomic::AtomicBool;
 type Task = <Image as SystemRecipe>::Task;
 type Memory = <Image as SystemRecipe>::Pool;
 type Selector = <Image as SystemRecipe>::Selector;
@@ -84,11 +83,10 @@ impl Field {
 }
 
 pub(crate) fn choose(ranks: &[u8]) -> usize {
-    crate::framework::select::<Selector>(ranks)
-        .unwrap_or_else(|| {
-            ostd::early_println!("EXT REJECT selector");
-            0
-        })
+    crate::framework::select::<Selector>(ranks).unwrap_or_else(|| {
+        crate::platform::early_println!("EXT REJECT selector");
+        0
+    })
 }
 pub(crate) fn request(event: Event, cur: u8, new: u8) -> bool {
     matches!(event, Event::Wake) && Hooks::PREEMPT_HIGHER && new > cur
@@ -134,12 +132,19 @@ pub(crate) struct Context {
 }
 impl EventContext for Context {
     fn task_label(&self) -> u32 {
-        Task::label(crate::scheduler::current_value())
+        if Image::LABEL {
+            Task::label(crate::scheduler::current_value())
+        } else {
+            0
+        }
     }
     fn ticks(&self) -> usize {
-        crate::now()
+        if Image::CLOCK { crate::now() } else { 0 }
     }
     fn service(&mut self, value: u32) -> Result<u32, Denied> {
+        if !Image::SERVICE {
+            return Err(Denied);
+        }
         let layout = Layout::from_size_align(16, 16).unwrap();
         let view = self.pool.view();
         let offset = Memory::propose(&view, layout).ok_or(Denied)?;
@@ -156,11 +161,11 @@ impl EventContext for Context {
                 .map_err(|_| Denied)?
         })();
         assert!(self.pool.release(block).is_ok());
-        ostd::early_println!("EXT SERVICE offset={} ok={}", offset, result.is_ok());
+        crate::platform::early_println!("EXT SERVICE offset={} ok={}", offset, result.is_ok());
         result
     }
     fn publish(&mut self, value: u32) -> Result<(), Denied> {
-        if !Admission::accept(self.used, self.values.len()) {
+        if !Image::PUBLISH || !Admission::accept(self.used, self.values.len()) {
             return Err(Denied);
         }
         let dst = self.values.get_mut(self.used).ok_or(Denied)?;
@@ -178,6 +183,9 @@ impl ThreadContext for Context {
         services::yield_now();
     }
     fn spawn(&mut self, rank: u8, body: fn(&mut dyn ThreadContext)) -> Result<(), Denied> {
+        if !Image::SPAWN {
+            return Err(Denied);
+        }
         spawn(rank, Job::Thread(body))
     }
 }
@@ -213,12 +221,14 @@ pub(crate) fn events<A: EventApplication, const PERIOD: usize>(ctx: &mut Context
             }
             deadline = crate::now();
         }
-        let start = ostd::arch::read_tsc();
-        events.invoke(0, value).unwrap();
-        cost = cost.wrapping_add(ostd::arch::read_tsc().wrapping_sub(start));
+        let start = crate::platform::read_tsc();
+        let sample =
+            <<Image as SystemRecipe>::Source as crate::framework::SampleSource>::read(value);
+        events.invoke(0, sample).unwrap();
+        cost = cost.wrapping_add(crate::platform::read_tsc().wrapping_sub(start));
     }
     if PERIOD != 0 {
-        ostd::early_println!(
+        crate::platform::early_println!(
             "IOT EVENT count={} period={} counter={}",
             inputs.len(),
             PERIOD,
@@ -239,7 +249,7 @@ fn worker(rank: u8, job: Job) {
             Some(old.wrapping_mul(10).wrapping_add(rank.into()))
         })
         .unwrap();
-    ostd::early_println!("EXT RUN rank={}", rank);
+    crate::platform::early_println!("EXT RUN rank={}", rank);
     if matches!(job, Job::Idle) {
         return;
     }
@@ -258,22 +268,22 @@ fn worker(rank: u8, job: Job) {
         .unwrap();
     if !Image::SENSOR {
         assert!(ctx.sample().is_err());
-        ostd::early_println!("EXT REJECT sensor");
+        crate::platform::early_println!("EXT REJECT sensor");
     }
-    ostd::early_println!("EXT LABEL {}", ctx.task_label());
+    crate::platform::early_println!("EXT LABEL {}", ctx.task_label());
     match job {
         Job::Idle => unreachable!(),
         Job::Thread(body) => {
             body(&mut ctx);
-            ostd::early_println!("EXT MODEL thread");
+            crate::platform::early_println!("EXT MODEL thread");
         }
         Job::Events(body, inputs) => {
             body(&mut ctx, inputs);
-            ostd::early_println!("EXT MODEL event");
+            crate::platform::early_println!("EXT MODEL event");
         }
     }
     assert!(ctx.pool.release(header).is_ok());
-    ostd::early_println!("EXT OUTPUT {:?}", &ctx.values[..ctx.used]);
+    crate::platform::early_println!("EXT OUTPUT {:?}", &ctx.values[..ctx.used]);
 }
 
 pub(crate) fn run(jobs: &[(u8, Job)]) {
@@ -297,10 +307,10 @@ pub(crate) fn run(jobs: &[(u8, Job)]) {
         assert!(<Image as SystemRecipe>::Retention::KEEP_ONE == cfg!(feature = "heap-cache"));
     }
     ACTIVE.store(true, SeqCst);
-    let guard = ostd::task::disable_preempt();
+    let guard = crate::platform::disable_preempt();
     for &(rank, job) in jobs {
         if spawn(rank, job).is_err() {
-            ostd::early_println!("EXT REJECT init rank={}", rank);
+            crate::platform::early_println!("EXT REJECT init rank={}", rank);
         }
     }
     crate::scheduler::propose();
@@ -310,7 +320,7 @@ pub(crate) fn run(jobs: &[(u8, Job)]) {
         services::yield_now();
     }
     ACTIVE.store(false, SeqCst);
-    ostd::early_println!(
+    crate::platform::early_println!(
         "EXT ORDER {} finalized={} tag={} quantum={}",
         EXECUTED.load(SeqCst),
         FINALIZED.load(SeqCst),

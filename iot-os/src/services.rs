@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 use core::sync::atomic::{AtomicUsize, Ordering::SeqCst};
 
-use ostd::task::{Task, TaskOptions};
-
 use crate::{
     contract::{MayBlock, Thread},
     dispatch::{Dispatcher, Injector, Route, Routine},
@@ -52,17 +50,13 @@ impl<C: MayBlock, F: FnOnce() + Send + 'static> Routine<C> for Create<F> {
             extension: tag.field(),
             ..data
         };
-        TaskOptions::new(move || entry.run())
-            .data(data)
-            .spawn()
-            .map(|_| ())
-            .map_err(|_| Error::Build)
+        crate::platform::spawn(move || entry.run(), data).map_err(|_| Error::Build)
     }
 }
 impl<C: MayBlock> Routine<C> for Yield {
     type Output = ();
     fn serve(self, _: C) {
-        Task::yield_now()
+        crate::platform::yield_now()
     }
 }
 impl Routine<Interrupt> for Tick {
@@ -152,6 +146,6 @@ pub(super) fn verify() {
     let n = ENTER.load(SeqCst);
     assert_eq!(n, 8);
     assert!((n - 1..=n).contains(&LEAVE.load(SeqCst)));
-    ostd::early_println!("IOT LIFE live=1 finalized=6 rollback=ok");
-    ostd::early_println!("IOT ROUTE create=8 mismatch=reject tick=ok");
+    crate::platform::early_println!("IOT LIFE live=1 finalized=6 rollback=ok");
+    crate::platform::early_println!("IOT ROUTE create=8 mismatch=reject tick=ok");
 }

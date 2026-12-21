@@ -1,0 +1,18 @@
+ready-queue ->
+fifo -> ready-queue
+heap ->
+heap-slab ->
+priority-attribute ->
+task -> priority-attribute
+timer ->
+kernel -> heap ready-queue task timer
+network ->
+packed -> ready-queue
+recent ->
+release-empty ->
+standard ->
+thread ->
+uart ->
+udp -> network thread uart
+ext-app -> iot-api
+port.Datagram -> ext-app

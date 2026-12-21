@@ -1,0 +1,19 @@
+[system]
+version = 2
+name = "temperature"
+platform = "x86_64"
+[application]
+package = "my_app"
+[scheduler]
+policy = "custom"
+[execution]
+model = "event"
+inputs = [29, 30, 200, 28]
+period_ticks = 3
+[memory]
+heap = "slab"
+check = true
+[devices]
+sensor = true
+[components.my_app]
+path = "app"

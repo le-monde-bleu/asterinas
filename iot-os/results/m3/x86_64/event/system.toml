@@ -1,0 +1,24 @@
+[application]
+package = "my_app"
+
+[components.my_app]
+path = "app"
+
+[devices]
+sensor = false
+
+[execution]
+inputs = [4, 6]
+model = "event"
+
+[memory]
+heap = "slab"
+
+[scheduler]
+policy = "custom"
+
+[system]
+name = "event"
+platform = "x86_64"
+version = 2
+

@@ -1,0 +1,18 @@
+error[E0277]: `DisabledLocalIrqGuard` cannot be sent between threads safely
+  --> /dev/shm/iotm3/x86_64/src/platform/ostd/mod.rs:78:47
+   |
+78 | fn invalid() { fn send<T: Send>(_: T) {} send(ostd::irq::disable_local()); }
+   |                                          ---- ^^^^^^^^^^^^^^^^^^^^^^^^^^ `DisabledLocalIrqGuard` cannot be sent between threads safely
+   |                                          |
+   |                                          required by a bound introduced by this call
+   |
+   = help: the trait `Send` is not implemented for `DisabledLocalIrqGuard`
+note: required by a bound in `send`
+  --> /dev/shm/iotm3/x86_64/src/platform/ostd/mod.rs:78:27
+   |
+78 | fn invalid() { fn send<T: Send>(_: T) {} send(ostd::irq::disable_local()); }
+   |                           ^^^^ required by this bound in `send`
+
+For more information about this error, try `rustc --explain E0277`.
+warning: `aster-iot` (lib) generated 2 warnings
+error: could not compile `aster-iot` (lib) due to 1

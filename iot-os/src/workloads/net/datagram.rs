@@ -7,7 +7,7 @@ use super::{
 };
 use crate::{now, services};
 use core::sync::atomic::{AtomicUsize, Ordering::SeqCst};
-use ostd::sync::{SpinLock, WaitQueue};
+use crate::platform::sync::{SpinLock, WaitQueue};
 
 type Request = [u8; 12];
 type Answer = (u8, u32, usize);
@@ -58,7 +58,7 @@ pub(crate) fn run<A: iot_api::DatagramWorker>() {
     let mut frame = [0u8; 1514];
     let mut batch = [([0u8; 42], [0u8; 12], 0usize); 4];
     let (mut used, mut total, mut busy) = (0usize, 0usize, 0usize);
-    ostd::early_println!("IOT READY datagram");
+    crate::platform::early_println!("IOT READY datagram");
     while !port.stopped() {
         for _ in 0..16 {
             let Some(len) = nic.recv(&mut frame) else {
@@ -86,17 +86,17 @@ pub(crate) fn run<A: iot_api::DatagramWorker>() {
         for (header, req, start) in &batch[..used] {
             let id = total % 2;
             let lane = &LANES[id];
-            let t = ostd::arch::read_tsc();
+            let t = crate::platform::read_tsc();
             *lane.input.lock() = Some((*req, *start));
             lane.wake.wake_one();
             let result = lane.done.wait_until(|| lane.result.lock().take());
-            SWITCH.fetch_add(ostd::arch::read_tsc().wrapping_sub(t) as usize, SeqCst);
+            SWITCH.fetch_add(crate::platform::read_tsc().wrapping_sub(t) as usize, SeqCst);
             answer(&mut nic, header, req, id as u8, result);
             total += 1;
         }
         used = 0;
     }
-    ostd::early_println!(
+    crate::platform::early_println!(
         "IOT DATAGRAM handled={} busy={} roundtrip_counter={}",
         total,
         busy,

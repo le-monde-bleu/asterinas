@@ -209,6 +209,18 @@ def build(project, plan, profile, *, isolated=False):
     (package,) = [p["id"] for p in meta["packages"] if p["name"] == "aster-iot"]
     (enabled,) = [n["features"] for n in meta["resolve"]["nodes"] if n["id"] == package]
     need(set(enabled) - {"default"} == {"assembled", *plan[1]}, "resolved Cargo feature mismatch")
+    if hasattr(plan[2], "demand"):
+        clients = sorted(
+            pkg["name"] for pkg in meta["packages"] if pkg["name"].startswith("ext-")
+        )
+        need(
+            clients == sorted(k for k in plan[2] if k.startswith("ext-")),
+            "linked client closure mismatch",
+        )
+        need(
+            ("udp" in enabled) == ("platform.nic@1" in plan[2]),
+            "network feature mismatch",
+        )
     shutil.copyfile(lock, profile / "boot.lock")
     elf = (
         project / {"x86_64": BUNDLE, "aarch64": STAGE, "riscv64": BUNDLE.with_suffix(".elf")}[arch]
@@ -218,6 +230,18 @@ def build(project, plan, profile, *, isolated=False):
         "aarch64": Path(str(elf) + ".qemu_bin"),
         "riscv64": elf,
     }[arch]
+    if hasattr(plan[2], "demand"):
+        symbols = subprocess.check_output(["nm", "-C", elf], text=True)
+        network = [line for line in symbols.splitlines() if "aster_iot::net::" in line]
+        need("udp" in enabled or not network, "unexpected network symbols")
+        audit_data = dict(
+            features=sorted(enabled),
+            clients=clients,
+            network_symbols=network,
+            selected=plan[2].demand["selected"],
+            elf_sha256=digest(elf),
+        )
+        (project / "closure.json").write_text(json.dumps(audit_data, indent=2) + "\n")
     sizes = subprocess.check_output(["size", elf], text=True).splitlines()[1].split()[:3]
     report = dict(zip(("text", "data", "bss"), map(int, sizes)))
     for row in subprocess.check_output(["nm", elf], text=True).splitlines():

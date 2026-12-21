@@ -104,7 +104,7 @@ def build(case):
             + "\n"
             + src[src.index("static WAIT:") :]
         )
-        heap = p / "src/heap.rs"
+        heap = p / "src/platform/ostd/heap.rs"
         heap.write_text(
             heap.read_text()
             .replace("probe::verify", "probe::report")

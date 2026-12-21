@@ -1,0 +1,24 @@
+READY kernel
+TIMEOUT seq=1 attempt 1
+TIMEOUT seq=1 attempt 2
+b'O range: 0x3f008000..0x3f009000 with cache policy: Uncacheable\nDEBUG: Try to acquire security-insensitive MMIO range: 0x3eff0300..0x3eff0320 with cache policy: Uncacheable\nDEBUG: Try to acquire security-insensitive MMIO range: 0x3eff0300..0x3eff0320 with cache policy: Uncacheable\nIOT READY udp\nIOT UDP rx=6 applied=1 dup=3 reject=1 bad=0 busy=0 peak=3 txerr=0\nIOT DONE\n'
+Traceback (most recent call last):
+  File "/dev/shm/iotm3/iot-os/tests/udp.py", line 155, in <module>
+    main(sys.argv[2])
+  File "/dev/shm/iotm3/iot-os/tests/udp.py", line 128, in main
+    count, busy, duplicates = exercise(s, trace)
+                              ^^^^^^^^^^^^^^^^^^
+  File "/dev/shm/iotm3/iot-os/tests/udp.py", line 63, in exercise
+    exchange(conflict, response(conflict, 1, code=1))
+  File "/dev/shm/iotm3/iot-os/tests/udp.py", line 29, in exchange
+    assert actual == expected, (actual, expected)
+           ^^^^^^^^^^^^^^^^^^
+AssertionError: (b'IO\x01\x03\x00\x00\x00\x01\x00\x05\x00\x00\x00\x00\x00\x01', b'IO\x01\x04\x00\x00\x00\x01\x01\x00\x00\x00\x00\x00\x00\x01')
+Traceback (most recent call last):
+  File "/dev/shm/iotm3/iot-os/developer/p13/replay.py", line 139, in <module>
+    run(case)
+  File "/dev/shm/iotm3/iot-os/developer/p13/replay.py", line 37, in run
+    subprocess.run(
+  File "/usr/lib/python3.12/subprocess.py", line 571, in run
+    raise CalledProcessError(retcode, process.args,
+subprocess.CalledProcessError: Command '['/usr/bin/python3', '-B', PosixPath('/dev/shm/iotm3/iot-os/tests/udp.py'), PosixPath('/dev/shm/iotm3/records/m1/aarch64/S7'), 'kernel']' returned non-zero exit status 1.

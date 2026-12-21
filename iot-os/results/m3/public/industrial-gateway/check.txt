@@ -1,0 +1,58 @@
+[application]
+package = "udp"
+worker = "my_app"
+
+[components.my_app]
+path = "app"
+
+[devices]
+network = "ne2000"
+uart = "uart0"
+
+[execution]
+model = "thread"
+workers = 1
+
+[memory]
+check = false
+classes = "standard"
+heap = "slab"
+order = "recent"
+placement = "first"
+reclaim = "release-empty"
+
+[network]
+admission = "whole"
+queue = "shared"
+
+[resources]
+memory_budget = "8MiB"
+
+[scheduler]
+capacity = 8
+partition = "rank"
+policy = "fifo"
+quantum = 0
+ready_queue = "packed"
+wait = "highest"
+
+[scheduler.events]
+exit = "oldest"
+spawn = "defer"
+wake = "defer"
+yield = "oldest"
+
+[services]
+event = false
+timer = true
+
+[system]
+name = "industry"
+platform = "riscv64"
+version = 1
+
+[task]
+attributes = ["priority"]
+max_tasks = 8
+
+ features heap-slab udp

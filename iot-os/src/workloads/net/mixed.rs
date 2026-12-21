@@ -4,9 +4,9 @@
 use core::sync::atomic::{AtomicBool, AtomicUsize, Ordering::SeqCst};
 
 use iot_api::{Device, Message};
-use ostd::{
+use crate::platform::{
     sync::{SpinLock, WaitQueue},
-    timer,
+    register_callback_on_cpu,
 };
 
 use super::{
@@ -131,7 +131,7 @@ pub(crate) fn run(mut port: serial::Port, context: contract::Thread) {
         crate::services::spawn(1, move || w.work()).unwrap();
     }
     crate::services::yield_now();
-    timer::register_callback_on_cpu(|| {
+    register_callback_on_cpu(|| {
         let t = now();
         if t != 0 && t.is_multiple_of(5) {
             if DUE.compare_exchange(0, t, SeqCst, SeqCst).is_ok() {
@@ -144,7 +144,7 @@ pub(crate) fn run(mut port: serial::Port, context: contract::Thread) {
     let mut buf = [0u8; 1514];
     let (mut first, mut peak, mut busy, mut stale, mut invalid) = (0, 0, 0u64, 0u64, 0u64);
     let mut last = [0u32; 2];
-    ostd::early_println!(
+    crate::platform::early_println!(
         "IOT MIX workers={} reserved={} segmented={} bytes={} job={}",
         N,
         SPLIT,
@@ -152,7 +152,7 @@ pub(crate) fn run(mut port: serial::Port, context: contract::Thread) {
         size_of::<Pending>(),
         size_of::<Job>()
     );
-    ostd::early_println!("IOT READY mixed");
+    crate::platform::early_println!("IOT READY mixed");
     loop {
         if port.stopped() {
             break;
@@ -198,7 +198,7 @@ pub(crate) fn run(mut port: serial::Port, context: contract::Thread) {
         }
         let used = JOBS.lock().len;
         if used > 0 && now().wrapping_sub(first) >= 4 {
-            let guard = ostd::task::disable_preempt();
+            let guard = crate::platform::disable_preempt();
             LEFT.store(N, SeqCst);
             for w in &WORKERS {
                 w.ready.store(true, SeqCst);
@@ -210,7 +210,7 @@ pub(crate) fn run(mut port: serial::Port, context: contract::Thread) {
         }
     }
     let (end, high) = crate::heap::pages(false);
-    ostd::early_println!(
+    crate::platform::early_println!(
         "IOT BATCH peak={} busy={} stale={} invalid={} base={} end={} high={}",
         peak,
         busy,
@@ -221,10 +221,10 @@ pub(crate) fn run(mut port: serial::Port, context: contract::Thread) {
         high
     );
     for w in &WORKERS {
-        ostd::early_println!("IOT JOBS {}", w.jobs.load(SeqCst));
+        crate::platform::early_println!("IOT JOBS {}", w.jobs.load(SeqCst));
     }
     let snapshot = core::array::from_fn::<_, 65, _>(|i| HIST[i].load(SeqCst));
-    ostd::early_println!(
+    crate::platform::early_println!(
         "IOT LAG max={} missed={} hist={:?}",
         MAX.load(SeqCst),
         MISSED.load(SeqCst),

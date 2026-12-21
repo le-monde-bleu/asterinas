@@ -5,6 +5,14 @@
 pub(super) trait SystemRecipe {
     #[cfg(target_os = "none")]
     fn start();
+    const PRODUCT: bool = false;
+    const SERVICE: bool = true;
+    const PUBLISH: bool = true;
+    const CLOCK: bool = true;
+    const LABEL: bool = true;
+    const SPAWN: bool = true;
+    #[cfg(feature = "runtime")]
+    type Source: crate::framework::SampleSource;
     #[cfg(feature = "runtime")]
     type Task: iot_api::TaskInitializer + iot_api::TaskFinalizer;
     #[cfg(feature = "runtime")]

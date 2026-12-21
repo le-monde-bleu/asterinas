@@ -141,7 +141,12 @@ if __name__ == "__main__":
     app, export, out = map(Path, sys.argv[1:])
     cfg = tomllib.loads((app / "system.toml").read_text())
     image = export / json.loads((export / "size.json").read_text())["image"]
-    name = "industrial-gateway" if cfg["application"].get("worker") else "temperature"
+    network = cfg["application"].get("worker")
+    if "manifest" in cfg["application"]:
+        network = (
+            tomllib.loads((app / "app.toml").read_text())["app"]["model"] == "datagram"
+        )
+    name = "industrial-gateway" if network else "temperature"
     run(
         image,
         name,

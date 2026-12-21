@@ -1,0 +1,45 @@
+{
+  "features": [
+    "actuator",
+    "heap-pages"
+  ],
+  "graph": {
+    "event": [],
+    "uart": [],
+    "actuator": [
+      "event",
+      "uart"
+    ],
+    "ready-queue": [],
+    "fifo": [
+      "ready-queue"
+    ],
+    "heap": [],
+    "heap-pages": [],
+    "priority-attribute": [],
+    "task": [
+      "priority-attribute"
+    ],
+    "timer": [],
+    "kernel": [
+      "heap",
+      "ready-queue",
+      "task",
+      "timer"
+    ],
+    "packed": [
+      "ready-queue"
+    ]
+  },
+  "command": [
+    "cargo",
+    "osdk",
+    "build",
+    "--scheme",
+    "riscv",
+    "--target-arch",
+    "riscv64",
+    "--features",
+    "assembled,actuator,heap-pages"
+  ]
+}

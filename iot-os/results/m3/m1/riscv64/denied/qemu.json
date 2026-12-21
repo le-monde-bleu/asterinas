@@ -1,0 +1,31 @@
+{
+  "command": [
+    "qemu-system-riscv64",
+    "-machine",
+    "virt",
+    "-cpu",
+    "rv64",
+    "-m",
+    "512M",
+    "-smp",
+    "1",
+    "-accel",
+    "tcg",
+    "-display",
+    "none",
+    "-monitor",
+    "none",
+    "-serial",
+    "stdio",
+    "-nic",
+    "none",
+    "-no-reboot",
+    "-kernel",
+    "/dev/shm/iotm3/riscv64/target/osdk/aster-iot/aster-iot-osdk-bin.elf"
+  ],
+  "exit": 0,
+  "expected": [
+    "EXT REJECT sensor",
+    "EXT OUTPUT [10, 24]"
+  ]
+}

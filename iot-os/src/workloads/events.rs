@@ -48,6 +48,9 @@ fn table() -> Table {
         t.register(id, Service::apply).unwrap();
     }
     // Replace and restore at an event boundary, before publishing READY.
+    if crate::PRODUCT {
+        return t;
+    }
     let id = ids[0];
     let original = t.replace(id, |_, _| 1234).unwrap();
     assert_eq!(
@@ -62,7 +65,7 @@ fn table() -> Table {
     );
     t.remove(id).unwrap();
     t.register(id, original).unwrap();
-    ostd::early_println!("IOT REGISTRY replace=ok restore=ok");
+    crate::platform::early_println!("IOT REGISTRY replace=ok restore=ok");
     t
 }
 fn execute(t: &mut Table, m: Message, _: crate::contract::Event) -> u16 {
@@ -71,10 +74,11 @@ fn execute(t: &mut Table, m: Message, _: crate::contract::Event) -> u16 {
 
 #[cfg(feature = "thread-events")]
 mod worker {
-    use ostd::sync::{SpinLock, WaitQueue};
-
     use super::{Message, execute, table};
-    use crate::contract::{self, Thread};
+    use crate::{
+        contract::{self, Thread},
+        platform::sync::{SpinLock, WaitQueue},
+    };
     static IN: SpinLock<Option<Message>> = SpinLock::new(None);
     static OUT: SpinLock<Option<u16>> = SpinLock::new(None);
     static READY: WaitQueue = WaitQueue::new();
@@ -92,7 +96,7 @@ mod worker {
         })
         .unwrap();
         crate::services::yield_now();
-        ostd::early_println!("IOT EXEC worker");
+        crate::platform::early_println!("IOT EXEC worker");
         |m| {
             assert!(IN.lock().replace(m).is_none());
             READY.wake_one();
@@ -106,7 +110,7 @@ pub(super) fn run(mut port: serial::Port) {
     #[cfg(not(feature = "thread-events"))]
     let mut invoke = {
         let mut t = table();
-        ostd::early_println!("IOT EXEC inline");
+        crate::platform::early_println!("IOT EXEC inline");
         move |m| execute(&mut t, m, crate::contract::Event)
     };
     let mut wire = Wire::default();
@@ -117,56 +121,60 @@ pub(super) fn run(mut port: serial::Port) {
     #[cfg(feature = "actuator")]
     {
         urgent = None;
-        ostd::early_println!("IOT READY actuator");
+        crate::platform::early_println!("IOT READY actuator");
     }
     #[cfg(feature = "monitor")]
     {
-        // Inject a timer event during a synthetic long sample. A second
-        // sample is already pending when control returns to the dispatcher.
-        use core::sync::atomic::{AtomicUsize, Ordering::SeqCst};
-        static DUE: AtomicUsize = AtomicUsize::new(0);
-        static POSTED: AtomicUsize = AtomicUsize::new(0);
-        ostd::timer::register_callback_on_cpu(|| {
-            if now() == DUE.load(SeqCst) {
-                POSTED.store(now(), SeqCst);
+        if crate::PRODUCT {
+            urgent = None;
+        } else {
+            // Inject a timer event during a synthetic long sample. A second
+            // sample is already pending when control returns to the dispatcher.
+            use core::sync::atomic::{AtomicUsize, Ordering::SeqCst};
+            static DUE: AtomicUsize = AtomicUsize::new(0);
+            static POSTED: AtomicUsize = AtomicUsize::new(0);
+            crate::platform::register_callback_on_cpu(|| {
+                if now() == DUE.load(SeqCst) {
+                    POSTED.store(now(), SeqCst);
+                }
+            });
+            let sample = Event {
+                kind: 3,
+                value: 45,
+                arrival: now(),
+                slot: 0,
+                notification: false,
+            };
+            queue.push_back(sample);
+            let guard = crate::platform::disable_local();
+            let begin = now();
+            DUE.store(begin + 2, SeqCst);
+            drop(guard);
+            while now() - begin < 6 {
+                core::hint::spin_loop();
             }
-        });
-        let sample = Event {
-            kind: 3,
-            value: 45,
-            arrival: now(),
-            slot: 0,
-            notification: false,
-        };
-        queue.push_back(sample);
-        let guard = ostd::irq::disable_local();
-        let begin = now();
-        DUE.store(begin + 2, SeqCst);
-        drop(guard);
-        while now() - begin < 6 {
-            core::hint::spin_loop();
+            assert_eq!(invoke(sample.message()), 0);
+            let end = now();
+            let arrival = POSTED.load(SeqCst);
+            assert!(arrival > begin && arrival <= end);
+            urgent = Some(Event {
+                arrival,
+                notification: true,
+                ..sample
+            });
+            let first = dispatch(&mut queue, &mut urgent).unwrap();
+            let start = now();
+            assert!(first.notification);
+            assert!(!dispatch(&mut queue, &mut urgent).unwrap().notification);
+            crate::platform::early_println!(
+                "IOT SAMPLE begin={} arrival={} end={} dispatch={}",
+                begin,
+                arrival,
+                end,
+                start
+            );
         }
-        assert_eq!(invoke(sample.message()), 0);
-        let end = now();
-        let arrival = POSTED.load(SeqCst);
-        assert!(arrival > begin && arrival <= end);
-        urgent = Some(Event {
-            arrival,
-            notification: true,
-            ..sample
-        });
-        let first = dispatch(&mut queue, &mut urgent).unwrap();
-        let start = now();
-        assert!(first.notification);
-        assert!(!dispatch(&mut queue, &mut urgent).unwrap().notification);
-        ostd::early_println!(
-            "IOT SAMPLE begin={} arrival={} end={} dispatch={}",
-            begin,
-            arrival,
-            end,
-            start
-        );
-        ostd::early_println!("IOT READY monitor");
+        crate::platform::early_println!("IOT READY monitor");
     }
     let mut trace = [(0, 0, 0); 16];
     let mut count = 0;
@@ -208,7 +216,7 @@ pub(super) fn run(mut port: serial::Port) {
                 continue;
             }
             #[cfg(feature = "actuator")]
-            {
+            if !crate::PRODUCT {
                 // Compare the address at the same dispatch site, never export it.
                 let addr = core::ptr::from_ref(&e).addr();
                 assert_eq!(*anchor.get_or_insert(addr), addr);
@@ -232,7 +240,9 @@ pub(super) fn run(mut port: serial::Port) {
             {
                 results[e.slot] = result;
             }
-            if let Some(entry) = trace.get_mut(count) {
+            if !crate::PRODUCT
+                && let Some(entry) = trace.get_mut(count)
+            {
                 *entry = (e.arrival, start, now());
             }
             count += 1;
@@ -248,9 +258,12 @@ pub(super) fn run(mut port: serial::Port) {
             }
         }
     }
+    if crate::PRODUCT {
+        return;
+    }
     #[cfg(feature = "actuator")]
-    ostd::early_println!("IOT STACK stable={}", count);
+    crate::platform::early_println!("IOT STACK stable={}", count);
     for (arrival, start, end) in trace.into_iter().take(count) {
-        ostd::early_println!("IOT EVENT {} {} {}", arrival, start, end);
+        crate::platform::early_println!("IOT EVENT {} {} {}", arrival, start, end);
     }
 }

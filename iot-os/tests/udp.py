@@ -48,15 +48,19 @@ def exercise(s, trace):
     assert copies, "no UDP reply after address resolution"
     s.send(first)
     s.settimeout(3)
-    while True:
+    # Every send (including an address-resolution retry) can produce one
+    # reply. Silence for 250 ms did not imply the backlog had been drained.
+    # Keep the normal exchange deadline until all outstanding replies arrive.
+    sent = attempt + 2
+    while copies < sent:
         try:
             actual = s.recv(128)
         except TimeoutError:
-            break
+            break  # UDP can also drop a request during address resolution.
         assert actual == response(first, 1, 5)
         record(first, actual)
         copies += 1
-        s.settimeout(0.25)
+    print(f"initial requests={sent} replies={copies}", flush=True)
     assert copies >= 2
     s.settimeout(3)
     conflict = request(1, 4, 0)

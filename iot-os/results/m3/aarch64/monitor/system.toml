@@ -1,0 +1,15 @@
+[system]
+version = 1
+name = "monitor"
+platform = "aarch64"
+[application]
+package = "monitor"
+logic = "my_app"
+[scheduler]
+policy = "priority"
+[memory]
+heap = "slab"
+[devices]
+uart = "uart0"
+[components.my_app]
+path = "app"

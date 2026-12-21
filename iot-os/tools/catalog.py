@@ -213,15 +213,15 @@ OPTIONS = {
         "src/policies/levels.rs",
         "override requires multilevel",
     ),
-    "memory.heap": ("memory", "src/heap.rs", "one global heap"),
+    "memory.heap": ("memory", "src/platform/ostd/heap.rs", "one global heap"),
     "memory.placement": (
         "memory",
         "crates/components/src/lib.rs",
         "override requires gateway",
     ),
-    "memory.reclaim": ("memory", "src/heap.rs", "override requires slab"),
-    "memory.order": ("memory", "src/heap.rs", "override requires slab"),
-    "memory.classes": ("memory", "src/heap.rs", "override requires slab"),
+    "memory.reclaim": ("memory", "src/platform/ostd/heap.rs", "override requires slab"),
+    "memory.order": ("memory", "src/platform/ostd/heap.rs", "override requires slab"),
+    "memory.classes": ("memory", "src/platform/ostd/heap.rs", "override requires slab"),
     "network.queue": (
         "network",
         "src/workloads/net/mixed.rs",
@@ -307,7 +307,7 @@ FIXED = [
         "src/framework/mod.rs",
         "temperature",
     ),
-    ("devices", "UART", "implemented", "uart0", "src/drivers/serial.rs", None),
+    ("devices", "UART", "implemented", "uart0", "src/platform/ostd/serial.rs", None),
     ("task", "record", "implemented", "TaskAttribute", "src/recipe.rs", None),
     ("services", "dispatcher", "implemented", "Route", "src/dispatch.rs", None),
     (

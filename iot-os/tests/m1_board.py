@@ -16,7 +16,7 @@ os.environ.update(IOT_ARCH=arch, IOT_ARM_ICOUNT="1", CARGO_BUILD_JOBS="3")
 import board
 
 p = Path(work).resolve()
-out = p.parent / "records" / arch
+out = Path(os.environ.get("IOT_M1_RECORDS", p.parent / "records")) / arch
 out.mkdir(parents=True, exist_ok=True)
 old = root / "results/p13/developer" / arch
 expected = {

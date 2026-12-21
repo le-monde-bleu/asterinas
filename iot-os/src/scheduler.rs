@@ -4,17 +4,13 @@
 use alloc::sync::Arc;
 
 use iot_components::{Event, Policy as SchedulePolicy};
-use ostd::{
-    cpu::CpuId,
-    sync::SpinLock,
-    task::{
-        Task,
-        scheduler::{EnqueueFlags, LocalRunQueue, Scheduler, UpdateFlags, inject_scheduler},
-    },
-};
 
 use crate::{
     assembly::{Reject, Tasks},
+    platform::{
+        CpuId, EnqueueFlags, LocalRunQueue, Scheduler, SpinLock, Task, UpdateFlags,
+        inject_scheduler,
+    },
     recipe::{self, Metadata, OnDispatch},
 };
 
@@ -32,7 +28,7 @@ static SLICING: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool:
 #[cfg(feature = "slice")]
 pub(super) fn enable_slice(_: crate::contract::Timer) {
     SLICING.store(true, core::sync::atomic::Ordering::Release);
-    ostd::early_println!("IOT SLICE enabled");
+    crate::platform::early_println!("IOT SLICE enabled");
 }
 struct Policy(SpinLock<Queue>);
 #[cfg(feature = "slice")]
@@ -338,7 +334,7 @@ pub(crate) fn current_value() -> crate::runtime::Value {
 /// the proposal, including when the same task acquired a fresh ticket.
 #[cfg(feature = "runtime")]
 pub(crate) fn propose() {
-    let _guard = ostd::task::disable_preempt();
+    let _guard = crate::platform::disable_preempt();
     let mut ranks = [0u8; LIMIT];
     let mut positions = [0usize; LIMIT];
     let mut n = 0;

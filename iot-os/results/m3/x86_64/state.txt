@@ -1,0 +1,10 @@
+error[E0080]: evaluation panicked: assertion failed: core::mem::size_of::<ext_app::Plugin>() <= 0
+  --> /dev/shm/iotm3/extra/x86_64/target/iot-profile.rs:29:15
+   |
+29 | const _: () = assert!(core::mem::size_of::<ext_app::Plugin>() <= 0);
+   |               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ evaluation of `recipe::_` failed here
+
+For more information about this error, try `rustc --explain E0080`.
+warning: `aster-iot` (lib) generated 2 warnings
+error: could not compile `aster-iot` (lib) due to 1 previous error; 2 warnings emitted
+[Error]: Cargo build failed

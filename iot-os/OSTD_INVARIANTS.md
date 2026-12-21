@@ -72,7 +72,7 @@
 | S5 [禁止抢占守卫](../ostd/src/task/preempt/guard.rs) 在持有期间禁止本 CPU 普通内核抢占，释放时恢复相应计数 | [Gateway](src/workloads/gateway.rs) 批量投递期间持有，等待结果前释放 | 不能据此推导 IRQ 被屏蔽或跨核互斥。每工作线程只有一个在途请求 | 单线程和三线程 POOL、WORKER、FRAMES 记录 |
 | S6 [WaitQueue](../ostd/src/sync/wait.rs) 在登记等待者后复查条件，只有条件返回 Some 才返回对应结果。Waiter 销毁时关闭唤醒端 | [Gateway](src/workloads/gateway.rs) 先在锁下写信箱，再唤醒，消费者在条件内 take。中断探针使用原子条件 | 唤醒不保存业务消息，调用方维持信箱所有权、条件可见性与生产顺序 | 工作者往返与 IRQ 探针。未穷举时序，缺少生产者仍可能永久等待 |
 | S7 [时钟回调](../ostd/src/timer/mod.rs) 在注册 CPU 的时钟中断中执行，遍历回调时本地 IRQ 关闭 | [事件入口](src/workloads/events.rs) 和 [探针](src/lib.rs) 只发布原子状态或唤醒，不在回调内等待 | 控制回调时间、处理事件合并。注册回调不保证响应期限 | EVENT、IRQ、SLICE。到达时间与实际调度时间分开观察 |
-| S8 [x86 串口](../ostd/src/arch/x86/serial.rs) 预留 COM1 寄存器范围，通过 Once 发布设备，以关中断自旋锁串行化对该对象的访问 | [Port](src/drivers/serial.rs) 绑定前检查初始化，读写逐次加锁 | 寄存器预留不限制公开对象的调用者。角色独占依赖 Lease、组件依赖审计和内核遵守入口约定。早期日志共享 TX，单字节锁不保证整帧原子性 | UART、三种角色的串口往返和编译拒绝测试。未验证其他板卡、DMA 或恶意内核 |
+| S8 [x86 串口](../ostd/src/arch/x86/serial.rs) 预留 COM1 寄存器范围，通过 Once 发布设备，以关中断自旋锁串行化对该对象的访问 | [Port](src/platform/ostd/serial.rs) 绑定前检查初始化，读写逐次加锁 | 寄存器预留不限制公开对象的调用者。角色独占依赖 Lease、组件依赖审计和内核遵守入口约定。早期日志共享 TX，单字节锁不保证整帧原子性 | UART、三种角色的串口往返和编译拒绝测试。未验证其他板卡、DMA 或恶意内核 |
 
 [串口及调度记录](results/refactor/trace.txt) · [宿主与链接检查](results/refactor/verification.txt) · [组件边界](results/refactor/boundary.txt)
 
@@ -95,7 +95,7 @@
 
 ### S11 全局堆分发与槽所有权
 
-- **源码与使用场景**　原版 OSTD 0.19.0 的 [AllocDispatch](../ostd/src/mm/heap/mod.rs)、[HeapSlot](../ostd/src/mm/heap/slot.rs)、[注册宏](../ostd/libs/ostd-macros/src/lib.rs)。[内核配方](src/recipe.rs)在构建时一并选择全局堆对象与槽映射。默认使用 OSDK，开启 heap-pages 或 heap-slab 时由 [Safe Rust 分配器](src/heap.rs)覆盖。
+- **源码与使用场景**　原版 OSTD 0.19.0 的 [AllocDispatch](../ostd/src/mm/heap/mod.rs)、[HeapSlot](../ostd/src/mm/heap/slot.rs)、[注册宏](../ostd/libs/ostd-macros/src/lib.rs)。[内核配方](src/recipe.rs)在构建时一并选择全局堆对象与槽映射。默认使用 OSDK，开启 heap-pages 或 heap-slab 时由 [Safe Rust 分配器](src/platform/ostd/heap.rs)覆盖。
 - **OSTD 保证**　安全构造接口负责从底层分配有效槽。大槽由整页支持，释放接口消费槽。OSTD 在返回裸指针前核对映射尺寸、请求大小和实际地址对齐。释放时 OSTD 按指针和同一 Layout 的映射重建 HeapSlot，再调用上层 dealloc。裸指针与 GlobalAlloc 的 unsafe 代码保留在 OSTD 内。
 - **实现者义务**　同时注册对象和稳定的 const 槽映射，保证分配和释放使用相同的槽种类及大小。分发器的尺寸检查不能代替种类匹配。禁止在分配回调中递归申请堆内存，避免展开、死锁和依赖未初始化的服务。需要针对可用内存、对齐、并发及失败路径另做验证。无映射或返回不匹配会触发终止。
 - **验证及边界**　[强符号与计数](results/queues/heap.txt)验证了启动及两种标准容器路径。未测试多核、低内存故障、长期碎片或运行时切换。更改 OSTD 分发、OSDK 链接模板、页大小或槽映射时重新检查。
@@ -103,14 +103,14 @@
 ### S12 通用堆的 Slab 生命周期
 
 - **依赖**　沿用 S4、S11 和论文 Inv.1、9、10，新增 IoT-Inv.11。原版 OSTD 的 [Slab](../ostd/src/mm/heap/slab.rs) 跟踪活动槽数，归还时检查归属，销毁非空页会 panic。[帧链表](../ostd/src/mm/frame/linked_list.rs)管理帧的链表成员关系。
-- **内核责任**　[大小类](src/heap.rs)持有部分占用、已满、空闲备用三种状态的页。操作期间临时移出链表，归还按槽地址定位所属页，依活动数重新入表。空页可立即释放或每类保留一页。槽大小小于一页才允许进入 Slab 路径，注册映射和分配共用 classify，避免回收时误判种类。
+- **内核责任**　[大小类](src/platform/ostd/heap.rs)持有部分占用、已满、空闲备用三种状态的页。操作期间临时移出链表，归还按槽地址定位所属页，依活动数重新入表。空页可立即释放或每类保留一页。槽大小小于一页才允许进入 Slab 路径，注册映射和分配共用 classify，避免回收时误判种类。
 - **上下文**　SpinLock 配合 LocalIrqDisabled 保护小槽状态。锁内仅读取策略常量，不调用应用，不使用动态容器保存元数据。必须复核下层帧申请和释放不会重入全局堆，否则可能死锁。IoT-Inv.10 仍需审查关中断时长，不能由锁推导时延上界。
 - **证据**　[探针](tests/heap_probe.rs)检查两个部分占用页的选择、释放及容器数据。[链接记录](results/heap/heap.txt)区分原版弱符号与配方强符号。逐页配置不依赖 Slab 生命周期。未覆盖 SMP、耗尽、长期碎片和超页对齐终止路径。变更槽种类、页大小、锁序或缓存策略时重新验证。
 
 ### S13 P3 网卡端口与 UDP 边界
 
 - **沿用**　S1、S2、S7、S8 和 IoT-Inv.2、3。网卡在普通任务上下文轮询。沿用 OSTD 时钟回调维护 tick，回调不解析网络报文。网卡请求不经过串口。测试结束信号由持有串口凭证的本地任务读取。
-- **Inv.7**　[网卡驱动](src/drivers/nic.rs)持有设备位 16 和 17 个独立的 [IoPort](../ostd/src/io/io_port/mod.rs)。[端口分配器](../ostd/src/io/io_port/allocator.rs)排除已登记的敏感区并检查普通 acquire 的区间占用，依赖平台正确列出敏感端口。启动时再次申请 0x300 必须失败。句柄释放后可以重新申请。端口独占不确认设备身份，板级端口和寄存器表须与 QEMU 参数一致。策略和应用 crate 不依赖 OSTD，直接拥有 OSTD 访问权的其他内核代码仍需审查。
+- **Inv.7**　[网卡驱动](src/platform/ostd/nic.rs)持有设备位 16 和 17 个独立的 [IoPort](../ostd/src/io/io_port/mod.rs)。[端口分配器](../ostd/src/io/io_port/allocator.rs)排除已登记的敏感区并检查普通 acquire 的区间占用，依赖平台正确列出敏感端口。启动时再次申请 0x300 必须失败。句柄释放后可以重新申请。端口独占不确认设备身份，板级端口和寄存器表须与 QEMU 参数一致。策略和应用 crate 不依赖 OSTD，直接拥有 OSTD 访问权的其他内核代码仍需审查。
 - **Inv.3、6 的条件**　网卡中断屏蔽，采用 8 位端口复制。NE2000 的 remote DMA 在板载 RAM 中寻址，驱动没有传递客体物理地址。未验证恶意设备、中断注入或 IOMMU 隔离。更换总线主控 DMA 网卡须重新核对映射、缓冲区归属、设备停止和撤销顺序。
 - **上层责任**　Inv.4 支持通过安全接口处理内核对象。OSTD 不识别网络协议和序号。IoT-Inv.12、13 由[帧解析](src/workloads/net/wire.rs)、[接收循环](src/workloads/net/mod.rs)与[会话](src/workloads/net/service.rs)实现。若接入多个控制端，必须重新设计身份、会话和重放窗口。固定地址与回环转发都不能认证发送者。
 
@@ -129,8 +129,8 @@
 | 范围 | 依赖的保证与调用条件 | 上层责任、证据与限制 |
 | --- | --- | --- |
 | 论文 Inv.2、3、8 | [ARM 平台初始化](../ostd/src/arch/arm/mod.rs)建立异常处理、GIC 与计时器。[GICv3](../ostd/src/arch/arm/irq/chip/gicv3.rs)预留中断控制器 MMIO。实际任务上下文切换和 IRQ 屏蔽仍在 OSTD 内 | 复跑 S1–S7 的调度、迁移、退出、时钟和等待队列路径。每端只启用一个 CPU，未验证 SMP、恶意中断或实时上界 |
-| Inv.4、7 与 S8 | [PL011](../ostd/src/arch/arm/serial.rs)通过设备树寻找串口，持 SERIAL_PORT 锁收发。角色凭证沿用 [Port](src/drivers/serial.rs) | 原版 PL011 初始化明确标注地址尚需在 I/O 内存分配器预留。不能由该锁、Lease 或安全 Rust 推出物理寄存器全局独占。应用和策略 crate 仍不直接依赖 OSTD，内核须审查其他映射 |
-| Inv.6、7 与 S13 | [ARM MMIO 可分配区](../ostd/src/arch/arm/io/mod.rs)依赖启动内存描述和敏感设备预留。[IoMem](../ostd/src/io/io_mem/mod.rs)管理已分配区间，VmIoOnce 核对范围与对齐 | [绑定](src/drivers/nic.rs)只在初始化期间持有 00:01.0 配置页，32 B I/O 窗口随网卡存活，重复申请窗口必须失败。配置页释放后仍需保证其他内核代码不重新配置该设备。驱动只开启 I/O 解码，检查总线主控关闭，不传客体物理地址。未验证 DMA 隔离和恶意外设 |
+| Inv.4、7 与 S8 | [PL011](../ostd/src/arch/arm/serial.rs)通过设备树寻找串口，持 SERIAL_PORT 锁收发。角色凭证沿用 [Port](src/platform/ostd/serial.rs) | 原版 PL011 初始化明确标注地址尚需在 I/O 内存分配器预留。不能由该锁、Lease 或安全 Rust 推出物理寄存器全局独占。应用和策略 crate 仍不直接依赖 OSTD，内核须审查其他映射 |
+| Inv.6、7 与 S13 | [ARM MMIO 可分配区](../ostd/src/arch/arm/io/mod.rs)依赖启动内存描述和敏感设备预留。[IoMem](../ostd/src/io/io_mem/mod.rs)管理已分配区间，VmIoOnce 核对范围与对齐 | [绑定](src/platform/ostd/nic.rs)只在初始化期间持有 00:01.0 配置页，32 B I/O 窗口随网卡存活，重复申请窗口必须失败。配置页释放后仍需保证其他内核代码不重新配置该设备。驱动只开启 I/O 解码，检查总线主控关闭，不传客体物理地址。未验证 DMA 隔离和恶意外设 |
 | S11、S12 与 Inv.1、9、10 | 两端使用同一全局堆映射及 Slab 生命周期约束 | 启动存量随架构变化。比较测量窗口的分配、释放和增量页数，单独列出峰值。帧隔离仍依赖原版 OSTD |
 | 启动与关机 | [PSCI](../ostd/src/arch/arm/power.rs)的 SystemOff 不传递 ExitCode。x86-64 使用调试退出装置 | 正例同时要求协议校验、IOT DONE 和正确进程状态。ARM64 无网卡负例要求拒绝标记、不出现 READY 或 DONE、无 panic 并正常关机。仅检查进程状态可能误判 |
 
@@ -154,8 +154,8 @@
 
 沿用 Inv.7、S7、S13–S15。原版 [RISC-V OSTD](../ostd/src/arch/riscv/io/io_mem.rs) 与[通用 IoMem](../ostd/src/io/io_mem/mod.rs)负责受管区间申请和访问边界。当前 RISC-V 的 read_once 和 write_once 使用 volatile 操作，源码保留单指令实现的 TODO。这组 QEMU 测试不能证明编译后总能生成单条访存指令。设备树、寄存器布局、OpenSBI 初始化状态、PCI 地址和角色授权由部署配置及 IoT 内核负责。
 
-- [UART](src/drivers/serial.rs) 先申请 Lease 再申请 8 字节寄存器区间，失败时释放凭证。原版 [SBI 控制台](../ostd/src/arch/riscv/serial.rs) 仍可通过固件输出。IoMem 占用不能约束固件访问，也不保证与调试输出之间的整帧互斥。
-- [PCI](src/drivers/nic.rs) 固定检查 00:01.0、10ec:8029 和 I/O BAR，先验明设备再改写。沿用 S15 对 DMA、热插拔和配置页释放后的限制。通过 [SBI 关机](../ostd/src/arch/riscv/power.rs)退出，启动成功要同时核对业务回放、结束标记和进程状态。缺网卡时只接受明确拒绝且未发布 READY 的结果。
+- [UART](src/platform/ostd/serial.rs) 先申请 Lease 再申请 8 字节寄存器区间，失败时释放凭证。原版 [SBI 控制台](../ostd/src/arch/riscv/serial.rs) 仍可通过固件输出。IoMem 占用不能约束固件访问，也不保证与调试输出之间的整帧互斥。
+- [PCI](src/platform/ostd/nic.rs) 固定检查 00:01.0、10ec:8029 和 I/O BAR，先验明设备再改写。沿用 S15 对 DMA、热插拔和配置页释放后的限制。通过 [SBI 关机](../ostd/src/arch/riscv/power.rs)退出，启动成功要同时核对业务回放、结束标记和进程状态。缺网卡时只接受明确拒绝且未发布 READY 的结果。
 - 仅覆盖单核 QEMU virt。迁移到实板需要复核固件、串口时钟和寄存器间距、内存属性、PCI 拓扑和中断控制器。
 
 ### S19 P8 调度事件、分级与改优先级
@@ -176,7 +176,7 @@
 
 沿用 Inv.1、S3、S4、S11、S12 及 IoT-Inv.7–8。[Fit](crates/components/src/lib.rs)仅查看 FreeRegions，以满足布局的连续空闲区为候选。内核持锁复核 epoch、布局和占用位后才提交。扫描次序和空间利用率不由 OSTD 保证。
 
-[伙伴池](src/buddy.rs)维护 31 个树节点的空闲掩码，申请时先在局部副本中分裂，底层 Pool 成功提交才发布。回收时先由原池校验并清零，随后逐级合并空闲兄弟。Block 同时绑定原池、节点和请求长度，借用同时受池和凭证生命周期限制。此算法管理 256 字节网关缓冲池。全局堆另由 [Heap](src/heap.rs) 将静态尺寸表映射到 OSTD 的 Slab 和大型槽，分配与释放必须使用同一尺寸表。新增 32、128、512 字节档位。更换尺寸、页大小或 OSTD 元数据约束时重测实际分配与释放。
+[伙伴池](src/buddy.rs)维护 31 个树节点的空闲掩码，申请时先在局部副本中分裂，底层 Pool 成功提交才发布。回收时先由原池校验并清零，随后逐级合并空闲兄弟。Block 同时绑定原池、节点和请求长度，借用同时受池和凭证生命周期限制。此算法管理 256 字节网关缓冲池。全局堆另由 [Heap](src/platform/ostd/heap.rs) 将静态尺寸表映射到 OSTD 的 Slab 和大型槽，分配与释放必须使用同一尺寸表。新增 32、128、512 字节档位。更换尺寸、页大小或 OSTD 元数据约束时重测实际分配与释放。
 
 ### S22 P11 静态组装与构建来源
 
@@ -261,11 +261,25 @@ M1 以 `98ba45274` 的 OSTD 0.19.0 为基线，未改变 OSTD 或 OSDK。复核 
 | 依赖与约束 | 责任与验证 | 限制及失败后果 |
 | --- | --- | --- |
 | Inv.2、8，IoT-Inv.4、5、10 | [执行器](src/runtime.rs)在任务上下文构造应用。事件回调只借用 EventContext，线程入口借用 ThreadContext。定时器仅推进时间，业务回调不在 IRQ 中运行。外部应用未获得 Task、守卫或队列提交权限。见[事件](results/m2/aarch64/event/run.uart)、[线程](results/m2/riscv64/thread/run.uart)和[独立映射器](results/m2/x86_64/custom/clients.json) | OSTD 负责 CPU 状态与任务执行互斥。生命周期、任务准入、票据与权限是核心责任。单核同地址空间不保证应用不阻塞、不 panic 或满足截止期 |
-| Inv.7，IoT-Inv.1–3 | [角色绑定](tools/providers.py)要求 v1 application.logic 的提供者种类与板级角色相同，缺省才使用内置路径。编译器检查 Device + Default 或两种 Stage 和 Default。外部代码只接收 Message、32 字节帧或 4 字节载荷，串口仍由 [Port](src/drivers/serial.rs) 独占。Gateway 在释放帧池锁并复制数据后执行解码，再由收集任务编码回复。见 [Gateway 绑定](results/m2/x86_64/gateway/plan.json)和[帧记录](results/m2/x86_64/gateway/frames.json) | 角色标签和类型不能保证实际阈值、阀门状态和回复内容正确。两次 Stage 调用各自初始化实例，不保证跨调用保存状态。应用不能借助授权接口选择端口或发送目标 |
+| Inv.7，IoT-Inv.1–3 | [角色绑定](tools/providers.py)要求 v1 application.logic 的提供者种类与板级角色相同，缺省才使用内置路径。编译器检查 Device + Default 或两种 Stage 和 Default。外部代码只接收 Message、32 字节帧或 4 字节载荷，串口仍由 [Port](src/platform/ostd/serial.rs) 独占。Gateway 在释放帧池锁并复制数据后执行解码，再由收集任务编码回复。见 [Gateway 绑定](results/m2/x86_64/gateway/plan.json)和[帧记录](results/m2/x86_64/gateway/frames.json) | 角色标签和类型不能保证实际阈值、阀门状态和回复内容正确。两次 Stage 调用各自初始化实例，不保证跨调用保存状态。应用不能借助授权接口选择端口或发送目标 |
 | Inv.6、7 的条件保持，IoT-Inv.12、13 的适用范围 | [UDP 适配器](src/workloads/net/datagram.rs)在释放输入锁后向工作线程传递请求副本，网络端持有应答地址。工业样例按三个设备分别使用原子最大序号，非法请求先拒绝，过载在调用应用前返回 2、lane 255。[仓库外记录](results/m2/public/industrial-gateway/packets.csv)含重复、旧序号、非法输入、突发和恢复 | 序号是[工业应用](applications/industrial-gateway/app/src/lib.rs)的业务属性，重启后重置，无发送方认证。通用 UDP 模板仅回显，不能继承工业序号保证。普通实现可返回错误业务状态，保留状态码属于协议约定。没有新 DMA 或 IOMMU 保证 |
 | M1 普通包依赖边界，IoT-Inv.1、2 | [复制工具](tools/extensions.py)按固定文件列表创建独立项目，核对 API 快照、清单和组件类型。受信生成器重建 no_std 包，外部包只直接依赖 iot-api。内置三种业务使用框架分发的固定源码，外部工程只通过 ext-app 接入。见[主机拒绝记录](results/m2/host.txt)、[客户包指纹](results/m2/public/temperature/clients.json)与[复算脚本](tests/m2_report.py) | 项目自带的主机 cargo check 只适用于可信开发工程。它不替代目标包审计，不能视为恶意项目沙箱。生成和测试主机仍需可信 |
 
 M2 的独立性指工程、入口和构建依赖。所有应用仍运行在内核态，未建立 Inv.5 相关的用户地址空间隔离。板级路径的对照使用同一业务源码，独立向量用于校验协议。
+
+### M3 · 需求声明、静态绑定与平台适配
+
+原版 OSTD 的接口假设延续 M1。需求解析、权限常量、构件审核和产品启动顺序属于上层框架的可信代码。应用和外部服务仍以普通包接入，声明无法获得关键路径资格。以下是本轮直接用到的保证及其边界。
+
+| 关联项 | 在 M3 的使用 | 反例和验证范围 |
+| --- | --- | --- |
+| Inv.2、8，IoT-Inv.4、5 | [平台入口](src/platform/ostd/mod.rs)核对单核后安装调度器，由原有控制器准备任务记录，平台端通过 TaskOptions 发布任务。产品入口和实验入口分别注册一次 tick，在注册后开启时钟抢占。调度器内部保留 OSTD 的 Task、锁和就绪回调类型 | [宿主替身](src/platform/startup.rs)检查启动顺序、多核拒绝和根任务失败传播。三端[旧回归](results/m3/m1/summary.csv)另查实际抢占、唤醒与退出。[IRQ 守卫](results/m3/m1/riscv64/guard.txt)不能跨线程发送。单核结果不外推到 SMP |
+| Inv.1、4、9、10，IoT-Inv.11 | [堆适配器](src/platform/ostd/heap.rs)保留原有 Slab、HeapSlot 所有权、对齐检查和释放路径。外部服务只收到复制后的数值，不持有堆槽或真实帧。链接器对镜像跨度与全局栈、堆预留之和进行检查 | [负例](results/m3/riscv64/state.txt)通过目标 Rust 编译器拒绝过小的 Plugin 状态上界。这只约束一个入口实例的静态布局，不限制独立 static、递归、任务栈峰值或堆申请，也不能证明无内存耗尽 |
+| Inv.7，IoT-Inv.2、3 | [解析器](tools/demand.py)复核接口版本、上下文和独占资源，底层 [UART](src/platform/ostd/serial.rs) 与 [网卡](src/platform/ostd/nic.rs) 仍由 Lease 与受信平台代码持有。UDP 传递请求副本，依赖 UART 停止通道不会授予应用 UART 读写能力 | [主机反例](results/m3/m3-host.txt)拒绝重复占用 uart0、直接要求平台私有接口和撤销许可。早期日志仍与协议共用串口硬件。Inv.3、6 仍仅有条件适用，NE2000 使用程序控制 I/O，未验证恶意设备或 DMA |
+| Inv.4，IoT-Inv.1、2 | [配方](tools/assembly.py)将需求与部署许可交集固化为关联类型和常量。[上下文](src/runtime.rs)在调用服务、发布、创建子任务和提供传感器读数前检查能力。无标签或读时钟权限时兼容接口返回 0，其他拒绝返回 Denied | [线程对照](tests/m3_thread.rs)有额外部署许可但未声明读传感器和派生任务，均必须失败。普通包可见原有 trait 方法，受限的是可执行操作。返回 0 不等于隐藏时间侧信道。旧 v1/v2 配置沿用原权限语义 |
+| 构建可信边界 | [构建器](tools/project.py)复查实际 Cargo 包、特性、ELF 符号和预算。[裁剪证据](results/m3/x86_64/product-pruned/closure.json)与[正对照](results/m3/x86_64/product-industrial-gateway/closure.json)配对。已禁用的网络包携带编译失败哨兵，组装后不进入应用依赖图 | 解析顺序描述启动依赖，不赋予包执行初始化钩子的权力。摘要用于核对来源，不是签名或对抗恶意工具链的证明。符号缺失单独不能证明代码不可达 |
+
+Inv.5 仍未启用。所有应用和服务处于同一内核地址空间。Safe Rust、依赖约束和授权检查不能隔离 panic、死循环与拒绝服务。
 
 ## 后续维护
 

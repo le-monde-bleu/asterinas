@@ -8,7 +8,7 @@ use core::{
 
 #[cfg(not(feature = "buddy"))]
 use iot_api::Placement;
-use ostd::sync::{SpinLock, WaitQueue};
+use crate::platform::sync::{SpinLock, WaitQueue};
 
 #[cfg(not(feature = "buddy"))]
 use crate::assembly::{Block, Free, Pool};
@@ -102,7 +102,7 @@ pub(super) fn run(mut port: serial::Port, context: crate::contract::Thread) {
         crate::services::spawn((i + 1) as u8, move || w.run()).unwrap();
     }
     crate::services::yield_now();
-    ostd::early_println!("IOT READY gateway");
+    crate::platform::early_println!("IOT READY gateway");
     let mut first_offset = None;
     let (mut busy, mut wakes, mut peak) = (0, 0, 0);
     loop {
@@ -120,7 +120,7 @@ pub(super) fn run(mut port: serial::Port, context: crate::contract::Thread) {
         for frame in &mut frames[..n] {
             *frame = port.read();
         }
-        let guard = ostd::task::disable_preempt();
+        let guard = crate::platform::disable_preempt();
         for (w, frame) in POOL[..n].iter().zip(frames) {
             let (block, offset) = stage(frame);
             first_offset.get_or_insert(offset);
@@ -142,11 +142,11 @@ pub(super) fn run(mut port: serial::Port, context: crate::contract::Thread) {
             .fits(0, Layout::new::<[u8; 256]>())
     );
     if let Some(first) = first_offset {
-        ostd::early_println!("IOT PLACEMENT first={}", first);
+        crate::platform::early_println!("IOT PLACEMENT first={}", first);
     }
-    ostd::early_println!("IOT FRAMES free=256");
+    crate::platform::early_println!("IOT FRAMES free=256");
     for (i, w) in POOL.iter().enumerate() {
-        ostd::early_println!("IOT WORKER {} {}", i, w.jobs.load(SeqCst));
+        crate::platform::early_println!("IOT WORKER {} {}", i, w.jobs.load(SeqCst));
     }
-    ostd::early_println!("IOT POOL peak={} busy={} wakes={}", peak, busy, wakes);
+    crate::platform::early_println!("IOT POOL peak={} busy={} wakes={}", peak, busy, wakes);
 }

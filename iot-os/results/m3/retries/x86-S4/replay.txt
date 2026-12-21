@@ -1,0 +1,12 @@
+START S4 (10.19140625, 10.62890625, 9.20068359375) 1797853071.9174533
+Traceback (most recent call last):
+  File "/dev/shm/iotm3/iot-os/developer/p13/replay.py", line 139, in <module>
+    run(case)
+  File "/dev/shm/iotm3/iot-os/developer/p13/replay.py", line 70, in run
+    b.marker(b"IOT READY " + role.encode())
+  File "/dev/shm/iotm3/iot-os/board.py", line 76, in marker
+    b = self.read(1, deadline)
+        ^^^^^^^^^^^^^^^^^^^^^^
+  File "/dev/shm/iotm3/iot-os/board.py", line 62, in read
+    raise TimeoutError(self.log[-240:])
+TimeoutError: bytearray(b'(2)), reset_port_and_val: Some((3321, 15)), pci_ecam_region: Some(PciEcamRegion { base_address: 3758096384, bus_start: 0, bus_end: 255 }) }\r\nINFO: QEMU hypervisor detected, assuming that the isa-debug-exit device exists\r\nDEBUG: Try to acqui')
