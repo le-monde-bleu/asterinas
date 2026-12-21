@@ -12,7 +12,7 @@
 
 | 想知道什么 | 直接打开 | 核对点 |
 | --- | --- | --- |
-| 业务入口 | [temperature.rs](../developer/p13/temperature.rs) | Plugin 实现 EventApplication，init 初始化，handle 处理采样并发布结果 |
+| 业务入口 | [温度应用入口](../applications/temperature/app/src/lib.rs) | Plugin 实现 EventApplication，init 初始化，handle 处理采样并发布结果 |
 | 部署选择 | [原始 system.toml](../results/p13/developer/riscv64/temperature/system.toml) | my_app、事件、3 tick、传感器许可、Slab。注册包不代表一定被选中 |
 | 组装算法 | [providers.py](../tools/providers.py) 与 [assembly.py](../tools/assembly.py) | connect 选提供者，bind 生成任务和类型，rust 输出配方 |
 | 实际绑定 | [生成的 recipe.rs](../results/p13/developer/riscv64/temperature/recipe.rs) | Image::start 将 ext_app::Plugin 和输入交给事件执行器，Selector 使用 Highest |
@@ -21,7 +21,7 @@
 
 再看[多构件配置](../results/p13/developer/riscv64/extensions/system.toml)和[对应配方](../results/p13/developer/riscv64/extensions/recipe.rs)。selector、task、routine、map、pool 分别绑定外部类型。[选择器](../developer/p13/selector.rs)使三任务运行顺序从 321 变为 231。它没有自己的就绪队列，因此目前只能算策略替换。
 
-P13 还有另一条路径。[内置 Monitor 配置](../examples/monitor.toml)通过 [workloads::launch](../src/workloads/mod.rs) 选择设备负载。[工业网关程序](../developer/p13/industry.rs)则由 [UDP 适配器](../src/workloads/net/datagram.rs)调用 process。迁移时保留旧入口进行对照，新负载通过接口接入，组装器不再增加按应用名称匹配的分支。
+P13 还有另一条路径。[内置 Monitor 配置](../examples/monitor.toml)通过 [workloads::launch](../src/workloads/mod.rs) 选择设备负载。[工业网关程序](../applications/industrial-gateway/app/src/lib.rs)则由 [UDP 适配器](../src/workloads/net/datagram.rs)调用 process。迁移时保留旧入口进行对照，新负载通过接口接入，组装器不再增加按应用名称匹配的分支。
 
 ## 2. 架构分工
 

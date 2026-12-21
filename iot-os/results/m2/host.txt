@@ -1,0 +1,217 @@
+    Blocking waiting for file lock on package cache
+    Checking iot-api v0.1.0 (/tmp/tmpix595u8o/temperature/api)
+    Checking ext-app v0.1.0 (/tmp/tmpix595u8o/temperature/app)
+    Finished `dev` profile [unoptimized] target(s) in 0.51s
+    Blocking waiting for file lock on package cache
+    Checking iot-api v0.1.0 (/tmp/tmpix595u8o/industrial-gateway/api)
+    Checking ext-app v0.1.0 (/tmp/tmpix595u8o/industrial-gateway/app)
+    Finished `dev` profile [unoptimized] target(s) in 0.88s
+    Checking iot-api v0.1.0 (/tmp/tmpix595u8o/monitor/api)
+    Checking ext-app v0.1.0 (/tmp/tmpix595u8o/monitor/app)
+    Finished `dev` profile [unoptimized] target(s) in 0.58s
+    Checking iot-api v0.1.0 (/tmp/tmpix595u8o/actuator/api)
+    Checking ext-app v0.1.0 (/tmp/tmpix595u8o/actuator/app)
+    Finished `dev` profile [unoptimized] target(s) in 0.40s
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Checking iot-api v0.1.0 (/tmp/tmpix595u8o/gateway/api)
+    Checking ext-app v0.1.0 (/tmp/tmpix595u8o/gateway/app)
+    Finished `dev` profile [unoptimized] target(s) in 0.71s
+    Checking iot-api v0.1.0 (/tmp/tmpix595u8o/event/api)
+    Checking ext-app v0.1.0 (/tmp/tmpix595u8o/event/app)
+    Finished `dev` profile [unoptimized] target(s) in 0.82s
+    Blocking waiting for file lock on package cache
+    Checking iot-api v0.1.0 (/tmp/tmpix595u8o/thread/api)
+    Checking ext-app v0.1.0 (/tmp/tmpix595u8o/thread/app)
+    Finished `dev` profile [unoptimized] target(s) in 0.40s
+    Checking iot-api v0.1.0 (/tmp/tmpix595u8o/udp/api)
+    Checking ext-app v0.1.0 (/tmp/tmpix595u8o/udp/app)
+    Finished `dev` profile [unoptimized] target(s) in 0.33s
+    Checking iot-api v0.1.0 (/tmp/tmpix595u8o/custom/api)
+    Checking ext-app v0.1.0 (/tmp/tmpix595u8o/custom/app)
+    Checking ext-memory v0.1.0 (/tmp/tmpix595u8o/custom/components/my_memory)
+    Checking ext-selector v0.1.0 (/tmp/tmpix595u8o/custom/components/my_selector)
+    Checking ext-events v0.1.0 (/tmp/tmpix595u8o/custom/components/my_events)
+    Checking ext-service v0.1.0 (/tmp/tmpix595u8o/custom/components/my_service)
+    Checking ext-task v0.1.0 (/tmp/tmpix595u8o/custom/components/my_task)
+    Finished `dev` profile [unoptimized] target(s) in 0.42s
+PASS workspace + CLI temperature
+PASS workspace + CLI industrial-gateway
+BLOCK incompatible binding
+BLOCK logic requires
+PASS workspace + CLI monitor
+BLOCK incompatible binding
+BLOCK logic requires
+PASS workspace + CLI actuator
+BLOCK incompatible binding
+BLOCK logic requires
+PASS workspace + CLI gateway
+PASS workspace + CLI event
+PASS workspace + CLI thread
+PASS workspace + CLI udp
+PASS workspace + CLI custom
+BLOCK invalid choice
+BLOCK require new
+PASS M2 HOST
+iot-os direct: iot-api, iot-apps, iot-components, ostd
+iot-os local closure: align_ext, aster-iot, id-alloc, int-to-c-enum, int-to-c-enum-derive, iot-api, iot-apps, iot-components, linux-boot-params, ostd, ostd-macros, ostd-pod, ostd-pod-macros, ostd-test, padding-struct
+iot-os direct: iot-api, iot-apps, iot-components, ostd
+iot-os local closure: align_ext, aster-iot, id-alloc, iot-api, iot-apps, iot-components, ostd, ostd-macros, ostd-pod, ostd-pod-macros, ostd-test, padding-struct
+iot-os direct: iot-api, iot-apps, iot-components, ostd
+iot-os local closure: align_ext, aster-iot, id-alloc, iot-api, iot-apps, iot-components, ostd, ostd-macros, ostd-pod, ostd-pod-macros, ostd-test, padding-struct
+PASS catalog devices 1 3
+PASS catalog execution 5 13
+PASS catalog memory 5 21
+PASS catalog messaging 1 3
+PASS catalog network 1 6
+PASS catalog scheduler 4 19
+PASS catalog services 3 3
+PASS catalog task 3 2
+PASS catalog timer 0 2
+PASS isolated framework, selector, mapper, denied and granted sensor
+BLOCK E0053 error[E0053]: method `map` has an incompatible type for trait
+BLOCK E0599 error[E0599]: no method named `yield_now` found for reference `&dyn EventContext` in the current scope
+BLOCK E0432 error[E0432]: unresolved import `ostd`
+BLOCK E0432 error[E0432]: unresolved import `aster_iot`
+/tmp/tmpcu3_56ij/demo/system.toml
+BLOCK system.toml critical-path authority cannot be declared by a client
+BLOCK components/my_selector/component.toml critical-path authority cannot be declared by a client
+BLOCK app/Cargo.toml unapproved manifest or lock: app/Cargo.toml
+BLOCK components/my_events/build.rs forbidden host input components/my_events/build.rs
+PASS {'public_traits': 23, 'choice_fields': 14, 'choice_values': 39, 'external_bindings': 15}
+PASS isolated workspace
+BLOCK iot-api use ostd::arch::serial::SERIAL_PORT; E0433
+BLOCK iot-api use aster_iot::assembly::Pool; E0433
+BLOCK iot-api pub unsafe fn bypass() {} declaration of an `unsafe` function
+BLOCK iot-apps use ostd::arch::serial::SERIAL_PORT; E0433
+BLOCK iot-apps use aster_iot::assembly::Pool; E0433
+BLOCK iot-apps pub unsafe fn bypass() {} declaration of an `unsafe` function
+BLOCK iot-components use ostd::arch::serial::SERIAL_PORT; E0433
+BLOCK iot-components use aster_iot::assembly::Pool; E0433
+BLOCK iot-components pub unsafe fn bypass() {} declaration of an `unsafe` function
+BLOCK metadata iot-api optional alias iot-api: forbidden dependency
+BLOCK metadata iot-api build script iot-api: only a library is allowed
+BLOCK metadata iot-api build dependency iot-api: forbidden dependency
+BLOCK metadata iot-apps optional alias iot-apps: forbidden dependency
+BLOCK metadata iot-apps build script iot-apps: only a library is allowed
+BLOCK metadata iot-apps build dependency iot-apps: forbidden dependency
+BLOCK metadata iot-components optional alias iot-components: forbidden dependency
+BLOCK metadata iot-components build script iot-components: only a library is allowed
+BLOCK metadata iot-components build dependency iot-components: forbidden dependency
+PASS actuator three targets
+PASS base three targets
+PASS gateway three targets
+PASS mixed three targets
+PASS monitor three targets
+PASS udp three targets
+REJECT system.version system.version
+REJECT system.platform system.platform
+REJECT system.name system.name
+REJECT scheduler.name unknown field
+REJECT scheduler.capacity scheduler.capacity
+REJECT task.max_tasks expected int
+REJECT task.attributes requires priority
+REJECT task.attributes requires priority
+REJECT scheduler.quantum scheduler.quantum
+REJECT execution.model execution.model
+REJECT scheduler.policy scheduler.policy
+REJECT services.timer kernel -> timer
+REJECT memory.placement requires gateway
+REJECT network.queue require mixed
+REJECT memory.check custom heap
+REJECT memory.reclaim requires slab
+REJECT resources.memory_budget memory_budget
+REJECT devices.uart devices.uart
+REJECT devices.network devices.network
+REJECT scheduler.partition multilevel
+REJECT quantum quantum
+REJECT overwrite overwrite
+REJECT conflict conflict
+REJECT cycle cycle
+REJECT uart0 claimed
+REJECT global-heap claimed
+PASS rustc generated gateway
+REJECT rustc QueueStore
+REJECT rustc profile mismatch
+
+running 3 tests
+test change_one_hook_without_reordering_others ... ok
+test both_placement_orders_obey_the_same_authority ... ok
+test nested_service_filters_invalid_and_unknown_identifiers ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+PASS 32 scheduler compositions x 64 rank triples x 5 decisions
+REJECT heap_slot_role E0277
+REJECT heap_reclaim_role E0277
+REJECT no_rank E0277
+REJECT wrong_hook E0599
+REJECT wrong_stage E0599
+REJECT bad_unit E0080
+/tmp/tmpb8d4w9eq/outside/system.toml
+BLOCK app/Cargo.toml unapproved manifest
+BLOCK app/Cargo.toml unapproved manifest
+BLOCK app/Cargo.toml unapproved manifest
+BLOCK app/Cargo.toml unapproved manifest
+BLOCK app/Cargo.toml unapproved manifest
+BLOCK app/Cargo.toml unapproved manifest
+BLOCK app/build.rs forbidden host
+BLOCK components/my_selector/Cargo.toml unapproved manifest
+BLOCK components/my_selector/Cargo.toml unapproved manifest
+BLOCK components/my_selector/Cargo.toml unapproved manifest
+BLOCK components/my_selector/Cargo.toml unapproved manifest
+BLOCK components/my_selector/Cargo.toml unapproved manifest
+BLOCK components/my_selector/Cargo.toml unapproved manifest
+BLOCK components/my_selector/build.rs forbidden host
+BLOCK api/Cargo.toml unapproved manifest
+BLOCK Cargo.toml unapproved manifest
+BLOCK Cargo.lock unapproved manifest
+BLOCK .cargo/config.toml forbidden host
+BLOCK system.toml policy requires
+BLOCK system.toml expected components
+BLOCK system.toml duplicate
+BLOCK system.toml unapproved settings
+BLOCK components/my_events/component.toml contract mismatch
+PASS 23 pre-Cargo rejections; compiler overrides removed
+/tmp/tmpx4wwpfk8/temperature/system.toml
+/tmp/tmpx4wwpfk8/industry/system.toml
+/tmp/tmpx4wwpfk8/extensions/system.toml
+/tmp/tmpx4wwpfk8/cooperative/system.toml
+/tmp/tmpx4wwpfk8/standard/system.toml
+/tmp/tmpx4wwpfk8/quantum/system.toml
+/tmp/tmpjf9bd1x0/temperature/system.toml
+/tmp/tmpz3uhf8z_/industry/system.toml
+/tmp/tmp9bskn3vq/extensions/system.toml
+/tmp/tmp7qit3mwa/custom/system.toml
+/tmp/tmp9vz_17wi/switch/system.toml
+/tmp/tmppu8oqycs/cooperative/system.toml
+/tmp/tmpqy1d1fzf/quantum/system.toml
+/tmp/tmpvmti2q89/standard/system.toml
+BLOCK temperature sensor period requires event sensor
+BLOCK industry network udp -> devices.network expected ['ne2000']
+BLOCK extensions handler duplicate or incompatible binding my_task: expected {'events', 'handler'}
+BLOCK S1 worker worker requires UDP
+BLOCK S5 placement_provider placement provider requires Gateway frame pool
+BLOCK S3 classes memory.heap requires slab
+BLOCK S6 capacity gateway -> scheduler.capacity expected [8]
+BLOCK cooperative period_ticks period requires event sensor
+BLOCK standard inputs expected up to 64 u32 inputs
+BLOCK quantum hooks unknown provider unknown
+GENERATED S1  { crate::workloads::launch() }
+GENERATED S2  { crate::workloads::launch() }
+GENERATED S3  { crate::workloads::launch() }
+GENERATED S4  { crate::workloads::launch() }
+GENERATED S5  { crate::workloads::launch() }
+GENERATED S6  { crate::workloads::launch() }
+GENERATED S7  { crate::workloads::launch() }
+GENERATED S8  { crate::workloads::launch() }
+GENERATED temperature  { crate::runtime::run(&[(1,crate::runtime::Job::Events(crate::runtime::events::<ext_app::Plugin,3>,&[29, 30, 200, 28]))]) }
+GENERATED industry  { crate::net::datagram::run::<ext_app::Plugin>() }
+GENERATED extensions  { crate::runtime::run(&[(3,crate::runtime::Job::Idle),(2,crate::runtime::Job::Events(crate::runtime::events::<ext_app::Plugin,0>,&[6, 13])),(1,crate::runtime::Job::Idle)]) }
+GENERATED custom  { crate::workloads::launch() }
+GENERATED switch  { crate::runtime::run(&[(2,crate::runtime::Job::Thread(<ext_app::Plugin as iot_api::ThreadApplication>::run)),(1,crate::runtime::Job::Thread(<ext_app::Plugin as iot_api::ThreadApplication>::run))]) }
+GENERATED cooperative  { crate::runtime::run(&[(2,crate::runtime::Job::Thread(<ext_app::Plugin as iot_api::ThreadApplication>::run)),(1,crate::runtime::Job::Thread(<ext_app::Plugin as iot_api::ThreadApplication>::run))]) }
+GENERATED quantum  { crate::runtime::run(&[(2,crate::runtime::Job::Thread(<ext_app::Plugin as iot_api::ThreadApplication>::run)),(1,crate::runtime::Job::Thread(<ext_app::Plugin as iot_api::ThreadApplication>::run))]) }
+GENERATED standard  { crate::runtime::run(&[(3,crate::runtime::Job::Idle),(2,crate::runtime::Job::Events(crate::runtime::events::<ext_app::Plugin,0>,&[6, 13])),(1,crate::runtime::Job::Idle)]) }
+PASS M1 HOST

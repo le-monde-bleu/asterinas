@@ -17,8 +17,14 @@ PORTS = {
     "Retention": ("memory.reclaim_provider", "reclaim", "memory.strategy", None),
 }
 BUNDLES = {"memory.strategy": "memory", "execution.events": "events"}
-SETTINGS = {field for field, *_ in PORTS.values()} | BUNDLES.keys() | {"application.package"}
-KINDS = {kind for _, kind, *_ in PORTS.values()} | set(BUNDLES.values()) | {"app", "datagram"}
+SETTINGS = (
+    {field for field, *_ in PORTS.values()} | BUNDLES.keys() | {"application.package"}
+)
+KINDS = (
+    {kind for _, kind, *_ in PORTS.values()}
+    | set(BUNDLES.values())
+    | {"app", "datagram", "monitor", "actuator", "gateway"}
+)
 
 
 def connect(d, registry, graph):
@@ -30,12 +36,18 @@ def connect(d, registry, graph):
             return "builtin"
         need(name in registry, f"unknown provider {name}")
         kind, package = registry[name]
-        need(kind in kinds, f"duplicate or incompatible binding {name}: expected {kinds}")
+        need(
+            kind in kinds, f"duplicate or incompatible binding {name}: expected {kinds}"
+        )
         used.add(package)
         graph["ext-" + package] = ["iot-api"]
         return "ext-" + package
 
     if d["system.version"] == 1:
+        if "application.logic" in d:
+            graph["port.Logic"] = [
+                provider(d["application.logic"], {d["application.package"]})
+            ]
         if "application.worker" in d:
             graph["port.Datagram"] = [provider(d["application.worker"], {"datagram"})]
         if "memory.placement_provider" in d:
@@ -62,7 +74,10 @@ def connect(d, registry, graph):
             kinds.add(
                 BUNDLES.get(
                     parent,
-                    {"scheduler.selector": "selector", "services.routine": "service"}.get(parent),
+                    {
+                        "scheduler.selector": "selector",
+                        "services.routine": "service",
+                    }.get(parent),
                 )
             )
         graph["port." + port] = [provider(name, kinds)]

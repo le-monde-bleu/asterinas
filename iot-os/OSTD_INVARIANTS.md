@@ -254,6 +254,19 @@ M1 以 `98ba45274` 的 OSTD 0.19.0 为基线，未改变 OSTD 或 OSDK。复核 
 
 关键路径目前仅保留 M0 的实验资格。普通包即使实现相同 Trait 也不能获得完整调度或堆注册权；后续需独立部署者审批和专用门面。
 
+### M2 · 独立应用、协议处理和项目边界
+
+基线 `606c784c0`，OSTD 0.19.0、OSDK 与公共 API 签名保持不变。沿用 S8、S13、S15、S16、S18、S20、S22–S25 及 M1。新增的是 IoT 框架的绑定和业务约束，未向 OSTD 归入新的安全保证。
+
+| 依赖与约束 | 责任与验证 | 限制及失败后果 |
+| --- | --- | --- |
+| Inv.2、8，IoT-Inv.4、5、10 | [执行器](src/runtime.rs)在任务上下文构造应用。事件回调只借用 EventContext，线程入口借用 ThreadContext。定时器仅推进时间，业务回调不在 IRQ 中运行。外部应用未获得 Task、守卫或队列提交权限。见[事件](results/m2/aarch64/event/run.uart)、[线程](results/m2/riscv64/thread/run.uart)和[独立映射器](results/m2/x86_64/custom/clients.json) | OSTD 负责 CPU 状态与任务执行互斥。生命周期、任务准入、票据与权限是核心责任。单核同地址空间不保证应用不阻塞、不 panic 或满足截止期 |
+| Inv.7，IoT-Inv.1–3 | [角色绑定](tools/providers.py)要求 v1 application.logic 的提供者种类与板级角色相同，缺省才使用内置路径。编译器检查 Device + Default 或两种 Stage 和 Default。外部代码只接收 Message、32 字节帧或 4 字节载荷，串口仍由 [Port](src/drivers/serial.rs) 独占。Gateway 在释放帧池锁并复制数据后执行解码，再由收集任务编码回复。见 [Gateway 绑定](results/m2/x86_64/gateway/plan.json)和[帧记录](results/m2/x86_64/gateway/frames.json) | 角色标签和类型不能保证实际阈值、阀门状态和回复内容正确。两次 Stage 调用各自初始化实例，不保证跨调用保存状态。应用不能借助授权接口选择端口或发送目标 |
+| Inv.6、7 的条件保持，IoT-Inv.12、13 的适用范围 | [UDP 适配器](src/workloads/net/datagram.rs)在释放输入锁后向工作线程传递请求副本，网络端持有应答地址。工业样例按三个设备分别使用原子最大序号，非法请求先拒绝，过载在调用应用前返回 2、lane 255。[仓库外记录](results/m2/public/industrial-gateway/packets.csv)含重复、旧序号、非法输入、突发和恢复 | 序号是[工业应用](applications/industrial-gateway/app/src/lib.rs)的业务属性，重启后重置，无发送方认证。通用 UDP 模板仅回显，不能继承工业序号保证。普通实现可返回错误业务状态，保留状态码属于协议约定。没有新 DMA 或 IOMMU 保证 |
+| M1 普通包依赖边界，IoT-Inv.1、2 | [复制工具](tools/extensions.py)按固定文件列表创建独立项目，核对 API 快照、清单和组件类型。受信生成器重建 no_std 包，外部包只直接依赖 iot-api。内置三种业务使用框架分发的固定源码，外部工程只通过 ext-app 接入。见[主机拒绝记录](results/m2/host.txt)、[客户包指纹](results/m2/public/temperature/clients.json)与[复算脚本](tests/m2_report.py) | 项目自带的主机 cargo check 只适用于可信开发工程。它不替代目标包审计，不能视为恶意项目沙箱。生成和测试主机仍需可信 |
+
+M2 的独立性指工程、入口和构建依赖。所有应用仍运行在内核态，未建立 Inv.5 相关的用户地址空间隔离。板级路径的对照使用同一业务源码，独立向量用于校验协议。
+
 ## 后续维护
 
 新增功能时先核对论文不变量的适用条件，再列出上层新增约束和负责检查的组件，最后更新接口条目及验证证据。没有对应论文编号的上层约束单独保留。

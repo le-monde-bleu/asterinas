@@ -280,6 +280,19 @@ def rust(plan):
 
         start = bind(d, types, plan[2])
     code = []
+    if "port.Logic" in plan[2]:
+        from providers import path
+
+        logic = path(plan[2]["port.Logic"][0], None)
+        if "gateway" in f:
+            code.append(f"pub(super) type GatewayCodec = {logic};")
+        else:
+            types["Service"] = (
+                f"iot_components::Then<iot_components::Route<{mask}>, "
+                f"iot_components::Handler<{logic}>>"
+            )
+    elif "gateway" in f:
+        code.append("pub(super) type GatewayCodec = iot_apps::Gateway;")
     if "port.Datagram" in plan[2]:
         from providers import path
 

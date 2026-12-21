@@ -34,6 +34,20 @@ def write_config(path, tables):
 def create(tool, path, arch, case):
     path = path.resolve()
     cfg = path / "system.toml"
+    if case in ("temperature", "industry"):
+        sample = "temperature" if case == "temperature" else "industrial-gateway"
+        subprocess.run(
+            [sys.executable, "-B", tool, "new", path, "--example", sample], check=True
+        )
+        cfg.write_text(
+            cfg.read_text().replace('platform = "riscv64"', f'platform = "{arch}"')
+        )
+        subprocess.run(
+            [sys.executable, "-B", tool, "check", cfg],
+            check=True,
+            stdout=subprocess.DEVNULL,
+        )
+        return cfg
     basic = case in PROFILES
     if basic:
         path.mkdir()
@@ -54,24 +68,27 @@ def create(tool, path, arch, case):
             shutil.copyfile(HERE / (source + ".rs"), folder / "src/lib.rs")
             write_config(
                 folder / "component.toml",
-                {"component": dict(name="my_" + role, kind=kind, implementation="Plugin")},
+                {
+                    "component": dict(
+                        name="my_" + role, kind=kind, implementation="Plugin"
+                    )
+                },
             )
-        app = case if case in ("temperature", "industry", "switch") else "probe"
+        app = case if case == "switch" else "probe"
         if case in ("quantum", "cooperative"):
             app = "slice"
         shutil.copyfile(HERE / (app + ".rs"), path / "app/src/lib.rs")
-        if app == "industry":
-            write_config(
-                path / "app/component.toml",
-                {"component": dict(name="my_app", kind="datagram", implementation="Plugin")},
-            )
         if case == "quantum":
             folder = path / "components/timeslice"
             (folder / "src").mkdir(parents=True)
             shutil.copyfile(HERE / "hooks.rs", folder / "src/lib.rs")
             write_config(
                 folder / "component.toml",
-                {"component": dict(name="timeslice", kind="hooks", implementation="Plugin")},
+                {
+                    "component": dict(
+                        name="timeslice", kind="hooks", implementation="Plugin"
+                    )
+                },
             )
             (folder / "Cargo.toml").write_text(
                 (path / "components/my_task/Cargo.toml")
@@ -86,8 +103,8 @@ def create(tool, path, arch, case):
                     '\n[[package]]\nname="ext-timeslice"\nversion="0.1.0"\ndependencies=["iot-api"]\n'
                 )
             catalog["components.timeslice"] = dict(path="components/timeslice")
-    if basic or case in ("industry", "custom"):
-        app, policy, model, heap = PROFILES[case if basic else "S7" if case == "industry" else "S6"]
+    if basic or case == "custom":
+        app, policy, model, heap = PROFILES[case if basic else "S6"]
         d = dict(
             system=dict(version=1, name=case, platform=arch),
             application=dict(package=app),
@@ -98,8 +115,6 @@ def create(tool, path, arch, case):
         )
         if app in ("udp", "mixed"):
             d["devices"]["network"] = "ne2000"
-        if case == "industry":
-            d["application"]["worker"] = "my_app"
         if case == "S5":
             d["memory"]["placement"] = "buddy"
         if case in ("S6", "custom"):
@@ -118,19 +133,23 @@ def create(tool, path, arch, case):
             memory=dict(heap="slab", check=True),
             devices=dict(sensor=True),
         )
-        if case == "temperature":
-            d["execution"].update(inputs=[29, 30, 200, 28], period_ticks=3)
-        elif case in ("quantum", "cooperative", "switch"):
-            d["execution"].update(model="thread", ranks=[2, 1], entries=["main", "main"])
+        if case in ("quantum", "cooperative", "switch"):
+            d["execution"].update(
+                model="thread", ranks=[2, 1], entries=["main", "main"]
+            )
             if case in ("quantum", "cooperative"):
                 # Use the same FIFO tie-breaker in both images. Highest could
                 # immediately reselect the interrupted thread after a tick.
-                shutil.copyfile(HERE / "fifo.rs", path / "components/my_selector/src/lib.rs")
+                shutil.copyfile(
+                    HERE / "fifo.rs", path / "components/my_selector/src/lib.rs"
+                )
                 d["scheduler"].update(selector="my_selector", hooks="builtin")
             if case == "quantum":
                 d["scheduler"]["hooks"] = "timeslice"
         else:
-            d["execution"].update(inputs=[6, 13], entries=["idle", "main", "idle"], ranks=[3, 2, 1])
+            d["execution"].update(
+                inputs=[6, 13], entries=["idle", "main", "idle"], ranks=[3, 2, 1]
+            )
             if case == "extensions":
                 d["scheduler"].update(selector="my_selector", hooks="builtin")
                 d["memory"]["placement"] = "my_memory"
@@ -141,7 +160,9 @@ def create(tool, path, arch, case):
                 raise ValueError(case)
     write_config(cfg, {**d, **catalog})
     subprocess.run(
-        [sys.executable, "-B", tool, "check", cfg], check=True, stdout=subprocess.DEVNULL
+        [sys.executable, "-B", tool, "check", cfg],
+        check=True,
+        stdout=subprocess.DEVNULL,
     )
     return cfg
 

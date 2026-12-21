@@ -86,7 +86,10 @@ impl Worker {
         match self.done.wait_until(|| self.output.lock().take()) {
             None => port.reply(b"bad"),
             Some(bytes) => {
-                port.reply(&iot_apps::response(bytes));
+                let reply: [u8; 54] = iot_api::Stage::apply(
+                    &mut crate::recipe::GatewayCodec::default(), bytes,
+                );
+                port.reply(&reply);
             }
         }
     }

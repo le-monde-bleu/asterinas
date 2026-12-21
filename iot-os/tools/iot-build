@@ -20,10 +20,22 @@ if sys.argv[1:2] == ["matrix"]:
 
 def main():
     parser = argparse.ArgumentParser(description="Assemble an IoT system")
-    parser.add_argument("action", choices="new list check graph generate build run size".split())
+    parser.add_argument(
+        "action", choices="new list check graph generate build run size".split()
+    )
     parser.add_argument("config", type=Path, nargs="?")
-    parser.add_argument("--category", help="list by category, or all for the full interface inventory")
+    parser.add_argument(
+        "--category", help="list by category, or all for the full interface inventory"
+    )
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--template", choices=("event", "thread", "udp"))
+    group.add_argument(
+        "--example",
+        choices=("temperature", "industrial-gateway", "monitor", "actuator", "gateway"),
+    )
     args = parser.parse_args()
+    if (args.template or args.example) and args.action != "new":
+        parser.error("--template and --example require new")
     if args.category is not None and args.action != "list":
         parser.error("--category is only valid with list")
     if args.action == "list":
@@ -37,7 +49,12 @@ def main():
     import extensions
 
     if args.action == "new":
-        extensions.new(args.config.absolute())
+        if args.example:
+            extensions.example(args.config.absolute(), args.example)
+        elif args.template:
+            extensions.template(args.config.absolute(), args.template)
+        else:
+            extensions.new(args.config.absolute())
         return
     path = args.config.resolve()
     extensions.execute(path, extensions.inspect(path), args.action)

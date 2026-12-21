@@ -20,67 +20,8 @@ if not __debug__:
 qemu = board.QEMU[:]
 
 
-def udp(b, port, d):
-    rows = []
-    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
-        s.connect(("127.0.0.1", port))
-        # On the ISA board the first send can produce ARP alone. Use a
-        # short, non-request payload for address learning before measurement.
-        if arch == "x86_64":
-            s.send(b"arp")
-            time.sleep(1)
-        s.settimeout(6)
-
-        def wave(entries):
-            starts = {}
-            for device, seq, value in entries:
-                req = struct.pack("!2sBBII", b"GW", device, 1, seq, value)
-                starts[req[:8]] = (clock(), value)
-                s.send(req)
-            answers = {}
-            for _ in entries:
-                packet = s.recv(128)
-                end = clock()
-                assert len(packet) == 16
-                start, value = starts.pop(packet[:8])
-                _, device, kind, seq, status, lane, wait, reading = struct.unpack(
-                    "!2sBBIBBHI", packet
-                )
-                assert kind == 1
-                if status == 2:
-                    assert lane == 255 and reading == 0
-                else:
-                    assert lane in (0, 1)
-                if status <= 1:
-                    assert reading == value and status == int(value >= 80)
-                rows.append([device, seq, value, status, lane, wait, end - start])
-                answers[device, seq] = status
-            assert not starts
-            return answers
-
-        for device, seq, value, expect in [
-            (0, 1, 79, 0),
-            (1, 1, 80, 1),
-            (2, 2, 93, 1),
-            (2, 2, 93, 3),
-            (2, 1, 10, 4),
-            (3, 1, 9, 5),
-            (1, 2, 200, 5),
-            (1, 2, 20, 0),
-        ]:
-            assert wave([(device, seq, value)])[device, seq] == expect
-        for start in range(10, 74, 16):
-            res = wave([(k % 3, k, 90 if k % 4 == 0 else 10) for k in range(start, start + 16)])
-            assert all(x in (0, 1, 2) for x in res.values())
-        assert wave([(0, 100, 88)])[0, 100] == 1
-        assert wave([(1, 101, 60)])[1, 101] == 0
-    busy = sum(row[3] == 2 for row in rows)
-    assert busy > 0 and {r[4] for r in rows} == {0, 1, 255}
-    with (d / "packets.csv").open("w", newline="") as f:
-        w = csv.writer(f, lineterminator="\n")
-        w.writerow("device sequence reading status lane wait_ticks rtt_ns".split())
-        w.writerows(rows)
-    print("UDP", len(rows), "busy", busy, "timeouts", 0, flush=True)
+sys.path.insert(0, str(root / "tests"))
+from m2_public import udp
 
 
 def run(case):
@@ -93,7 +34,9 @@ def run(case):
     board.QEMU[:] = qemu
     if case in ("S7", "S8"):
         script = "udp.py" if case == "S7" else "mixed.py"
-        subprocess.run([sys.executable, "-B", root / "tests" / script, d, "kernel"], check=True)
+        subprocess.run(
+            [sys.executable, "-B", root / "tests" / script, d, "kernel"], check=True
+        )
         return
     if case == "industry":
         with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as tmp:
@@ -131,7 +74,10 @@ def run(case):
                     board.message(5),
                 ]
             elif role == "actuator":
-                assert b.batch(board.message(5), board.message(6)) == [b"", board.message(7)]
+                assert b.batch(board.message(5), board.message(6)) == [
+                    b"",
+                    board.message(7),
+                ]
             elif role == "gateway":
                 delays = []
                 for i in range(32):
@@ -140,14 +86,26 @@ def run(case):
                     delays.append(clock() - before)
                 (d / "roundtrip-ns.txt").write_text("".join(f"{t}\n" for t in delays))
             else:
-                udp(b, port, d)
+                udp(
+                    port,
+                    d,
+                    arch,
+                    json.loads(
+                        (
+                            root / "applications/industrial-gateway/vectors.json"
+                        ).read_text()
+                    ),
+                )
             b.proc.stdin.write(b"\0")
         b.marker(b"IOT DONE")
         assert b.proc.wait(timeout=60) == board.SUCCESS
         log = b.log.decode(errors="replace")
         for mark in {
             "switch": ["EXT OUTPUT [4096,", "finalized=2"],
-            "temperature": ["EXT OUTPUT [29, 1030, 3200, 2028]", "IOT EVENT count=4 period=3"],
+            "temperature": [
+                "EXT OUTPUT [29, 1030, 3200, 2028]",
+                "IOT EVENT count=4 period=3",
+            ],
             "extensions": [
                 "EXT ORDER 231 finalized=3",
                 "EXT LABEL 202",

@@ -118,7 +118,7 @@ struct Decode<'a>(&'a [u8; 32]);
 impl Routine<Thread> for Decode<'_> {
     type Output = Option<[u8; 4]>;
     fn serve(self, _: Thread) -> Self::Output {
-        iot_apps::parse(self.0)
+        iot_api::Stage::apply(&mut crate::recipe::GatewayCodec::default(), *self.0)
     }
 }
 #[cfg(feature = "gateway")]

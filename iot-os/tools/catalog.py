@@ -247,7 +247,10 @@ SAMPLES = {
     "memory.classes_provider": ("tools/sdk/memory.rs", "starter"),
     "memory.order_provider": ("tools/sdk/memory.rs", "starter"),
     "memory.reclaim_provider": ("tools/sdk/memory.rs", "starter"),
-    "application.worker": ("developer/p13/industry.rs", "industry"),
+    "application.worker": (
+        "applications/industrial-gateway/app/src/lib.rs",
+        "industry",
+    ),
     "memory.placement_provider": ("developer/p13/placement.rs", "custom"),
     "execution.entries": ("tools/sdk/app.rs", "starter"),
 }
@@ -400,11 +403,8 @@ def catalog(category="all"):
             conflicts = ["ordinary client"]
         for a in platforms:
             if case:
-                path = (
-                    f"results/m0/{a}/{case}"
-                    if status == "review-only"
-                    else f"results/m1/{a}/{case}"
-                )
+                stage = "m0" if status == "review-only" else "m2" if key == "application.logic" else "m1"
+                path = f"results/{stage}/{a}/{case}"
                 evidence[a] = dict(
                     config=(
                         f"experiments/m0/{case}_main.rs"
@@ -536,12 +536,24 @@ def catalog(category="all"):
             source=source,
             review=True,
         )
+    for role in ("monitor", "actuator", "gateway"):
+        add(
+            "execution",
+            role + " logic",
+            "external",
+            ["Stage"] if role == "gateway" else ["Device"],
+            f"applications/{role}/app/src/lib.rs",
+            key="application.logic",
+            case=role,
+            example=f"applications/{role}/system.toml",
+            conflicts=["requires matching v1 board role"],
+        )
     return dict(
         counts=dict(
             public_traits=len(sig),
             choice_fields=len(CHOICES),
             choice_values=sum(map(len, CHOICES.values())),
-            external_bindings=len(ports),
+            external_bindings=len(ports) + 1,
         ),
         categories=result if category == "all" else {category: result[category]},
     )

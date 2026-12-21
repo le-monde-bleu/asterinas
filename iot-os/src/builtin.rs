@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
+#[cfg(feature = "gateway")]
+pub(super) type GatewayCodec = iot_apps::Gateway;
+
 #[cfg(feature = "passive")]
 type OnWake = Defer;
 #[cfg(not(feature = "passive"))]

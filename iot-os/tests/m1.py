@@ -19,7 +19,7 @@ archive = (
     else root / "results/m1"
 )
 assert data["counts"] == dict(
-    public_traits=23, choice_fields=14, choice_values=39, external_bindings=14
+    public_traits=23, choice_fields=14, choice_values=39, external_bindings=15
 )
 assert len(CATEGORIES) == 9
 tool = root / "tools/iot-build"

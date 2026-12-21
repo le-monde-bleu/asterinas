@@ -25,6 +25,10 @@ def compile_probe(folder, expected=None):
 with tempfile.TemporaryDirectory() as tmp:
     work = Path(tmp)
     shutil.copytree(ROOT / "crates", work / "crates")
+    for name in ("monitor", "actuator", "gateway"):
+        dest=work/"applications"/name/"app/src"
+        dest.mkdir(parents=True)
+        shutil.copyfile(ROOT/"applications"/name/"app/src/lib.rs",dest/"lib.rs")
     (work / "Cargo.toml").write_text("""[workspace]
 resolver = "2"
 members = ["crates/*"]

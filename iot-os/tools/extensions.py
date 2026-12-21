@@ -34,11 +34,18 @@ def api():
 
 
 def paths(names):
-    return {role: ("app" if role == "app" else "components/" + names[role]) for role in ROLES}
+    return {
+        role: ("app" if role == "app" else "components/" + names[role])
+        for role in ROLES
+    }
 
 
 def workspace(dirs):
-    return '[workspace]\nresolver = "2"\nmembers = ' + json.dumps(["api", *dirs.values()]) + "\n"
+    return (
+        '[workspace]\nresolver = "2"\nmembers = '
+        + json.dumps(["api", *dirs.values()])
+        + "\n"
+    )
 
 
 def lock(roles=ROLES):
@@ -50,6 +57,84 @@ def lock(roles=ROLES):
         )
         + '\n[[package]]\nname = "iot-api"\nversion = "0.1.0"\n'
     )
+
+
+def example(path, name):
+    # Copy only the distributed sample, never its caches or local overrides.
+    need(
+        name in ("temperature", "industrial-gateway", "monitor", "actuator", "gateway"),
+        "unknown example",
+    )
+    source = ROOT / "applications" / name
+    path.mkdir(parents=True, exist_ok=False)
+    for rel in (
+        "Cargo.toml",
+        "Cargo.lock",
+        "api/Cargo.toml",
+        "api/src/lib.rs",
+        "app/Cargo.toml",
+        "app/component.toml",
+        "app/src/lib.rs",
+        "system.toml",
+        "README.md",
+        "vectors.json",
+    ):
+        dest = path / rel
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(source / rel, dest)
+    inspect(path / "system.toml")
+    print(path / "system.toml")
+
+
+def template(path, model):
+    need(re.fullmatch("[a-zA-Z0-9_-]{1,64}", path.name), "invalid project name")
+    path.mkdir(parents=True, exist_ok=False)
+    udp = model == "udp"
+    kind = "datagram" if udp else "app"
+    config = {
+        "system.name": path.name,
+        "system.platform": "riscv64",
+        "components.my_app.path": "app",
+    }
+    if udp:
+        config.update(
+            {
+                "system.version": 1,
+                "application.package": "udp",
+                "application.worker": "my_app",
+                "devices.uart": "uart0",
+                "devices.network": "ne2000",
+                "memory.heap": "slab",
+            }
+        )
+    else:
+        config.update(
+            {
+                "system.version": 2,
+                "application.package": "my_app",
+                "execution.model": model,
+                "execution.inputs": [4, 6],
+                "scheduler.policy": "custom",
+                "memory.heap": "slab",
+                "devices.sensor": False,
+            }
+        )
+    files = {
+        "Cargo.toml": workspace({"app": "app"}),
+        "Cargo.lock": lock(["app"]),
+        "api/Cargo.toml": manifest("iot-api", None),
+        "api/src/lib.rs": api(),
+        "app/Cargo.toml": manifest("ext-app", "../api"),
+        "app/component.toml": f'[component]\nname = "my_app"\nkind = "{kind}"\nimplementation = "Plugin"\n',
+        "app/src/lib.rs": (SDK / (model + ".rs")).read_text(),
+        "system.toml": serialize(config),
+    }
+    for rel, text in files.items():
+        dest = path / rel
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_text(text)
+    inspect(path / "system.toml")
+    print(path / "system.toml")
 
 
 def new(path):
@@ -97,7 +182,9 @@ def new(path):
 
 def read(base, rel):
     file = base / rel
-    need(file.resolve() == file and file.is_file(), f"expected ordinary local file {rel}")
+    need(
+        file.resolve() == file and file.is_file(), f"expected ordinary local file {rel}"
+    )
     return file.read_text(encoding="utf-8")
 
 
@@ -125,8 +212,12 @@ def inspect(path):
     raw = read(base, path.name)
     d = dict(flatten(tomllib.loads(raw)))
     for key in d:
-        need(not {"trusted", "critical", "approved", "reviewed"}.intersection(key.split(".")),
-             "critical-path authority cannot be declared by a client")
+        need(
+            not {"trusted", "critical", "approved", "reviewed"}.intersection(
+                key.split(".")
+            ),
+            "critical-path authority cannot be declared by a client",
+        )
     need(
         all(re.fullmatch(r"[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)+", key) for key in d),
         "invalid configuration key",
@@ -141,7 +232,9 @@ def inspect(path):
             "scheduler.policy": "custom",
             "memory.heap": "slab",
         }.items():
-            need(type(d.get(key)) is type(val) and d[key] == val, f"{key} requires {val}")
+            need(
+                type(d.get(key)) is type(val) and d[key] == val, f"{key} requires {val}"
+            )
         need(
             d.get("execution.model") in ("thread", "event"),
             "execution.model requires thread or event",
@@ -177,11 +270,22 @@ def inspect(path):
         )
         flags = sorted([*flags, "runtime"])
     else:
+        logic = d.pop("application.logic", None)
         worker = d.pop("application.worker", None)
         override = d.pop("memory.placement_provider", "builtin")
         d, flags, graph = resolve(serialize(d))
+        if logic is not None:
+            need(
+                d["application.package"] in ("monitor", "actuator", "gateway")
+                and logic != "builtin",
+                "logic requires an external board application",
+            )
+            d["application.logic"] = logic
         if worker is not None:
-            need(d["application.package"] == "udp" and worker != "builtin", "worker requires UDP")
+            need(
+                d["application.package"] == "udp" and worker != "builtin",
+                "worker requires UDP",
+            )
             d["application.worker"] = worker
         if override != "builtin":
             need(
@@ -193,7 +297,10 @@ def inspect(path):
     dirs = {}
     for key in config:
         m = re.fullmatch(r"components\.([a-z][a-z0-9_]{0,39})\.path", key)
-        need(m and m[1] not in ("idle", "main", "builtin", "custom"), f"unapproved settings {key}")
+        need(
+            m and m[1] not in ("idle", "main", "builtin", "custom"),
+            f"unapproved settings {key}",
+        )
         rel = d[key]
         need(
             isinstance(rel, str)
@@ -224,7 +331,8 @@ def inspect(path):
         pkg = tomllib.loads(read(base, rel)).get("package", {})
         package = pkg.get("name") if isinstance(pkg, dict) else None
         need(
-            isinstance(package, str) and re.fullmatch("ext-[a-z][a-z0-9-]{0,43}", package),
+            isinstance(package, str)
+            and re.fullmatch("ext-[a-z][a-z0-9-]{0,43}", package),
             "unapproved manifest",
         )
         exact(rel, manifest(package, "../api" if folder == "app" else "../../api"))
@@ -233,13 +341,18 @@ def inspect(path):
         desc = tomllib.loads(read(base, folder + "/component.toml"))
         component = desc.get("component")
         if isinstance(component, dict):
-            need(not {"trusted", "critical", "approved", "reviewed"}.intersection(component),
-                 "critical-path authority cannot be declared by a client")
+            need(
+                not {"trusted", "critical", "approved", "reviewed"}.intersection(
+                    component
+                ),
+                "critical-path authority cannot be declared by a client",
+            )
         kind = component.get("kind") if isinstance(component, dict) else None
         need(
             isinstance(kind, str)
             and kind in KINDS
-            and desc == {"component": {"name": name, "kind": kind, "implementation": "Plugin"}},
+            and desc
+            == {"component": {"name": name, "kind": kind, "implementation": "Plugin"}},
             f"component contract mismatch: {name}",
         )
         registry[name] = (kind, role)
@@ -248,7 +361,10 @@ def inspect(path):
         exact("Cargo.lock", lock(sources), lambda t: t["package"])
     for folder in ("", "api", *dirs.values()):
         for file in ("build.rs", ".cargo", "rust-toolchain", "rust-toolchain.toml"):
-            need(not (base / folder / file).exists(), f"forbidden host input {folder}/{file}")
+            need(
+                not (base / folder / file).exists(),
+                f"forbidden host input {folder}/{file}",
+            )
     selected = connect(d, registry, graph)
     return d, (d, flags, graph), {k: sources[k] for k in sorted(selected)}
 
@@ -258,7 +374,9 @@ def assemble(target, snapshot):
     profile = project.generate(target, plan, sources)
     report = {
         "configuration": values,
-        "clients": {r: hashlib.sha256(s.encode()).hexdigest() for r, s in sources.items()},
+        "clients": {
+            r: hashlib.sha256(s.encode()).hexdigest() for r, s in sources.items()
+        },
         "sdk": {p.name: project.digest(p) for p in SDK.glob("*.rs")},
         "safe_root": hashlib.sha256(project.WRAPPER.encode()).hexdigest(),
         "profile": project.digest(profile / "recipe.rs"),
@@ -288,14 +406,22 @@ def fingerprints(root):
                 and set(deps) <= {"core", "alloc", "compiler_builtins", "iot_api"},
                 f"unexpected external dependency in {name}: {deps}",
             )
-            need(not json.loads(data["features"]), f"unexpected client features in {name}")
+            need(
+                not json.loads(data["features"]),
+                f"unexpected client features in {name}",
+            )
             need(
                 not any(
-                    x.startswith(("-A", "--allow", "--cap-lints", "--extern", "-Z")) for x in flags
+                    x.startswith(("-A", "--allow", "--cap-lints", "--extern", "-Z"))
+                    for x in flags
                 ),
                 f"unexpected client flags for {name}",
             )
-            reports[name] = {"dependencies": deps, "flags": flags, "compiler": data["rustc"]}
+            reports[name] = {
+                "dependencies": deps,
+                "flags": flags,
+                "compiler": data["rustc"],
+            }
     (root / "clients.json").write_text(json.dumps(reports, indent=2) + "\n")
 
 

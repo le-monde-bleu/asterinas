@@ -114,7 +114,7 @@ def type_tests(tmp):
         if s.startswith("host:")
     )
     args = ["rustc", "--edition=2024", "-L", tmp, "--out-dir", tmp, "--crate-type=lib"]
-    for name in ("api", "components"):
+    for name in ("api", "components", "apps"):
         crate = "iot_" + name
         subprocess.run(
             args + ["--crate-name", crate, ROOT / f"crates/{name}/src/lib.rs"], check=True

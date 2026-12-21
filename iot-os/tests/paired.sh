@@ -14,6 +14,7 @@ echo "phase features text data bss span" > target/paired.txt
 for phase in p10 p11; do
     if [[ $phase == p11 ]]; then
         cp -r "$1"/{src,tools,tests,crates,Cargo.toml,acceptance.sh} .
+        if [[ -d "$1/applications" ]]; then cp -r "$1/applications" .; fi
     fi
     for f in base mixed gateway,levels,ring,dense,heap-check,best-fit actuator,quantum3,dense,heap-check,thread-events; do
         stage=target/osdk/aster-iot-osdk-bin.elf

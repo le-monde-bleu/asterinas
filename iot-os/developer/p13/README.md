@@ -16,7 +16,7 @@ export CARGO_NET_OFFLINE=true OSTD_TASK_STACK_SIZE_IN_PAGES=128
 F=$(mktemp -d "$ROOT/frozen.XXXXXX")
 M=$(mktemp -d "$ROOT/manual.XXXXXX")
 W=$(mktemp -d)
-cp -r iot-os/{Cargo.toml,Cargo.lock,OSDK.toml,rust-toolchain.toml,budget.ld,*.sh,*.py,src,crates,examples,tests,tools} "$F/"
+cp -r iot-os/{Cargo.toml,Cargo.lock,OSDK.toml,rust-toolchain.toml,budget.ld,*.sh,*.py,src,crates,applications,examples,tests,tools} "$F/"
 chmod -R a-w "$F"
 git -c core.autocrlf=false archive dec847edd:iot-os | tar xf - -C "$M"
 cp -r iot-os/developer/p13 "$W/client"

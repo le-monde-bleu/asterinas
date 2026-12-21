@@ -31,6 +31,9 @@ def inputs():
         "crates/*/Cargo.toml",
         "crates/*/src/**/*.rs",
         "tests/*.rs",
+        "applications/monitor/app/src/lib.rs",
+        "applications/actuator/app/src/lib.rs",
+        "applications/gateway/app/src/lib.rs",
         "tools/*.py",
         "tools/iot-build",
         "tools/component.toml",
@@ -163,7 +166,8 @@ def build(project, plan, profile, *, isolated=False):
             audit.extend(["--client", dep])
     run(audit)
     lock = project / BOOT / "Cargo.lock"
-    if not lock.exists():
+    # A replay may pin Cargo.lock before OSDK has generated the boot crate.
+    if not lock.is_file() or not (lock.parent / "Cargo.toml").is_file():
         (project / STAGE).unlink(missing_ok=True)
         run(command(plan))
     shutil.copyfile(project / "Cargo.lock", lock)
