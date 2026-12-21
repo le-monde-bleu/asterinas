@@ -1,0 +1,16 @@
+Traceback (most recent call last):
+  File "/dev/shm/iotm4/iot-os/tests/m4_board.py", line 91, in <module>
+    test(case)
+  File "/dev/shm/iotm4/iot-os/tests/m4_board.py", line 73, in test
+    run(image, role, arch, rec, json.loads((source / "vectors.json").read_text()))
+  File "/dev/shm/iotm4/iot-os/tests/m2_public.py", line 122, in run
+    log.extend(proc.communicate(bytes([0]) if network else None, timeout=90)[0])
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/subprocess.py", line 1209, in communicate
+    stdout, stderr = self._communicate(input, endtime, timeout)
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/subprocess.py", line 2116, in _communicate
+    self._check_timeout(endtime, orig_timeout, stdout, stderr)
+  File "/usr/lib/python3.12/subprocess.py", line 1253, in _check_timeout
+    raise TimeoutExpired(
+subprocess.TimeoutExpired: Command '['qemu-system-riscv64', '-machine', 'virt', '-cpu', 'rv64', '-accel', 'tcg', '-m', '512M', '-smp', '1', '-display', 'none', '-monitor', 'none', '-serial', 'stdio', '-no-reboot', '-nic', 'none', '-kernel', '/dev/shm/iotm4/riscv64/target/osdk/aster-iot/aster-iot-osdk-bin.elf']' timed out after 90 seconds

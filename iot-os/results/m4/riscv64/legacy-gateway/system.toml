@@ -1,0 +1,13 @@
+[system]
+version = 1
+name = "gateway"
+platform = "riscv64"
+[application]
+package = "gateway"
+
+[scheduler]
+policy = "priority"
+[memory]
+heap = "slab"
+[devices]
+uart = "uart0"

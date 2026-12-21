@@ -209,13 +209,16 @@ def backend(values):
     return resolve(serialize(base))
 
 
-def inspect(path):
+def inspect(path,review=None):
     base = path.parent
     raw = read(base, path.name)
     doc = tomllib.loads(raw)
     demand = None
+    modules = None
     if isinstance(doc.get("application"), dict) and "manifest" in doc["application"]:
         from demand import lower
+        import critical
+        modules = critical.select(doc, base, review)
 
         doc, demand = lower(doc, lambda file: read(base, file))
         demand["system_sha256"] = hashlib.sha256(raw.encode()).hexdigest()
@@ -346,6 +349,7 @@ def inspect(path):
         )
         exact(rel, manifest(package, "../api" if folder == "app" else "../../api"))
         role = package[4:]
+        need(not role.startswith("rt-"), "reserved critical namespace")
         need(role not in sources, "duplicate package")
         desc = tomllib.loads(read(base, folder + "/component.toml"))
         component = desc.get("component")
@@ -396,7 +400,10 @@ def inspect(path):
         demand["client_sha256"] = {
             k: hashlib.sha256(sources[k].encode()).hexdigest() for k in sorted(selected)
         }
-    return d, (d, flags, graph), {k: sources[k] for k in sorted(selected)}
+    sources={k:sources[k] for k in sorted(selected)}
+    if modules:
+        critical.attach(modules,graph,flags,sources)
+    return d, (d, flags, graph), sources
 
 
 def assemble(target, snapshot):
@@ -433,9 +440,13 @@ def fingerprints(root):
             data = json.loads(file.read_text())
             deps = sorted(row[1] for row in data["deps"])
             flags = data["rustflags"]
+            direct = (
+                set()
+                if role == "rt-api"
+                else {"ext_rt_api"} if role.startswith("rt-") else {"iot_api"}
+            )
             need(
-                "iot_api" in deps
-                and set(deps) <= {"core", "alloc", "compiler_builtins", "iot_api"},
+                set(deps) - {"core", "alloc", "compiler_builtins"} == direct,
                 f"unexpected external dependency in {name}: {deps}",
             )
             need(

@@ -1,0 +1,40 @@
+{
+  "features": [
+    "monitor"
+  ],
+  "graph": {
+    "default": [],
+    "event": [],
+    "ready-queue": [],
+    "fifo": [
+      "ready-queue"
+    ],
+    "heap": [],
+    "priority-attribute": [],
+    "task": [
+      "priority-attribute"
+    ],
+    "timer": [],
+    "kernel": [
+      "heap",
+      "ready-queue",
+      "task",
+      "timer"
+    ],
+    "uart": [],
+    "monitor": [
+      "event",
+      "uart"
+    ],
+    "packed": [
+      "ready-queue"
+    ]
+  },
+  "command": [
+    "cargo",
+    "osdk",
+    "build",
+    "--features",
+    "assembled,monitor"
+  ]
+}

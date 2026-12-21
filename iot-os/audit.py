@@ -22,8 +22,14 @@ def require(condition, message):
         raise SystemExit(message)
 
 
+def permitted(name):
+    if name in ("iot-api","ext-rt-api"):
+        return []
+    return ["ext-rt-api"] if name.startswith("ext-rt-") else ["iot-api"]
+
+
 def check_client(package, name):
-    allowed = [] if name == "iot-api" else ["iot-api"]
+    allowed = permitted(name)
     folder = CLIENT[name]
     require(Path(package["manifest_path"]).resolve() == folder / "Cargo.toml",
             f"{name}: unexpected source")
@@ -31,7 +37,7 @@ def check_client(package, name):
     require([d["name"] for d in deps] == allowed, f"{name}: forbidden dependency")
     for dep in deps:
         require(dep["kind"] is None and not dep["optional"] and not dep["rename"]
-                and Path(dep.get("path", "")).resolve() == CLIENT["iot-api"],
+                and Path(dep.get("path", "")).resolve() == CLIENT[allowed[0]],
                 f"{name}: expected a direct local API dependency")
     require(not package.get("links"), f"{name}: native links forbidden")
     require(not (folder / "build.rs").exists(), f"{name}: build script forbidden")
@@ -69,7 +75,7 @@ def audit(project, expected):
         path = Path(p["manifest_path"]).resolve().parent
         if name in CLIENT:
             check_client(p, name)
-            allowed = [] if name == "iot-api" else ["iot-api"]
+            allowed = permitted(name)
             require([packages[k]["name"] for k in nodes[key]] == allowed,
                     f"{name}: unexpected resolved edge")
             clients.add(name)

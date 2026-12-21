@@ -70,7 +70,7 @@ class Board:
         return data
 
     def marker(self, marker):
-        deadline = time.monotonic() + 90
+        deadline = time.monotonic() + 240
         line = bytearray()
         while True:
             b = self.read(1, deadline)

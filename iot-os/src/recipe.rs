@@ -34,7 +34,16 @@ impl OnDispatch for core::sync::atomic::AtomicUsize {
         self.fetch_add(1, core::sync::atomic::Ordering::Relaxed);
     }
 }
+#[cfg(feature = "modular")]
+pub(super) struct Header {
+    pub(super) key: ext_rt_api::Key,
+    pub(super) extension: Extra,
+}
+#[cfg(feature = "modular")]
+pub(super) type Metadata = Header;
+#[cfg(not(feature = "modular"))]
 pub(super) type Metadata = Record<Ranked, Extra>;
+#[cfg(not(feature = "modular"))]
 pub(super) fn task(rank: u8, slot: u8) -> Metadata {
     let attributes = contract::attributes(rank);
     Record {

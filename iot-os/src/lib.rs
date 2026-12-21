@@ -76,6 +76,8 @@ mod assembly;
 mod buddy;
 mod contract;
 mod dispatch;
+#[cfg(feature = "modular")]
+mod engine;
 #[cfg(feature = "runtime")]
 mod framework;
 #[cfg(any(feature = "heap-pages", feature = "heap-slab"))]
@@ -91,6 +93,10 @@ mod recipe;
 #[cfg(feature = "runtime")]
 mod runtime;
 mod safety;
+#[cfg(not(feature = "modular"))]
+mod scheduler;
+#[cfg(feature = "modular")]
+#[path = "modular.rs"]
 mod scheduler;
 #[cfg(any(
     feature = "monitor",
@@ -127,16 +133,26 @@ fn run() {
         platform::start_clock();
         platform::early_println!("IOT PRODUCT");
     } else {
+        #[cfg(not(feature = "modular"))]
         experiments();
+        #[cfg(feature = "modular")]
+        unreachable!();
     }
     #[cfg(feature = "assembled")]
-    <recipe::Image as recipe::SystemRecipe>::start();
+    {
+        #[cfg(feature = "module-probe")]
+        scheduler::probe();
+        <recipe::Image as recipe::SystemRecipe>::start();
+        #[cfg(feature = "modular")]
+        scheduler::report();
+    }
     #[cfg(not(feature = "assembled"))]
     workloads::launch();
     platform::early_println!("IOT DONE");
     platform::finish();
 }
 
+#[cfg(not(feature = "modular"))]
 fn experiments() {
     #[cfg(all(
         feature = "heap-check",

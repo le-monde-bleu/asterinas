@@ -1,0 +1,19 @@
+[application]
+package = "udp"
+worker = "my_app"
+
+[components.my_app]
+path = "app"
+
+[devices]
+network = "ne2000"
+uart = "uart0"
+
+[memory]
+heap = "slab"
+
+[system]
+name = "udp"
+platform = "x86_64"
+version = 1
+

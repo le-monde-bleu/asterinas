@@ -24,6 +24,7 @@ def main():
         "action", choices="new list check graph generate build run size".split()
     )
     parser.add_argument("config", type=Path, nargs="?")
+    parser.add_argument("--review", type=Path, help="deployment-controlled critical module approval")
     parser.add_argument(
         "--category", help="list by category, or all for the full interface inventory"
     )
@@ -57,7 +58,7 @@ def main():
             extensions.new(args.config.absolute())
         return
     path = args.config.resolve()
-    extensions.execute(path, extensions.inspect(path), args.action)
+    extensions.execute(path, extensions.inspect(path,args.review), args.action)
 
 
 try:

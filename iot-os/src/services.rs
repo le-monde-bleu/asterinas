@@ -35,22 +35,29 @@ const TIMER: u16 = 0x100;
 impl<C: MayBlock, F: FnOnce() + Send + 'static> Routine<C> for Create<F> {
     type Output = Result<(), Error>;
     fn serve(self, _: C) -> Self::Output {
-        let init = Chain(&SLOTS, Validate);
-        #[cfg(feature = "runtime")]
-        let init = Chain(init, crate::runtime::Initialize);
-        let entry = Controller(init).prepare(&self.0, self.1)?;
-        #[cfg(feature = "runtime")]
-        let (tag, attrs) = entry.guard();
-        #[cfg(not(feature = "runtime"))]
-        let attrs = entry.guard();
-        let (rank, slot) = attrs;
-        let data = recipe::task(rank.0, slot.1);
-        #[cfg(feature = "runtime")]
-        let data = recipe::Record {
-            extension: tag.field(),
-            ..data
-        };
-        crate::platform::spawn(move || entry.run(), data).map_err(|_| Error::Build)
+        #[cfg(feature = "modular")]
+        {
+            crate::scheduler::spawn(self.0.ok_or(Error::Invalid)?, self.1)
+        }
+        #[cfg(not(feature = "modular"))]
+        {
+            let init = Chain(&SLOTS, Validate);
+            #[cfg(feature = "runtime")]
+            let init = Chain(init, crate::runtime::Initialize);
+            let entry = Controller(init).prepare(&self.0, self.1)?;
+            #[cfg(feature = "runtime")]
+            let (tag, attrs) = entry.guard();
+            #[cfg(not(feature = "runtime"))]
+            let attrs = entry.guard();
+            let (rank, slot) = attrs;
+            let data = recipe::task(rank.0, slot.1);
+            #[cfg(feature = "runtime")]
+            let data = recipe::Record {
+                extension: tag.field(),
+                ..data
+            };
+            crate::platform::spawn(move || entry.run(), data).map_err(|_| Error::Build)
+        }
     }
 }
 impl<C: MayBlock> Routine<C> for Yield {

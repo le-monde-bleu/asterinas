@@ -70,13 +70,22 @@ def workspace(project, flags, sources):
         rel = "crates/" + name
         folder = project / rel
         (folder / "src").mkdir(parents=True, exist_ok=True)
-        (folder / "Cargo.toml").write_text(manifest(name, "../api"))
-        (folder / "src/plugin.rs").write_text(source)
-        (folder / "src/lib.rs").write_text(WRAPPER)
+        if role.startswith("rt-"):
+            deps = [] if role == "rt-api" else ["ext-rt-api"]
+            header = manifest(name, None)
+            if deps:
+                header += '\n[dependencies]\next-rt-api = { path = "../ext-rt-api" }\n'
+            (folder / "Cargo.toml").write_text(header)
+            (folder / "src/lib.rs").write_text(source)
+        else:
+            deps = ["iot-api"]
+            (folder / "Cargo.toml").write_text(manifest(name, "../api"))
+            (folder / "src/plugin.rs").write_text(source)
+            (folder / "src/lib.rs").write_text(WRAPPER)
         cargo["dependencies"][name] = {"path": rel}
         cargo["workspace"]["members"].append(rel)
         kernel["dependencies"].append(name)
-        lock["package"].append(dict(name=name, version="0.1.0", dependencies=["iot-api"]))
+        lock["package"].append(dict(name=name, version="0.1.0", **({"dependencies": deps} if deps else {})))
 
     def fields(table):
         return "".join(f"{k} = {inline(v)}\n" for k, v in table.items())

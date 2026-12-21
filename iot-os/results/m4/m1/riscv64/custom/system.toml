@@ -1,0 +1,29 @@
+[system]
+version = 1
+name = "custom"
+platform = "riscv64"
+[application]
+package = "gateway"
+[scheduler]
+policy = "multilevel"
+[execution]
+model = "thread"
+[memory]
+heap = "slab"
+placement = "best-fit"
+check = true
+placement_provider = "my_memory"
+[devices]
+uart = "uart0"
+[components.my_app]
+path = "app"
+[components.my_events]
+path = "components/my_events"
+[components.my_memory]
+path = "components/my_memory"
+[components.my_selector]
+path = "components/my_selector"
+[components.my_service]
+path = "components/my_service"
+[components.my_task]
+path = "components/my_task"

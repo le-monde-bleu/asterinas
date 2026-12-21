@@ -1,0 +1,110 @@
+{
+  "version": 1,
+  "targets": [
+    "x86_64",
+    "aarch64",
+    "riscv64"
+  ],
+  "packages": {
+    "api": {
+      "sha256": "332c1ec85d329b286ccafd50191e84bfa8d47faf38ce2f0560a09b440c9bc5f4",
+      "dependencies": []
+    },
+    "bitmap": {
+      "sha256": "f75b4c5406dd0a54b5a47353c38889ff145feff8833d96a7fd839adbd763b434",
+      "dependencies": [
+        "ext-rt-api"
+      ],
+      "kind": "ready_queue",
+      "contract": 1,
+      "capacity": 8,
+      "state_bytes": 1024,
+      "queue": "none",
+      "context": "irq-locked"
+    },
+    "edf": {
+      "sha256": "a0fcd4f612d16c5bc1ad4dd7b8a49eed0fa9679b58b6c534eb922f3d658bbc78",
+      "dependencies": [
+        "ext-rt-api"
+      ],
+      "kind": "scheduler",
+      "contract": 1,
+      "capacity": 8,
+      "state_bytes": 1024,
+      "queue": "internal",
+      "context": "irq-locked"
+    },
+    "fifo": {
+      "sha256": "c429c8d02d733be51bca7d41f5e64722d13b66929460cbac60af0793c41363c2",
+      "dependencies": [
+        "ext-rt-api"
+      ],
+      "kind": "scheduler",
+      "contract": 1,
+      "capacity": 8,
+      "state_bytes": 1024,
+      "queue": "external",
+      "context": "irq-locked"
+    },
+    "fixed": {
+      "sha256": "3055676e406868b03fc52d788a45d458d143c4880a42f08e461f421e146ebd2f",
+      "dependencies": [
+        "ext-rt-api"
+      ],
+      "kind": "task_record",
+      "contract": 1,
+      "capacity": 8,
+      "state_bytes": 1024,
+      "queue": "none",
+      "context": "irq-locked"
+    },
+    "ordered": {
+      "sha256": "c7b03e2f2311fe93289ee21541bb5a2a0ab5a435d2b10c4d30a3991432db32e6",
+      "dependencies": [
+        "ext-rt-api"
+      ],
+      "kind": "controller",
+      "contract": 1,
+      "capacity": 8,
+      "state_bytes": 1024,
+      "queue": "none",
+      "context": "irq-locked"
+    },
+    "ring": {
+      "sha256": "f9e2436e374042d1ce7895c56192e86b741f1dc950c5fb8601a00bd309601f98",
+      "dependencies": [
+        "ext-rt-api"
+      ],
+      "kind": "ready_queue",
+      "contract": 1,
+      "capacity": 8,
+      "state_bytes": 1024,
+      "queue": "none",
+      "context": "irq-locked"
+    },
+    "split": {
+      "sha256": "376f812f512fb14415370a80779d4a32718c57b427b6acf629e67f8d3e100823",
+      "dependencies": [
+        "ext-rt-api"
+      ],
+      "kind": "task_record",
+      "contract": 1,
+      "capacity": 8,
+      "state_bytes": 1024,
+      "queue": "none",
+      "context": "irq-locked"
+    },
+    "tiered": {
+      "sha256": "7d60075de37ed02a88c758cab581bab7b2cfccade26439a0acf494e5f43ecc69",
+      "dependencies": [
+        "ext-rt-api"
+      ],
+      "kind": "controller",
+      "contract": 1,
+      "capacity": 8,
+      "state_bytes": 1024,
+      "queue": "none",
+      "context": "irq-locked"
+    }
+  }
+}

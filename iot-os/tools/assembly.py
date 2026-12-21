@@ -280,6 +280,9 @@ def rust(plan):
 
         start = bind(d, types, plan[2])
     code = []
+    if "modular" in f:
+        from critical import emit as modules
+        code.extend(modules(plan[2].demand["critical"]))
     if "port.Logic" in plan[2]:
         from providers import path
 
@@ -338,6 +341,10 @@ def rust(plan):
         )
     code.append(f'const _: () = assert!(cfg!(target_arch = "{d["system.platform"]}"));')
     for flag in sorted(FEATURES):
+        # Archived pre-M4 plans do not carry critical types. They cannot
+        # compile the modular adapter and retain their original assertions.
+        if flag in ("modular", "module-probe") and "modular" not in f:
+            continue
         neg = "" if flag in f or flag == "assembled" else "!"
         code.append(
             f'const _: () = assert!({neg}cfg!(feature = "{flag}"), "profile mismatch: {flag}");'

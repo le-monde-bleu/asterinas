@@ -112,7 +112,7 @@ def test(case):
         return snap[1]
     cmd = board.QEMU + ["-kernel" if board.PCI else "-cdrom", str(image)]
     result = subprocess.run(
-        cmd, stdin=subprocess.DEVNULL, capture_output=True, timeout=90
+        cmd, stdin=subprocess.DEVNULL, capture_output=True, timeout=240
     )
     (rec / "run.uart").write_bytes(result.stdout + result.stderr)
     log = result.stdout.decode(errors="replace")

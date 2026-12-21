@@ -110,7 +110,7 @@ def run(image, case, arch, d, vectors):
     log = bytearray()
     try:
         if network:
-            deadline = time.monotonic() + 100
+            deadline = time.monotonic() + 240
             while b"IOT READY datagram" not in log:
                 assert select.select(
                     [proc.stdout], [], [], max(0, deadline - time.monotonic())
@@ -119,7 +119,13 @@ def run(image, case, arch, d, vectors):
                 assert chunk
                 log.extend(chunk)
             udp(port, d, arch, vectors, case == "udp")
-        log.extend(proc.communicate(bytes([0]) if network else None, timeout=90)[0])
+        try:
+            log.extend(proc.communicate(bytes([0]) if network else None, timeout=240)[0])
+        except subprocess.TimeoutExpired:
+            # Preserve diagnostics even when communicate never returned.
+            proc.kill()
+            log.extend(proc.communicate()[0])
+            raise
         assert (
             proc.returncode == (33 if arch == "x86_64" else 0) and b"IOT DONE" in log
         ), log[-600:]

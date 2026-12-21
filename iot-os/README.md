@@ -2,7 +2,7 @@
 
 工程进度见 [P11–P13 工程实现方案](docs/P11-P13.md)，涵盖统一组装、外部构件与应用扩展，以及开发者视角的最终验收。
 
-P13 后的主线是[面向应用需求的可组装架构](docs/application-composition.md)。按 [M0–M7 工程路线](docs/M0-M7.md)先测量 OSTD 固定成本、整理接口与独立应用，再统一组装、开放完整模块替换并进行对照实验。[P14–P20 应用隔离](docs/P14-P20.md)暂缓。当前可运行版本已进入 [M3](docs/M3.md)，所有应用均运行在内核态。
+P13 后的主线是[面向应用需求的可组装架构](docs/application-composition.md)。按 [M0–M7 工程路线](docs/M0-M7.md)先测量 OSTD 固定成本、整理接口与独立应用，再统一组装、开放完整模块替换并进行对照实验。[P14–P20 应用隔离](docs/P14-P20.md)暂缓。当前可运行版本已进入 [M4](docs/M4.md)，所有应用均运行在内核态。
 
 ## 当前路线 · 优先复用现有 OSTD
 
@@ -19,6 +19,15 @@ P13 后的主线是[面向应用需求的可组装架构](docs/application-compo
 - **P8–P10**。按调度事件、执行模型和内存算法装配，完成三平台功能验收，详见[组合实验](results/p810/accept.txt)和[安全台账](OSTD_INVARIANTS.md)。
 
 以下按时间保留既有实验。旧路线中的 MCU、共享栈抢占计划不再作为后续验收条件。
+
+## 2026-12-21 · M4 任务管理与完整调度器
+
+基线为 [M3 fbb4554ff](https://github.com/le-monde-bleu/asterinas/commit/fbb4554ff1ee3263cdd56d1a6cf8fdafc2a06687)。从[设计、运行方法和对照表](docs/M4.md)进入，直接比较窗口应用的 [FIFO](applications/window/fifo.toml)、[位图](applications/window/bitmap.toml)和 [EDF](applications/window/edf.toml) 三种部署。
+
+- **可替换边界**　[受审构件](critical/)提供两种任务记录、两种控制器、两种独立就绪队列和两种完整调度器。FIFO 接外部队列，EDF 持有自己的最小堆。[状态机](src/engine.rs)检查身份、阶段和就绪集合，[适配器](src/modular.rs)掌握 OSTD 任务和 CPU 归属。沿用原版 OSTD，单 CPU 八槽，模块编译时静态绑定。锁内受审构件进入调度完整性和可用性的可信计算基，详见[安全台账](OSTD_INVARIANTS.md)。
+- **发现与修正**　最初把 tick 请求等同于内核忙等期间强制切换。延长忙等到 256 tick 仍未切换。对照 P13 与 OSTD 回调后，在相同创建动作处观察挂起请求。三端均在忙等期间保持原任务，开启时间片才在调度点、显式让出前执行等待者。另修复宿主超时丢失输出的问题，保留[原始失败](results/m4/retries/)。
+- **验收**　[参考模型和拒绝测试](results/m4/model.log)比较 12 组各 5000 次事件尝试。三端各 14 组[新路径及配对基线](results/m4/modules.csv)，加上 [M3 产品 35 组](results/m4/products.csv)、[M2 应用 38 组](results/m4/summary.csv)和 [M1 兼容 60 组](results/m4/m1/summary.csv)，共 175 个启动用例，包含 4 次仓库外冷构建。另验证三端编译器拒绝状态容量越界和跨任务传递 IRQ 守卫。
+- **开销**　同轮对照中，窗口镜像跨度变化 −840 至 +5,120 字节，工业网关增加 5,136 至 7,664 字节。新矩阵最小静态预算余量 189,792 字节。计入统计代码和链接对齐，不据此推断实际内存峰值、实时性或多核安全。
 
 ## 2026-12-21 · M3 需求驱动组装、静态绑定与平台适配
 

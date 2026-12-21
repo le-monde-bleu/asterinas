@@ -32,7 +32,9 @@ pub(super) fn boot() {
 fn start_root() -> Result<(), ()> {
     ostd::early_println!(
         "IOT INIT policy={} spawn=root",
-        if cfg!(feature = "priority") {
+        if cfg!(feature = "modular") {
+            "modular"
+        } else if cfg!(feature = "priority") {
             "priority"
         } else {
             "fifo"
