@@ -1,0 +1,35 @@
+{
+  "command": [
+    "qemu-system-x86_64",
+    "-machine",
+    "q35",
+    "-bios",
+    "/root/ovmf/release/OVMF.fd",
+    "-m",
+    "512M",
+    "-smp",
+    "1",
+    "-display",
+    "none",
+    "-monitor",
+    "none",
+    "-serial",
+    "stdio",
+    "-nic",
+    "none",
+    "-no-reboot",
+    "-device",
+    "isa-debug-exit,iobase=0xf4,iosize=0x04",
+    "-accel",
+    "kvm",
+    "-cpu",
+    "host",
+    "-cdrom",
+    "/dev/shm/iotm5/x86_64/target/osdk/aster-iot/aster-iot-osdk-bin.iso"
+  ],
+  "exit": 33,
+  "expected": [
+    "EXT REJECT sensor",
+    "EXT OUTPUT [10, 24]"
+  ]
+}

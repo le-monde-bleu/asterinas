@@ -27,7 +27,7 @@ pub(super) trait SystemRecipe {
     type Map: iot_api::EventHandler;
     #[cfg(feature = "runtime")]
     type Admission: iot_api::AdmissionPolicy;
-    #[cfg(feature = "runtime")]
+    #[cfg(all(feature = "runtime", not(feature = "mem-pool")))]
     type Pool: iot_api::Placement;
     #[cfg(feature = "runtime")]
     const SENSOR: bool;
@@ -37,7 +37,7 @@ pub(super) trait SystemRecipe {
     type Priority: iot_components::Policy<u8>;
     #[cfg(feature = "slice")]
     type Sliced: iot_components::Policy<u8>;
-    #[cfg(all(feature = "gateway", not(feature = "buddy")))]
+    #[cfg(all(feature = "gateway", not(any(feature = "buddy",feature = "mem-pool"))))]
     type Placement: iot_api::Placement;
     #[cfg(any(feature = "monitor", feature = "actuator"))]
     type Service: Default + iot_api::Stage<iot_api::Message, Output = u16>;
@@ -60,7 +60,7 @@ pub(super) type Fifo = <Image as SystemRecipe>::Fifo;
 pub(super) type Priority = <Image as SystemRecipe>::Priority;
 #[cfg(feature = "slice")]
 pub(super) type Sliced = <Image as SystemRecipe>::Sliced;
-#[cfg(all(feature = "gateway", not(feature = "buddy")))]
+#[cfg(all(feature = "gateway", not(any(feature = "buddy",feature = "mem-pool"))))]
 pub(super) type Placement = <Image as SystemRecipe>::Placement;
 #[cfg(any(feature = "monitor", feature = "actuator"))]
 pub(super) type Service = <Image as SystemRecipe>::Service;

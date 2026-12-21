@@ -115,6 +115,13 @@ def bind(d, types, graph):
 
     types["Extra"] = "crate::runtime::Field"
     for port, (*_, standard) in PORTS.items():
+        if "port." + port not in graph:
+            # Full memory modules own these decisions, so no legacy port is emitted.
+            if port in ("Classes","Order","Retention") and "module.global_heap" in graph:
+                continue
+            if port == "Pool" and "module.pool" in graph:
+                continue
+            raise ValueError(f"missing port {port}")
         default = "iot_components::" + standard if standard else types[port]
         types[port] = path(graph["port." + port][0], default)
     jobs = []

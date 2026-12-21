@@ -106,5 +106,51 @@
       "queue": "none",
       "context": "irq-locked"
     }
+  },
+  "memory": {
+    "api": {
+      "sha256": "b75f29316369ea09a813442de0f5bda0bbbf7eb535571de391c11057c1561441"
+    },
+    "binary": {
+      "kind": "pool",
+      "context": "pool-locked",
+      "version": 1,
+      "state_bytes": 10,
+      "classes": [],
+      "sha256": "3c2044298b0819c8096adb942563587f90d84a21cec19ab4c5e665fbab1ec2a9"
+    },
+    "bits": {
+      "kind": "pool",
+      "context": "pool-locked",
+      "version": 1,
+      "state_bytes": 2,
+      "classes": [],
+      "sha256": "9134e68774588f0b921163c88ab0dd52b9db1f0756c58eacf08f0daf1615cc99"
+    },
+    "slabs": {
+      "kind": "global_heap",
+      "context": "boot-irq",
+      "version": 1,
+      "state_bytes": 288,
+      "classes": [
+        16,
+        32,
+        64,
+        128,
+        256,
+        512,
+        1024,
+        2048
+      ],
+      "sha256": "84109126bee39c764445a238fb0ebd9df1eb12e1dc6aba5998725141b7bcd19c"
+    },
+    "pages": {
+      "kind": "global_heap",
+      "context": "boot-irq",
+      "version": 1,
+      "state_bytes": 8,
+      "classes": [],
+      "sha256": "c5358b5811b4d77933d6c5d6dd9f2cc86e3c9107361aca71d2e047c01435dd76"
+    }
   }
 }

@@ -1,0 +1,15 @@
+error[E0599]: no method named `paddr` found for reference `&UniqueFrame<Link<SlabMeta<16>>>` in the current scope
+  --> /dev/shm/iotm5/pilot/riscv64/src/platform/ostd/memory.rs:36:55
+   |
+28 | macro_rules! pages{
+...
+36 |  fn base(&self)->usize{match self{$(Self::$kind(p)=>p.paddr()),+}}
+   |                                                       ^^^^^
+...
+43 | pages!(A:16,B:32,C:64,D:128,E:256,F:512,G:1024,H:2048);
+   | ------------------------------------------------------ in this macro invocation
+   |
+   = help: items from traits can only be used if the trait is in scope
+help: trait `HasPaddr` which provides `paddr` is implemented but not in scope; perhaps you want to import it
+   |
+ 3 + use ostd::mm::HasPaddr;

@@ -1,0 +1,29 @@
+
+running 3 tests
+test tests::start_and_arm_in_order ... ok
+test tests::root_failure_propagates_after_install ... ok
+test tests::reject_before_effects ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+BLOCK application.manifest -> app.requires -> sensor.read@1 -> simulated-sensor -> timer.periodic@1 -> bindings.timer.periodic@1: no provider for timer.periodic@1
+BLOCK application.manifest -> app.requires -> sensor.read@1 -> simulated-sensor -> timer.periodic@1 -> bindings.timer.periodic@1: ambiguous ['tick-timer', 'second']
+BLOCK application.manifest -> app.requires -> sensor.read@1 -> simulated-sensor -> timer.periodic@1 -> loop -> sensor.read@1 initialization cycle
+BLOCK application.manifest -> app.requires -> sensor.read@1 -> permissions.allow denied
+BLOCK application.manifest -> app.requires -> sensor.read@2 -> bindings.sensor.read@2: no provider for sensor.read@2
+BLOCK application.manifest -> app.requires -> sensor.read@1 -> bindings.sensor.read@1: no provider for missing
+BLOCK application.manifest -> unused bindings ['platform.nic@1']
+BLOCK application.manifest -> app.requires -> serial.frames@1 -> board-port: uart0 already owned by serial-console
+BLOCK app.model event -> app.requires incompatible ['task.spawn@1']
+BLOCK application.manifest -> app.requires -> platform.clock@1 private platform interface
+BLOCK app.state_bytes expected 0..4096
+BLOCK app.model event -> modules.scheduler expected custom
+BLOCK app.model event -> resources.tasks expected 2..8
+BLOCK app.model event -> resources.outputs expected 4..4
+BLOCK app.requires -> sensor.read@1 -> timer.periodic@1 -> parameters.period_ticks
+BLOCK parameters missing [] unknown/conflicting ['unknown']
+BLOCK application missing [] unknown/conflicting ['package']
+BLOCK application.manifest requires app.toml
+PASS deterministic output, rename, capability view and unused client
+BLOCK app.requires -> bindings.service.call@1 -> components.double expected service
+PASS M3 HOST

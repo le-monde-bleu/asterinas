@@ -70,11 +70,12 @@ def workspace(project, flags, sources):
         rel = "crates/" + name
         folder = project / rel
         (folder / "src").mkdir(parents=True, exist_ok=True)
-        if role.startswith("rt-"):
-            deps = [] if role == "rt-api" else ["ext-rt-api"]
+        if role.startswith(("rt-","mem-")):
+            prefix = role.split("-")[0]
+            deps = [] if role == prefix+"-api" else ["ext-"+prefix+"-api"]
             header = manifest(name, None)
             if deps:
-                header += '\n[dependencies]\next-rt-api = { path = "../ext-rt-api" }\n'
+                header += '\n[dependencies]\next-rt-api = { path = "../ext-rt-api" }\n'.replace('ext-rt-api',deps[0])
             (folder / "Cargo.toml").write_text(header)
             (folder / "src/lib.rs").write_text(source)
         else:

@@ -257,7 +257,7 @@ def rust(plan):
     types["Priority"] = f"Schedule<Highest, Defer, {wake}, {wake}, {exit_pick}>"
     if "slice" in f:
         types["Sliced"] = "Schedule<Oldest, Defer, Defer, iot_components::Always, Oldest>"
-    if "gateway" in f and "buddy" not in f:
+    if "gateway" in f and "buddy" not in f and "mem-pool" not in f:
         fit = "Fit" if {"best-fit", "worst-fit"}.intersection(f) else "Scan"
         reverse = "true" if {"worst-fit", "reverse"}.intersection(f) else "false"
         types["Placement"] = f"iot_components::{fit}<256, 16, {reverse}>"
@@ -280,6 +280,9 @@ def rust(plan):
 
         start = bind(d, types, plan[2])
     code = []
+    if "mem-heap" in f or "mem-pool" in f:
+        import memory
+        code.extend(memory.emit(plan[2].demand["memory"]))
     if "modular" in f:
         from critical import emit as modules
         code.extend(modules(plan[2].demand["critical"]))
@@ -343,6 +346,8 @@ def rust(plan):
     for flag in sorted(FEATURES):
         # Archived pre-M4 plans do not carry critical types. They cannot
         # compile the modular adapter and retain their original assertions.
+        if flag.startswith("mem-") and not {"mem-pool","mem-heap"}.intersection(f):
+            continue
         if flag in ("modular", "module-probe") and "modular" not in f:
             continue
         neg = "" if flag in f or flag == "assembled" else "!"

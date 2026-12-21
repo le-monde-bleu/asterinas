@@ -1,0 +1,15 @@
+error[E0599]: no method named `commit` found for struct `Arena<A>` in the current scope
+   --> /dev/shm/iotm5/pilot/riscv64/src/runtime.rs:279:10
+    |
+277 |     let header = ctx
+278 |         .pool
+279 |         .commit(
+    |          ^^^^^^ method not found in `Arena<ext_mem_bits::Plugin>`
+    |
+   ::: /dev/shm/iotm5/pilot/riscv64/src/arena.rs:13:1
+    |
+ 13 | pub(crate) struct Arena<A> {
+    | -------------------------- method `commit` not found for this struct
+
+For more information about this error, try `rustc --explain E0599`.
+warning: `aster-iot` (lib) generated 4 warnings

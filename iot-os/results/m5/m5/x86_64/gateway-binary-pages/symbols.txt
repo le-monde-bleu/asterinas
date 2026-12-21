@@ -1,0 +1,110 @@
+ffffffff8806faf0 T <bool>::then_some::<ext_mem_api::Target>
+ffffffff8806c1a0 T <[core::option::Option<aster_iot::memory::Page>]>::get_mut::<usize>
+ffffffff8806ca60 T <core::option::Option<ext_mem_api::Span>>::ok_or::<aster_iot::assembly::Reject>
+ffffffff8806cad0 T <core::option::Option<ext_mem_api::Target>>::ok_or::<core::alloc::AllocError>
+ffffffff8806ccb0 T <core::option::Option<&mut core::option::Option<aster_iot::memory::Page>>>::ok_or::<core::alloc::AllocError>
+ffffffff8806cef0 T <core::option::Option<&aster_iot::memory::Page>>::is_some_and::<<aster_iot::memory::Bank>::give::{closure#0}::{closure#0}>
+ffffffff8805f910 T <core::result::Result<ostd::mm::frame::unique::UniqueFrame<ostd::mm::frame::linked_list::Link<ostd::mm::heap::slab::SlabMeta<256>>>, ostd::error::Error>>::map_err::<core::alloc::AllocError, <aster_iot::memory::Page>::new::{closure#4}>
+ffffffff8805f990 T <core::result::Result<ostd::mm::frame::unique::UniqueFrame<ostd::mm::frame::linked_list::Link<ostd::mm::heap::slab::SlabMeta<16>>>, ostd::error::Error>>::map_err::<core::alloc::AllocError, <aster_iot::memory::Page>::new::{closure#0}>
+ffffffff8805fa10 T <core::result::Result<ostd::mm::frame::unique::UniqueFrame<ostd::mm::frame::linked_list::Link<ostd::mm::heap::slab::SlabMeta<512>>>, ostd::error::Error>>::map_err::<core::alloc::AllocError, <aster_iot::memory::Page>::new::{closure#5}>
+ffffffff8805fa90 T <core::result::Result<ostd::mm::frame::unique::UniqueFrame<ostd::mm::frame::linked_list::Link<ostd::mm::heap::slab::SlabMeta<32>>>, ostd::error::Error>>::map_err::<core::alloc::AllocError, <aster_iot::memory::Page>::new::{closure#1}>
+ffffffff8805fb10 T <core::result::Result<ostd::mm::frame::unique::UniqueFrame<ostd::mm::frame::linked_list::Link<ostd::mm::heap::slab::SlabMeta<1024>>>, ostd::error::Error>>::map_err::<core::alloc::AllocError, <aster_iot::memory::Page>::new::{closure#6}>
+ffffffff8805fb90 T <core::result::Result<ostd::mm::frame::unique::UniqueFrame<ostd::mm::frame::linked_list::Link<ostd::mm::heap::slab::SlabMeta<64>>>, ostd::error::Error>>::map_err::<core::alloc::AllocError, <aster_iot::memory::Page>::new::{closure#2}>
+ffffffff8805fc10 T <core::result::Result<ostd::mm::frame::unique::UniqueFrame<ostd::mm::frame::linked_list::Link<ostd::mm::heap::slab::SlabMeta<2048>>>, ostd::error::Error>>::map_err::<core::alloc::AllocError, <aster_iot::memory::Page>::new::{closure#7}>
+ffffffff8805fc90 T <core::result::Result<ostd::mm::frame::unique::UniqueFrame<ostd::mm::frame::linked_list::Link<ostd::mm::heap::slab::SlabMeta<128>>>, ostd::error::Error>>::map_err::<core::alloc::AllocError, <aster_iot::memory::Page>::new::{closure#3}>
+ffffffff8805fd10 T <core::result::Result<core::alloc::layout::Layout, core::alloc::layout::LayoutError>>::map_err::<aster_iot::assembly::Reject, <aster_iot::arena::Arena<ext_mem_binary::Plugin>>::allocate::{closure#0}>
+ffffffff8805fee0 T <core::result::Result<(), aster_iot::assembly::Block>>::map_err::<aster_iot::arena::Block, <aster_iot::arena::Arena<ext_mem_binary::Plugin>>::release::{closure#0}>
+ffffffff88059418 T <core::ptr::non_null::NonNull<[core::option::Option<aster_iot::memory::Page>]>>::cast::<core::option::Option<aster_iot::memory::Page>>
+ffffffff88053ce0 T core::ptr::drop_glue::<core::option::Option<aster_iot::memory::Page>>
+ffffffff88053dd0 T core::ptr::drop_glue::<ostd::sync::spin::SpinLockGuard<core::option::Option<aster_iot::arena::Arena<ext_mem_binary::Plugin>>, ostd::sync::guard::PreemptDisabled>>
+ffffffff88053e10 T core::ptr::drop_glue::<ostd::sync::spin::SpinLockGuard<aster_iot::memory::Bank, ostd::sync::guard::LocalIrqDisabled>>
+ffffffff88053ee0 T core::ptr::drop_glue::<aster_iot::memory::Page>
+ffffffff88066a15 T core::panicking::assert_failed::<ext_mem_api::Return, ext_mem_api::Return>
+ffffffff8806fb49 T core::panicking::assert_failed::<ext_mem_api::Target, ext_mem_api::Target>
+ffffffff8807003c T core::iter::traits::iterator::Iterator::find::check::<usize, <ext_mem_binary::Plugin as ext_mem_api::Pool>::take::{closure#0}>
+ffffffff8806d9a0 T <core::slice::iter::Iter<core::option::Option<aster_iot::memory::Page>> as core::iter::traits::iterator::Iterator>::position::<<aster_iot::memory::Bank>::give::{closure#0}>
+ffffffff88070170 T <core::ops::range::Range<usize> as core::iter::traits::iterator::Iterator>::find::<<ext_mem_binary::Plugin as ext_mem_api::Pool>::take::{closure#0}>
+ffffffff880701b0 T <core::ops::range::Range<usize> as core::iter::traits::iterator::Iterator>::try_fold::<(), core::iter::traits::iterator::Iterator::find::check<usize, <ext_mem_binary::Plugin as ext_mem_api::Pool>::take::{closure#0}>::{closure#0}, core::ops::control_flow::ControlFlow<usize>>
+ffffffff88070250 T core::iter::traits::iterator::Iterator::find::check::<usize, <ext_mem_binary::Plugin as ext_mem_api::Pool>::take::{closure#0}>::{closure#0}
+ffffffff88067050 t <aster_iot::memory::Bank>::give::{closure#0}::{closure#0}
+ffffffff8805c1a0 t <aster_iot::arena::Arena<ext_mem_binary::Plugin>>::release::{closure#0}
+ffffffff8805c1e8 t <aster_iot::arena::Arena<ext_mem_binary::Plugin>>::allocate::{closure#0}
+ffffffff88067080 t <aster_iot::memory::Bank>::give::{closure#0}
+ffffffff8806717c t <aster_iot::memory::Page>::new::{closure#0}
+ffffffff8806717d t <aster_iot::memory::Page>::new::{closure#2}
+ffffffff8806717e t <aster_iot::memory::Page>::new::{closure#3}
+ffffffff8806717f t <aster_iot::memory::Page>::new::{closure#4}
+ffffffff88067180 t <aster_iot::memory::Page>::new::{closure#5}
+ffffffff88067181 t <aster_iot::memory::Page>::new::{closure#6}
+ffffffff88067182 t <aster_iot::memory::Page>::new::{closure#7}
+ffffffff88067183 t <aster_iot::memory::Page>::new::{closure#1}
+ffffffff880702b0 t <ext_mem_binary::Plugin as ext_mem_api::Pool>::take::{closure#0}
+ffffffff881c42f0 T ext_mem_api::classify
+ffffffff8806e368 T <[core::option::Option<aster_iot::memory::Page>]>::iter
+ffffffff8806e3f0 T <core::option::Option<aster_iot::arena::Arena<ext_mem_binary::Plugin>>>::as_mut
+ffffffff8806e430 T <core::option::Option<aster_iot::arena::Arena<ext_mem_binary::Plugin>>>::as_ref
+ffffffff8806e4a0 T <core::option::Option<aster_iot::memory::Page>>::as_mut
+ffffffff8806e4e0 T <core::option::Option<aster_iot::memory::Page>>::as_ref
+ffffffff8806e520 T <core::option::Option<aster_iot::memory::Page>>::is_none
+ffffffff8806e530 T <core::option::Option<aster_iot::memory::Page>>::is_some
+ffffffff8805c340 t <aster_iot::arena::Arena<ext_mem_binary::Plugin>>::new
+ffffffff8805c490 t <aster_iot::arena::Arena<ext_mem_binary::Plugin>>::view
+ffffffff8805c4a0 t <aster_iot::arena::Arena<ext_mem_binary::Plugin>>::bytes
+ffffffff8805c540 t <aster_iot::arena::Arena<ext_mem_binary::Plugin>>::release
+ffffffff8805c880 t <aster_iot::arena::Arena<ext_mem_binary::Plugin>>::allocate
+ffffffff88067240 t <aster_iot::memory::Bank>::give
+ffffffff88067680 t <aster_iot::memory::Bank>::take
+ffffffff8806e8c0 T <*mut core::option::Option<aster_iot::memory::Page>>::offset_from_unsigned
+ffffffff8806e8d0 T <*const core::option::Option<aster_iot::memory::Page>>::offset_from_unsigned
+ffffffff88068680 t <aster_iot::memory::Page>::new
+ffffffff88068b00 t <aster_iot::memory::Page>::base
+ffffffff88068bd0 t <aster_iot::memory::Page>::give
+ffffffff88068e20 t <aster_iot::memory::Page>::live
+ffffffff88068f90 t <aster_iot::memory::Page>::size
+ffffffff88069010 t <aster_iot::memory::Page>::take
+ffffffff88054560 T <ostd::sync::spin::SpinLock<core::option::Option<aster_iot::arena::Arena<ext_mem_binary::Plugin>>>>::acquire_lock
+ffffffff88054580 T <ostd::sync::spin::SpinLock<core::option::Option<aster_iot::arena::Arena<ext_mem_binary::Plugin>>>>::release_lock
+ffffffff880545a0 T <ostd::sync::spin::SpinLock<core::option::Option<aster_iot::arena::Arena<ext_mem_binary::Plugin>>>>::try_acquire_lock
+ffffffff880545d0 T <ostd::sync::spin::SpinLock<core::option::Option<aster_iot::arena::Arena<ext_mem_binary::Plugin>>>>::lock
+ffffffff88054680 T <ostd::sync::spin::SpinLock<aster_iot::memory::Bank, ostd::sync::guard::LocalIrqDisabled>>::acquire_lock
+ffffffff880546a0 T <ostd::sync::spin::SpinLock<aster_iot::memory::Bank, ostd::sync::guard::LocalIrqDisabled>>::release_lock
+ffffffff880546c0 T <ostd::sync::spin::SpinLock<aster_iot::memory::Bank, ostd::sync::guard::LocalIrqDisabled>>::try_acquire_lock
+ffffffff880546f0 T <ostd::sync::spin::SpinLock<aster_iot::memory::Bank, ostd::sync::guard::LocalIrqDisabled>>::lock
+ffffffff8805d1d0 T <core::ptr::non_null::NonNull<core::option::Option<aster_iot::memory::Page>>>::offset_from_unsigned
+ffffffff8805d1f8 T <core::ptr::non_null::NonNull<[core::option::Option<aster_iot::memory::Page>]>>::from_ref
+ffffffff8806e9b0 T <core::slice::iter::Iter<core::option::Option<aster_iot::memory::Page>>>::new
+ffffffff882c8c58 b aster_iot::memory::BANK
+ffffffff8806a500 T aster_iot::memory::slot
+ffffffff881eeba8 R aster_iot::memory::GLOBAL
+ffffffff8806fcc0 T <ext_mem_pages::Plugin as ext_mem_api::Heap>::plan
+ffffffff8806fd30 T <ext_mem_pages::Plugin as ext_mem_api::Heap>::release
+ffffffff8806fdc0 T <ext_mem_pages::Plugin as ext_mem_api::Heap>::acquired
+ffffffff88070700 T <ext_mem_binary::Plugin as ext_mem_api::Pool>::give
+ffffffff88070aa0 T <ext_mem_binary::Plugin as ext_mem_api::Pool>::take
+ffffffff88070e30 T <ext_mem_binary::Plugin as ext_mem_api::Pool>::occupied
+ffffffff8805e050 T <usize as core::slice::index::SliceIndex<[core::option::Option<aster_iot::memory::Page>]>>::get_mut
+ffffffff8806bc40 t <ext_mem_api::Span as core::fmt::Debug>::fmt
+ffffffff8806bcc0 T <&ext_mem_api::Return as core::fmt::Debug>::fmt
+ffffffff8806fe50 T <&ext_mem_api::Target as core::fmt::Debug>::fmt
+ffffffff8806ec50 T <core::slice::iter::Iter<core::option::Option<aster_iot::memory::Page>> as core::iter::traits::iterator::Iterator>::next
+ffffffff88058050 T <ostd::sync::spin::SpinLockGuard<core::option::Option<aster_iot::arena::Arena<ext_mem_binary::Plugin>>, ostd::sync::guard::PreemptDisabled> as core::ops::deref::Deref>::deref
+ffffffff88058480 T <ostd::sync::spin::SpinLockGuard<core::option::Option<aster_iot::arena::Arena<ext_mem_binary::Plugin>>, ostd::sync::guard::PreemptDisabled> as core::ops::deref::DerefMut>::deref_mut
+ffffffff88058498 T <ostd::sync::spin::SpinLockGuard<aster_iot::memory::Bank, ostd::sync::guard::LocalIrqDisabled> as core::ops::deref::DerefMut>::deref_mut
+ffffffff880584c0 T <ostd::sync::spin::SpinLockGuard<core::option::Option<aster_iot::arena::Arena<ext_mem_binary::Plugin>>, ostd::sync::guard::PreemptDisabled> as core::ops::drop::Drop>::drop
+ffffffff880584e0 T <ostd::sync::spin::SpinLockGuard<aster_iot::memory::Bank, ostd::sync::guard::LocalIrqDisabled> as core::ops::drop::Drop>::drop
+ffffffff8806fe70 t <ext_mem_api::Target as core::cmp::PartialEq>::eq
+ffffffff88071140 T <core::option::Option<ext_mem_api::Span> as core::ops::try_trait::FromResidual<core::option::Option<!>>>::from_residual
+ffffffff8806be80 T <aster_iot::memory::Authority as ostd::mm::heap::GlobalHeapAllocator>::alloc
+ffffffff8806bef0 T <aster_iot::memory::Authority as ostd::mm::heap::GlobalHeapAllocator>::dealloc
+ffffffff8806ff50 t <ext_mem_api::Target as core::fmt::Debug>::fmt
+ffffffff8805f3d0 T <core::ptr::non_null::NonNull<core::option::Option<aster_iot::memory::Page>> as core::cmp::PartialEq>::eq
+ffffffff8806c100 t <ext_mem_api::Return as core::cmp::PartialEq>::eq
+ffffffff8806c110 t <ext_mem_api::Return as core::fmt::Debug>::fmt
+ffffffff88063cd0 T <core::result::Result<ext_mem_api::Span, aster_iot::assembly::Reject> as core::ops::try_trait::Try>::branch
+ffffffff88063d30 T <core::result::Result<ext_mem_api::Target, core::alloc::AllocError> as core::ops::try_trait::Try>::branch
+ffffffff88063d90 T <core::result::Result<aster_iot::memory::Page, core::alloc::AllocError> as core::ops::try_trait::Try>::branch
+ffffffff88064150 T <core::result::Result<&mut core::option::Option<aster_iot::memory::Page>, core::alloc::AllocError> as core::ops::try_trait::Try>::branch
+ffffffff880646f0 T <core::result::Result<aster_iot::arena::Arena<ext_mem_binary::Plugin>, aster_iot::assembly::Reject> as core::ops::try_trait::FromResidual<core::result::Result<!, aster_iot::assembly::Reject>>>::from_residual
+ffffffff88064c40 T <core::result::Result<aster_iot::memory::Page, core::alloc::AllocError> as core::ops::try_trait::FromResidual<core::result::Result<!, core::alloc::AllocError>>>::from_residual
+ffffffff881ef090 R __GLOBAL_HEAP_ALLOCATOR_REF
+ffffffff8806c190 T __global_heap_slot_info_from_layout

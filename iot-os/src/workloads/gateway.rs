@@ -6,11 +6,11 @@ use core::{
     sync::atomic::{AtomicUsize, Ordering::SeqCst},
 };
 
-#[cfg(not(feature = "buddy"))]
-use iot_api::Placement;
 use crate::platform::sync::{SpinLock, WaitQueue};
+#[cfg(not(any(feature = "buddy", feature = "mem-pool")))]
+use iot_api::Placement;
 
-#[cfg(not(feature = "buddy"))]
+#[cfg(not(any(feature = "buddy", feature = "mem-pool")))]
 use crate::assembly::{Block, Free, Pool};
 #[cfg(feature = "buddy")]
 use crate::buddy::{Block, Pool};
@@ -18,14 +18,18 @@ use crate::serial;
 const WORKERS: usize = if cfg!(feature = "single") { 1 } else { 3 };
 
 static FRAMES: SpinLock<Option<Pool>> = SpinLock::new(None);
-#[cfg(not(feature = "buddy"))]
+#[cfg(not(any(feature = "buddy", feature = "mem-pool")))]
 impl iot_api::FreeRegions for Free {
     fn fits(&self, offset: usize, layout: Layout) -> bool {
         Free::fits(self, offset, layout)
     }
 }
 
-#[cfg(feature = "buddy")]
+#[cfg(feature = "mem-pool")]
+use crate::arena::Block;
+#[cfg(feature = "mem-pool")]
+type Pool = crate::arena::Arena<crate::recipe::PoolBackend>;
+#[cfg(any(feature = "buddy", feature = "mem-pool"))]
 fn stage(frame: [u8; 32]) -> (Block, usize) {
     let mut guard = FRAMES.lock();
     let pool = guard.as_mut().unwrap();
@@ -34,7 +38,7 @@ fn stage(frame: [u8; 32]) -> (Block, usize) {
     (block, offset)
 }
 
-#[cfg(not(feature = "buddy"))]
+#[cfg(not(any(feature = "buddy", feature = "mem-pool")))]
 fn stage(frame: [u8; 32]) -> (Block, usize) {
     let layout = Layout::new::<[u8; 32]>();
     let snapshot = FRAMES.lock().as_ref().unwrap().view();
@@ -86,9 +90,8 @@ impl Worker {
         match self.done.wait_until(|| self.output.lock().take()) {
             None => port.reply(b"bad"),
             Some(bytes) => {
-                let reply: [u8; 54] = iot_api::Stage::apply(
-                    &mut crate::recipe::GatewayCodec::default(), bytes,
-                );
+                let reply: [u8; 54] =
+                    iot_api::Stage::apply(&mut crate::recipe::GatewayCodec::default(), bytes);
                 port.reply(&reply);
             }
         }
@@ -133,14 +136,12 @@ pub(super) fn run(mut port: serial::Port, context: crate::contract::Thread) {
             w.collect(&mut port);
         }
     }
-    assert!(
-        FRAMES
-            .lock()
-            .as_ref()
-            .unwrap()
-            .view()
-            .fits(0, Layout::new::<[u8; 256]>())
-    );
+    assert!(FRAMES
+        .lock()
+        .as_ref()
+        .unwrap()
+        .view()
+        .fits(0, Layout::new::<[u8; 256]>()));
     if let Some(first) = first_offset {
         crate::platform::early_println!("IOT PLACEMENT first={}", first);
     }

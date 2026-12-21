@@ -1,0 +1,78 @@
+{
+  "features": [
+    "heap-slab",
+    "monitor",
+    "priority"
+  ],
+  "graph": {
+    "event": [],
+    "heap": [],
+    "heap-slab": [],
+    "ready-queue": [],
+    "priority-attribute": [],
+    "task": [
+      "priority-attribute"
+    ],
+    "timer": [],
+    "kernel": [
+      "heap",
+      "ready-queue",
+      "task",
+      "timer"
+    ],
+    "uart": [],
+    "monitor": [
+      "event",
+      "uart"
+    ],
+    "packed": [
+      "ready-queue"
+    ],
+    "priority": [
+      "priority-attribute",
+      "ready-queue"
+    ],
+    "recent": [],
+    "release-empty": [],
+    "standard": [],
+    "ext-app": [
+      "iot-api"
+    ],
+    "port.Logic": [
+      "ext-app"
+    ],
+    "application.manifest": [
+      "ext-app",
+      "serial.frames@1"
+    ],
+    "platform.pages@1": [
+      "ostd-frames"
+    ],
+    "heap.global@1": [
+      "slab",
+      "platform.pages@1"
+    ],
+    "platform.clock@1": [
+      "ostd-clock"
+    ],
+    "platform.tasks@1": [
+      "ostd-tasks",
+      "platform.pages@1",
+      "platform.clock@1"
+    ],
+    "serial.frames@1": [
+      "board-port"
+    ]
+  },
+  "command": [
+    "cargo",
+    "osdk",
+    "build",
+    "--scheme",
+    "riscv",
+    "--target-arch",
+    "riscv64",
+    "--features",
+    "assembled,heap-slab,monitor,priority"
+  ]
+}

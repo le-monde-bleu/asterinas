@@ -8,6 +8,7 @@ use core::{
 
 use crate::recipe::{Image, SystemRecipe};
 type Task = <Image as SystemRecipe>::Task;
+#[cfg(not(feature = "mem-pool"))]
 type Memory = <Image as SystemRecipe>::Pool;
 type Selector = <Image as SystemRecipe>::Selector;
 type Hooks = <Image as SystemRecipe>::Hooks;
@@ -19,11 +20,15 @@ use iot_api::*;
 use iot_components::Event;
 
 use crate::{
-    assembly::{Free, Pool},
+    assembly::Free,
     dispatch::{Dispatcher, Injector, Route, Routine},
     services,
 };
 
+#[cfg(not(feature = "mem-pool"))]
+use crate::assembly::Pool;
+#[cfg(feature = "mem-pool")]
+type Pool = crate::arena::Arena<crate::recipe::PoolBackend>;
 static ACTIVE: AtomicBool = AtomicBool::new(false);
 static LIVE: AtomicUsize = AtomicUsize::new(0);
 pub(crate) fn active() -> bool {
@@ -139,19 +144,29 @@ impl EventContext for Context {
         }
     }
     fn ticks(&self) -> usize {
-        if Image::CLOCK { crate::now() } else { 0 }
+        if Image::CLOCK {
+            crate::now()
+        } else {
+            0
+        }
     }
     fn service(&mut self, value: u32) -> Result<u32, Denied> {
         if !Image::SERVICE {
             return Err(Denied);
         }
         let layout = Layout::from_size_align(16, 16).unwrap();
-        let view = self.pool.view();
-        let offset = Memory::propose(&view, layout).ok_or(Denied)?;
-        let block = self
-            .pool
-            .commit(layout, view.propose(offset))
-            .map_err(|_| Denied)?;
+        #[cfg(feature = "mem-pool")]
+        let (block, offset) = self.pool.allocate(layout).map_err(|_| Denied)?;
+        #[cfg(not(feature = "mem-pool"))]
+        let (block, offset) = {
+            let view = self.pool.view();
+            let offset = Memory::propose(&view, layout).ok_or(Denied)?;
+            let block = self
+                .pool
+                .commit(layout, view.propose(offset))
+                .map_err(|_| Denied)?;
+            (block, offset)
+        };
         let result = (|| {
             let buf = self.pool.bytes(&block).map_err(|_| Denied)?;
             buf[..4].copy_from_slice(&value.to_le_bytes());
@@ -259,6 +274,9 @@ fn worker(rank: u8, job: Job) {
         used: 0,
         sensor: crate::framework::Sensor::new(Image::SENSOR),
     };
+    #[cfg(feature = "mem-pool")]
+    let (header, _) = ctx.pool.allocate(Layout::from_size_align(16,16).unwrap()).unwrap();
+    #[cfg(not(feature = "mem-pool"))]
     let header = ctx
         .pool
         .commit(
@@ -293,6 +311,7 @@ pub(crate) fn run(jobs: &[(u8, Job)]) {
     const {
         assert!(size_of::<Value>() <= 64);
     }
+    #[cfg(not(feature = "mem-heap"))]
     const {
         assert!(matches!(<Image as SystemRecipe>::Classes::MAX, 256 | 2048));
         assert!(

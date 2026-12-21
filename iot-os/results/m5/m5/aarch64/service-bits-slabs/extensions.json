@@ -1,0 +1,53 @@
+{
+  "configuration": {
+    "system.version": 2,
+    "system.name": "service-example",
+    "system.platform": "aarch64",
+    "scheduler.policy": "custom",
+    "memory.heap": "mem.slabs",
+    "resources.memory_budget": "8MiB",
+    "application.package": "my_app",
+    "execution.model": "thread",
+    "devices.sensor": false,
+    "scheduler.ready_queue": "packed",
+    "memory.classes": "standard",
+    "memory.check": false,
+    "memory.order": "recent",
+    "memory.reclaim": "release-empty",
+    "execution.ranks": [
+      1
+    ],
+    "execution.entries": [
+      "main"
+    ],
+    "execution.inputs": [
+      4,
+      6
+    ],
+    "execution.period_ticks": 0,
+    "components.my_app.path": "app",
+    "components.double.path": "components/double",
+    "memory.placement": "mem.bits"
+  },
+  "clients": {
+    "app": "40eab351d61130b543813ec084f32efcc0f71a0dffe5c164d1e63bc52999e8f5",
+    "mem-api": "54a5f81d8c1c0312561c6a2786736dd6cf498e6b3789a90f6a5160f352898a83",
+    "mem-bits": "a25d6df4cba343886b74bbe85c1f94a99e167c2b42a08a247dfa97530c0d6201",
+    "mem-slabs": "e168ec6212dbe5e3cf7d4de6fd9696e188c9db590d2d274c780bdcf4989c9b92"
+  },
+  "sdk": {
+    "udp.rs": "6b55f4fb42c8dfa466d09e45a8b787324d3320a698cb24195c7eac4f9005d7b7",
+    "thread.rs": "ce07661489d71362e7c50354eca9091180658b2a07cd53f081b0e7cab165f025",
+    "task.rs": "cdd3b19cdec8d8d278a20cc17885958b2b4a5416eaccbbd59961f79f018f214a",
+    "service.rs": "62fe22c884ac1456e935580fa3792a714619cbe4688a7bd6b4e7609c39f1565a",
+    "selector.rs": "1a720ff3b7625b1fa9c3eff67c7135181a19f44a1877aeb60a18661b1c786303",
+    "memory.rs": "e8b5a0ea7d1a8b2b95899284a1df00210aa8de0039255e8e43b50cc9d8060e38",
+    "events.rs": "5b1838a776a17354b2dd458b5a9ba5b58e5532c6e39bb4623cf7b0b2eb6cedde",
+    "event.rs": "1cab6eba3245fa596626951bcef7c5b6b011bc68f3864b13c252a09125199a2f",
+    "app.rs": "469cd6dc6e4fe21ba1640dbdc6cb911018af2652f0c92117994471617af8481c"
+  },
+  "safe_root": "27473526f52aaead208aca18d07c108c1e6ba6ccfc0080571edf59a51222d38b",
+  "profile": "bebde12f7b4da3c84ff2f4d9da15c0a469cc2c863df58eb9c23c3833b4a3b66b",
+  "lock": "3105f3f1bf31642f473f75ef8afff50c473ccdf74891b25d3ef9ef836bd0865b",
+  "bindings_sha256": "51a6dc6126b268f925b158670048793323efc99a5ff035f4bf7a23216e071431"
+}

@@ -261,6 +261,16 @@ pub(crate) struct Block {
     mask: u16,
 }
 
+#[cfg(any(feature = "mem-pool", test))]
+impl Free {
+    pub(crate) fn after_take(&self, offset: usize, layout: Layout) -> Result<u16, Reject> {
+        Ok(self.used | self.mask(offset, layout)?)
+    }
+    pub(crate) fn after_release(&self, grant: &Block) -> u16 {
+        self.used & !grant.mask
+    }
+}
+
 /// Fixed storage with a single allocation bitmap. No heap or raw pointers.
 pub(crate) struct Pool {
     data: Storage,

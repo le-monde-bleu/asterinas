@@ -71,6 +71,13 @@ mod levels;
     all(feature = "reverse", any(feature = "best-fit", feature = "worst-fit"))
 ))]
 compile_error!("select one placement");
+#[cfg(feature = "mem-pool")]
+mod arena;
+#[cfg(all(
+    feature = "mem-heap",
+    any(feature = "heap-pages", feature = "heap-slab")
+))]
+compile_error!("memory backend conflicts with legacy heap");
 mod assembly;
 #[cfg(feature = "buddy")]
 mod buddy;
@@ -84,6 +91,9 @@ mod framework;
 #[path = "platform/ostd/heap.rs"]
 mod heap;
 mod lifecycle;
+#[cfg(feature = "mem-heap")]
+#[path = "platform/ostd/memory.rs"]
+mod memory;
 #[path = "platform/ostd/mod.rs"]
 mod platform;
 #[cfg(feature = "slice")]
@@ -130,6 +140,10 @@ const PRODUCT: bool = false;
 
 fn run() {
     if PRODUCT {
+        #[cfg(feature = "mem-probe")]
+        memory::verify();
+        #[cfg(feature = "mem-abort")]
+        memory::exhaust();
         platform::start_clock();
         platform::early_println!("IOT PRODUCT");
     } else {

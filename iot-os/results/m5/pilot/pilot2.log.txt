@@ -1,0 +1,15 @@
+error[E0576]: cannot find associated type `Classes` in trait `SystemRecipe`
+   --> /dev/shm/iotm5/pilot/riscv64/src/runtime.rs:312:51
+    |
+312 |         assert!(matches!(<Image as SystemRecipe>::Classes::MAX, 256 | 2048));
+    |                                                   ^^^^^^^ not found in `SystemRecipe`
+
+error[E0576]: cannot find associated type `Classes` in trait `SystemRecipe`
+   --> /dev/shm/iotm5/pilot/riscv64/src/runtime.rs:314:38
+    |
+314 |             <Image as SystemRecipe>::Classes::MAX
+    |                                      ^^^^^^^ not found in `SystemRecipe`
+
+error[E0576]: cannot find associated type `Order` in trait `SystemRecipe`
+   --> /dev/shm/iotm5/pilot/riscv64/src/runtime.rs:321:42
+    |
