@@ -1,0 +1,31 @@
+PASS riscv64 window
+M4 PASS riscv64 legacy-app
+PASS riscv64 window
+M4 PASS riscv64 fifo
+PASS riscv64 window
+M4 PASS riscv64 bitmap
+PASS riscv64 window
+M4 PASS riscv64 edf
+UDP 74 busy 48 timeouts 0
+PASS riscv64 industrial-gateway
+M4 PASS riscv64 fifo-udp
+M5 PASS riscv64 gateway-bits-pages
+PASS riscv64 service
+M5 PASS riscv64 service-binary-slabs
+M5 PASS riscv64 joint-binary-slabs
+M5 PASS riscv64 abort-bits-pages
+PASS riscv64 temperature
+M6 PASS riscv64 temp-event
+PASS riscv64 temperature
+M6 PASS riscv64 temp-workers
+UDP 74 busy 48 timeouts 0
+PASS riscv64 industrial-gateway
+M6 PASS riscv64 udp-workers
+PASS riscv64 service
+M6 PASS riscv64 svc-dense-basic
+PASS riscv64 service
+M6 PASS riscv64 svc-sparse-scaled
+PASS riscv64 temperature
+M6 PASS riscv64 temp-batch
+FROZEN riscv64 177
+PASS R1 riscv64

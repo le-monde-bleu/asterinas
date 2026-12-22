@@ -1,0 +1,28 @@
+{
+  "features": [
+    "assembled",
+    "heap-slab",
+    "modular",
+    "module-probe",
+    "priority",
+    "runtime"
+  ],
+  "clients": [
+    "ext-app",
+    "ext-rt-api",
+    "ext-rt-edf",
+    "ext-rt-split",
+    "ext-rt-tiered"
+  ],
+  "network_symbols": [],
+  "selected": {
+    "heap.global@1": "slab",
+    "output.publish@1": "bounded-output",
+    "platform.clock@1": "ostd-clock",
+    "platform.pages@1": "ostd-frames",
+    "platform.tasks@1": "ostd-tasks",
+    "sensor.read@1": "simulated-sensor",
+    "timer.periodic@1": "tick-timer"
+  },
+  "elf_sha256": "067931a3c13f12bd63a012c70694a21e1802061763509a9f06b669717b41cf79"
+}

@@ -11,6 +11,7 @@ import sys
 import tempfile
 import tomllib
 
+from library import api_source
 from assembly import ROOT, need, serialize
 import project
 from project import manifest
@@ -30,7 +31,7 @@ BINDINGS = {
 
 
 def api():
-    return (ROOT / "crates/api/src/lib.rs").read_text()
+    return api_source()
 
 
 def paths(names):

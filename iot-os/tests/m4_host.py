@@ -23,12 +23,13 @@ def reject(label, expected, review):
 with tempfile.TemporaryDirectory() as td:
     tmp = Path(td).resolve()
     package = tmp / "approved"
+    from library import export_review
+
+    export_review(root, package)
     app = tmp / "app"
-    for origin, dest in [
-        (root / "critical", package),
-        (root / "applications/window", app),
-    ]:
-        shutil.copytree(origin, dest, ignore=shutil.ignore_patterns("target"))
+    shutil.copytree(
+        root / "applications/window", app, ignore=shutil.ignore_patterns("target")
+    )
     approval = package / "approval.json"
     cfg = app / "fifo.toml"
     old = cfg.read_text()

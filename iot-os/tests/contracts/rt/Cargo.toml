@@ -1,0 +1,18 @@
+[package]
+name="m4-model"
+version="0.1.0"
+edition="2024"
+publish=false
+[dependencies]
+ext-rt-api={path="../../../contracts/rt"}
+ext-rt-fixed={path="../../../components/task/record/fixed"}
+ext-rt-split={path="../../../components/task/record/split"}
+ext-rt-ordered={path="../../../components/task/controller/ordered"}
+ext-rt-tiered={path="../../../components/task/controller/tiered"}
+ext-rt-fifo={path="../../../components/scheduling/scheduler/fifo"}
+ext-rt-edf={path="../../../components/scheduling/scheduler/edf"}
+ext-rt-bitmap={path="../../../components/scheduling/ready_queue/bitmap"}
+ext-rt-ring={path="../../../components/scheduling/ready_queue/ring"}
+
+[workspace]
+resolver = "2"

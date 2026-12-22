@@ -24,6 +24,8 @@ def compile_probe(folder, expected=None):
 
 with tempfile.TemporaryDirectory() as tmp:
     work = Path(tmp)
+    for folder in ("contracts","components"):
+        shutil.copytree(ROOT/folder,work/folder)
     shutil.copytree(ROOT / "crates", work / "crates")
     for name in ("monitor", "actuator", "gateway"):
         dest=work/"applications"/name/"app/src"

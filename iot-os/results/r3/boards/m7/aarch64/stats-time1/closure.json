@@ -1,0 +1,37 @@
+{
+  "features": [
+    "assembled",
+    "flow",
+    "flow-event",
+    "m7-meter",
+    "mem-heap",
+    "modular",
+    "priority",
+    "runtime"
+  ],
+  "clients": [
+    "ext-app",
+    "ext-flow-api",
+    "ext-flow-clientchecked",
+    "ext-flow-clientdirect",
+    "ext-flow-clientscan",
+    "ext-mem-api",
+    "ext-mem-bytes",
+    "ext-rt-api",
+    "ext-rt-line",
+    "ext-rt-list",
+    "ext-rt-rotate",
+    "ext-rt-states"
+  ],
+  "network_symbols": [],
+  "selected": {
+    "heap.global@1": "ext-mem-bytes",
+    "output.publish@1": "bounded-output",
+    "platform.clock@1": "ostd-clock",
+    "platform.pages@1": "ostd-frames",
+    "platform.tasks@1": "ostd-tasks",
+    "sensor.read@1": "simulated-sensor",
+    "timer.periodic@1": "tick-timer"
+  },
+  "elf_sha256": "7193cfb20ae9da1181b80d59436428281a41bb37682717ec5ce3a27b23d99070"
+}

@@ -9,7 +9,8 @@ import sys
 assert __debug__
 root = Path(sys.argv[1])
 runs = {}
-for phase in ("r1", "r2"):
+before, after = ("r2", "r3") if "--r3" in sys.argv else ("r1", "r2")
+for phase in (before, after):
     runs[phase] = {}
     for line in (root / (phase + "-cost.jsonl")).read_text().splitlines():
         row = json.loads(line)
@@ -19,12 +20,14 @@ for phase in ("r1", "r2"):
             and median(row["samples_ns"]) == row["median_ns"]
         )
         runs[phase].setdefault(name, []).append(row)
-assert runs["r1"].keys() == runs["r2"].keys()
+assert runs[before].keys() == runs[after].keys()
 with (root / "host-cost.csv").open("w", newline="") as f:
     writer = csv.writer(f, lineterminator="\n")
-    writer.writerow("case r1_ms r2_ms delta_ms r1_peak r2_peak r1_json r2_json".split())
-    for case in runs["r1"]:
-        pair = [runs[p][case] for p in ("r1", "r2")]
+    writer.writerow(
+        f"case {before}_ms {after}_ms delta_ms {before}_peak {after}_peak {before}_json {after}_json".split()
+    )
+    for case in runs[before]:
+        pair = [runs[p][case] for p in (before, after)]
         assert all(len(group) == 3 for group in pair)
         times = [
             median(x for row in group for x in row["samples_ns"]) / 1e6

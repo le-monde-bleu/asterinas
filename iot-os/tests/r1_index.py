@@ -163,7 +163,7 @@ def reject(action, reason):
 
 with TemporaryDirectory() as td:
     tree = Path(td).resolve()
-    for top in ["catalog", "flow", "critical"]:
+    for top in ["catalog", "contracts", "components", "critical"]:
         shutil.copytree(root / top, tree / top, ignore=shutil.ignore_patterns("target"))
     (tree / "tools").mkdir()
     shutil.copyfile(root / "tools/component.toml", tree / "tools/component.toml")

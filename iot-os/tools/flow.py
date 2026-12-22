@@ -2,6 +2,7 @@
 """Business components run outside locks with value-only interfaces."""
 import hashlib, re
 from assembly import ROOT, need
+from library import standard
 
 from assembler.registry import flow_options as OPTIONS
 
@@ -14,7 +15,7 @@ def select(doc, read):
     ):
         return None
     roles = {}
-    sources = {"flow-api": (ROOT / "flow/api/src/lib.rs").read_text()}
+    sources = {"flow-api": (ROOT / "contracts/flow/src/lib.rs").read_text()}
     for role, names in OPTIONS.items():
         choice = m.pop(role, "flow." + names[0])
         if isinstance(choice, str) and choice.startswith("client."):
@@ -31,7 +32,7 @@ def select(doc, read):
                 "modules." + role + " incompatible",
             )
             key = choice[5:]
-            source = (ROOT / "flow" / key / "src/lib.rs").read_text()
+            source = (standard(ROOT, "flow", key) / "src/lib.rs").read_text()
         roles[role] = key
         sources["flow-" + key] = source
     op = m.pop("operation", 42)

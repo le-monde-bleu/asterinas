@@ -2,12 +2,13 @@
 """Reviewed byte pools and OSTD slot backends. No Cargo hooks from providers."""
 import hashlib, json, re, tomllib
 from pathlib import Path
-from assembly import need
+from assembly import ROOT, need
+import library
 from project import manifest
 
 
-def package(root, name):
-    folder = root / "memory" / name
+def package(root, name, library_root=ROOT):
+    folder, local = library.locate(root, "mem", name, library_root)
     files = {"src/lib.rs", "Cargo.toml"}
     if name != "api":
         files.add("component.toml")
@@ -22,6 +23,8 @@ def package(root, name):
     data = {k: (folder / k).read_text(encoding="utf8") for k in sorted(files)}
     expected = manifest("ext-mem-" + name, None)
     if name != "api":
+        if local:
+            library.portable(data, "mem")
         expected += '\n[dependencies]\next-mem-api = { path = "../api" }\n'
     need(
         tomllib.loads(data["Cargo.toml"]) == tomllib.loads(expected),

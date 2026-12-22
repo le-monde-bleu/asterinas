@@ -26,20 +26,8 @@ pairs = dict(
 
 def deploy(out):
     out = out.resolve()
-    for name in [
-        "api",
-        "fifo",
-        "ring",
-        "fixed",
-        "ordered",
-        "memory/api",
-        "memory/pages",
-        "memory/bits",
-        "memory/slabs",
-    ]:
-        shutil.copytree(
-            root / "critical" / name, out / name, copy_function=shutil.copyfile
-        )
+    from library import export_review
+    export_review(root,out)
     review = json.loads((root / "critical/approval.json").read_text())
     for role, (standard, external) in list(pairs.items())[:6]:
         mem = external.startswith("mem.")

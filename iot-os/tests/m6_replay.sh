@@ -8,7 +8,7 @@ export CARGO_NET_OFFLINE=true CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0
 export OSDK_LOCAL_DEV=1 OSTD_TASK_STACK_SIZE_IN_PAGES=128
 export PATH="$PWD/osdk/target/debug:$PATH" IOT_FLOW_RECORDS="$PWD/records"
 unset CARGO_TARGET_DIR
-cargo test --manifest-path iot-os/flow/Cargo.toml --locked --offline \
+cargo test --manifest-path iot-os/tests/contracts/flow/Cargo.toml --locked --offline \
     -p m6-model --lib >records/flow-model.txt 2>&1
 python3 -B iot-os/tests/m6_host.py --compile >records/flow-host.txt 2>&1
 mkdir frozen

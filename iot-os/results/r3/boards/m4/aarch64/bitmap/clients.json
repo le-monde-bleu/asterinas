@@ -1,0 +1,163 @@
+{
+  "ext-app": {
+    "dependencies": [
+      "alloc",
+      "compiler_builtins",
+      "core",
+      "iot_api"
+    ],
+    "flags": [
+      "-C",
+      "link-arg=-T../../../budget.ld",
+      "-C",
+      "link-arg=-T../../../budget.ld",
+      "-C",
+      "link-arg=-Taarch64.ld",
+      "-C",
+      "relocation-model=static",
+      "-C",
+      "relro-level=off",
+      "-C",
+      "force-unwind-tables=yes",
+      "--check-cfg",
+      "cfg(ktest)",
+      "-C",
+      "no-redzone=y"
+    ],
+    "compiler": 15734891128331254522
+  },
+  "ext-rt-api": {
+    "dependencies": [
+      "alloc",
+      "compiler_builtins",
+      "core"
+    ],
+    "flags": [
+      "-C",
+      "link-arg=-T../../../budget.ld",
+      "-C",
+      "link-arg=-T../../../budget.ld",
+      "-C",
+      "link-arg=-Taarch64.ld",
+      "-C",
+      "relocation-model=static",
+      "-C",
+      "relro-level=off",
+      "-C",
+      "force-unwind-tables=yes",
+      "--check-cfg",
+      "cfg(ktest)",
+      "-C",
+      "no-redzone=y"
+    ],
+    "compiler": 15734891128331254522
+  },
+  "ext-rt-bitmap": {
+    "dependencies": [
+      "alloc",
+      "compiler_builtins",
+      "core",
+      "ext_rt_api"
+    ],
+    "flags": [
+      "-C",
+      "link-arg=-T../../../budget.ld",
+      "-C",
+      "link-arg=-T../../../budget.ld",
+      "-C",
+      "link-arg=-Taarch64.ld",
+      "-C",
+      "relocation-model=static",
+      "-C",
+      "relro-level=off",
+      "-C",
+      "force-unwind-tables=yes",
+      "--check-cfg",
+      "cfg(ktest)",
+      "-C",
+      "no-redzone=y"
+    ],
+    "compiler": 15734891128331254522
+  },
+  "ext-rt-fifo": {
+    "dependencies": [
+      "alloc",
+      "compiler_builtins",
+      "core",
+      "ext_rt_api"
+    ],
+    "flags": [
+      "-C",
+      "link-arg=-T../../../budget.ld",
+      "-C",
+      "link-arg=-T../../../budget.ld",
+      "-C",
+      "link-arg=-Taarch64.ld",
+      "-C",
+      "relocation-model=static",
+      "-C",
+      "relro-level=off",
+      "-C",
+      "force-unwind-tables=yes",
+      "--check-cfg",
+      "cfg(ktest)",
+      "-C",
+      "no-redzone=y"
+    ],
+    "compiler": 15734891128331254522
+  },
+  "ext-rt-split": {
+    "dependencies": [
+      "alloc",
+      "compiler_builtins",
+      "core",
+      "ext_rt_api"
+    ],
+    "flags": [
+      "-C",
+      "link-arg=-T../../../budget.ld",
+      "-C",
+      "link-arg=-T../../../budget.ld",
+      "-C",
+      "link-arg=-Taarch64.ld",
+      "-C",
+      "relocation-model=static",
+      "-C",
+      "relro-level=off",
+      "-C",
+      "force-unwind-tables=yes",
+      "--check-cfg",
+      "cfg(ktest)",
+      "-C",
+      "no-redzone=y"
+    ],
+    "compiler": 15734891128331254522
+  },
+  "ext-rt-tiered": {
+    "dependencies": [
+      "alloc",
+      "compiler_builtins",
+      "core",
+      "ext_rt_api"
+    ],
+    "flags": [
+      "-C",
+      "link-arg=-T../../../budget.ld",
+      "-C",
+      "link-arg=-T../../../budget.ld",
+      "-C",
+      "link-arg=-Taarch64.ld",
+      "-C",
+      "relocation-model=static",
+      "-C",
+      "relro-level=off",
+      "-C",
+      "force-unwind-tables=yes",
+      "--check-cfg",
+      "cfg(ktest)",
+      "-C",
+      "no-redzone=y"
+    ],
+    "compiler": 15734891128331254522
+  }
+}

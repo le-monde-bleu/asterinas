@@ -28,6 +28,9 @@ def inputs():
         "OSDK.toml",
         "budget.ld",
         "src/**/*.rs",
+        "contracts/app/*.rs",
+        "contracts/policy/*.rs",
+        "components/*/policies/*.rs",
         "crates/*/Cargo.toml",
         "crates/*/src/**/*.rs",
         "tests/*.rs",
@@ -161,6 +164,7 @@ def generate(project, plan, sources=None):
     mark.write_text(json.dumps(identity, sort_keys=True))
     generated = [project / "Cargo.toml", project / "Cargo.lock", project / "budget.ld",
                  project / "rust-toolchain.toml", *[project / "crates" / ("ext-"+k) / "Cargo.toml" for k in sources]]
+    generated.extend(project / k for k in hashes if Path(k).parts[0] in ("contracts", "components", "crates"))
     staged = {p.relative_to(project).as_posix(): digest(p) for p in generated}
     (profile/"staged.json").write_text(json.dumps(staged, sort_keys=True))
     meta = {

@@ -1,0 +1,62 @@
+{
+  "configuration": {
+    "application.package": "udp",
+    "application.worker": "my_app",
+    "components.my_app.path": "app",
+    "devices.network": "ne2000",
+    "devices.uart": "uart0",
+    "execution.model": "thread",
+    "execution.workers": 1,
+    "memory.check": false,
+    "memory.classes": "standard",
+    "memory.heap": "slab",
+    "memory.order": "recent",
+    "memory.placement": "first",
+    "memory.reclaim": "release-empty",
+    "network.admission": "whole",
+    "network.queue": "shared",
+    "resources.memory_budget": "8MiB",
+    "scheduler.capacity": 8,
+    "scheduler.events.exit": "oldest",
+    "scheduler.events.spawn": "defer",
+    "scheduler.events.wake": "defer",
+    "scheduler.events.yield": "oldest",
+    "scheduler.partition": "rank",
+    "scheduler.policy": "fifo",
+    "scheduler.quantum": 0,
+    "scheduler.ready_queue": "packed",
+    "scheduler.wait": "highest",
+    "services.event": false,
+    "services.timer": true,
+    "system.name": "industrial-gateway",
+    "system.platform": "riscv64",
+    "system.version": 1,
+    "task.attributes": [
+      "priority"
+    ],
+    "task.max_tasks": 8
+  },
+  "clients": {
+    "app": "55fb97c89fd1ffd38208b8d4caa750013d9e1a1270b3e5220b4c8ed4d47d1145",
+    "rt-api": "c503dee6f2497d843aef09218e86ef267a474857cebb448b230113ad67bb09f3",
+    "rt-fifo": "177fa3bafa3b13c8abd55fb88fb8d19661ef6f871339d64daf8fa3cc191b80a2",
+    "rt-ring": "9f0beab270a24a07a2ef3e291b3a7acfa098e5dea2fff560edd0c17583dd969e",
+    "rt-split": "6b75b06d929faf490662c3d4d56736c18642f7c86da1b9b0d79de1538c6e5bf8",
+    "rt-tiered": "207c413892fa1a785b7d2791d3bd8844e0563a87ef3d05135bbe88619764d7d8"
+  },
+  "sdk": {
+    "udp.rs": "8a54ab6aaa364784d182ac399b3b236a13242ece78c8a45c4004df8b2c7d27b6",
+    "thread.rs": "41bff49e2fd234d90b1a5ac2e899f36b777cf3916c69bda56668a756cb5d7022",
+    "task.rs": "2a6a697920632fe1fc7450e016fcfa76f89b52024015e647e912a1df89cc59cd",
+    "service.rs": "e3ce7cc6b99e5c9f463be8912ffc75129bf32a99873ca3ee2938538fad524fd8",
+    "selector.rs": "9e28ba33c84d1e0c914494abfa450b446c2d49eff8d614eb599635d341bd92a4",
+    "memory.rs": "6e7fe5016f0c45fe938b81942477de5e5a39a92130bb69d1760f13bfb0f5f08e",
+    "events.rs": "84220cb3f3ca337275c44286946ded69f659aea0cc3621b471acdc509bff010b",
+    "event.rs": "821c7077f2b86b7a341d0b1d5222848b11504a0e6cd5e9b4e232e84e88d41f9a",
+    "app.rs": "b45f62206d623731c25a59065c38803107ea7df6180c2375da1bbbfce2bfb437"
+  },
+  "safe_root": "27473526f52aaead208aca18d07c108c1e6ba6ccfc0080571edf59a51222d38b",
+  "profile": "6eceedac3aa22cc4809195174338b8821c432b12fdcd1706a6acd98467875008",
+  "lock": "54ce47e8a8dd2f42797a068d9668263f68e4fd3aa2376b5cf9fb898cd6b4d16a",
+  "bindings_sha256": "756892d23cff371753d1826af99d09e6a29080138fc7093e701a66c93858fb5e"
+}

@@ -1,0 +1,45 @@
+PASS aarch64 window
+M4 PASS aarch64 legacy-app
+PASS aarch64 window
+M4 PASS aarch64 fifo
+PASS aarch64 window
+M4 PASS aarch64 bitmap
+PASS aarch64 window
+M4 PASS aarch64 edf
+UDP 74 busy 48 timeouts 0
+PASS aarch64 industrial-gateway
+M4 PASS aarch64 fifo-udp
+M5 PASS aarch64 gateway-bits-pages
+PASS aarch64 service
+M5 PASS aarch64 service-binary-slabs
+M5 PASS aarch64 joint-binary-slabs
+M5 PASS aarch64 abort-bits-pages
+PASS aarch64 temperature
+M6 PASS aarch64 temp-event
+PASS aarch64 temperature
+M6 PASS aarch64 temp-workers
+UDP 74 busy 48 timeouts 0
+PASS aarch64 industrial-gateway
+M6 PASS aarch64 udp-workers
+PASS aarch64 service
+M6 PASS aarch64 svc-dense-basic
+PASS aarch64 service
+M6 PASS aarch64 svc-sparse-scaled
+PASS aarch64 temperature
+M6 PASS aarch64 temp-batch
+FROZEN aarch64 229
+PASS R1 aarch64
+PASS aarch64 service
+M7 PASS aarch64 pool0
+PASS aarch64 service
+M7 PASS aarch64 pool1
+PASS aarch64 service
+M7 PASS aarch64 svc-all
+PASS aarch64 temperature
+M7 PASS aarch64 stats-time0
+PASS aarch64 temperature
+M7 PASS aarch64 stats-time1
+PASS aarch64 temperature
+M7 PASS aarch64 stats-min
+SEALED aarch64 15509
+R3_EXTRA_OK aarch64

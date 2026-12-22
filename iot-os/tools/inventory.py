@@ -6,6 +6,7 @@ import re
 import tomllib
 
 import critical
+import library
 import memory
 from assembly import ROOT, need
 from catalog import catalog
@@ -64,29 +65,30 @@ def inventory(root=ROOT):
 
     base = root / "critical"
     approvals = json.loads(source(root, "critical/approval.json"))
-    for domain, directory, reader, section in [
-        ("rt", base, critical.package, "packages"),
-        ("mem", base / "memory", memory.package, "memory"),
+    for domain, reader, section in [
+        ("rt", critical.package, "packages"),
+        ("mem", memory.package, "memory"),
     ]:
-        for folder in sorted(directory.iterdir()):
-            if folder.name in {"target", "model", "memory", "api"} or not folder.is_dir():
-                continue
-            need(folder.resolve() == folder, "linked catalog entry")
-            meta, _ = reader(base, folder.name)
+        for folder in library.packages(root,domain):
+            meta, _ = reader(base, folder.name, root)
+            role = meta["kind"]
+            need(folder.parent.name == ("record" if role=="task_record" else role), "role location")
             rel = (folder/"src/lib.rs").relative_to(root).as_posix()
-            register(domain, folder.name, meta["kind"], meta, rel)
+            register(domain, folder.name, role, meta, rel)
         for name in approvals[section]:
             if name != "api":
                 need(domain+"."+name in entries, f"missing implementation {domain}.{name}")
 
+    actual = {"flow."+p.name:p for p in library.packages(root,"flow")}
     for role, group in load("catalog/roles/flow.toml").items():
         need(role in roles and roles[role]["domain"] == "flow", "unknown flow role")
         for name in group["implementations"]:
+            need(re.fullmatch("[a-z][a-z0-9_]{0,23}",name), "invalid implementation id")
+            folder=library.standard(root,"flow",name)
             register("flow", name, role, {"context": "value-only", "contract": 1},
-                     f"flow/{name}/src/lib.rs")
-    actual = {f"flow.{p.parent.name}" for p in (root/"flow").glob("*/Cargo.toml")
-              if p.parent.name not in {"api", "model"}}
-    need(actual == {k for k in entries if k.startswith("flow.")}, "flow coverage")
+                     (folder/"src/lib.rs").relative_to(root).as_posix())
+            need(folder.parent.name==role,"role location")
+    need(set(actual) == {k for k in entries if k.startswith("flow.")}, "flow coverage")
     need({item["role"] for item in entries.values()} == set(roles), "role coverage")
     need(set(defaults) == {k for k, v in roles.items() if v["domain"] != "mem"},
          "missing or excess defaults")

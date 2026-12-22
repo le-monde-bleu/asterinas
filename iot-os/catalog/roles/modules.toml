@@ -2,15 +2,15 @@
 version = 1
 
 [domains.rt]
-api = "critical/api/src/lib.rs"
+api = "contracts/rt/src/lib.rs"
 review = true
 
 [domains.mem]
-api = "critical/memory/api/src/lib.rs"
+api = "contracts/memory/src/lib.rs"
 review = true
 
 [domains.flow]
-api = "flow/api/src/lib.rs"
+api = "contracts/flow/src/lib.rs"
 review = false
 
 [roles.scheduler]

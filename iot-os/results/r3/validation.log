@@ -1,0 +1,20 @@
+x86_64 pairs 21 matching ELF 2 min slack 145024
+aarch64 pairs 21 matching ELF 2 min slack 1577032
+riscv64 pairs 21 matching ELF 2 min slack 1750792
+PASS 60 normal + 3 expected OOM per revision
+PASS 117 archived SDK outcomes and 214 isolated generator pairs
+PASS return x86_64 pool0
+PASS return x86_64 stats-time0
+PASS return aarch64 pool0
+PASS return aarch64 stats-time0
+PASS return riscv64 pool0
+PASS return riscv64 stats-time0
+PASS external coverage, meter and return checks
+PASS archived diagnostics {'compat': 101, 'modules': 48}
+PASS differential {'reject': 65, 'accept': 52}
+case,r2_ms,r3_ms,delta_ms,r2_peak,r3_peak,r2_json,r3_json
+product,11.307,10.606,-0.701,110276,110409,7855,7855
+fifo,29.571,28.545,-1.026,138415,138650,12965,12965
+bitmap,24.562,28.417,3.855,138919,139272,12985,12985
+edf,21.739,27.289,5.549,129890,130184,11834,11834
+

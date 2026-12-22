@@ -2,7 +2,7 @@
 
 工程进度见 [P11–P13 工程实现方案](docs/P11-P13.md)，涵盖统一组装、外部构件与应用扩展，以及开发者视角的最终验收。
 
-P13 后的主线是[面向应用需求的可组装架构](docs/application-composition.md)。按 [M0–M7 工程路线](docs/M0-M7.md)先测量 OSTD 固定成本、整理接口与独立应用，再统一组装、开放完整模块替换并进行对照实验。[P14–P20 应用隔离](docs/P14-P20.md)暂缓。[M7 自动化验收](docs/M7.md)后已完成 [R0 与 R1](docs/R0-R1.md) 和 [R2](docs/R2.md)，所有应用均运行在内核态。
+P13 后的主线是[面向应用需求的可组装架构](docs/application-composition.md)。按 [M0–M7 工程路线](docs/M0-M7.md)先测量 OSTD 固定成本、整理接口与独立应用，再统一组装、开放完整模块替换并进行对照实验。[P14–P20 应用隔离](docs/P14-P20.md)暂缓。[M7 自动化验收](docs/M7.md)后已完成 [R0 与 R1](docs/R0-R1.md)、[R2](docs/R2.md) 和 [R3](docs/R3.md)，所有应用均运行在内核态。
 
 ## 当前路线 · 优先复用现有 OSTD
 
@@ -19,6 +19,17 @@ P13 后的主线是[面向应用需求的可组装架构](docs/application-compo
 - **P8–P10**。按调度事件、执行模型和内存算法装配，完成三平台功能验收，详见[组合实验](results/p810/accept.txt)和[安全台账](OSTD_INVARIANTS.md)。
 
 以下按时间保留既有实验。旧路线中的 MCU、共享栈抢占计划不再作为后续验收条件。
+
+## 2026-12-22 · R3 构件接口与构件库重组
+
+[契约](contracts/)按应用、策略、任务调度、内存和服务执行划分。
+[构件库](components/)按功能域和角色组织 18 个标准实现，局部策略放在各域 policies/。
+保留 iot-api、iot-components 和原部署审批，独立模型迁入 [tests/contracts](tests/contracts/)。
+[迁移说明与复现](docs/R3.md)列出九个角色的实现路径、外部样例和保留的兼容路径。
+
+三端 63 对主回归和 6 次回切通过，另做 ARM64 分段诊断。
+链接跨度最多增加 48 B，堆栈预留和两组受管堆峰值不变。
+见[资源明细](results/r3/comparison.csv)、[验收记录](results/r3/validation.log)及[安全台账](OSTD_INVARIANTS.md)。
 
 ## 2026-12-22 · R2 统一组装、计划和生成
 
@@ -66,7 +77,7 @@ P13 后的主线是[面向应用需求的可组装架构](docs/application-compo
 
 基线为 [M4 2088331a6](https://github.com/le-monde-bleu/asterinas/commit/2088331a6158f06b07ba0d432d1867b5e2374842)。[开发与实验记录](docs/M5.md)给出组装命令、契约和配对数据。可从 Gateway 的[位图＋逐页](applications/gateway/bits.toml)和[伙伴＋Slab](applications/gateway/binary.toml)两个部署切换，应用入口不变。
 
-- **实现边界**　[外部包](critical/memory/)拥有空闲索引、布局和归还决策。[Arena](src/arena.rs)持有缓冲池授权和实际存储，[全局堆门面](src/platform/ostd/memory.rs)独占真实页和槽位。M4 调度模块可独立组合。复用原版 OSTD，锁内受审包进入分配正确性和可用性的可信计算基，见[安全台账](OSTD_INVARIANTS.md)。
+- **实现边界**　[外部包](components/memory/)拥有空闲索引、布局和归还决策。[Arena](src/arena.rs)持有缓冲池授权和实际存储，[全局堆门面](src/platform/ostd/memory.rs)独占真实页和槽位。M4 调度模块可独立组合。复用原版 OSTD，锁内受审包进入分配正确性和可用性的可信计算基，见[安全台账](OSTD_INVARIANTS.md)。
 - **调试与验证**　修正 Slab 页地址接口引用、旧堆断言及服务头部直接提交的问题。三端各 15 个新正常启动用例，连同 175 个兼容用例共 220 个。另有 3 个预期终止镜像。主机通过 6 项模型测试、16 个配置拒绝用例和重复释放的编译拒绝。详见[汇总](results/m5/verified.txt)。
 - **开销与限制**　相对本轮旧路径，全组合 Gateway 镜像跨度增加 4,112–17,192 字节，服务增加 3,760–15,984 字节。在相同伙伴池和分配序列下，多尺寸 Slab 的静态 Bank 增加 4,376 字节，新增活动页峰值从 32 降到 2。每个 Slab 后端最多管理 256 个 Slab 页。数据见[资源对照](results/m5/memory.csv)，不推断系统峰值或最坏分配时延。
 

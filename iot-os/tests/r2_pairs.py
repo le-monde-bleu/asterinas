@@ -98,7 +98,8 @@ else:
     out = Path(sys.argv[3]).resolve()
     out.mkdir(exist_ok=True, parents=True)
     samples = []
-    for name, root in zip(("r1", "r2"), sys.argv[1:3]):
+    versions = ("r2", "r3") if "--r3" in sys.argv else ("r1", "r2")
+    for name, root in zip(versions, sys.argv[1:3]):
         dest = out / (name + "-generated.json")
         subprocess.run(
             [sys.executable, "-B", __file__, "--worker", root, dest], check=True
@@ -108,4 +109,4 @@ else:
     assert a.keys() == b.keys()
     for key in a:
         assert a[key] == b[key], (key, [k for k in a[key] if a[key][k] != b[key][k]])
-    print("PASS isolated R1/R2 generator comparisons", len(a))
+    print("PASS isolated", "/".join(versions), "generator comparisons", len(a))

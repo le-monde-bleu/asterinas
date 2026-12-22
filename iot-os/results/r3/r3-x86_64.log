@@ -1,0 +1,45 @@
+PASS x86_64 window
+M4 PASS x86_64 legacy-app
+PASS x86_64 window
+M4 PASS x86_64 fifo
+PASS x86_64 window
+M4 PASS x86_64 bitmap
+PASS x86_64 window
+M4 PASS x86_64 edf
+UDP 74 busy 48 timeouts 0
+PASS x86_64 industrial-gateway
+M4 PASS x86_64 fifo-udp
+M5 PASS x86_64 gateway-bits-pages
+PASS x86_64 service
+M5 PASS x86_64 service-binary-slabs
+M5 PASS x86_64 joint-binary-slabs
+M5 PASS x86_64 abort-bits-pages
+PASS x86_64 temperature
+M6 PASS x86_64 temp-event
+PASS x86_64 temperature
+M6 PASS x86_64 temp-workers
+UDP 74 busy 48 timeouts 0
+PASS x86_64 industrial-gateway
+M6 PASS x86_64 udp-workers
+PASS x86_64 service
+M6 PASS x86_64 svc-dense-basic
+PASS x86_64 service
+M6 PASS x86_64 svc-sparse-scaled
+PASS x86_64 temperature
+M6 PASS x86_64 temp-batch
+FROZEN x86_64 229
+PASS R1 x86_64
+PASS x86_64 service
+M7 PASS x86_64 pool0
+PASS x86_64 service
+M7 PASS x86_64 pool1
+PASS x86_64 service
+M7 PASS x86_64 svc-all
+PASS x86_64 temperature
+M7 PASS x86_64 stats-time0
+PASS x86_64 temperature
+M7 PASS x86_64 stats-time1
+PASS x86_64 temperature
+M7 PASS x86_64 stats-min
+SEALED x86_64 15509
+R3_EXTRA_OK x86_64

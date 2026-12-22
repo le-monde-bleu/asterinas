@@ -24,9 +24,13 @@ def block(why, path):
 with tempfile.TemporaryDirectory() as tmp:
     t = Path(tmp).resolve()
     src = t / "deploy"
+    from library import export_review
+
+    export_review(root, src)
     app = t / "app"
-    for a, b in [(root / "critical", src), (root / "applications/gateway", app)]:
-        shutil.copytree(a, b, ignore=shutil.ignore_patterns("target"))
+    shutil.copytree(
+        root / "applications/gateway", app, ignore=shutil.ignore_patterns("target")
+    )
     cfg = app / "binary.toml"
     original = cfg.read_text()
     review = src / "approval.json"

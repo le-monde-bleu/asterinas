@@ -15,7 +15,7 @@ def adapt(file, changes):
 
 
 def models(p):
-    for folder in ["src", "critical", "flow", "developer/m6"]:
+    for folder in ["src", "contracts", "components", "tests/contracts", "developer/m6"]:
         shutil.copytree(
             root / folder,
             p / folder,
@@ -28,7 +28,7 @@ def models(p):
         return f'#[path="{(client/(name+".rs")).as_posix()}"] mod {name};\n'
 
     adapt(
-        p / "critical/model/src/lib.rs",
+        p / "tests/contracts/rt/src/lib.rs",
         [
             (
                 "mod engine;",
@@ -56,7 +56,7 @@ def models(p):
         ],
     )
     adapt(
-        p / "critical/memory/model/src/lib.rs",
+        p / "tests/contracts/memory/src/lib.rs",
         [
             ("mod arena;", "mod arena;\n" + module("cells") + module("bytes")),
             (
@@ -100,7 +100,7 @@ def models(p):
         ],
     )
     adapt(
-        p / "flow/model/src/lib.rs",
+        p / "tests/contracts/flow/src/lib.rs",
         [
             (
                 "mod gate;",
@@ -116,9 +116,9 @@ def models(p):
         ],
     )
     for d, package in [
-        ("critical", "m4-model"),
-        ("critical/memory", "m5-model"),
-        ("flow", "m6-model"),
+        ("tests/contracts/rt", "m4-model"),
+        ("tests/contracts/memory", "m5-model"),
+        ("tests/contracts/flow", "m6-model"),
     ]:
         print("MODEL", package, "seeds=1..10 steps>=10000", flush=True)
         subprocess.run(

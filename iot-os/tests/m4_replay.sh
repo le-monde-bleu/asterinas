@@ -12,7 +12,7 @@ export CARGO_BUILD_JOBS=3 OSDK_LOCAL_DEV=1 OSTD_TASK_STACK_SIZE_IN_PAGES=128
 cargo build --locked --manifest-path osdk/Cargo.toml --bin cargo-osdk
 export PATH="$PWD/osdk/target/debug:$PATH"
 mkdir records
-cargo test --manifest-path iot-os/critical/Cargo.toml --offline --locked \
+cargo test --manifest-path iot-os/tests/contracts/rt/Cargo.toml --offline --locked \
     -p m4-model --lib -- --nocapture >records/model.log 2>&1
 python3 -B iot-os/tests/m4_host.py >>records/model.log 2>&1
 bash iot-os/tests/m1_host.sh >records/host.txt 2>&1

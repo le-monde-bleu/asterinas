@@ -1,0 +1,16 @@
+[package]
+name="m6-model"
+version="0.1.0"
+edition="2024"
+publish=false
+[dependencies]
+ext-flow-dense={path="../../../components/service/dispatcher/dense"}
+ext-flow-sparse={path="../../../components/service/dispatcher/sparse"}
+ext-flow-basic={path="../../../components/service/services/basic"}
+ext-flow-scaled={path="../../../components/service/services/scaled"}
+ext-flow-api={path="../../../contracts/flow"}
+ext-flow-event={path="../../../components/execution/executor/event"}
+ext-flow-workers={path="../../../components/execution/executor/workers"}
+
+[workspace]
+resolver = "2"

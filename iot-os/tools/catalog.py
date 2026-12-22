@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: MPL-2.0
 """M1 public inventory. Never use this presentation layer to grant authority."""
 import re
+from library import api_source
 from assembly import CAT, ROOT, CHOICES, need
 from providers import PORTS
 
@@ -216,7 +217,7 @@ OPTIONS = {
     "memory.heap": ("memory", "src/platform/ostd/heap.rs", "one global heap"),
     "memory.placement": (
         "memory",
-        "crates/components/src/lib.rs",
+        "components/memory/policies/scan.rs",
         "override requires gateway",
     ),
     "memory.reclaim": ("memory", "src/platform/ostd/heap.rs", "override requires slab"),
@@ -272,7 +273,7 @@ FIXED = [
         "Highest",
         "builtin",
         "Select",
-        "crates/components/src/selector.rs",
+        "components/scheduling/policies/selector.rs",
         "standard",
     ),
     (
@@ -288,7 +289,7 @@ FIXED = [
         "identity",
         "builtin",
         "EventHandler",
-        "crates/components/src/events.rs",
+        "components/execution/policies/events.rs",
         "standard",
     ),
     (
@@ -351,7 +352,7 @@ CATEGORIES = sorted({x[0] for x in FIXED} | {x[0] for x in CONTRACTS.values()})
 
 
 def signatures():
-    src = (ROOT / "crates/api/src/lib.rs").read_text()
+    src = api_source()
     traits = {
         name: " ".join(re.sub(r"///[^\n]*", "", body).split())
         for body, name in re.findall(r"(pub trait (\w+)[^{]*\{[^{}]*\})", src)
@@ -371,6 +372,13 @@ def catalog(category="all"):
     )
     result = {c: dict(interfaces={}, implementations=[]) for c in CATEGORIES}
     sig = signatures()
+    origin = {}
+    for folder in ("app", "policy"):
+        for path in sorted((ROOT / "contracts" / folder).glob("*.rs")):
+            for name in re.findall(r"^pub trait (\w+)", path.read_text(), re.M):
+                need(name not in origin, "duplicate contract")
+                origin[name] = path.relative_to(ROOT).as_posix()
+    need(origin.keys() == sig.keys(), "contract source drift")
     for name, (c, context, state, bound, error) in CONTRACTS.items():
         result[c]["interfaces"][name] = dict(
             signature=sig[name],
@@ -379,7 +387,7 @@ def catalog(category="all"):
             bound=bound,
             failure=error,
             review=name in ("Request", "EventContext", "ThreadContext", "FreeRegions"),
-            source="crates/api/src/lib.rs",
+            source=origin[name],
             locked_review=name in ("Request", "Rank", "Select"),
         )
 

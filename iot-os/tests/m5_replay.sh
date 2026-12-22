@@ -7,7 +7,7 @@ export CARGO_NET_OFFLINE=true CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0
 export OSDK_LOCAL_DEV=1 OSTD_TASK_STACK_SIZE_IN_PAGES=128
 export PATH="$PWD/osdk/target/debug:$PATH"
 unset CARGO_TARGET_DIR
-cargo test --manifest-path iot-os/critical/memory/Cargo.toml --locked --offline \
+cargo test --manifest-path iot-os/tests/contracts/memory/Cargo.toml --locked --offline \
     -p m5-model --lib >records/memory.txt 2>&1
 python3 -B iot-os/tests/m5_host.py --compile >records/memory-host.txt 2>&1
 for arch in x86_64 aarch64 riscv64; do

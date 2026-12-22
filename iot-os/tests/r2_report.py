@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MPL-2.0
-"""Compare independent R1 and R2 runs with equal configuration and guest input."""
+"""Compare independent assembly revisions with equal configuration and guest input."""
 import csv
 import hashlib
 import json
@@ -10,12 +10,16 @@ import sys
 
 assert __debug__
 out = Path(sys.argv[1]).resolve()
+r3 = "--r3" in sys.argv
+count = 21 if r3 else 15
 base, candidate = out / "baseline", out / "boards"
 cases = {p.parent.relative_to(base) for p in base.glob("*/*/*/size.json")}
 assert cases == {
     p.parent.relative_to(candidate) for p in candidate.glob("*/*/*/size.json")
 }
-assert Counter(p.parts[1] for p in cases) == dict(x86_64=15, aarch64=15, riscv64=15)
+assert Counter(p.parts[1] for p in cases) == dict.fromkeys(
+    ("x86_64", "aarch64", "riscv64"), count
+)
 
 
 def data(folder, key):
@@ -78,9 +82,12 @@ for rel in sorted(cases):
     assert plan["schema"] == 1 and ident == sha(
         json.dumps(plan, sort_keys=True, separators=(",", ":"))
     )
-    assert {k: plan[k] for k in ("features", "graph", "command")} == data(
-        old, "plan"
-    ), rel
+    if r3:
+        assert dict(plan, id=ident) == data(old, "plan"), rel
+    else:
+        assert {k: plan[k] for k in ("features", "graph", "command")} == data(
+            old, "plan"
+        ), rel
     assert plan["bindings"] == data(new, "bindings") == data(old, "bindings"), rel
     assert (
         plan["clients"]
@@ -101,6 +108,14 @@ for rel in sorted(cases):
     for file in ("app.toml", "system.toml", "recipe.rs"):
         assert (old / file).read_text() == (new / file).read_text(), (rel, file)
     for key, h in data(old, "inputs")["sources"].items():
+        if r3 and key in {
+            "crates/api/src/lib.rs",
+            "crates/components/src/lib.rs",
+            "crates/components/src/selector.rs",
+            "crates/components/src/events.rs",
+            "catalog/roles/modules.toml",
+        }:
+            continue
         if not key.startswith(("tools/", "tests/")):
             assert data(new, "inputs")["sources"][key] == h, (rel, key)
     assert cur["slack"] >= 0
@@ -120,7 +135,7 @@ for rel in sorted(cases):
             *((d / "plan.json").stat().st_size for d in (old, new)),
         ]
     )
-assert len({r[1] for r in rows}) == 45
+assert len({r[1] for r in rows}) == count * 3
 with (out / "comparison.csv").open("w", newline="") as f:
     writer = csv.writer(f, lineterminator="\n")
     writer.writerow(
@@ -138,17 +153,22 @@ for arch in ("x86_64", "aarch64", "riscv64"):
         "min slack",
         min(r[4] for r in sample),
     )
-print("PASS R1 vs R2, 42 normal + 3 expected OOM per revision")
+print("PASS", count * 3 - 3, "normal + 3 expected OOM per revision")
 
-# Host inputs are independent of the 45 boot pairs.
+
+# Host inputs are independent of the boot pairs.
 def decisions(log):
-    return {line.split()[1]: json.loads(line.split(" ", 2)[2])
-            for line in log.read_text().splitlines() if line.startswith("DIFF ")}
+    return {
+        line.split()[1]: json.loads(line.split(" ", 2)[2])
+        for line in log.read_text().splitlines()
+        if line.startswith("DIFF ")
+    }
 
 
-historical = decisions(Path(__file__).resolve().parents[1]/"results/r1/host.log")
-assert sum(map(len,historical.values())) == 117
-assert historical == decisions(out/"host.log")
-old = data(out,"r1-generated")
-assert len(old)==214 and old==data(out,"r2-generated")
+historical = decisions(Path(__file__).resolve().parents[1] / "results/r1/host.log")
+assert sum(map(len, historical.values())) == 117
+assert historical == decisions(out / "host.log")
+before, after = ("r2", "r3") if r3 else ("r1", "r2")
+old = data(out, before + "-generated")
+assert len(old) == 214 and old == data(out, after + "-generated")
 print("PASS 117 archived SDK outcomes and 214 isolated generator pairs")

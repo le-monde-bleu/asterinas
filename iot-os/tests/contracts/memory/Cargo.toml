@@ -1,0 +1,14 @@
+[package]
+name = "m5-model"
+edition = "2024"
+version = "0.1.0"
+publish = false
+[dependencies]
+ext-mem-api = {path="../../../contracts/memory"}
+ext-mem-bits = {path="../../../components/memory/pool/bits"}
+ext-mem-binary = {path="../../../components/memory/pool/binary"}
+ext-mem-pages = {path="../../../components/memory/global_heap/pages"}
+ext-mem-slabs = {path="../../../components/memory/global_heap/slabs"}
+
+[workspace]
+resolver = "2"

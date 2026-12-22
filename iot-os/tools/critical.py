@@ -5,7 +5,8 @@ import json
 import re
 import tomllib
 from pathlib import Path
-from assembly import need
+from assembly import ROOT, need
+import library
 from project import manifest
 
 API = "rt-api"
@@ -16,8 +17,8 @@ def sha(text):
     return hashlib.sha256(text.encode()).hexdigest()
 
 
-def package(directory, name):
-    folder = directory / name
+def package(directory, name, library_root=ROOT):
+    folder, local = library.locate(directory, "rt", name, library_root)
     files = {"src/lib.rs", "Cargo.toml"}
     if name != "api":
         files.add("component.toml")
@@ -34,6 +35,8 @@ def package(directory, name):
     contents = {f: (folder / f).read_text(encoding="utf8") for f in sorted(files)}
     expected = manifest("ext-rt-" + name, None)
     if name != "api":
+        if local:
+            library.portable(contents, "rt")
         expected += '\n[dependencies]\next-rt-api = { path = "../api" }\n'
     need(
         tomllib.loads(contents["Cargo.toml"]) == tomllib.loads(expected),

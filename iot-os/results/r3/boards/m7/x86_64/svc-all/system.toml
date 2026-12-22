@@ -1,0 +1,24 @@
+[system]
+version=2
+name="service-example"
+platform = "x86_64"
+[application]
+manifest="app.toml"
+[permissions]
+allow=["service.call","output.publish","sensor.read","task.spawn"]
+[components.my_app]
+path="app"
+[components.double]
+path="components/double"
+[bindings]
+"service.call@1" = "standard"
+
+[modules]
+scheduler = "rt.rotate"
+ready_queue = "rt.line"
+task_record = "rt.list"
+controller = "rt.states"
+pool = "mem.cells"
+global_heap = "mem.bytes"
+dispatcher = "client.scan"
+services = "client.checked"

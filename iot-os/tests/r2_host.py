@@ -125,6 +125,8 @@ with tempfile.TemporaryDirectory(
         (target / "Cargo.toml", "staged input drift"),
         (target / "Cargo.lock", "staged input drift"),
         (target / "budget.ld", "staged input drift"),
+        (target / "contracts/app/context.rs", "staged input drift"),
+        (target / "components/memory/policies/scan.rs", "staged input drift"),
         (client, "staged source drift"),
         (target / "crates/ext-rt-fifo/src/lib.rs", "staged source drift"),
     ]:
