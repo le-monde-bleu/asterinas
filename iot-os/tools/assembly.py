@@ -280,6 +280,9 @@ def rust(plan):
 
         start = bind(d, types, plan[2])
     code = []
+    if "flow" in f:
+        import flow
+        code.extend(flow.emit(plan[2].demand["flow"]))
     if "mem-heap" in f or "mem-pool" in f:
         import memory
         code.extend(memory.emit(plan[2].demand["memory"]))
@@ -346,6 +349,8 @@ def rust(plan):
     for flag in sorted(FEATURES):
         # Archived pre-M4 plans do not carry critical types. They cannot
         # compile the modular adapter and retain their original assertions.
+        if flag in ("flow","flow-event") and flag not in f:
+            continue
         if flag.startswith("mem-") and not {"mem-pool","mem-heap"}.intersection(f):
             continue
         if flag in ("modular", "module-probe") and "modular" not in f:

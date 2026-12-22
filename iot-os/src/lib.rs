@@ -83,6 +83,8 @@ mod assembly;
 mod buddy;
 mod contract;
 mod dispatch;
+#[cfg(feature = "flow")]
+mod flow;
 #[cfg(feature = "modular")]
 mod engine;
 #[cfg(feature = "runtime")]
@@ -157,6 +159,8 @@ fn run() {
         #[cfg(feature = "module-probe")]
         scheduler::probe();
         <recipe::Image as recipe::SystemRecipe>::start();
+        #[cfg(feature = "flow")]
+        flow::report();
         #[cfg(feature = "modular")]
         scheduler::report();
     }

@@ -1,0 +1,102 @@
+{
+  "features": [
+    "flow",
+    "heap-slab",
+    "udp"
+  ],
+  "graph": {
+    "ready-queue": [],
+    "fifo": [
+      "ready-queue"
+    ],
+    "heap": [],
+    "heap-slab": [],
+    "priority-attribute": [],
+    "task": [
+      "priority-attribute"
+    ],
+    "timer": [],
+    "kernel": [
+      "heap",
+      "ready-queue",
+      "task",
+      "timer"
+    ],
+    "network": [],
+    "packed": [
+      "ready-queue"
+    ],
+    "recent": [],
+    "release-empty": [],
+    "standard": [],
+    "thread": [],
+    "uart": [],
+    "udp": [
+      "network",
+      "thread",
+      "uart"
+    ],
+    "ext-app": [
+      "iot-api"
+    ],
+    "port.Datagram": [
+      "ext-app"
+    ],
+    "application.manifest": [
+      "ext-app",
+      "network.datagram@1"
+    ],
+    "platform.pages@1": [
+      "ostd-frames"
+    ],
+    "heap.global@1": [
+      "slab",
+      "platform.pages@1"
+    ],
+    "platform.nic@1": [
+      "ne2000"
+    ],
+    "serial.frames@1": [
+      "board-port"
+    ],
+    "network.datagram@1": [
+      "udp-worker",
+      "platform.nic@1",
+      "serial.frames@1"
+    ],
+    "platform.clock@1": [
+      "ostd-clock"
+    ],
+    "platform.tasks@1": [
+      "ostd-tasks",
+      "platform.pages@1",
+      "platform.clock@1"
+    ],
+    "ext-flow-api": [],
+    "ext-flow-dense": [
+      "ext-flow-api"
+    ],
+    "ext-flow-basic": [
+      "ext-flow-api"
+    ],
+    "ext-flow-workers": [
+      "ext-flow-api"
+    ],
+    "module.dispatcher": [
+      "ext-flow-dense"
+    ],
+    "module.services": [
+      "ext-flow-basic"
+    ],
+    "module.executor": [
+      "ext-flow-workers"
+    ]
+  },
+  "command": [
+    "cargo",
+    "osdk",
+    "build",
+    "--features",
+    "assembled,flow,heap-slab,udp"
+  ]
+}

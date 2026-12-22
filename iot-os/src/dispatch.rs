@@ -48,3 +48,8 @@ impl<M, H: Injector> Dispatcher<M, H> {
         Ok(value)
     }
 }
+
+// Privileged Create, Yield and Tick retain their statically typed routes.
+#[cfg(feature = "flow")]
+#[path = "gate.rs"]
+pub(crate) mod gate;

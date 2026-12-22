@@ -1,0 +1,23 @@
+[system]
+version = 2
+name = "gateway"
+platform = "aarch64"
+
+[application]
+manifest = "app.toml"
+
+[permissions]
+allow = ["serial.frames"]
+
+[components.my_app]
+path = "app"
+
+[resources]
+memory_budget = "8MiB"
+
+[modules]
+pool = "mem.binary"
+global_heap = "mem.slabs"
+scheduler = "rt.edf"
+controller = "rt.tiered"
+task_record = "rt.split"

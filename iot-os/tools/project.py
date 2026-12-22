@@ -70,7 +70,7 @@ def workspace(project, flags, sources):
         rel = "crates/" + name
         folder = project / rel
         (folder / "src").mkdir(parents=True, exist_ok=True)
-        if role.startswith(("rt-","mem-")):
+        if role.startswith(("rt-","mem-","flow-")):
             prefix = role.split("-")[0]
             deps = [] if role == prefix+"-api" else ["ext-"+prefix+"-api"]
             header = manifest(name, None)

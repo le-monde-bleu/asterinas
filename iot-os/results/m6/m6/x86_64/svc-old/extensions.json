@@ -1,0 +1,49 @@
+{
+  "configuration": {
+    "system.version": 2,
+    "system.name": "service-example",
+    "system.platform": "x86_64",
+    "scheduler.policy": "custom",
+    "memory.heap": "slab",
+    "resources.memory_budget": "8MiB",
+    "application.package": "my_app",
+    "execution.model": "thread",
+    "devices.sensor": false,
+    "memory.classes": "standard",
+    "memory.check": false,
+    "scheduler.ready_queue": "packed",
+    "memory.order": "recent",
+    "memory.reclaim": "release-empty",
+    "execution.ranks": [
+      1
+    ],
+    "execution.entries": [
+      "main"
+    ],
+    "execution.inputs": [
+      4,
+      6
+    ],
+    "execution.period_ticks": 0,
+    "components.my_app.path": "app",
+    "components.double.path": "components/double"
+  },
+  "clients": {
+    "app": "40eab351d61130b543813ec084f32efcc0f71a0dffe5c164d1e63bc52999e8f5"
+  },
+  "sdk": {
+    "app.rs": "469cd6dc6e4fe21ba1640dbdc6cb911018af2652f0c92117994471617af8481c",
+    "event.rs": "1cab6eba3245fa596626951bcef7c5b6b011bc68f3864b13c252a09125199a2f",
+    "events.rs": "5b1838a776a17354b2dd458b5a9ba5b58e5532c6e39bb4623cf7b0b2eb6cedde",
+    "memory.rs": "e8b5a0ea7d1a8b2b95899284a1df00210aa8de0039255e8e43b50cc9d8060e38",
+    "selector.rs": "1a720ff3b7625b1fa9c3eff67c7135181a19f44a1877aeb60a18661b1c786303",
+    "service.rs": "62fe22c884ac1456e935580fa3792a714619cbe4688a7bd6b4e7609c39f1565a",
+    "task.rs": "cdd3b19cdec8d8d278a20cc17885958b2b4a5416eaccbbd59961f79f018f214a",
+    "thread.rs": "ce07661489d71362e7c50354eca9091180658b2a07cd53f081b0e7cab165f025",
+    "udp.rs": "6b55f4fb42c8dfa466d09e45a8b787324d3320a698cb24195c7eac4f9005d7b7"
+  },
+  "safe_root": "27473526f52aaead208aca18d07c108c1e6ba6ccfc0080571edf59a51222d38b",
+  "profile": "855f297faa3bd027626115661a0fdfbeae493b6ae8fd600bbb159aeca1e49fe1",
+  "lock": "753c201370abc05ae961b72f13de7656b5716155f3fe506703888c2f71e778ef",
+  "bindings_sha256": "bcd76eb0aaf4211f194f3d4e97151beac1a431990f0958bda480965437032273"
+}

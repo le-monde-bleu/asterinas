@@ -1,0 +1,51 @@
+{
+  "configuration": {
+    "system.version": 2,
+    "system.name": "service-example",
+    "system.platform": "aarch64",
+    "scheduler.policy": "custom",
+    "memory.heap": "slab",
+    "resources.memory_budget": "8MiB",
+    "application.package": "my_app",
+    "execution.model": "thread",
+    "devices.sensor": false,
+    "services.routine": "double",
+    "memory.reclaim": "release-empty",
+    "memory.check": false,
+    "memory.order": "recent",
+    "scheduler.ready_queue": "packed",
+    "memory.classes": "standard",
+    "execution.ranks": [
+      1
+    ],
+    "execution.entries": [
+      "main"
+    ],
+    "execution.inputs": [
+      4,
+      6
+    ],
+    "execution.period_ticks": 0,
+    "components.my_app.path": "app",
+    "components.double.path": "components/double"
+  },
+  "clients": {
+    "app": "40eab351d61130b543813ec084f32efcc0f71a0dffe5c164d1e63bc52999e8f5",
+    "double": "62fe22c884ac1456e935580fa3792a714619cbe4688a7bd6b4e7609c39f1565a"
+  },
+  "sdk": {
+    "udp.rs": "6b55f4fb42c8dfa466d09e45a8b787324d3320a698cb24195c7eac4f9005d7b7",
+    "thread.rs": "ce07661489d71362e7c50354eca9091180658b2a07cd53f081b0e7cab165f025",
+    "task.rs": "cdd3b19cdec8d8d278a20cc17885958b2b4a5416eaccbbd59961f79f018f214a",
+    "service.rs": "62fe22c884ac1456e935580fa3792a714619cbe4688a7bd6b4e7609c39f1565a",
+    "selector.rs": "1a720ff3b7625b1fa9c3eff67c7135181a19f44a1877aeb60a18661b1c786303",
+    "memory.rs": "e8b5a0ea7d1a8b2b95899284a1df00210aa8de0039255e8e43b50cc9d8060e38",
+    "events.rs": "5b1838a776a17354b2dd458b5a9ba5b58e5532c6e39bb4623cf7b0b2eb6cedde",
+    "event.rs": "1cab6eba3245fa596626951bcef7c5b6b011bc68f3864b13c252a09125199a2f",
+    "app.rs": "469cd6dc6e4fe21ba1640dbdc6cb911018af2652f0c92117994471617af8481c"
+  },
+  "safe_root": "27473526f52aaead208aca18d07c108c1e6ba6ccfc0080571edf59a51222d38b",
+  "profile": "62da9e4c7795d77ef82cef6dfee57fe685b96b4aab5cad218bc4920e52cdf2fe",
+  "lock": "d10fd560a5b63f506c65fb820076a732f5b3b0501ed767e9a3b623754ec28c89",
+  "bindings_sha256": "c88b326ce3e68c39194dac87357fc707154170e46ddefd44d5c12e37dca7fca3"
+}

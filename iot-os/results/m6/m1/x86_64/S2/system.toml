@@ -1,0 +1,14 @@
+[system]
+version = 1
+name = "S2"
+platform = "x86_64"
+[application]
+package = "monitor"
+[scheduler]
+policy = "priority"
+[execution]
+model = "thread"
+[memory]
+heap = "slab"
+[devices]
+uart = "uart0"

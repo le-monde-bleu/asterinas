@@ -1,0 +1,55 @@
+{
+  "features": [
+    "gateway",
+    "heap-slab",
+    "priority",
+    "ring"
+  ],
+  "graph": {
+    "first": [],
+    "thread": [],
+    "uart": [],
+    "gateway": [
+      "thread",
+      "uart"
+    ],
+    "heap": [],
+    "heap-slab": [],
+    "ready-queue": [],
+    "priority-attribute": [],
+    "task": [
+      "priority-attribute"
+    ],
+    "timer": [],
+    "kernel": [
+      "heap",
+      "ready-queue",
+      "task",
+      "timer"
+    ],
+    "priority": [
+      "priority-attribute",
+      "ready-queue"
+    ],
+    "recent": [],
+    "release-empty": [],
+    "ring": [
+      "ready-queue"
+    ],
+    "standard": [],
+    "ext-memory": [
+      "iot-api"
+    ],
+    "port.Placement": [
+      "ext-memory",
+      "first"
+    ]
+  },
+  "command": [
+    "cargo",
+    "osdk",
+    "build",
+    "--features",
+    "assembled,gateway,heap-slab,priority,ring"
+  ]
+}

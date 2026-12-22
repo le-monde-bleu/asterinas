@@ -1,0 +1,31 @@
+{
+  "command": [
+    "qemu-system-riscv64",
+    "-machine",
+    "virt",
+    "-cpu",
+    "rv64",
+    "-m",
+    "512M",
+    "-smp",
+    "1",
+    "-accel",
+    "tcg",
+    "-display",
+    "none",
+    "-monitor",
+    "none",
+    "-serial",
+    "stdio",
+    "-nic",
+    "none",
+    "-no-reboot",
+    "-kernel",
+    "/dev/shm/iotm6/riscv64/target/osdk/aster-iot/aster-iot-osdk-bin.elf"
+  ],
+  "exit": 0,
+  "expected": [
+    "EXT OUTPUT [6, 13]",
+    "EXT ORDER 231 finalized=3"
+  ]
+}

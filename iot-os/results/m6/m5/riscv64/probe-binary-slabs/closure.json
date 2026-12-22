@@ -1,0 +1,25 @@
+{
+  "features": [
+    "assembled",
+    "gateway",
+    "mem-heap",
+    "mem-pool",
+    "mem-probe",
+    "priority"
+  ],
+  "clients": [
+    "ext-app",
+    "ext-mem-api",
+    "ext-mem-binary",
+    "ext-mem-slabs"
+  ],
+  "network_symbols": [],
+  "selected": {
+    "platform.pages@1": "ostd-frames",
+    "heap.global@1": "ext-mem-slabs",
+    "platform.clock@1": "ostd-clock",
+    "platform.tasks@1": "ostd-tasks",
+    "serial.frames@1": "board-port"
+  },
+  "elf_sha256": "7054d959a83eb3e5f38b131edb4a90ac3d4c1624ec31a3039b9fe9387b1eb527"
+}

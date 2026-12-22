@@ -7,7 +7,7 @@ from tempfile import TemporaryDirectory
 root = Path.cwd()
 with TemporaryDirectory() as tmp:
     flags = ["rustc", "--edition=2024", "-L", tmp, "--out-dir", tmp]
-    for name in ("api", "components"):
+    for name in ("api", "components", "apps"):
         crate = "iot_" + name
         run(flags + ["--crate-type=lib", "--crate-name", crate, f"crates/{name}/src/lib.rs"],
             check=True)

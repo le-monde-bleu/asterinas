@@ -1,0 +1,13 @@
+[system]
+version = 1
+name = "monitor"
+platform = "riscv64"
+[application]
+package = "monitor"
+
+[scheduler]
+policy = "priority"
+[memory]
+heap = "slab"
+[devices]
+uart = "uart0"

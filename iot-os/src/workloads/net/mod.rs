@@ -6,7 +6,10 @@ mod admission;
 mod mixed;
 #[path="../../platform/ostd/nic.rs"]
 mod nic;
-#[cfg(not(feature="mixed"))]
+#[cfg(all(not(feature="mixed"), not(feature="flow")))]
+pub(crate) mod datagram;
+#[cfg(feature="flow")]
+#[path="flow_udp.rs"]
 pub(crate) mod datagram;
 #[cfg(not(feature = "mixed"))]
 mod service;

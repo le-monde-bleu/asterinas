@@ -214,10 +214,11 @@ def inspect(path,review=None):
     raw = read(base, path.name)
     doc = tomllib.loads(raw)
     demand = None
-    modules = memory_plan = None
+    modules = memory_plan = execution = None
     if isinstance(doc.get("application"), dict) and "manifest" in doc["application"]:
         from demand import lower
-        import critical, memory
+        import critical, memory, flow
+        execution = flow.select(doc,lambda file: read(base,file))
         memory_plan = memory.select(doc,base,review)
         modules = critical.select(doc, base, review)
 
@@ -350,7 +351,7 @@ def inspect(path,review=None):
         )
         exact(rel, manifest(package, "../api" if folder == "app" else "../../api"))
         role = package[4:]
-        need(not role.startswith(("rt-","mem-")), "reserved critical namespace")
+        need(not role.startswith(("rt-","mem-","flow-")), "reserved critical namespace")
         need(role not in sources, "duplicate package")
         desc = tomllib.loads(read(base, folder + "/component.toml"))
         component = desc.get("component")
@@ -408,6 +409,8 @@ def inspect(path,review=None):
         memory.attach(memory_plan,graph,flags,sources)
         for key,name in memory_plan[0]["selected"].items():
             d["memory."+("heap" if key=="global_heap" else "placement")] = "mem."+name
+    if execution:
+        flow.attach(execution,graph,flags,sources)
     return d, (d, flags, graph), sources
 
 
@@ -447,7 +450,8 @@ def fingerprints(root):
             flags = data["rustflags"]
             direct = (
                 set()
-                if role in ("mem-api","rt-api")
+                if role in ("mem-api","rt-api","flow-api")
+                else {"ext_flow_api"} if role.startswith("flow-")
                 else {"ext_mem_api"} if role.startswith("mem-")
                 else {"ext_rt_api"} if role.startswith("rt-") else {"iot_api"}
             )

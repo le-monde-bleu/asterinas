@@ -74,7 +74,7 @@ def udp(port, d, arch, vectors, echo=False):
     print("UDP", len(rows), "busy", busy, "timeouts", 0, flush=True)
 
 
-def run(image, case, arch, d, vectors):
+def run(image, case, arch, d, vectors, *, peers=None):
     d.mkdir(exist_ok=True, parents=True)
     qemu = {
         "riscv64": "qemu-system-riscv64 -machine virt -cpu rv64 -accel tcg",
@@ -119,6 +119,8 @@ def run(image, case, arch, d, vectors):
                 assert chunk
                 log.extend(chunk)
             udp(port, d, arch, vectors, case == "udp")
+            if peers is not None:
+                peers(port, d)
         try:
             log.extend(proc.communicate(bytes([0]) if network else None, timeout=240)[0])
         except subprocess.TimeoutExpired:

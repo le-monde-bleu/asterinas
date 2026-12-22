@@ -1,0 +1,112 @@
+{
+  "features": [
+    "heap-slab",
+    "modular",
+    "udp"
+  ],
+  "graph": {
+    "ready-queue": [],
+    "fifo": [
+      "ready-queue"
+    ],
+    "heap": [],
+    "heap-slab": [],
+    "priority-attribute": [],
+    "task": [
+      "priority-attribute"
+    ],
+    "timer": [],
+    "kernel": [
+      "heap",
+      "ready-queue",
+      "task",
+      "timer"
+    ],
+    "network": [],
+    "packed": [
+      "ready-queue"
+    ],
+    "recent": [],
+    "release-empty": [],
+    "standard": [],
+    "thread": [],
+    "uart": [],
+    "udp": [
+      "network",
+      "thread",
+      "uart"
+    ],
+    "ext-app": [
+      "iot-api"
+    ],
+    "port.Datagram": [
+      "ext-app"
+    ],
+    "application.manifest": [
+      "ext-app",
+      "network.datagram@1"
+    ],
+    "platform.pages@1": [
+      "ostd-frames"
+    ],
+    "heap.global@1": [
+      "slab",
+      "platform.pages@1"
+    ],
+    "platform.nic@1": [
+      "ne2000"
+    ],
+    "serial.frames@1": [
+      "board-port"
+    ],
+    "network.datagram@1": [
+      "udp-worker",
+      "platform.nic@1",
+      "serial.frames@1"
+    ],
+    "platform.clock@1": [
+      "ostd-clock"
+    ],
+    "platform.tasks@1": [
+      "ostd-tasks",
+      "platform.pages@1",
+      "platform.clock@1"
+    ],
+    "ext-rt-api": [],
+    "ext-rt-fifo": [
+      "ext-rt-api"
+    ],
+    "ext-rt-split": [
+      "ext-rt-api"
+    ],
+    "ext-rt-tiered": [
+      "ext-rt-api"
+    ],
+    "ext-rt-ring": [
+      "ext-rt-api"
+    ],
+    "module.scheduler": [
+      "ext-rt-fifo"
+    ],
+    "module.task_record": [
+      "ext-rt-split"
+    ],
+    "module.controller": [
+      "ext-rt-tiered"
+    ],
+    "module.ready_queue": [
+      "ext-rt-ring"
+    ]
+  },
+  "command": [
+    "cargo",
+    "osdk",
+    "build",
+    "--scheme",
+    "arm",
+    "--target-arch",
+    "aarch64",
+    "--features",
+    "assembled,heap-slab,modular,udp"
+  ]
+}

@@ -19,14 +19,13 @@ type Interceptor = <Image as SystemRecipe>::Injector;
 use iot_api::*;
 use iot_components::Event;
 
+#[cfg(not(feature = "mem-pool"))]
+use crate::assembly::Pool;
 use crate::{
     assembly::Free,
     dispatch::{Dispatcher, Injector, Route, Routine},
     services,
 };
-
-#[cfg(not(feature = "mem-pool"))]
-use crate::assembly::Pool;
 #[cfg(feature = "mem-pool")]
 type Pool = crate::arena::Arena<crate::recipe::PoolBackend>;
 static ACTIVE: AtomicBool = AtomicBool::new(false);
@@ -144,11 +143,7 @@ impl EventContext for Context {
         }
     }
     fn ticks(&self) -> usize {
-        if Image::CLOCK {
-            crate::now()
-        } else {
-            0
-        }
+        if Image::CLOCK { crate::now() } else { 0 }
     }
     fn service(&mut self, value: u32) -> Result<u32, Denied> {
         if !Image::SERVICE {
@@ -171,9 +166,43 @@ impl EventContext for Context {
             let buf = self.pool.bytes(&block).map_err(|_| Denied)?;
             buf[..4].copy_from_slice(&value.to_le_bytes());
             let input = u32::from_le_bytes(buf[..4].try_into().unwrap());
-            Dispatcher(Map, Check)
-                .dispatch((), 42, RequestValue(input))
-                .map_err(|_| Denied)?
+            #[cfg(feature = "flow")]
+            let input = {
+                use ext_flow_api::Request;
+
+                use crate::flow::{Caller, Context, call};
+                let id = crate::recipe::OPERATION;
+                let request = if id == 95 {
+                    Request::Scale(input)
+                } else {
+                    Request::Value(input)
+                };
+                let ctx = if cfg!(feature = "flow-event") {
+                    Context::Event
+                } else {
+                    Context::Thread
+                };
+                match call(Caller::Application, ctx, Image::SERVICE, id, request)
+                    .map_err(|_| Denied)?
+                {
+                    Request::Value(v) | Request::Scale(v) => v,
+                    _ => return Err(Denied),
+                }
+            };
+            #[cfg(feature = "flow")]
+            {
+                let id = u16::from(crate::recipe::OPERATION);
+                Check.enter(id);
+                let result = Service::call(input);
+                Check.leave(id);
+                result
+            }
+            #[cfg(not(feature = "flow"))]
+            {
+                Dispatcher(Map, Check)
+                    .dispatch((), 42, RequestValue(input))
+                    .map_err(|_| Denied)?
+            }
         })();
         assert!(self.pool.release(block).is_ok());
         crate::platform::early_println!("EXT SERVICE offset={} ok={}", offset, result.is_ok());
@@ -209,9 +238,18 @@ impl ThreadContext for Context {
 pub(crate) enum Job {
     Idle,
     Thread(fn(&mut dyn ThreadContext)),
+    #[cfg(feature = "flow-event")]
+    Events(fn(Context, &[u32]) -> Context, &'static [u32]),
+    #[cfg(not(feature = "flow-event"))]
     Events(fn(&mut Context, &[u32]), &'static [u32]),
 }
 
+#[cfg(feature = "flow-event")]
+#[path = "thermal.rs"]
+mod thermal;
+#[cfg(feature = "flow-event")]
+pub(crate) use thermal::events;
+#[cfg(not(feature = "flow-event"))]
 pub(crate) fn events<A: EventApplication, const PERIOD: usize>(ctx: &mut Context, inputs: &[u32]) {
     let mut app = A::default();
     app.init(ctx);
@@ -275,7 +313,10 @@ fn worker(rank: u8, job: Job) {
         sensor: crate::framework::Sensor::new(Image::SENSOR),
     };
     #[cfg(feature = "mem-pool")]
-    let (header, _) = ctx.pool.allocate(Layout::from_size_align(16,16).unwrap()).unwrap();
+    let (header, _) = ctx
+        .pool
+        .allocate(Layout::from_size_align(16, 16).unwrap())
+        .unwrap();
     #[cfg(not(feature = "mem-pool"))]
     let header = ctx
         .pool
@@ -296,6 +337,11 @@ fn worker(rank: u8, job: Job) {
             crate::platform::early_println!("EXT MODEL thread");
         }
         Job::Events(body, inputs) => {
+            #[cfg(feature = "flow-event")]
+            {
+                ctx = body(ctx, inputs);
+            }
+            #[cfg(not(feature = "flow-event"))]
             body(&mut ctx, inputs);
             crate::platform::early_println!("EXT MODEL event");
         }

@@ -1,0 +1,21 @@
+INFO: Initializing frame metadata for physical memory 40000000..60000000
+INFO: Adding free frames to the allocator: 40000000..40200000
+INFO: Adding free frames to the allocator: 4038d000..48000000
+INFO: Adding free frames to the allocator: 48906000..60000000
+INFO: Initializing the kernel page table
+INFO: Creating new I/O memory allocator builder, ranges: [
+    0x0..0x40000000,
+    0x60000000..0xffffffffffffffff,
+]
+DEBUG: Try to reserve security-sensitive MMIO range: 0x8000000..0x8010000 with cache policy: Uncacheable
+DEBUG: Try to reserve security-sensitive MMIO range: 0x80a0000..0x80c0000 with cache policy: Uncacheable
+INFO: Found and initialized GICv3
+INFO: PSCI detected: Hvc
+IOT INIT policy=fifo spawn=root
+IOT ORDER 123
+IOT MIGRATED 54
+IOT IRQ arrival=2 start=8 before_yield=false
+IOT LIFE live=1 finalized=6 rollback=ok
+IOT ROUTE create=8 mismatch=reject tick=ok
+IOT SAFE pool=256 stale=reject device=reject rollback=ok
+IOT DONE

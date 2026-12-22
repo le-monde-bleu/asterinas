@@ -23,8 +23,10 @@ def require(condition, message):
 
 
 def permitted(name):
-    if name in ("iot-api","ext-rt-api","ext-mem-api"):
+    if name in ("iot-api","ext-rt-api","ext-mem-api","ext-flow-api"):
         return []
+    if name.startswith("ext-flow-"):
+        return ["ext-flow-api"]
     if name.startswith("ext-mem-"):
         return ["ext-mem-api"]
     return ["ext-rt-api"] if name.startswith("ext-rt-") else ["iot-api"]

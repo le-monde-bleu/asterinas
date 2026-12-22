@@ -1,0 +1,14 @@
+[system]
+version = 1
+name = "S3"
+platform = "riscv64"
+[application]
+package = "actuator"
+[scheduler]
+policy = "fifo"
+[execution]
+model = "event"
+[memory]
+heap = "pages"
+[devices]
+uart = "uart0"

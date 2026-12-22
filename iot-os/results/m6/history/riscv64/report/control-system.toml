@@ -1,0 +1,53 @@
+[application]
+package = "base"
+
+[devices]
+network = "none"
+uart = "none"
+
+[execution]
+model = "thread"
+workers = 1
+
+[memory]
+check = true
+classes = "small"
+heap = "slab"
+order = "rotate"
+placement = "first"
+reclaim = "release-empty"
+
+[network]
+admission = "whole"
+queue = "shared"
+
+[resources]
+memory_budget = "8MiB"
+
+[scheduler]
+capacity = 8
+partition = "rank"
+policy = "priority"
+quantum = 0
+ready_queue = "ring"
+wait = "highest"
+
+[scheduler.events]
+exit = "highest-priority"
+spawn = "defer"
+wake = "higher-priority"
+yield = "highest-priority"
+
+[services]
+event = false
+timer = true
+
+[system]
+name = "control"
+platform = "riscv64"
+version = 1
+
+[task]
+attributes = ["priority"]
+max_tasks = 8
+
