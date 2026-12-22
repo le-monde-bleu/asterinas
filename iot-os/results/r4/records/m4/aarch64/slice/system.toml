@@ -1,0 +1,28 @@
+[system]
+version = 2
+name = "window"
+platform = "aarch64"
+
+[application]
+manifest = "app.toml"
+
+[permissions]
+allow = ["sensor.read", "timer.periodic", "output.publish"]
+
+[components.my_app]
+path = "app"
+
+[resources]
+memory_budget = "8MiB"
+
+[parameters]
+inputs = [3, 9, 12, 6]
+period_ticks = 3
+
+[modules]
+scheduler = "rt.fifo"
+ready_queue = "rt.ring"
+task_record = "rt.split"
+controller = "rt.tiered"
+deadlines = [[1, 30], [7, 10]]
+quantum = 1

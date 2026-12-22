@@ -260,7 +260,10 @@ def compile_rejects(target, report, snapshot):
             bad[role] = bad[role].replace(
                 "Tag(256 + u16::from(rank))", "Tag(256 + u16::from(rank),core::ptr::null_mut())"
             )
-        sdk.assemble(target, (values, plan, bad))
+        # Stage the validated snapshot, then exercise rustc independently of
+        # the assembler's earlier drift rejection in this disposable fixture.
+        sdk.assemble(target, snapshot)
+        (target / "crates" / ("ext-" + role) / "src/plugin.rs").write_text(bad[role])
         (target / sdk.project.STAGE).unlink(missing_ok=True)
         result = subprocess.run(
             command(plan), cwd=target, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True

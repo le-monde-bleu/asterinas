@@ -1,0 +1,48 @@
+{
+  "features": [
+    "assembled",
+    "flow",
+    "flow-event",
+    "mem-heap",
+    "modular",
+    "priority",
+    "runtime"
+  ],
+  "cargo_features": [
+    "assembled",
+    "flow",
+    "flow-event",
+    "mem-heap",
+    "modular",
+    "priority",
+    "runtime"
+  ],
+  "app_features": [
+    "selected"
+  ],
+  "clients": [
+    "ext-app",
+    "ext-flow-api",
+    "ext-flow-basic",
+    "ext-flow-dense",
+    "ext-flow-event",
+    "ext-mem-api",
+    "ext-mem-pages",
+    "ext-rt-api",
+    "ext-rt-fifo",
+    "ext-rt-fixed",
+    "ext-rt-ordered",
+    "ext-rt-ring"
+  ],
+  "network_symbols": [],
+  "selected": {
+    "heap.global@1": "ext-mem-pages",
+    "output.publish@1": "bounded-output",
+    "platform.clock@1": "ostd-clock",
+    "platform.pages@1": "ostd-frames",
+    "platform.tasks@1": "ostd-tasks",
+    "sensor.read@1": "simulated-sensor",
+    "timer.periodic@1": "tick-timer"
+  },
+  "elf_sha256": "c8156bc21adc597a49062e7f97d1f6049ff095101f5a7ec8c174b7ea2cb30c89"
+}

@@ -117,15 +117,15 @@ def type_tests(tmp):
     for name in ("api", "components", "apps"):
         crate = "iot_" + name
         subprocess.run(
-            args + ["--crate-name", crate, ROOT / f"crates/{name}/src/lib.rs"], check=True
+            args + ["--crate-name", crate, ROOT / ("applications/compat.rs" if name=="apps" else f"crates/{name}/src/lib.rs")], check=True
         )
         args += ["--extern", f"{crate}={tmp}/lib{crate}.rlib"]
     host = tmp / "host.rs"
     host.write_text(
         "#![forbid(unsafe_code)]\n#![allow(dead_code)]\n"
         + "".join(
-            f'#[path="{ROOT.as_posix()}/src/{name}.rs"] mod {name};\n'
-            for name in ("assembly", "contract", "recipe")
+            f'#[path="{ROOT.as_posix()}/runtime/{layer}/{name}.rs"] mod {name};\n'
+            for name,layer in (("assembly","core"),("contract","core"),("recipe","image"))
         )
     )
     (tmp / "target").mkdir(exist_ok=True)

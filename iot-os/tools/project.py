@@ -21,22 +21,34 @@ def digest(file):
     return hashlib.sha256(file.read_bytes()).hexdigest()
 
 
-def inputs():
+def legacy_apps(flags, graph):
+    # The standalone SDK paths already provide a verified Logic implementation.
+    apps = set(flags).intersection({"monitor", "actuator", "gateway"})
+    if "port.Logic" in graph:
+        apps.clear()
+    if "mixed" in flags:
+        apps.update(("monitor", "actuator"))
+    elif "udp" in flags and "port.Datagram" not in graph:
+        apps.update(("monitor", "actuator", "session"))
+    return sorted(apps)
+
+
+def inputs(apps):
+    for app in apps:
+        yield ROOT / "applications" / ("session.rs" if app == "session" else f"{app}/app/src/lib.rs")
     for pattern in (
         "Cargo.toml",
         "Cargo.lock",
         "OSDK.toml",
         "budget.ld",
         "src/**/*.rs",
+        "runtime/**/*.rs",
+        "applications/compat.rs",
         "contracts/app/*.rs",
         "contracts/policy/*.rs",
         "components/*/policies/*.rs",
         "crates/*/Cargo.toml",
         "crates/*/src/**/*.rs",
-        "tests/*.rs",
-        "applications/monitor/app/src/lib.rs",
-        "applications/actuator/app/src/lib.rs",
-        "applications/gateway/app/src/lib.rs",
         "tools/*.py",
         "tools/assembler/*.py",
         "catalog/**/*.toml",
@@ -64,9 +76,14 @@ def manifest(name, api_path):
 WRAPPER = "#![no_std]\n#![forbid(unsafe_code)]\nmod plugin;\npub use plugin::Plugin;\n"
 
 
-def workspace(project, flags, sources):
+def workspace(project, flags, sources, apps):
     cargo = tomllib.loads((ROOT / "Cargo.toml").read_text())
     cargo["dependencies"]["ostd"]["path"] = (BASE / "ostd").as_posix()
+    cargo["dependencies"]["iot-apps"]["features"] = ["selected", *apps]
+    if "udp" in flags and not apps:
+        # An external worker owns the datagram path. Do not link the legacy session.
+        cargo["features"]["datagram-worker"] = []
+        cargo["features"]["udp"] = ["datagram-worker"]
     cargo["features"]["default"] = ["assembled", *flags]
     lock = tomllib.loads((ROOT / "Cargo.lock").read_text())
     (kernel,) = (p for p in lock["package"] if p["name"] == "aster-iot")
@@ -117,7 +134,8 @@ def generate(project, plan, sources=None):
         "provider graph and sources disagree",
     )
     hashes = {}
-    for source in sorted(inputs()):
+    apps = legacy_apps(flags, graph)
+    for source in sorted(inputs(apps)):
         rel = source.relative_to(ROOT)
         hashes[str(rel)] = digest(source)
         target = project / rel
@@ -141,7 +159,7 @@ def generate(project, plan, sources=None):
         elif rel.parts[0] not in {"tools", "catalog"}:
             shutil.copyfile(source, target)
             need(digest(target) == hashes[str(rel)], f"source drift: {rel}")
-    workspace(project, flags, sources or {})
+    workspace(project, flags, sources or {}, apps)
     shutil.copyfile(BASE / "rust-toolchain.toml", project / "rust-toolchain.toml")
     version = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True)
     need(plan.document["build_context"] == build_context(), "framework input drift")
@@ -164,7 +182,7 @@ def generate(project, plan, sources=None):
     mark.write_text(json.dumps(identity, sort_keys=True))
     generated = [project / "Cargo.toml", project / "Cargo.lock", project / "budget.ld",
                  project / "rust-toolchain.toml", *[project / "crates" / ("ext-"+k) / "Cargo.toml" for k in sources]]
-    generated.extend(project / k for k in hashes if Path(k).parts[0] in ("contracts", "components", "crates"))
+    generated.extend(project / k for k in hashes if Path(k).parts[0] in ("contracts", "components", "crates", "src", "runtime", "applications"))
     staged = {p.relative_to(project).as_posix(): digest(p) for p in generated}
     (profile/"staged.json").write_text(json.dumps(staged, sort_keys=True))
     meta = {
@@ -255,7 +273,15 @@ def build(project, plan, profile, *, isolated=False):
     )
     (package,) = [p["id"] for p in meta["packages"] if p["name"] == "aster-iot"]
     (enabled,) = [n["features"] for n in meta["resolve"]["nodes"] if n["id"] == package]
-    need(set(enabled) - {"default"} == {"assembled", *plan[1]}, "resolved Cargo feature mismatch")
+    # A resolved port selects one internal Cargo edge, never a user feature.
+    internal = {"datagram-worker"} if "port.Datagram" in plan[2] else set()
+    need(set(enabled) - {"default"} == {"assembled", *plan[1], *internal},
+         "resolved Cargo feature mismatch")
+    (app_id,) = [p["id"] for p in meta["packages"] if p["name"] == "iot-apps"]
+    (app_flags,) = [n["features"] for n in meta["resolve"]["nodes"] if n["id"] == app_id]
+    need(set(app_flags) == {"selected", *legacy_apps(plan[1], plan[2])},
+         "resolved application feature mismatch")
+    public = sorted(set(enabled) - internal)
     if hasattr(plan[2], "demand"):
         clients = sorted(
             pkg["name"] for pkg in meta["packages"] if pkg["name"].startswith("ext-")
@@ -282,7 +308,7 @@ def build(project, plan, profile, *, isolated=False):
         network = [line for line in symbols.splitlines() if "aster_iot::net::" in line]
         need("udp" in enabled or not network, "unexpected network symbols")
         audit_data = dict(
-            features=sorted(enabled),
+            features=public, cargo_features=sorted(enabled), app_features=sorted(app_flags),
             clients=clients,
             network_symbols=network,
             selected=plan[2].demand["selected"],
@@ -304,7 +330,7 @@ def build(project, plan, profile, *, isolated=False):
         "linked budget mismatch",
     )
     report.update(
-        features=sorted(enabled),
+        features=public, cargo_features=sorted(enabled), app_features=sorted(app_flags),
         elf_sha256=digest(elf),
         image_sha256=digest(image),
         lock_sha256=before,

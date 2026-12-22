@@ -56,7 +56,7 @@ for category, group in data["categories"].items():
         len(group["interfaces"]),
         len(group["implementations"]),
     )
-recipe = (root / "src/system.rs").read_text()
+recipe = (root / "runtime/image/system.rs").read_text()
 for port, traits in TYPES.items():
     decl = re.search(r"type " + port + r": ([^;]+);", recipe)[1]
     assert re.findall(r"iot_api::(\w+)", decl) == traits.split(), port
@@ -149,7 +149,7 @@ with tempfile.TemporaryDirectory() as t:
     check_source(
         work,
         f"""
-#[path="{(root/'src/framework/mod.rs').as_posix()}"] mod framework;
+#[path="{(root/'runtime/core/framework/mod.rs').as_posix()}"] mod framework;
 #[path="{(root/'developer/p13/selector.rs').as_posix()}"] mod selector;
 #[path="{(root/'developer/p13/handler.rs').as_posix()}"] mod handler;
 struct Invalid;

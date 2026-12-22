@@ -15,7 +15,7 @@ def adapt(file, changes):
 
 
 def models(p):
-    for folder in ["src", "contracts", "components", "tests/contracts", "developer/m6"]:
+    for folder in ["src", "runtime", "contracts", "components", "tests/contracts", "developer/m6"]:
         shutil.copytree(
             root / folder,
             p / folder,

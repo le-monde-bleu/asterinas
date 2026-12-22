@@ -133,7 +133,7 @@ def test(case):
 for case in sys.argv[3:] or expected:
     plan = test(case)
 # Require a real type error in the same OSDK target, after a successful build.
-guard = p / "src/platform/ostd/mod.rs"
+guard = p / "runtime/platform/ostd/mod.rs"
 before = guard.read_bytes()
 try:
     guard.write_bytes(

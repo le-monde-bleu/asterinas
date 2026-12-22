@@ -1,0 +1,28 @@
+PASS six clock controls, one fewer live and peak page each
+x86_64 21 pairs, min slack 145024
+text delta min/median/max -16 328 496
+data delta min/median/max 0 0 0
+bss delta min/median/max 0 0 112
+iot_image delta min/median/max 0 0 4096
+iot_stacks delta min/median/max 0 0 0
+iot_heap delta min/median/max 0 0 0
+aarch64 21 pairs, min slack 1576808
+text delta min/median/max 0 224 484
+data delta min/median/max 0 0 0
+bss delta min/median/max -24 0 72
+iot_image delta min/median/max 0 232 480
+iot_stacks delta min/median/max 0 0 0
+iot_heap delta min/median/max 0 0 0
+riscv64 21 pairs, min slack 1750504
+text delta min/median/max 52 276 388
+data delta min/median/max 0 0 0
+bss delta min/median/max -112 0 64
+iot_image delta min/median/max 48 272 400
+iot_stacks delta min/median/max 0 0 0
+iot_heap delta min/median/max 0 0 0
+PASS 63 paired plans, functional traces, budgets and six heap probes
+PASS 267 board input inventories against M7 seal
+PASS compatibility app selection and serial frames
+PASS 682 normal functional boots, 3 expected aborts
+PASS archived diagnostics {'compat': 101, 'modules': 48}
+PASS differential {'reject': 65, 'accept': 52}

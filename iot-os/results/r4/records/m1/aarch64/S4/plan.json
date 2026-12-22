@@ -1,0 +1,131 @@
+{
+  "alternatives": {},
+  "bindings": null,
+  "budget": {
+    "memory": "8MiB",
+    "stack_pages_per_task": 128
+  },
+  "build_context": {
+    "../rust-toolchain.toml": "78f3ccd3b9421f46009c520b7a93a5d07ff55a3c4853ba0ab8ba54283679269e",
+    "Cargo.lock": "15fea1f5e6dabe3e123ab4131c5cff5f7991439f7ddab4f470795cf34683c1ba",
+    "Cargo.toml": "f9b433bc737c073b30dd9f6507671b5d12600e73390a017df239cc42774a1ccf",
+    "OSDK.toml": "271b8b351511ba27dbcbd4856aca7a93c7fa9f20f397667c8c3227f817fbafeb",
+    "budget.ld": "40ccfd4c70735648ccb952035588e1c9ad4762cf079dc2f4123ea1c84baa07f8"
+  },
+  "clients": {},
+  "command": [
+    "cargo",
+    "osdk",
+    "build",
+    "--scheme",
+    "arm",
+    "--target-arch",
+    "aarch64",
+    "--features",
+    "assembled,actuator,heap-slab,levels,priority,thread-events"
+  ],
+  "configuration": {
+    "application.package": "actuator",
+    "devices.network": "none",
+    "devices.uart": "uart0",
+    "execution.model": "thread",
+    "execution.workers": 1,
+    "memory.check": false,
+    "memory.classes": "standard",
+    "memory.heap": "slab",
+    "memory.order": "recent",
+    "memory.placement": "first",
+    "memory.reclaim": "release-empty",
+    "network.admission": "whole",
+    "network.queue": "shared",
+    "resources.memory_budget": "8MiB",
+    "scheduler.capacity": 8,
+    "scheduler.events.exit": "highest-priority",
+    "scheduler.events.spawn": "defer",
+    "scheduler.events.wake": "higher-priority",
+    "scheduler.events.yield": "highest-priority",
+    "scheduler.partition": "rank",
+    "scheduler.policy": "multilevel",
+    "scheduler.quantum": 0,
+    "scheduler.ready_queue": "packed",
+    "scheduler.wait": "highest",
+    "services.event": true,
+    "services.timer": true,
+    "system.name": "S4",
+    "system.platform": "aarch64",
+    "system.version": 1,
+    "task.attributes": [
+      "priority"
+    ],
+    "task.max_tasks": 8
+  },
+  "features": [
+    "actuator",
+    "heap-slab",
+    "levels",
+    "priority",
+    "thread-events"
+  ],
+  "graph": {
+    "actuator": [
+      "event",
+      "uart"
+    ],
+    "event": [],
+    "heap": [],
+    "heap-slab": [],
+    "kernel": [
+      "heap",
+      "ready-queue",
+      "task",
+      "timer"
+    ],
+    "levels": [
+      "priority"
+    ],
+    "packed": [
+      "ready-queue"
+    ],
+    "priority": [
+      "priority-attribute",
+      "ready-queue"
+    ],
+    "priority-attribute": [],
+    "ready-queue": [],
+    "recent": [],
+    "release-empty": [],
+    "standard": [],
+    "task": [
+      "priority-attribute"
+    ],
+    "thread": [],
+    "thread-events": [
+      "event",
+      "thread"
+    ],
+    "timer": [],
+    "uart": []
+  },
+  "id": "1d78a43e14ddc4d90ac51215686578e9ec4f1078505d0e11deef121227d1995e",
+  "inputs": {
+    "system.toml": "b7cc15ac47cf07578e41e915d99c927001e7ed8a09f20c359cdb2daa0d43fe86"
+  },
+  "modules": {},
+  "origin": "legacy-v1",
+  "permissions": [],
+  "platform": "aarch64",
+  "probes": [],
+  "recipe_sha256": "bb575ce146472c83811f0fc5a21090be961e79d71dae3ec5262fac3ab1dbdaba",
+  "requested": {},
+  "schema": 1,
+  "types": {
+    "Classes": "iot_components::SlabThrough<2048>",
+    "Extra": "()",
+    "Fifo": "Schedule<Oldest, Defer, Defer, Defer, Oldest>",
+    "Order": "iot_components::RecentFirst",
+    "Priority": "Schedule<Highest, Defer, iot_components::Higher, iot_components::Higher, Highest>",
+    "Retention": "iot_components::ReleaseEmpty",
+    "Service": "iot_components::Then<iot_components::Route<112>, iot_components::Handler<iot_apps::Actuator>>",
+    "Store<const N: usize>": "crate::assembly::queues::Packed<N>"
+  }
+}

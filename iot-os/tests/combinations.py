@@ -45,7 +45,7 @@ def check(tmp):
     flags = ["rustc", "--edition=2024", "-L", str(tmp), "--out-dir", str(tmp)]
     for name in ("api", "components"):
         crate = "iot_" + name
-        run(flags + ["--crate-type=lib", "--crate-name", crate, f"crates/{name}/src/lib.rs"],
+        run(flags + ["--crate-type=lib", "--crate-name", crate, ("applications/compat.rs" if name=="apps" else f"crates/{name}/src/lib.rs")],
             check=True)
         flags.extend(["--extern", f"{crate}={tmp}/lib{crate}.rlib"])
     run(flags + ["--test", "-Adead_code", "tests/combinations.rs"], check=True)

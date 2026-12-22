@@ -50,7 +50,7 @@ with tempfile.TemporaryDirectory() as tmp:
             "rustc",
             "--edition=2024",
             "--test",
-            root / "src/platform/startup.rs",
+            root / "runtime/platform/startup.rs",
             "-o",
             test,
         ],
@@ -161,7 +161,7 @@ with tempfile.TemporaryDirectory() as tmp:
     desc = service / "components/double/component.toml"
     desc.write_text(desc.read_text().replace('"service"', '"datagram"'))
     blocked(lambda: sdk.inspect(config), "service.call@1", "expected service")
-    for path in (root / "src").rglob("*.rs"):
+    for path in [root/"src/lib.rs", *(root/"runtime").rglob("*.rs")]:
         if "platform" in path.parts:
             continue
         for line in path.read_text().splitlines():

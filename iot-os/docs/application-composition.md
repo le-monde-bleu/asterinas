@@ -16,12 +16,12 @@
 | 部署选择 | [原始 system.toml](../results/p13/developer/riscv64/temperature/system.toml) | my_app、事件、3 tick、传感器许可、Slab。注册包不代表一定被选中 |
 | 组装算法 | [providers.py](../tools/providers.py) 与 [assembly.py](../tools/assembly.py) | connect 选提供者，bind 生成任务和类型，rust 输出配方 |
 | 实际绑定 | [生成的 recipe.rs](../results/p13/developer/riscv64/temperature/recipe.rs) | Image::start 将 ext_app::Plugin 和输入交给事件执行器，Selector 使用 Highest |
-| 运行路径 | [内核入口](../src/lib.rs) → [SystemRecipe](../src/system.rs) → [runtime](../src/runtime.rs) | OSTD 启动后 main 安装调度器，根任务 run 调用配方 start，worker 执行 events，最终调用应用 handle |
+| 运行路径 | [内核入口](../src/lib.rs) → [SystemRecipe](../runtime/image/system.rs) → [runtime](../runtime/adapters/runtime.rs) | OSTD 启动后 main 安装调度器，根任务 run 调用配方 start，worker 执行 events，最终调用应用 handle |
 | 实际证据 | [客户端指纹](../results/p13/developer/riscv64/temperature/clients.json)和[串口](../results/p13/developer/riscv64/temperature/run.uart) | 外部只选中 ext-app，模拟输入 29、30、200、28 得到 29、1030、3200、2028 |
 
 再看[多构件配置](../results/p13/developer/riscv64/extensions/system.toml)和[对应配方](../results/p13/developer/riscv64/extensions/recipe.rs)。selector、task、routine、map、pool 分别绑定外部类型。[选择器](../developer/p13/selector.rs)使三任务运行顺序从 321 变为 231。它没有自己的就绪队列，因此目前只能算策略替换。
 
-P13 还有另一条路径。[内置 Monitor 配置](../examples/monitor.toml)通过 [workloads::launch](../src/workloads/mod.rs) 选择设备负载。[工业网关程序](../applications/industrial-gateway/app/src/lib.rs)则由 [UDP 适配器](../src/workloads/net/datagram.rs)调用 process。迁移时保留旧入口进行对照，新负载通过接口接入，组装器不再增加按应用名称匹配的分支。
+P13 还有另一条路径。[内置 Monitor 配置](../examples/monitor.toml)通过 [workloads::launch](../runtime/adapters/workloads/mod.rs) 选择设备负载。[工业网关程序](../applications/industrial-gateway/app/src/lib.rs)则由 [UDP 适配器](../runtime/adapters/net/datagram.rs)调用 process。迁移时保留旧入口进行对照，新负载通过接口接入，组装器不再增加按应用名称匹配的分支。
 
 ## 2. 架构分工
 

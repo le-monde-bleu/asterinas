@@ -50,7 +50,24 @@ def worker(root, output):
         check["recipe"] = digest((profile / "recipe.rs").read_bytes())
         for key in ("Cargo.toml", "Cargo.lock", "budget.ld"):
             # OSTD is a sibling of each SDK, so the actual absolute paths agree.
-            check[key] = digest((target / key).read_bytes())
+            raw = (target / key).read_bytes()
+            if "--r4" in sys.argv and key == "Cargo.toml":
+                import tomllib
+
+                cargo = tomllib.loads(raw.decode())
+                deps = cargo["dependencies"]["iot-apps"]
+                worker = "port.Datagram" in doc["graph"]
+                if "features" in deps:
+                    selected = deps.pop("features")
+                    assert selected == ["selected"], (tag, selected)
+                    if worker:
+                        features = cargo["features"]
+                        assert features.pop("datagram-worker") == []
+                        assert features["udp"] == ["datagram-worker"]
+                        features["udp"] = []
+                check[key] = digest(canonical(cargo))
+            else:
+                check[key] = digest(raw)
         rows[tag] = {k: digest(canonical(v)) for k, v in check.items()}
 
     for arch in ("x86_64", "aarch64", "riscv64"):
@@ -99,10 +116,13 @@ else:
     out.mkdir(exist_ok=True, parents=True)
     samples = []
     versions = ("r2", "r3") if "--r3" in sys.argv else ("r1", "r2")
+    if "--r4" in sys.argv:
+        versions = ("r3", "r4")
     for name, root in zip(versions, sys.argv[1:3]):
         dest = out / (name + "-generated.json")
         subprocess.run(
-            [sys.executable, "-B", __file__, "--worker", root, dest], check=True
+            [sys.executable, "-B", __file__, "--worker", root, dest, *sys.argv[4:]],
+            check=True,
         )
         samples.append(json.loads(dest.read_text()))
     a, b = samples

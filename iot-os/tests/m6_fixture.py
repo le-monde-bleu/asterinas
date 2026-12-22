@@ -61,7 +61,7 @@ def fixture(path, name, arch):
 
 
 def snapshot():
-    roots = ["src", "tools", "contracts", "components", "crates", "applications", "developer/m6"]
+    roots = ["src", "runtime", "tools", "contracts", "components", "crates", "applications", "developer/m6"]
     return {
         str(p.relative_to(root)): hashlib.sha256(p.read_bytes()).hexdigest()
         for top in roots

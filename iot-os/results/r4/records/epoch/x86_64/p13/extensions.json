@@ -1,0 +1,53 @@
+{
+  "configuration": {
+    "system.version": 2,
+    "system.name": "temperature",
+    "system.platform": "x86_64",
+    "application.package": "my_app",
+    "scheduler.policy": "custom",
+    "execution.handler": "my_events",
+    "execution.model": "event",
+    "execution.inputs": [
+      29,
+      30,
+      200,
+      28
+    ],
+    "execution.period_ticks": 3,
+    "memory.heap": "slab",
+    "memory.check": true,
+    "devices.sensor": true,
+    "memory.reclaim": "release-empty",
+    "resources.memory_budget": "8MiB",
+    "scheduler.ready_queue": "packed",
+    "memory.classes": "standard",
+    "memory.order": "recent",
+    "execution.ranks": [
+      1
+    ],
+    "execution.entries": [
+      "main"
+    ],
+    "components.my_app.path": "app",
+    "components.my_events.path": "components/my_events",
+    "components.my_memory.path": "components/my_memory",
+    "components.my_selector.path": "components/my_selector",
+    "components.my_service.path": "components/my_service",
+    "components.my_task.path": "components/my_task"
+  },
+  "clients": {
+    "app": "ad910f1fe195f0b1e4114e71dc7865eb151cb088490f316463ae0ca27b28adcd",
+    "events": "167cdb26baf0c1e570cb2510670b022122f1d9be5469a6263e4bf2337d23eb05"
+  },
+  "sdk": {
+    "task.rs": "cdd3b19cdec8d8d278a20cc17885958b2b4a5416eaccbbd59961f79f018f214a",
+    "service.rs": "62fe22c884ac1456e935580fa3792a714619cbe4688a7bd6b4e7609c39f1565a",
+    "selector.rs": "1a720ff3b7625b1fa9c3eff67c7135181a19f44a1877aeb60a18661b1c786303",
+    "memory.rs": "e8b5a0ea7d1a8b2b95899284a1df00210aa8de0039255e8e43b50cc9d8060e38",
+    "events.rs": "5b1838a776a17354b2dd458b5a9ba5b58e5532c6e39bb4623cf7b0b2eb6cedde",
+    "app.rs": "469cd6dc6e4fe21ba1640dbdc6cb911018af2652f0c92117994471617af8481c"
+  },
+  "safe_root": "27473526f52aaead208aca18d07c108c1e6ba6ccfc0080571edf59a51222d38b",
+  "profile": "28561c1d031a9b131088c10e2ff2f08bdc314241a9835c9127b149526f990b38",
+  "lock": "28121b16412e1a12e2884f01ae4a42b8783e4105e18e6c4c36cb7ba126793038"
+}

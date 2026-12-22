@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MPL-2.0
 #![forbid(unsafe_code)]
-#[path = "../src/policies/levels.rs"]
+#[path = "../runtime/core/policies/levels.rs"]
 mod levels;
-#[path = "../src/policies/quantum.rs"]
+#[path = "../runtime/core/policies/quantum.rs"]
 mod quantum;
-#[path = "../src/registry.rs"]
+#[path = "../runtime/core/registry.rs"]
 mod registry;
 use core::alloc::Layout;
 
@@ -137,9 +137,9 @@ fn independent_event_handlers() {
 }
 
 #[allow(dead_code)]
-#[path = "../src/assembly.rs"]
+#[path = "../runtime/core/assembly.rs"]
 mod assembly;
-#[path = "../src/buddy.rs"]
+#[path = "../runtime/core/buddy.rs"]
 mod buddy;
 
 #[test]

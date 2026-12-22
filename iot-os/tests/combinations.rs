@@ -6,7 +6,7 @@ use core::alloc::Layout;
 use iot_api::{Device, FreeRegions, Message, Placement, Stage};
 use iot_components::*;
 
-#[path = "../src/assembly.rs"]
+#[path = "../runtime/core/assembly.rs"]
 mod assembly;
 use assembly::{Free, Pool, Reject};
 

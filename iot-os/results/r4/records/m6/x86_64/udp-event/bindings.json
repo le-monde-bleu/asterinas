@@ -1,0 +1,105 @@
+{
+  "app_sha256": "4781eb40abdb2ffa10f03fbf35ac718ed8e8dd82f8a998f13e95fe1180ef90f9",
+  "budget": {
+    "memory": "8MiB",
+    "stack_pages_per_task": 128,
+    "task_slots": 8
+  },
+  "client_sha256": {
+    "app": "55fb97c89fd1ffd38208b8d4caa750013d9e1a1270b3e5220b4c8ed4d47d1145"
+  },
+  "edges": {
+    "heap.global@1": [
+      "platform.pages@1"
+    ],
+    "network.datagram@1": [
+      "platform.nic@1",
+      "serial.frames@1"
+    ],
+    "platform.clock@1": [],
+    "platform.nic@1": [],
+    "platform.pages@1": [],
+    "platform.tasks@1": [
+      "platform.pages@1",
+      "platform.clock@1"
+    ],
+    "serial.frames@1": []
+  },
+  "executor": "flow.event",
+  "flow": {
+    "network": true,
+    "operation": 42,
+    "roles": {
+      "dispatcher": "dense",
+      "executor": "event",
+      "services": "basic"
+    },
+    "sha256": {
+      "flow-api": "c3ccb30b301450d499d532473c9ac00493d9815118e6827e6f04e4bcd3dbbd4e",
+      "flow-basic": "df7e902b7bd9b6b6763647b573135282d89b5131fba8e58d86a07d1a4b211baf",
+      "flow-dense": "4d1c63acd918078e5467fd6bf1ddff4bad18d1a73213f1cb1fb9ac511e1baa33",
+      "flow-event": "98f46fb866721bd79c5c5c282a86c104bb55eeabe0f2e228e8d11cb3c479621f"
+    },
+    "workers": 0
+  },
+  "model": "datagram",
+  "order": [
+    "platform.pages@1",
+    "heap.global@1",
+    "platform.nic@1",
+    "serial.frames@1",
+    "network.datagram@1",
+    "platform.clock@1",
+    "platform.tasks@1"
+  ],
+  "owners": {
+    "nic0": "ne2000",
+    "uart0": "board-port"
+  },
+  "permissions": [
+    "network.datagram"
+  ],
+  "platform": "x86_64",
+  "policy": "fifo",
+  "pruned": [
+    "bounded-output",
+    "controller",
+    "offset-sensor",
+    "serial-console",
+    "simulated-sensor",
+    "standard",
+    "task-record",
+    "tick-timer"
+  ],
+  "reasons": {
+    "heap.global@1": "unique",
+    "network.datagram@1": "unique",
+    "platform.clock@1": "unique",
+    "platform.nic@1": "unique",
+    "platform.pages@1": "unique",
+    "platform.tasks@1": "unique",
+    "serial.frames@1": "unique"
+  },
+  "selected": {
+    "heap.global@1": "slab",
+    "network.datagram@1": "udp-worker",
+    "platform.clock@1": "ostd-clock",
+    "platform.nic@1": "ne2000",
+    "platform.pages@1": "ostd-frames",
+    "platform.tasks@1": "ostd-tasks",
+    "serial.frames@1": "board-port"
+  },
+  "state_bytes": 64,
+  "system_sha256": "c523c8a461ff5b412434a2db71cc95f7103aa18a2807aa59115f516596563df2",
+  "trust": "ordinary client; fixed platform adapters",
+  "unused_packages": [],
+  "view": [
+    "network.datagram@1"
+  ],
+  "workload": {
+    "inputs": 0,
+    "outputs": 0,
+    "period_ticks": 0,
+    "tasks": 1
+  }
+}

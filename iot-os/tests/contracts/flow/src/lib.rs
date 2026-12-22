@@ -4,7 +4,7 @@
 #[path = "../../../../developer/m6/batch.rs"]
 mod batch;
 #[cfg(test)]
-#[path = "../../../../src/gate.rs"]
+#[path = "../../../../runtime/core/gate.rs"]
 mod gate;
 #[cfg(test)]
 mod tests {

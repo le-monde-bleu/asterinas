@@ -7,14 +7,14 @@
 1. [iot-build](../tools/iot-build) 的公开命令共用 [inspect 和 execute](../tools/extensions.py)。配置版本 1 表达设备工作负载及历史内置配置，版本 2 表达托管任务。版本决定字段语义，构件来源由具体绑定决定。二者都可以没有外部依赖，也都能接入本地构件。
 2. [assembly.py](../tools/assembly.py) 解析内置依赖、互斥条件、资源声明和平台。托管任务复用基础启动配置并添加 runtime。注册表审核所有声明的本地包。[providers.py](../tools/providers.py) 按契约匹配名称，得到规范配置、功能闭包和绑定图。只有被引用的包进入内核工作区。未知名称、错配的构件类别和越界参数在 Cargo 前拒绝。trait 与关联类型由 rustc 验证。
 3. [project.py](../tools/project.py) 统一生成工作区，按 TOML 数据结构创建清单与锁。内核源码、标准库和审计脚本逐文件复制并核对哈希。只有目标配方、外部包包装、清单和预算等构建输入由工具给出。审计器通过参数接收框架位置和所选包。两个版本均在临时目录构建，导出到新目录，详见 [P11](P11.md) 与 [P12](P12.md)。
-4. [SystemRecipe](../src/system.rs) 的关联类型和 start 是静态装配接口。运行时没有 TOML 解析和动态加载。旧 Cargo 入口留给历史对照与拒绝测试，matrix 是回归工具。核心掌握任务状态迁移、票据、内存提交及设备授权。OSTD 保持原版。
+4. [SystemRecipe](../runtime/image/system.rs) 的关联类型和 start 是静态装配接口。运行时没有 TOML 解析和动态加载。旧 Cargo 入口留给历史对照与拒绝测试，matrix 是回归工具。核心掌握任务状态迁移、票据、内存提交及设备授权。OSTD 保持原版。
 
 | 位置 | 责任与边界 |
 | --- | --- |
 | [iot-api](../crates/api/src/lib.rs) | 统一公共契约，模板与实际构建使用同一 API |
-| [iot-components](../crates/components/src/lib.rs)、[iot-apps](../crates/apps/src/lib.rs) | 只直接依赖 API 的标准策略与业务，包括 Standard 和 Echo |
-| [policies](../src/policies)、[drivers](../src/drivers)、[workloads](../src/workloads) | 分离内核专用队列和调度算法、设备适配、原有工作负载。需要私有票据或 OSTD 设备句柄的模块仍在受信任的内核 crate 中 |
-| [runtime](../src/runtime.rs)、[scheduler](../src/scheduler.rs)、[services](../src/services.rs) | 将借用上下文、受检策略建议和生命周期接到实际任务。设备工作负载无需链接托管任务适配层 |
+| [iot-components](../crates/components/src/lib.rs)、[iot-apps](../applications/compat.rs) | 只直接依赖 API 的标准策略与业务，包括 Standard 和 Echo |
+| [policies](../runtime/core/policies/)、[drivers](../runtime/platform/ostd/)、[workloads](../runtime/adapters/) | 分离内核专用队列和调度算法、设备适配、原有工作负载。需要私有票据或 OSTD 设备句柄的模块仍在受信任的内核 crate 中 |
+| [runtime](../runtime/adapters/runtime.rs)、[scheduler](../runtime/adapters/scheduler.rs)、[services](../runtime/adapters/services.rs) | 将借用上下文、受检策略建议和生命周期接到实际任务。设备工作负载无需链接托管任务适配层 |
 
 目录划分没有产生新的权限域。尤其是设备驱动和内置工作负载适配代码仍可使用内核内部接口。严格的依赖限制适用于独立客户端 crate。未开放替换 IRQ 内代码、底层驱动或全局分配器的任意回调。
 
@@ -84,7 +84,7 @@ impl iot_api::AdmissionPolicy for Plugin {
 
 ### 让原有 Gateway 使用外部策略
 
-从 new 工作区保留 components 各表，其他内容使用 [gateway.toml](../examples/gateway.toml)。在 memory 表设 `placement = "first"` 及 `placement_provider = "my_memory"`。外部策略优先，内置 first 兜底。Buddy 拥有另一套分配与释放规则，拒绝与此端口组合。[适配器](../src/policies/checked.rs) 先复核候选区域，再由内核池验证代次。逆向扫描的首次偏移为 224，越界建议回退至 0。见[回放脚本](../tests/bridge.py)。
+从 new 工作区保留 components 各表，其他内容使用 [gateway.toml](../examples/gateway.toml)。在 memory 表设 `placement = "first"` 及 `placement_provider = "my_memory"`。外部策略优先，内置 first 兜底。Buddy 拥有另一套分配与释放规则，拒绝与此端口组合。[适配器](../runtime/core/policies/checked.rs) 先复核候选区域，再由内核池验证代次。逆向扫描的首次偏移为 224，越界建议回退至 0。见[回放脚本](../tests/bridge.py)。
 
 ## 迁移和复测
 

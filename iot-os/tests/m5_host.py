@@ -89,7 +89,7 @@ with tempfile.TemporaryDirectory() as tmp:
     if "--compile" in sys.argv:
         fixture = t / "linear.rs"
         fixture.write_text(
-            f'#[path="{(root/"src/assembly.rs").as_posix()}"] mod assembly;\n'
+            f'#[path="{(root/"runtime/core/assembly.rs").as_posix()}"] mod assembly;\n'
             "fn bad(p:&mut assembly::Pool,b:assembly::Block){let _=p.release(b);let _=p.release(b);}"
         )
         run = subprocess.run(

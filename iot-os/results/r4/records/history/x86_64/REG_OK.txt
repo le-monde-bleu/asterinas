@@ -1,0 +1,38 @@
+PASS x86_64 control
+PASS x86_64 event
+PASS x86_64 thread
+PASS x86_64 alternate
+PASS x86_64 invalid
+PASS x86_64 hooks
+PASS x86_64 cleanup
+BLOCK app unsafe error: declaration of an `unsafe` function
+BLOCK app yield_now error[E0599]: no method named `yield_now` found for mutable reference `&mut dyn EventContext` in the current scope
+BLOCK app network error[E0599]: no method named `network` found for mutable reference `&mut dyn EventContext` in the current scope
+BLOCK app ostd error[E0433]: cannot find module or crate `ostd` in this scope
+BLOCK app aster_iot error[E0433]: cannot find module or crate `aster_iot` in this scope
+BLOCK selector Select error[E0277]: the trait bound `ext_selector::Plugin: iot_api::Select<u8>` is not satisfied
+BLOCK memory E0080 error[E0080]: evaluation panicked: assertion failed: matches!(<Image as SystemRecipe>::Classes::MAX, 256 | 2048)
+BLOCK task cannot be sent between threads error[E0277]: `*mut u8` cannot be sent between threads safely
+PASS x86_64 standard 0 clients, unchanged kernel sources
+BLOCK standard execution.ranks expected 1..7 u8 ranks
+BLOCK standard execution.ranks expected 1..7 u8 ranks
+BLOCK standard execution.inputs expected up to 64 u32 inputs
+BLOCK standard execution.entries unknown provider bogus
+BLOCK standard scheduler.selector unknown provider unregistered
+PASS x86_64 partial 2 clients, unchanged kernel sources
+BLOCK partial execution.ranks expected 1..7 u8 ranks
+BLOCK partial execution.ranks expected 1..7 u8 ranks
+BLOCK partial execution.inputs expected up to 64 u32 inputs
+BLOCK partial execution.entries unknown provider bogus
+BLOCK partial scheduler.selector unknown provider unregistered
+PASS x86_64 dynamic 8 clients, unchanged kernel sources
+BLOCK dynamic execution.ranks expected 1..7 u8 ranks
+BLOCK dynamic execution.ranks expected 1..7 u8 ranks
+BLOCK dynamic execution.inputs expected up to 64 u32 inputs
+BLOCK dynamic execution.entries unknown provider bogus
+BLOCK dynamic scheduler.selector unknown provider unregistered
+PASS priority-gateway-reverse
+PASS x86_64 reverse 1000 frames
+PASS priority-gateway
+PASS x86_64 fallback 1000 frames
+REG_OK

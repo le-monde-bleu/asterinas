@@ -68,7 +68,7 @@ with tempfile.TemporaryDirectory() as t:
         trial = (
             binding
             + '\n#[path="'
-            + (root / "src/gate.rs").as_posix()
+            + (root / "runtime/core/gate.rs").as_posix()
             + '"] mod gate;\n'
             + """
 use gate::*;

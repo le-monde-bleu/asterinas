@@ -126,7 +126,7 @@ for a in ["x86_64", "aarch64", "riscv64"]:
     new = obj(base, "seal")
     if seal is None:
         seal = new
-    assert new == seal and "src/meter.rs" in new
+    assert new == seal and "runtime/image/meter.rs" in new
     by = {}
     models = {}
     for n, m, c, meter in matrix():

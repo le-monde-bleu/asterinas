@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MPL-2.0
 #![forbid(unsafe_code)]
 
-#[path = "../src/assembly.rs"]
+#[path = "../runtime/core/assembly.rs"]
 mod assembly;
-#[path = "../src/contract.rs"]
+#[path = "../runtime/core/contract.rs"]
 mod contract;
-#[path = "../src/safety.rs"]
+#[path = "../runtime/core/safety.rs"]
 mod safety;
 use core::alloc::Layout;
 

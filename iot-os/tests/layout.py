@@ -9,15 +9,15 @@ with TemporaryDirectory() as tmp:
     flags = ["rustc", "--edition=2024", "-L", tmp, "--out-dir", tmp]
     for name in ("api", "components", "apps"):
         crate = "iot_" + name
-        run(flags + ["--crate-type=lib", "--crate-name", crate, f"crates/{name}/src/lib.rs"],
+        run(flags + ["--crate-type=lib", "--crate-name", crate, ("applications/compat.rs" if name=="apps" else f"crates/{name}/src/lib.rs")],
             check=True)
         flags.extend(["--extern", f"{crate}={tmp}/lib{crate}.rlib"])
     source = Path(tmp) / "layout.rs"
     source.write_text("""#![forbid(unsafe_code)]
 #![allow(dead_code)]
-#[path="ROOT/src/assembly.rs"] mod assembly;
-#[path="ROOT/src/contract.rs"] mod contract;
-#[path="ROOT/src/recipe.rs"] mod recipe;
+#[path="ROOT/runtime/core/assembly.rs"] mod assembly;
+#[path="ROOT/runtime/core/contract.rs"] mod contract;
+#[path="ROOT/runtime/image/recipe.rs"] mod recipe;
 use recipe::{Metadata, OnDispatch, ReadyStore};
 fn main(){
     let data = recipe::task(4, 7);

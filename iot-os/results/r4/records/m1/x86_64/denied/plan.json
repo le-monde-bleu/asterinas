@@ -1,0 +1,226 @@
+{
+  "alternatives": {},
+  "bindings": null,
+  "budget": {
+    "memory": "8MiB",
+    "stack_pages_per_task": 128
+  },
+  "build_context": {
+    "../rust-toolchain.toml": "78f3ccd3b9421f46009c520b7a93a5d07ff55a3c4853ba0ab8ba54283679269e",
+    "Cargo.lock": "15fea1f5e6dabe3e123ab4131c5cff5f7991439f7ddab4f470795cf34683c1ba",
+    "Cargo.toml": "f9b433bc737c073b30dd9f6507671b5d12600e73390a017df239cc42774a1ccf",
+    "OSDK.toml": "271b8b351511ba27dbcbd4856aca7a93c7fa9f20f397667c8c3227f817fbafeb",
+    "budget.ld": "40ccfd4c70735648ccb952035588e1c9ad4762cf079dc2f4123ea1c84baa07f8"
+  },
+  "clients": {
+    "app": "469cd6dc6e4fe21ba1640dbdc6cb911018af2652f0c92117994471617af8481c",
+    "events": "5b1838a776a17354b2dd458b5a9ba5b58e5532c6e39bb4623cf7b0b2eb6cedde",
+    "memory": "e8b5a0ea7d1a8b2b95899284a1df00210aa8de0039255e8e43b50cc9d8060e38",
+    "selector": "1a720ff3b7625b1fa9c3eff67c7135181a19f44a1877aeb60a18661b1c786303",
+    "service": "62fe22c884ac1456e935580fa3792a714619cbe4688a7bd6b4e7609c39f1565a",
+    "task": "cdd3b19cdec8d8d278a20cc17885958b2b4a5416eaccbbd59961f79f018f214a"
+  },
+  "command": [
+    "cargo",
+    "osdk",
+    "build",
+    "--features",
+    "assembled,heap-check,heap-slab,heap-small,heap-spread,priority,ring,runtime"
+  ],
+  "configuration": {
+    "application.package": "my_app",
+    "components.my_app.path": "app",
+    "components.my_events.path": "components/my_events",
+    "components.my_memory.path": "components/my_memory",
+    "components.my_selector.path": "components/my_selector",
+    "components.my_service.path": "components/my_service",
+    "components.my_task.path": "components/my_task",
+    "devices.sensor": false,
+    "execution.entries": [
+      "idle",
+      "main",
+      "idle"
+    ],
+    "execution.events": "my_events",
+    "execution.inputs": [
+      4,
+      6
+    ],
+    "execution.model": "event",
+    "execution.period_ticks": 0,
+    "execution.ranks": [
+      3,
+      1,
+      2
+    ],
+    "memory.check": true,
+    "memory.classes": "small",
+    "memory.heap": "slab",
+    "memory.order": "rotate",
+    "memory.reclaim": "release-empty",
+    "memory.strategy": "my_memory",
+    "resources.memory_budget": "8MiB",
+    "scheduler.policy": "custom",
+    "scheduler.ready_queue": "ring",
+    "scheduler.selector": "my_selector",
+    "services.routine": "my_service",
+    "system.name": "denied",
+    "system.platform": "x86_64",
+    "system.version": 2,
+    "task.extension": "my_task"
+  },
+  "features": [
+    "heap-check",
+    "heap-slab",
+    "heap-small",
+    "heap-spread",
+    "priority",
+    "ring",
+    "runtime"
+  ],
+  "graph": {
+    "base": [],
+    "ext-app": [
+      "iot-api"
+    ],
+    "ext-events": [
+      "iot-api"
+    ],
+    "ext-memory": [
+      "iot-api"
+    ],
+    "ext-selector": [
+      "iot-api"
+    ],
+    "ext-service": [
+      "iot-api"
+    ],
+    "ext-task": [
+      "iot-api"
+    ],
+    "heap": [],
+    "heap-check": [],
+    "heap-slab": [],
+    "heap-small": [
+      "heap-slab"
+    ],
+    "heap-spread": [
+      "heap-slab"
+    ],
+    "job.0": [
+      "idle"
+    ],
+    "job.1": [
+      "ext-app"
+    ],
+    "job.2": [
+      "idle"
+    ],
+    "kernel": [
+      "heap",
+      "ready-queue",
+      "task",
+      "timer"
+    ],
+    "port.Admission": [
+      "ext-events"
+    ],
+    "port.Classes": [
+      "ext-memory"
+    ],
+    "port.Hooks": [
+      "ext-selector"
+    ],
+    "port.Injector": [
+      "ext-service"
+    ],
+    "port.Map": [
+      "ext-events"
+    ],
+    "port.Order": [
+      "ext-memory"
+    ],
+    "port.Pool": [
+      "ext-memory"
+    ],
+    "port.Retention": [
+      "ext-memory"
+    ],
+    "port.Routine": [
+      "ext-service"
+    ],
+    "port.Selector": [
+      "ext-selector"
+    ],
+    "port.Task": [
+      "ext-task"
+    ],
+    "priority": [
+      "priority-attribute",
+      "ready-queue"
+    ],
+    "priority-attribute": [],
+    "ready-queue": [],
+    "release-empty": [],
+    "ring": [
+      "ready-queue"
+    ],
+    "task": [
+      "priority-attribute"
+    ],
+    "thread": [],
+    "timer": []
+  },
+  "id": "ab1c7ad43d0e22cef29da7a97717dbbe31971b8fbc7edfd5dbc4a00b584c48cb",
+  "inputs": {
+    "Cargo.lock": "84c20c6d174093208075a4e33970954862da1816c800492807d3cd783841c322",
+    "Cargo.toml": "0ffbb1e70e451cd98a174f1c03a5e25955c0dda4e015659eef680677d0480bd8",
+    "api/Cargo.toml": "7b0190b58b19b56f096b819e476a17b0d1958800adbc7864a784b41a2d70cd23",
+    "api/src/lib.rs": "88a2c6a77a06b1e38b2e2c6db4c3c2a5c9bbde9ce424a2400f101a20cb4a064c",
+    "app/Cargo.toml": "7038fffc1ecd61763ed15b331417a195945c1f48afed1f997504a873d3a2efc9",
+    "app/component.toml": "8ca85990286a2b1786b305ed6a6a44043e8c4371d77c66b7869b2f688a561a75",
+    "app/src/lib.rs": "469cd6dc6e4fe21ba1640dbdc6cb911018af2652f0c92117994471617af8481c",
+    "components/my_events/Cargo.toml": "f464d50be78747362d05d511770755945fd33c686b0e42999ebf41ed8df6da89",
+    "components/my_events/component.toml": "071e82eb625795a7209cc1cda95121603bac6c5cf8f18e925c77f75643535478",
+    "components/my_events/src/lib.rs": "5b1838a776a17354b2dd458b5a9ba5b58e5532c6e39bb4623cf7b0b2eb6cedde",
+    "components/my_memory/Cargo.toml": "b60ee9c5cd614fd969871941ebf8027f25be556b81375f169ee8f766bc1e18ae",
+    "components/my_memory/component.toml": "18cafdb4ada44a7cc0d9bad0333cb0026a1114770ef650334a6a991da420b977",
+    "components/my_memory/src/lib.rs": "e8b5a0ea7d1a8b2b95899284a1df00210aa8de0039255e8e43b50cc9d8060e38",
+    "components/my_selector/Cargo.toml": "42c512e3bd1dec45c42abe7b003a9145ed44e314e8e84e9defcfc3389fc0ff00",
+    "components/my_selector/component.toml": "0ac2491e07c83d5d2538fb848a7d1d12082794f5e19bad8784e3528dbc94ce93",
+    "components/my_selector/src/lib.rs": "1a720ff3b7625b1fa9c3eff67c7135181a19f44a1877aeb60a18661b1c786303",
+    "components/my_service/Cargo.toml": "4e39f19fe26654dded308b62b34c52ddc722b99e6d6e50bc32c2f50156edf0dc",
+    "components/my_service/component.toml": "f67e830c0d25b0bdc94396814717615574cc47ffda80e203d965990eed25dd55",
+    "components/my_service/src/lib.rs": "62fe22c884ac1456e935580fa3792a714619cbe4688a7bd6b4e7609c39f1565a",
+    "components/my_task/Cargo.toml": "37223781e17cfc4311a5ea2921189c6ca6f5c6ea51de6483e2046fe754238489",
+    "components/my_task/component.toml": "dcbfdb7795a115ce553b270ca1cf14beb764c45abe77672f3678c60b4549253a",
+    "components/my_task/src/lib.rs": "cdd3b19cdec8d8d278a20cc17885958b2b4a5416eaccbbd59961f79f018f214a",
+    "system.toml": "d4dd9a1c90fedd0aa09124aef088f43295ada259f1c6ede9ee98a6f284a71bc3"
+  },
+  "modules": {},
+  "origin": "explicit-v2",
+  "permissions": [],
+  "platform": "x86_64",
+  "probes": [],
+  "recipe_sha256": "b69a43308725710f55c89200b1c1a10cf628384db2ee57c64bf8edeceb622d8e",
+  "requested": {},
+  "schema": 1,
+  "types": {
+    "Admission": "ext_events::Plugin",
+    "Classes": "ext_memory::Plugin",
+    "Extra": "crate::runtime::Field",
+    "Fifo": "Schedule<Oldest, Defer, Defer, Defer, Oldest>",
+    "Hooks": "ext_selector::Plugin",
+    "Injector": "ext_service::Plugin",
+    "Map": "ext_events::Plugin",
+    "Order": "ext_memory::Plugin",
+    "Pool": "ext_memory::Plugin",
+    "Priority": "Schedule<Highest, Defer, iot_components::Higher, iot_components::Higher, Highest>",
+    "Retention": "ext_memory::Plugin",
+    "Routine": "ext_service::Plugin",
+    "Selector": "ext_selector::Plugin",
+    "Source": "crate::framework::Simulated",
+    "Store<const N: usize>": "crate::assembly::queues::Ring<N>",
+    "Task": "ext_task::Plugin"
+  }
+}

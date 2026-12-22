@@ -1,0 +1,340 @@
+{
+  "alternatives": {
+    "heap.global@1": [],
+    "network.datagram@1": [],
+    "platform.clock@1": [],
+    "platform.nic@1": [],
+    "platform.pages@1": [],
+    "platform.tasks@1": [],
+    "serial.frames@1": []
+  },
+  "bindings": {
+    "app_sha256": "4781eb40abdb2ffa10f03fbf35ac718ed8e8dd82f8a998f13e95fe1180ef90f9",
+    "budget": {
+      "memory": "8MiB",
+      "stack_pages_per_task": 128,
+      "task_slots": 8
+    },
+    "client_sha256": {
+      "app": "55fb97c89fd1ffd38208b8d4caa750013d9e1a1270b3e5220b4c8ed4d47d1145"
+    },
+    "edges": {
+      "heap.global@1": [
+        "platform.pages@1"
+      ],
+      "network.datagram@1": [
+        "platform.nic@1",
+        "serial.frames@1"
+      ],
+      "platform.clock@1": [],
+      "platform.nic@1": [],
+      "platform.pages@1": [],
+      "platform.tasks@1": [
+        "platform.pages@1",
+        "platform.clock@1"
+      ],
+      "serial.frames@1": []
+    },
+    "executor": "flow.event",
+    "flow": {
+      "network": true,
+      "operation": 42,
+      "roles": {
+        "dispatcher": "dense",
+        "executor": "event",
+        "services": "basic"
+      },
+      "sha256": {
+        "flow-api": "c3ccb30b301450d499d532473c9ac00493d9815118e6827e6f04e4bcd3dbbd4e",
+        "flow-basic": "df7e902b7bd9b6b6763647b573135282d89b5131fba8e58d86a07d1a4b211baf",
+        "flow-dense": "4d1c63acd918078e5467fd6bf1ddff4bad18d1a73213f1cb1fb9ac511e1baa33",
+        "flow-event": "98f46fb866721bd79c5c5c282a86c104bb55eeabe0f2e228e8d11cb3c479621f"
+      },
+      "workers": 0
+    },
+    "model": "datagram",
+    "order": [
+      "platform.pages@1",
+      "heap.global@1",
+      "platform.nic@1",
+      "serial.frames@1",
+      "network.datagram@1",
+      "platform.clock@1",
+      "platform.tasks@1"
+    ],
+    "owners": {
+      "nic0": "ne2000",
+      "uart0": "board-port"
+    },
+    "permissions": [
+      "network.datagram"
+    ],
+    "platform": "aarch64",
+    "policy": "fifo",
+    "pruned": [
+      "bounded-output",
+      "controller",
+      "offset-sensor",
+      "serial-console",
+      "simulated-sensor",
+      "standard",
+      "task-record",
+      "tick-timer"
+    ],
+    "reasons": {
+      "heap.global@1": "unique",
+      "network.datagram@1": "unique",
+      "platform.clock@1": "unique",
+      "platform.nic@1": "unique",
+      "platform.pages@1": "unique",
+      "platform.tasks@1": "unique",
+      "serial.frames@1": "unique"
+    },
+    "selected": {
+      "heap.global@1": "slab",
+      "network.datagram@1": "udp-worker",
+      "platform.clock@1": "ostd-clock",
+      "platform.nic@1": "ne2000",
+      "platform.pages@1": "ostd-frames",
+      "platform.tasks@1": "ostd-tasks",
+      "serial.frames@1": "board-port"
+    },
+    "state_bytes": 64,
+    "system_sha256": "3d9edb57a376da60ab587e87e75cc5a29d46f51c46855d13e265132a04821c3e",
+    "trust": "ordinary client; fixed platform adapters",
+    "unused_packages": [],
+    "view": [
+      "network.datagram@1"
+    ],
+    "workload": {
+      "inputs": 0,
+      "outputs": 0,
+      "period_ticks": 0,
+      "tasks": 1
+    }
+  },
+  "budget": {
+    "memory": "8MiB",
+    "stack_pages_per_task": 128,
+    "task_slots": 8
+  },
+  "build_context": {
+    "../rust-toolchain.toml": "78f3ccd3b9421f46009c520b7a93a5d07ff55a3c4853ba0ab8ba54283679269e",
+    "Cargo.lock": "15fea1f5e6dabe3e123ab4131c5cff5f7991439f7ddab4f470795cf34683c1ba",
+    "Cargo.toml": "f9b433bc737c073b30dd9f6507671b5d12600e73390a017df239cc42774a1ccf",
+    "OSDK.toml": "271b8b351511ba27dbcbd4856aca7a93c7fa9f20f397667c8c3227f817fbafeb",
+    "budget.ld": "40ccfd4c70735648ccb952035588e1c9ad4762cf079dc2f4123ea1c84baa07f8"
+  },
+  "clients": {
+    "app": "55fb97c89fd1ffd38208b8d4caa750013d9e1a1270b3e5220b4c8ed4d47d1145",
+    "flow-api": "c3ccb30b301450d499d532473c9ac00493d9815118e6827e6f04e4bcd3dbbd4e",
+    "flow-basic": "df7e902b7bd9b6b6763647b573135282d89b5131fba8e58d86a07d1a4b211baf",
+    "flow-dense": "4d1c63acd918078e5467fd6bf1ddff4bad18d1a73213f1cb1fb9ac511e1baa33",
+    "flow-event": "98f46fb866721bd79c5c5c282a86c104bb55eeabe0f2e228e8d11cb3c479621f"
+  },
+  "command": [
+    "cargo",
+    "osdk",
+    "build",
+    "--scheme",
+    "arm",
+    "--target-arch",
+    "aarch64",
+    "--features",
+    "assembled,flow,heap-slab,udp"
+  ],
+  "configuration": {
+    "application.package": "udp",
+    "application.worker": "my_app",
+    "components.my_app.path": "app",
+    "devices.network": "ne2000",
+    "devices.uart": "uart0",
+    "execution.model": "thread",
+    "execution.workers": 1,
+    "memory.check": false,
+    "memory.classes": "standard",
+    "memory.heap": "slab",
+    "memory.order": "recent",
+    "memory.placement": "first",
+    "memory.reclaim": "release-empty",
+    "network.admission": "whole",
+    "network.queue": "shared",
+    "resources.memory_budget": "8MiB",
+    "scheduler.capacity": 8,
+    "scheduler.events.exit": "oldest",
+    "scheduler.events.spawn": "defer",
+    "scheduler.events.wake": "defer",
+    "scheduler.events.yield": "oldest",
+    "scheduler.partition": "rank",
+    "scheduler.policy": "fifo",
+    "scheduler.quantum": 0,
+    "scheduler.ready_queue": "packed",
+    "scheduler.wait": "highest",
+    "services.event": false,
+    "services.timer": true,
+    "system.name": "industrial-gateway",
+    "system.platform": "aarch64",
+    "system.version": 1,
+    "task.attributes": [
+      "priority"
+    ],
+    "task.max_tasks": 8
+  },
+  "features": [
+    "flow",
+    "heap-slab",
+    "udp"
+  ],
+  "graph": {
+    "application.manifest": [
+      "ext-app",
+      "network.datagram@1"
+    ],
+    "ext-app": [
+      "iot-api"
+    ],
+    "ext-flow-api": [],
+    "ext-flow-basic": [
+      "ext-flow-api"
+    ],
+    "ext-flow-dense": [
+      "ext-flow-api"
+    ],
+    "ext-flow-event": [
+      "ext-flow-api"
+    ],
+    "fifo": [
+      "ready-queue"
+    ],
+    "heap": [],
+    "heap-slab": [],
+    "heap.global@1": [
+      "slab",
+      "platform.pages@1"
+    ],
+    "kernel": [
+      "heap",
+      "ready-queue",
+      "task",
+      "timer"
+    ],
+    "module.dispatcher": [
+      "ext-flow-dense"
+    ],
+    "module.executor": [
+      "ext-flow-event"
+    ],
+    "module.services": [
+      "ext-flow-basic"
+    ],
+    "network": [],
+    "network.datagram@1": [
+      "udp-worker",
+      "platform.nic@1",
+      "serial.frames@1"
+    ],
+    "packed": [
+      "ready-queue"
+    ],
+    "platform.clock@1": [
+      "ostd-clock"
+    ],
+    "platform.nic@1": [
+      "ne2000"
+    ],
+    "platform.pages@1": [
+      "ostd-frames"
+    ],
+    "platform.tasks@1": [
+      "ostd-tasks",
+      "platform.pages@1",
+      "platform.clock@1"
+    ],
+    "port.Datagram": [
+      "ext-app"
+    ],
+    "priority-attribute": [],
+    "ready-queue": [],
+    "recent": [],
+    "release-empty": [],
+    "serial.frames@1": [
+      "board-port"
+    ],
+    "standard": [],
+    "task": [
+      "priority-attribute"
+    ],
+    "thread": [],
+    "timer": [],
+    "uart": [],
+    "udp": [
+      "network",
+      "thread",
+      "uart"
+    ]
+  },
+  "id": "df9f623af0697d087a7441eef1e620e71badacc5ffad1c790f3e16bb11310463",
+  "inputs": {
+    "Cargo.lock": "f4432d89d944b541ff4563136fdc73e975a66c46eb3d551d5c0e6704e4c3100a",
+    "Cargo.toml": "cb2619b0577979a905cd252c8060f9295fac6afc4876c553f727295378c1727f",
+    "api/Cargo.toml": "7b0190b58b19b56f096b819e476a17b0d1958800adbc7864a784b41a2d70cd23",
+    "api/src/lib.rs": "88a2c6a77a06b1e38b2e2c6db4c3c2a5c9bbde9ce424a2400f101a20cb4a064c",
+    "app.toml": "4781eb40abdb2ffa10f03fbf35ac718ed8e8dd82f8a998f13e95fe1180ef90f9",
+    "app/Cargo.toml": "7038fffc1ecd61763ed15b331417a195945c1f48afed1f997504a873d3a2efc9",
+    "app/component.toml": "c4dbd8a4941ba821794abf97430da51dcbe852d8d1c6ba9a230a60b09dd8af15",
+    "app/src/lib.rs": "55fb97c89fd1ffd38208b8d4caa750013d9e1a1270b3e5220b4c8ed4d47d1145",
+    "system.toml": "3d9edb57a376da60ab587e87e75cc5a29d46f51c46855d13e265132a04821c3e"
+  },
+  "modules": {
+    "dispatcher": {
+      "context": "value-only",
+      "contract": "Dispatcher",
+      "implementation": "flow.dense",
+      "origin": "profiles/default.toml#dispatcher",
+      "package": "ext-flow-dense",
+      "reason": "default",
+      "version": 1
+    },
+    "executor": {
+      "context": "value-only",
+      "contract": "Executor",
+      "implementation": "flow.event",
+      "origin": "modules.executor",
+      "package": "ext-flow-event",
+      "reason": "explicit",
+      "version": 1
+    },
+    "services": {
+      "context": "value-only",
+      "contract": "Services",
+      "implementation": "flow.basic",
+      "origin": "profiles/default.toml#services",
+      "package": "ext-flow-basic",
+      "reason": "default",
+      "version": 1
+    }
+  },
+  "origin": "manifest-v2",
+  "permissions": [
+    "network.datagram"
+  ],
+  "platform": "aarch64",
+  "probes": [],
+  "recipe_sha256": "30d9648f13aa7309c9928fb6e2641421c24e741e73ceb51ee44611b6dbf0bacd",
+  "requested": {
+    "executor": "flow.event"
+  },
+  "schema": 1,
+  "types": {
+    "Bundle": "ext_flow_basic::Plugin",
+    "Classes": "iot_components::SlabThrough<2048>",
+    "Extra": "()",
+    "Fifo": "Schedule<Oldest, Defer, Defer, Defer, Oldest>",
+    "Order": "iot_components::RecentFirst",
+    "Priority": "Schedule<Highest, Defer, iot_components::Higher, iot_components::Higher, Highest>",
+    "Retention": "iot_components::ReleaseEmpty",
+    "Router": "ext_flow_dense::Plugin",
+    "Runner": "ext_flow_event::Plugin",
+    "Store<const N: usize>": "crate::assembly::queues::Packed<N>"
+  }
+}

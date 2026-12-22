@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MPL-2.0
 #![forbid(unsafe_code)]
 #![allow(dead_code, unexpected_cfgs)]
-#[path = "../../../../src/arena.rs"]
+#[path = "../../../../runtime/core/arena.rs"]
 mod arena;
-#[path = "../../../../src/assembly.rs"]
+#[path = "../../../../runtime/core/assembly.rs"]
 mod assembly;
 #[cfg(test)]
 mod tests {

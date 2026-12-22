@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MPL-2.0
 #![forbid(unsafe_code)]
 #![allow(dead_code)]
-#[path = "../src/dispatch.rs"]
+#[path = "../runtime/core/dispatch.rs"]
 mod dispatch;
-#[path = "../src/lifecycle.rs"]
+#[path = "../runtime/core/lifecycle.rs"]
 mod lifecycle;
 use std::cell::RefCell;
 

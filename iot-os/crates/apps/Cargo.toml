@@ -9,3 +9,13 @@ iot-api = { path = "../api" }
 
 [lints]
 workspace = true
+
+[lib]
+path = "../../applications/compat.rs"
+
+[features]
+selected = []
+monitor = []
+actuator = []
+gateway = []
+session = ["monitor", "actuator"]

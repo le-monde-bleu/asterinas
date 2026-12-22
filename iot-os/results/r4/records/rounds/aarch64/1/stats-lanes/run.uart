@@ -1,0 +1,32 @@
+INFO: Initializing frame metadata for physical memory 40000000..60000000
+INFO: Adding free frames to the allocator: 40000000..40200000
+INFO: Adding free frames to the allocator: 40376000..48000000
+INFO: Adding free frames to the allocator: 48906000..60000000
+INFO: Initializing the kernel page table
+INFO: Creating new I/O memory allocator builder, ranges: [
+    0x0..0x40000000,
+    0x60000000..0xffffffffffffffff,
+]
+DEBUG: Try to reserve security-sensitive MMIO range: 0x8000000..0x8010000 with cache policy: Uncacheable
+DEBUG: Try to reserve security-sensitive MMIO range: 0x80a0000..0x80c0000 with cache policy: Uncacheable
+INFO: Found and initialized GICv3
+INFO: PSCI detected: Hvc
+IOT INIT policy=modular spawn=root
+IOT PRODUCT
+EXT RUN rank=1
+EXT LABEL 0
+IOT EVENT count=4 period=3 counter=15999296
+M6 workers=1 pending=0 executor_bytes=72
+EXT MODEL event
+EXT OUTPUT [29, 29, 86, 71]
+EXT ORDER 1 finalized=2 tag=1 quantum=0
+M6 dispatch=4 failed=0 trace=1221 router_bytes=496 dispatch_counter=1323421
+M7 pages=274 peak=275 records=256 controller=2 scheduler=408
+M7 op=enqueue calls=11 ticks=131371
+M7 op=pick calls=22 ticks=192834
+M7 op=alloc calls=287 ticks=2038781
+M7 op=free calls=30 ticks=406470
+M7 op=route calls=4 ticks=620777
+M7 op=event calls=4 ticks=124135
+M4 live=1 finished=2 blocks=9 wakes=9 requests=0 switches=0 picks=23 bytes=1088
+IOT DONE

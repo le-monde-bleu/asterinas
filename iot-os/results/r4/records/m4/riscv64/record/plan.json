@@ -1,0 +1,494 @@
+{
+  "alternatives": {
+    "heap.global@1": [],
+    "output.publish@1": [],
+    "platform.clock@1": [],
+    "platform.pages@1": [],
+    "platform.tasks@1": [],
+    "sensor.read@1": [
+      {
+        "excluded_by": "default",
+        "name": "offset-sensor"
+      }
+    ],
+    "timer.periodic@1": []
+  },
+  "bindings": {
+    "app_sha256": "e42183f0fce5cded4be0c29cc32e040aea64c28a9ed0c84036601e040a55da8d",
+    "budget": {
+      "memory": "8MiB",
+      "stack_pages_per_task": 128,
+      "task_slots": 8
+    },
+    "client_sha256": {
+      "app": "878dc6dc03398f60e1a473f615802fe48ac4eb7d7d324b394fa73116e05cecba"
+    },
+    "critical": {
+      "deadlines": [
+        [
+          1,
+          30
+        ],
+        [
+          7,
+          10
+        ]
+      ],
+      "packages": {
+        "api": {
+          "dependencies": [],
+          "sha256": "332c1ec85d329b286ccafd50191e84bfa8d47faf38ce2f0560a09b440c9bc5f4"
+        },
+        "fifo": {
+          "capacity": 8,
+          "context": "irq-locked",
+          "contract": 1,
+          "dependencies": [
+            "ext-rt-api"
+          ],
+          "kind": "scheduler",
+          "queue": "external",
+          "sha256": "c429c8d02d733be51bca7d41f5e64722d13b66929460cbac60af0793c41363c2",
+          "state_bytes": 1024
+        },
+        "ordered": {
+          "capacity": 8,
+          "context": "irq-locked",
+          "contract": 1,
+          "dependencies": [
+            "ext-rt-api"
+          ],
+          "kind": "controller",
+          "queue": "none",
+          "sha256": "c7b03e2f2311fe93289ee21541bb5a2a0ab5a435d2b10c4d30a3991432db32e6",
+          "state_bytes": 1024
+        },
+        "ring": {
+          "capacity": 8,
+          "context": "irq-locked",
+          "contract": 1,
+          "dependencies": [
+            "ext-rt-api"
+          ],
+          "kind": "ready_queue",
+          "queue": "none",
+          "sha256": "f9e2436e374042d1ce7895c56192e86b741f1dc950c5fb8601a00bd309601f98",
+          "state_bytes": 1024
+        },
+        "split": {
+          "capacity": 8,
+          "context": "irq-locked",
+          "contract": 1,
+          "dependencies": [
+            "ext-rt-api"
+          ],
+          "kind": "task_record",
+          "queue": "none",
+          "sha256": "376f812f512fb14415370a80779d4a32718c57b427b6acf629e67f8d3e100823",
+          "state_bytes": 1024
+        }
+      },
+      "quantum": 0,
+      "selected": {
+        "controller": "ordered",
+        "ready_queue": "ring",
+        "scheduler": "fifo",
+        "task_record": "split"
+      },
+      "target": "riscv64"
+    },
+    "edges": {
+      "heap.global@1": [
+        "platform.pages@1"
+      ],
+      "output.publish@1": [],
+      "platform.clock@1": [],
+      "platform.pages@1": [],
+      "platform.tasks@1": [
+        "platform.pages@1",
+        "platform.clock@1"
+      ],
+      "sensor.read@1": [
+        "timer.periodic@1"
+      ],
+      "timer.periodic@1": [
+        "platform.clock@1"
+      ]
+    },
+    "executor": "event-loop",
+    "model": "event",
+    "order": [
+      "platform.pages@1",
+      "heap.global@1",
+      "output.publish@1",
+      "platform.clock@1",
+      "platform.tasks@1",
+      "timer.periodic@1",
+      "sensor.read@1"
+    ],
+    "owners": {},
+    "permissions": [
+      "output.publish",
+      "sensor.read",
+      "timer.periodic"
+    ],
+    "platform": "riscv64",
+    "policy": "custom",
+    "pruned": [
+      "board-port",
+      "controller",
+      "ne2000",
+      "offset-sensor",
+      "serial-console",
+      "standard",
+      "task-record",
+      "udp-worker"
+    ],
+    "reasons": {
+      "heap.global@1": "unique",
+      "output.publish@1": "unique",
+      "platform.clock@1": "unique",
+      "platform.pages@1": "unique",
+      "platform.tasks@1": "unique",
+      "sensor.read@1": "default",
+      "timer.periodic@1": "unique"
+    },
+    "selected": {
+      "heap.global@1": "slab",
+      "output.publish@1": "bounded-output",
+      "platform.clock@1": "ostd-clock",
+      "platform.pages@1": "ostd-frames",
+      "platform.tasks@1": "ostd-tasks",
+      "sensor.read@1": "simulated-sensor",
+      "timer.periodic@1": "tick-timer"
+    },
+    "state_bytes": 64,
+    "system_sha256": "4c58c1aac3fbbe42a258ff6b1262252ad7259b2fb21991b96e641caf8e30b9a8",
+    "trust": "ordinary client; fixed platform adapters",
+    "unused_packages": [],
+    "view": [
+      "output.publish@1",
+      "sensor.read@1",
+      "timer.periodic@1"
+    ],
+    "workload": {
+      "inputs": 4,
+      "outputs": 4,
+      "period_ticks": 3,
+      "tasks": 2
+    }
+  },
+  "budget": {
+    "memory": "8MiB",
+    "stack_pages_per_task": 128,
+    "task_slots": 8
+  },
+  "build_context": {
+    "../rust-toolchain.toml": "78f3ccd3b9421f46009c520b7a93a5d07ff55a3c4853ba0ab8ba54283679269e",
+    "Cargo.lock": "15fea1f5e6dabe3e123ab4131c5cff5f7991439f7ddab4f470795cf34683c1ba",
+    "Cargo.toml": "f9b433bc737c073b30dd9f6507671b5d12600e73390a017df239cc42774a1ccf",
+    "OSDK.toml": "271b8b351511ba27dbcbd4856aca7a93c7fa9f20f397667c8c3227f817fbafeb",
+    "budget.ld": "40ccfd4c70735648ccb952035588e1c9ad4762cf079dc2f4123ea1c84baa07f8"
+  },
+  "clients": {
+    "app": "878dc6dc03398f60e1a473f615802fe48ac4eb7d7d324b394fa73116e05cecba",
+    "rt-api": "c503dee6f2497d843aef09218e86ef267a474857cebb448b230113ad67bb09f3",
+    "rt-fifo": "177fa3bafa3b13c8abd55fb88fb8d19661ef6f871339d64daf8fa3cc191b80a2",
+    "rt-ordered": "45f434c167e0178dcf4790782e0d806448112afcec411ff8620dd6f3298629c4",
+    "rt-ring": "9f0beab270a24a07a2ef3e291b3a7acfa098e5dea2fff560edd0c17583dd969e",
+    "rt-split": "6b75b06d929faf490662c3d4d56736c18642f7c86da1b9b0d79de1538c6e5bf8"
+  },
+  "command": [
+    "cargo",
+    "osdk",
+    "build",
+    "--scheme",
+    "riscv",
+    "--target-arch",
+    "riscv64",
+    "--features",
+    "assembled,heap-slab,modular,module-probe,priority,runtime"
+  ],
+  "configuration": {
+    "application.package": "my_app",
+    "components.my_app.path": "app",
+    "devices.sensor": true,
+    "execution.entries": [
+      "main"
+    ],
+    "execution.inputs": [
+      3,
+      9,
+      12,
+      6
+    ],
+    "execution.model": "event",
+    "execution.period_ticks": 3,
+    "execution.ranks": [
+      1
+    ],
+    "memory.check": false,
+    "memory.classes": "standard",
+    "memory.heap": "slab",
+    "memory.order": "recent",
+    "memory.reclaim": "release-empty",
+    "resources.memory_budget": "8MiB",
+    "scheduler.policy": "custom",
+    "scheduler.ready_queue": "packed",
+    "system.name": "window",
+    "system.platform": "riscv64",
+    "system.version": 2
+  },
+  "features": [
+    "heap-slab",
+    "modular",
+    "module-probe",
+    "priority",
+    "runtime"
+  ],
+  "graph": {
+    "application.manifest": [
+      "ext-app",
+      "output.publish@1",
+      "sensor.read@1",
+      "timer.periodic@1"
+    ],
+    "base": [],
+    "ext-app": [
+      "iot-api"
+    ],
+    "ext-rt-api": [],
+    "ext-rt-fifo": [
+      "ext-rt-api"
+    ],
+    "ext-rt-ordered": [
+      "ext-rt-api"
+    ],
+    "ext-rt-ring": [
+      "ext-rt-api"
+    ],
+    "ext-rt-split": [
+      "ext-rt-api"
+    ],
+    "heap": [],
+    "heap-slab": [],
+    "heap.global@1": [
+      "slab",
+      "platform.pages@1"
+    ],
+    "job.0": [
+      "ext-app"
+    ],
+    "kernel": [
+      "heap",
+      "ready-queue",
+      "task",
+      "timer"
+    ],
+    "module.controller": [
+      "ext-rt-ordered"
+    ],
+    "module.ready_queue": [
+      "ext-rt-ring"
+    ],
+    "module.scheduler": [
+      "ext-rt-fifo"
+    ],
+    "module.task_record": [
+      "ext-rt-split"
+    ],
+    "output.publish@1": [
+      "bounded-output"
+    ],
+    "packed": [
+      "ready-queue"
+    ],
+    "platform.clock@1": [
+      "ostd-clock"
+    ],
+    "platform.pages@1": [
+      "ostd-frames"
+    ],
+    "platform.tasks@1": [
+      "ostd-tasks",
+      "platform.pages@1",
+      "platform.clock@1"
+    ],
+    "port.Admission": [
+      "builtin"
+    ],
+    "port.Classes": [
+      "builtin"
+    ],
+    "port.Hooks": [
+      "builtin"
+    ],
+    "port.Injector": [
+      "builtin"
+    ],
+    "port.Map": [
+      "builtin"
+    ],
+    "port.Order": [
+      "builtin"
+    ],
+    "port.Pool": [
+      "builtin"
+    ],
+    "port.Retention": [
+      "builtin"
+    ],
+    "port.Routine": [
+      "builtin"
+    ],
+    "port.Selector": [
+      "builtin"
+    ],
+    "port.Task": [
+      "builtin"
+    ],
+    "priority": [
+      "priority-attribute",
+      "ready-queue"
+    ],
+    "priority-attribute": [],
+    "ready-queue": [],
+    "recent": [],
+    "release-empty": [],
+    "sensor.read@1": [
+      "simulated-sensor",
+      "timer.periodic@1"
+    ],
+    "standard": [],
+    "task": [
+      "priority-attribute"
+    ],
+    "thread": [],
+    "timer": [],
+    "timer.periodic@1": [
+      "tick-timer",
+      "platform.clock@1"
+    ]
+  },
+  "id": "a5bd82f898bb35195414f4c0b7432a1356b1227c4f3ae587c0181018910f8317",
+  "inputs": {
+    "Cargo.lock": "f4432d89d944b541ff4563136fdc73e975a66c46eb3d551d5c0e6704e4c3100a",
+    "Cargo.toml": "cb2619b0577979a905cd252c8060f9295fac6afc4876c553f727295378c1727f",
+    "api/Cargo.toml": "7b0190b58b19b56f096b819e476a17b0d1958800adbc7864a784b41a2d70cd23",
+    "api/src/lib.rs": "88a2c6a77a06b1e38b2e2c6db4c3c2a5c9bbde9ce424a2400f101a20cb4a064c",
+    "app.toml": "e42183f0fce5cded4be0c29cc32e040aea64c28a9ed0c84036601e040a55da8d",
+    "app/Cargo.toml": "7038fffc1ecd61763ed15b331417a195945c1f48afed1f997504a873d3a2efc9",
+    "app/component.toml": "8ca85990286a2b1786b305ed6a6a44043e8c4371d77c66b7869b2f688a561a75",
+    "app/src/lib.rs": "878dc6dc03398f60e1a473f615802fe48ac4eb7d7d324b394fa73116e05cecba",
+    "system.toml": "4c58c1aac3fbbe42a258ff6b1262252ad7259b2fb21991b96e641caf8e30b9a8"
+  },
+  "modules": {
+    "controller": {
+      "context": "irq-locked",
+      "contract": "Controller",
+      "implementation": "rt.ordered",
+      "origin": "modules.controller",
+      "package": "ext-rt-ordered",
+      "reason": "explicit",
+      "review": {
+        "api": "332c1ec85d329b286ccafd50191e84bfa8d47faf38ce2f0560a09b440c9bc5f4",
+        "digest": "c7b03e2f2311fe93289ee21541bb5a2a0ab5a435d2b10c4d30a3991432db32e6",
+        "target": "riscv64"
+      },
+      "version": 1
+    },
+    "ready_queue": {
+      "context": "irq-locked",
+      "contract": "ReadyQueue",
+      "implementation": "rt.ring",
+      "origin": "modules.ready_queue",
+      "package": "ext-rt-ring",
+      "reason": "explicit",
+      "review": {
+        "api": "332c1ec85d329b286ccafd50191e84bfa8d47faf38ce2f0560a09b440c9bc5f4",
+        "digest": "f9e2436e374042d1ce7895c56192e86b741f1dc950c5fb8601a00bd309601f98",
+        "target": "riscv64"
+      },
+      "version": 1
+    },
+    "scheduler": {
+      "context": "irq-locked",
+      "contract": "Scheduler",
+      "implementation": "rt.fifo",
+      "origin": "modules.scheduler",
+      "package": "ext-rt-fifo",
+      "reason": "explicit",
+      "review": {
+        "api": "332c1ec85d329b286ccafd50191e84bfa8d47faf38ce2f0560a09b440c9bc5f4",
+        "digest": "c429c8d02d733be51bca7d41f5e64722d13b66929460cbac60af0793c41363c2",
+        "target": "riscv64"
+      },
+      "version": 1
+    },
+    "task_record": {
+      "context": "irq-locked",
+      "contract": "TaskRecord",
+      "implementation": "rt.split",
+      "origin": "modules.task_record",
+      "package": "ext-rt-split",
+      "reason": "explicit",
+      "review": {
+        "api": "332c1ec85d329b286ccafd50191e84bfa8d47faf38ce2f0560a09b440c9bc5f4",
+        "digest": "376f812f512fb14415370a80779d4a32718c57b427b6acf629e67f8d3e100823",
+        "target": "riscv64"
+      },
+      "version": 1
+    }
+  },
+  "origin": "manifest-v2",
+  "permissions": [
+    "output.publish",
+    "sensor.read",
+    "timer.periodic"
+  ],
+  "platform": "riscv64",
+  "probes": [
+    "module-probe"
+  ],
+  "recipe_sha256": "5ab29571f8bf706a39160dd4c60ce87d1b15cb4c7d4a25b30ead3509dec05e22",
+  "requested": {
+    "controller": "rt.ordered",
+    "deadlines": [
+      [
+        1,
+        30
+      ],
+      [
+        7,
+        10
+      ]
+    ],
+    "quantum": 0,
+    "ready_queue": "rt.ring",
+    "scheduler": "rt.fifo",
+    "task_record": "rt.split"
+  },
+  "schema": 1,
+  "types": {
+    "Admission": "iot_components::Standard",
+    "Classes": "iot_components::SlabThrough<2048>",
+    "Control": "ext_rt_ordered::Plugin",
+    "Extra": "crate::runtime::Field",
+    "Fifo": "Schedule<Oldest, Defer, Defer, Defer, Oldest>",
+    "Hooks": "iot_components::Standard",
+    "Injector": "iot_components::Standard",
+    "Map": "iot_components::Standard",
+    "Order": "iot_components::RecentFirst",
+    "Pool": "iot_components::Scan<256,16,false>",
+    "Priority": "Schedule<Highest, Defer, iot_components::Higher, iot_components::Higher, Highest>",
+    "Records": "ext_rt_split::Plugin",
+    "Retention": "iot_components::ReleaseEmpty",
+    "Routine": "iot_components::Standard",
+    "RunQueue": "ext_rt_ring::Plugin",
+    "Scheduling": "ext_rt_fifo::Plugin<RunQueue>",
+    "Selector": "iot_components::Highest",
+    "Source": "crate::framework::Simulated",
+    "Store<const N: usize>": "crate::assembly::queues::Packed<N>",
+    "Task": "iot_components::Standard"
+  }
+}

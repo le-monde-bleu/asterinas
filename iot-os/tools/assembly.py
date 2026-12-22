@@ -315,7 +315,7 @@ def rust(plan):
 
         client = path(plan[2]["port.Placement"][0], None)
         types["Placement"] = f"Checked<{client}, {types['Placement']}>"
-        code.append('include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/policies/checked.rs"));')
+        code.append('include!(concat!(env!("CARGO_MANIFEST_DIR"), "/runtime/core/policies/checked.rs"));')
     code += [
         "pub(super) struct Image;",
         "impl SystemRecipe for Image {",

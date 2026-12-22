@@ -1,0 +1,66 @@
+{
+  "configuration": {
+    "application.package": "my_app",
+    "components.my_app.path": "app",
+    "components.my_events.path": "components/my_events",
+    "components.my_memory.path": "components/my_memory",
+    "components.my_selector.path": "components/my_selector",
+    "components.my_service.path": "components/my_service",
+    "components.my_task.path": "components/my_task",
+    "devices.sensor": true,
+    "execution.entries": [
+      "idle",
+      "main",
+      "idle"
+    ],
+    "execution.events": "my_events",
+    "execution.inputs": [
+      4,
+      6
+    ],
+    "execution.model": "event",
+    "execution.period_ticks": 0,
+    "execution.ranks": [
+      3,
+      1,
+      2
+    ],
+    "memory.check": true,
+    "memory.classes": "standard",
+    "memory.heap": "slab",
+    "memory.order": "rotate",
+    "memory.reclaim": "keep-one",
+    "memory.strategy": "my_memory",
+    "resources.memory_budget": "8MiB",
+    "scheduler.policy": "custom",
+    "scheduler.ready_queue": "ring",
+    "scheduler.selector": "my_selector",
+    "services.routine": "my_service",
+    "system.name": "alternate",
+    "system.platform": "aarch64",
+    "system.version": 2,
+    "task.extension": "my_task"
+  },
+  "clients": {
+    "app": "469cd6dc6e4fe21ba1640dbdc6cb911018af2652f0c92117994471617af8481c",
+    "events": "8fd4470dc0f24c378af3ee09dc00142a0b6e882b348802060921f880a39cc163",
+    "memory": "94607ce160f44664df58584f7d84628faec4d8ce923490325b89acdf2e6f2fbd",
+    "selector": "932ede4afce285a663925a4c6fa367364363f14eb81c65943b691706b432099a",
+    "service": "048fd8e761e17e9db43e08878ac5d7c12ff84a7654ef0de10b17f78ab967a08d",
+    "task": "43b1fecd38dddfb66962004fdf4c965b16f87e53d7d1635237853665a9072022"
+  },
+  "sdk": {
+    "udp.rs": "8a54ab6aaa364784d182ac399b3b236a13242ece78c8a45c4004df8b2c7d27b6",
+    "thread.rs": "41bff49e2fd234d90b1a5ac2e899f36b777cf3916c69bda56668a756cb5d7022",
+    "task.rs": "2a6a697920632fe1fc7450e016fcfa76f89b52024015e647e912a1df89cc59cd",
+    "service.rs": "e3ce7cc6b99e5c9f463be8912ffc75129bf32a99873ca3ee2938538fad524fd8",
+    "selector.rs": "9e28ba33c84d1e0c914494abfa450b446c2d49eff8d614eb599635d341bd92a4",
+    "memory.rs": "6e7fe5016f0c45fe938b81942477de5e5a39a92130bb69d1760f13bfb0f5f08e",
+    "events.rs": "84220cb3f3ca337275c44286946ded69f659aea0cc3621b471acdc509bff010b",
+    "event.rs": "821c7077f2b86b7a341d0b1d5222848b11504a0e6cd5e9b4e232e84e88d41f9a",
+    "app.rs": "b45f62206d623731c25a59065c38803107ea7df6180c2375da1bbbfce2bfb437"
+  },
+  "safe_root": "27473526f52aaead208aca18d07c108c1e6ba6ccfc0080571edf59a51222d38b",
+  "profile": "b5d88f836f40c98019f4582d9e57623f32fb559441ae98b8bf7ab720be87680b",
+  "lock": "a27e107770e24774da33ce781aaed4b03b04e87e4a72c0d6273d35a921e33fdf"
+}

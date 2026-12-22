@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 #![forbid(unsafe_code)]
-#[path = "../src/workloads/net/service.rs"]
-mod service;
-use service::{Gateway, valid};
+use iot_apps::session::{Gateway, valid};
 
 fn msg(seq: u32, kind: u8, value: u32) -> [u8; 12] {
     let mut b = [0; 12];

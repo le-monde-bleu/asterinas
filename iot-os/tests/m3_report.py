@@ -43,7 +43,12 @@ def reproduce(d, role):
             if role == "pruned":
                 unused(app)
         assert sha(app / "app.toml") == sha(d / "app.toml")
-        cfg = app / "system.toml"
+        # m2_board archives both input names as system.toml. The assembler
+        # includes the original relative path in the plan's input digest.
+        use_product = d.parent.name != "product-public" and role not in (
+            "window", "offset", "pruned", "renamed"
+        )
+        cfg = app / ("product.toml" if use_product else "system.toml")
         shutil.copyfile(d / "system.toml", cfg)
         _, plan, _ = sdk.inspect(cfg)
         assert rust(plan) == (d / "recipe.rs").read_text(), d

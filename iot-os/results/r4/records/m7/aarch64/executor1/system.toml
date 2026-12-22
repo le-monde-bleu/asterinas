@@ -1,0 +1,30 @@
+[system]
+version = 2
+name = "rolling"
+platform = "aarch64"
+
+[application]
+manifest = "app.toml"
+
+[permissions]
+allow = ["sensor.read", "timer.periodic", "output.publish"]
+
+[components.my_app]
+path = "app"
+
+[resources]
+memory_budget = "8MiB"
+
+[parameters]
+inputs = [29, 30, 200, 28]
+period_ticks = 3
+
+[modules]
+scheduler = "rt.fifo"
+ready_queue = "rt.ring"
+task_record = "rt.fixed"
+controller = "rt.ordered"
+global_heap = "mem.pages"
+dispatcher = "flow.dense"
+services = "flow.basic"
+executor = "client.direct"

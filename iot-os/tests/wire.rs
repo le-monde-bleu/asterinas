@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 #![forbid(unsafe_code)]
-#[path = "../src/workloads/net/wire.rs"]
+#[path = "../runtime/adapters/net/wire.rs"]
 mod wire;
 use wire::{Packet, parse, reply};
 const FRAME: [u8; 54] = [

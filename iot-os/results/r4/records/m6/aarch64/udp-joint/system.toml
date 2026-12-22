@@ -1,0 +1,26 @@
+[system]
+version = 2
+name = "industrial-gateway"
+platform = "aarch64"
+
+[application]
+manifest = "app.toml"
+
+[permissions]
+allow = ["network.datagram"]
+
+[components.my_app]
+path = "app"
+
+[resources]
+memory_budget = "8MiB"
+
+[modules]
+executor = "flow.workers"
+dispatcher="flow.sparse"
+services="flow.scaled"
+global_heap="mem.slabs"
+scheduler="rt.fifo"
+ready_queue="rt.ring"
+task_record="rt.split"
+controller="rt.tiered"

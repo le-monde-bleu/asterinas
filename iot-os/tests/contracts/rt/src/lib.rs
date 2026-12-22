@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 #![forbid(unsafe_code)]
-#[path = "../../../../src/engine.rs"]
+#[path = "../../../../runtime/core/engine.rs"]
 mod engine;
 
 #[cfg(test)]

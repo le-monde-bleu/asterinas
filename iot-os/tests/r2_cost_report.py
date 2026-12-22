@@ -9,7 +9,10 @@ import sys
 assert __debug__
 root = Path(sys.argv[1])
 runs = {}
-before, after = ("r2", "r3") if "--r3" in sys.argv else ("r1", "r2")
+if "--r4" in sys.argv:
+    before, after = "r3", "r4"
+else:
+    before, after = ("r2", "r3") if "--r3" in sys.argv else ("r1", "r2")
 for phase in (before, after):
     runs[phase] = {}
     for line in (root / (phase + "-cost.jsonl")).read_text().splitlines():

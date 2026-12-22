@@ -1,0 +1,61 @@
+{
+  "configuration": {
+    "application.package": "my_app",
+    "components.my_app.path": "app",
+    "devices.sensor": true,
+    "execution.entries": [
+      "main"
+    ],
+    "execution.inputs": [
+      29,
+      30,
+      200,
+      28
+    ],
+    "execution.model": "event",
+    "execution.period_ticks": 3,
+    "execution.ranks": [
+      1
+    ],
+    "memory.check": false,
+    "memory.classes": "standard",
+    "memory.heap": "mem.bytes",
+    "memory.order": "recent",
+    "memory.reclaim": "release-empty",
+    "resources.memory_budget": "8MiB",
+    "scheduler.policy": "custom",
+    "scheduler.ready_queue": "packed",
+    "system.name": "rolling",
+    "system.platform": "riscv64",
+    "system.version": 2
+  },
+  "clients": {
+    "app": "ad910f1fe195f0b1e4114e71dc7865eb151cb088490f316463ae0ca27b28adcd",
+    "flow-api": "c3ccb30b301450d499d532473c9ac00493d9815118e6827e6f04e4bcd3dbbd4e",
+    "flow-clientchecked": "501ab15476452c49ff19c5ee176b0a921417af94216e8e71e604fb7d2479d4bf",
+    "flow-clientdirect": "df2a94c703afd20497fe8b6043ff28c6ed751c23b459044cf69eab58534a8cbc",
+    "flow-clientscan": "f3e96f389f0f0ba32ce616909839eefda9245e5c68c77e309032c1d962658fc5",
+    "mem-api": "54a5f81d8c1c0312561c6a2786736dd6cf498e6b3789a90f6a5160f352898a83",
+    "mem-bytes": "8d1d4d9619b88248783f0c716a12f3ee6c41ac0589dd4409b959c7706b2e3c6f",
+    "rt-api": "c503dee6f2497d843aef09218e86ef267a474857cebb448b230113ad67bb09f3",
+    "rt-line": "18af85711ba086753784ba0b9be6a81b54cb5eb7a0802fa7535c6d8262e47c3a",
+    "rt-list": "400914eac7af0c9cf326b18f855ec9d1f63d68b2d2254511065f9a1b457030db",
+    "rt-rotate": "027c2eb43b0aae02d908497c8e2616a601a8c034653c6e04096e743a120de5a4",
+    "rt-states": "5e0cc4de26f11b2f92a689f6389a7cb5aaa3c416c9e9fee59a8f9d3438079884"
+  },
+  "sdk": {
+    "udp.rs": "8a54ab6aaa364784d182ac399b3b236a13242ece78c8a45c4004df8b2c7d27b6",
+    "thread.rs": "41bff49e2fd234d90b1a5ac2e899f36b777cf3916c69bda56668a756cb5d7022",
+    "task.rs": "2a6a697920632fe1fc7450e016fcfa76f89b52024015e647e912a1df89cc59cd",
+    "service.rs": "e3ce7cc6b99e5c9f463be8912ffc75129bf32a99873ca3ee2938538fad524fd8",
+    "selector.rs": "9e28ba33c84d1e0c914494abfa450b446c2d49eff8d614eb599635d341bd92a4",
+    "memory.rs": "6e7fe5016f0c45fe938b81942477de5e5a39a92130bb69d1760f13bfb0f5f08e",
+    "events.rs": "84220cb3f3ca337275c44286946ded69f659aea0cc3621b471acdc509bff010b",
+    "event.rs": "821c7077f2b86b7a341d0b1d5222848b11504a0e6cd5e9b4e232e84e88d41f9a",
+    "app.rs": "b45f62206d623731c25a59065c38803107ea7df6180c2375da1bbbfce2bfb437"
+  },
+  "safe_root": "27473526f52aaead208aca18d07c108c1e6ba6ccfc0080571edf59a51222d38b",
+  "profile": "679fdc37ee2eb0109dbfd140e24072281dc95f3653264373382f980d0768be6f",
+  "lock": "f6d5ae663a6f3f6ed4f0a197569ff4700df9e9f30b74aed4344a0626f91b6f5a",
+  "bindings_sha256": "e96a1026b26af17f59ae21016f10bbfc1484a4424adc4f88ae53d8ac720b9569"
+}

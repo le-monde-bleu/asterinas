@@ -13,7 +13,7 @@ mkdir -p "$out"
 rustc --edition=2024 --test tests/wire.rs -o "$out/wire"
 "$out/wire"
 rustc --edition=2024 --crate-type=lib --crate-name iot_api crates/api/src/lib.rs --out-dir "$out"
-rustc --edition=2024 --crate-type=lib --crate-name iot_apps crates/apps/src/lib.rs --out-dir "$out" --extern iot_api="$out/libiot_api.rlib"
+rustc --edition=2024 --crate-type=lib --crate-name iot_apps applications/compat.rs --out-dir "$out" --extern iot_api="$out/libiot_api.rlib"
 rustc --edition=2024 --test tests/session.rs -L "$out" --extern iot_api="$out/libiot_api.rlib" --extern iot_apps="$out/libiot_apps.rlib" -o "$out/session"
 "$out/session"
 boot=target/osdk/aster-iot-run-base

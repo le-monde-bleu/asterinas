@@ -191,46 +191,46 @@ EXTRA = {
 }
 # Sample paths are relative to iot-os. P13 choices and feature names are different namespaces.
 OPTIONS = {
-    "application.package": ("execution", "src/workloads/mod.rs", "one board role"),
-    "scheduler.policy": ("scheduler", "src/scheduler.rs", "one policy"),
-    "scheduler.ready_queue": ("scheduler", "src/policies/ready.rs", "one store"),
+    "application.package": ("execution", "runtime/adapters/workloads/mod.rs", "one board role"),
+    "scheduler.policy": ("scheduler", "runtime/adapters/scheduler.rs", "one policy"),
+    "scheduler.ready_queue": ("scheduler", "runtime/core/policies/ready.rs", "one store"),
     "scheduler.events.wake": (
         "scheduler",
-        "src/scheduler.rs",
+        "runtime/adapters/scheduler.rs",
         "override requires priority",
     ),
     "scheduler.events.exit": (
         "scheduler",
-        "src/scheduler.rs",
+        "runtime/adapters/scheduler.rs",
         "oldest excludes levels",
     ),
     "scheduler.partition": (
         "scheduler",
-        "src/policies/levels.rs",
+        "runtime/core/policies/levels.rs",
         "override requires multilevel",
     ),
     "scheduler.wait": (
         "scheduler",
-        "src/policies/levels.rs",
+        "runtime/core/policies/levels.rs",
         "override requires multilevel",
     ),
-    "memory.heap": ("memory", "src/platform/ostd/heap.rs", "one global heap"),
+    "memory.heap": ("memory", "runtime/platform/ostd/heap.rs", "one global heap"),
     "memory.placement": (
         "memory",
         "components/memory/policies/scan.rs",
         "override requires gateway",
     ),
-    "memory.reclaim": ("memory", "src/platform/ostd/heap.rs", "override requires slab"),
-    "memory.order": ("memory", "src/platform/ostd/heap.rs", "override requires slab"),
-    "memory.classes": ("memory", "src/platform/ostd/heap.rs", "override requires slab"),
+    "memory.reclaim": ("memory", "runtime/platform/ostd/heap.rs", "override requires slab"),
+    "memory.order": ("memory", "runtime/platform/ostd/heap.rs", "override requires slab"),
+    "memory.classes": ("memory", "runtime/platform/ostd/heap.rs", "override requires slab"),
     "network.queue": (
         "network",
-        "src/workloads/net/mixed.rs",
+        "runtime/adapters/net/mixed.rs",
         "override requires mixed",
     ),
     "network.admission": (
         "network",
-        "src/workloads/net/admission.rs",
+        "runtime/adapters/net/admission.rs",
         "override requires mixed",
     ),
 }
@@ -256,15 +256,15 @@ SAMPLES = {
     "execution.entries": ("tools/sdk/app.rs", "starter"),
 }
 SOURCE = {
-    ("scheduler.policy", "round-robin"): "src/policies/quantum.rs",
-    ("scheduler.policy", "multilevel"): "src/policies/levels.rs",
+    ("scheduler.policy", "round-robin"): "runtime/core/policies/quantum.rs",
+    ("scheduler.policy", "multilevel"): "runtime/core/policies/levels.rs",
     ("memory.heap", "default"): "../osdk/deps/heap-allocator/src/lib.rs",
-    ("memory.placement", "buddy"): "src/buddy.rs",
-    ("application.package", "gateway"): "src/workloads/gateway.rs",
-    ("application.package", "monitor"): "src/workloads/events.rs",
-    ("application.package", "actuator"): "src/workloads/events.rs",
-    ("application.package", "udp"): "src/workloads/net/mod.rs",
-    ("application.package", "mixed"): "src/workloads/net/mixed.rs",
+    ("memory.placement", "buddy"): "runtime/core/buddy.rs",
+    ("application.package", "gateway"): "runtime/adapters/frames.rs",
+    ("application.package", "monitor"): "runtime/adapters/events.rs",
+    ("application.package", "actuator"): "runtime/adapters/events.rs",
+    ("application.package", "udp"): "runtime/adapters/net/mod.rs",
+    ("application.package", "mixed"): "runtime/adapters/net/mixed.rs",
 }
 # Extra implementation records not expressible as a P11 choice.
 FIXED = [
@@ -305,18 +305,18 @@ FIXED = [
         "sample",
         "builtin",
         "EventContext",
-        "src/framework/mod.rs",
+        "runtime/core/framework/mod.rs",
         "temperature",
     ),
-    ("devices", "UART", "implemented", "uart0", "src/platform/ostd/serial.rs", None),
-    ("task", "record", "implemented", "TaskAttribute", "src/recipe.rs", None),
-    ("services", "dispatcher", "implemented", "Route", "src/dispatch.rs", None),
+    ("devices", "UART", "implemented", "uart0", "runtime/platform/ostd/serial.rs", None),
+    ("task", "record", "implemented", "TaskAttribute", "runtime/image/recipe.rs", None),
+    ("services", "dispatcher", "implemented", "Route", "runtime/core/dispatch.rs", None),
     (
         "timer",
         "arm_probe",
         "implemented",
         "single CPU",
-        "src/platform/ostd/mod.rs",
+        "runtime/platform/ostd/mod.rs",
         "standard",
     ),
     (
@@ -324,10 +324,10 @@ FIXED = [
         "bounded publish",
         "implemented",
         "AdmissionPolicy",
-        "src/runtime.rs",
+        "runtime/adapters/runtime.rs",
         "standard",
     ),
-    ("network", "NE2000", "implemented", "network", "src/workloads/net/mod.rs", None),
+    ("network", "NE2000", "implemented", "network", "runtime/adapters/net/mod.rs", None),
     (
         "scheduler",
         "full scheduler",
@@ -502,7 +502,7 @@ def catalog(category="all"):
             "single CPU boot task",
             "one local callback and one alarm",
             "no retry, registration once",
-            "src/platform/ostd/mod.rs",
+            "runtime/platform/ostd/mod.rs",
         ),
         (
             "devices",
@@ -512,7 +512,7 @@ def catalog(category="all"):
             "managed callback",
             "one u32",
             "Denied if disabled",
-            "src/framework/mod.rs",
+            "runtime/core/framework/mod.rs",
         ),
         (
             "scheduler",

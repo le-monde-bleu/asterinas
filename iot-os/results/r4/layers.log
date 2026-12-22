@@ -1,0 +1,14 @@
+PASS core links against four value interfaces without OSTD or concrete providers
+PASS base ['compat.rs']
+PASS monitor ['compat.rs', 'monitor/app/src/lib.rs']
+PASS actuator ['actuator/app/src/lib.rs', 'compat.rs']
+PASS gateway ['compat.rs', 'gateway/app/src/lib.rs']
+PASS udp ['actuator/app/src/lib.rs', 'compat.rs', 'monitor/app/src/lib.rs', 'session.rs']
+PASS udp,mixed ['actuator/app/src/lib.rs', 'compat.rs', 'monitor/app/src/lib.rs']
+PASS external-temperature ['compat.rs']
+PASS external-industrial-gateway ['compat.rs']
+PASS external-monitor ['compat.rs']
+PASS external-actuator ['compat.rs']
+PASS external-gateway ['compat.rs']
+PASS external-window ['compat.rs']
+R4_LAYERS_OK

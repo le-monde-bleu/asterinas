@@ -43,10 +43,10 @@ def host_tests(tmp):
     for name, (body, code) in cases.items():
         path = tmp / (name + ".rs")
         path.write_text(f'''#![forbid(unsafe_code)]
-#[path="{ROOT}/src/assembly.rs"] mod assembly;
-#[path="{ROOT}/src/contract.rs"] mod contract;
-#[path="{ROOT}/src/lifecycle.rs"] mod lifecycle;
-#[path="{ROOT}/src/dispatch.rs"] mod dispatch;
+#[path="{ROOT}/runtime/core/assembly.rs"] mod assembly;
+#[path="{ROOT}/runtime/core/contract.rs"] mod contract;
+#[path="{ROOT}/runtime/core/lifecycle.rs"] mod lifecycle;
+#[path="{ROOT}/runtime/core/dispatch.rs"] mod dispatch;
 use lifecycle::{{Controller,Init,Slots}};
 use dispatch::*;
 struct Wait;

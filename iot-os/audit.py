@@ -47,7 +47,7 @@ def check_client(package, name):
     require(not (folder / "build.rs").exists(), f"{name}: build script forbidden")
     targets = package["targets"]
     require(len(targets) == 1 and targets[0]["kind"] == ["lib"]
-            and Path(targets[0]["src_path"]).resolve() == folder / "src/lib.rs",
+            and Path(targets[0]["src_path"]).resolve() == (ROOT / "applications/compat.rs" if name == "iot-apps" else folder / "src/lib.rs"),
             f"{name}: only a library is allowed")
 
 

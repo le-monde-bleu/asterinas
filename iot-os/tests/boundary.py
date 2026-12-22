@@ -27,6 +27,9 @@ with tempfile.TemporaryDirectory() as tmp:
     for folder in ("contracts","components"):
         shutil.copytree(ROOT/folder,work/folder)
     shutil.copytree(ROOT / "crates", work / "crates")
+    (work/"applications").mkdir()
+    for file in ("compat.rs", "session.rs"):
+        shutil.copyfile(ROOT/"applications"/file,work/"applications"/file)
     for name in ("monitor", "actuator", "gateway"):
         dest=work/"applications"/name/"app/src"
         dest.mkdir(parents=True)
@@ -42,7 +45,7 @@ unsafe_code = "forbid"
     compile_probe(work)
     print("PASS isolated workspace")
     for name, path in CLIENT.items():
-        lib = work / path.relative_to(ROOT) / "src/lib.rs"
+        lib = work / ("applications/compat.rs" if name=="iot-apps" else path.relative_to(ROOT) / "src/lib.rs")
         original = lib.read_text()
         for code, error in [
             ("use ostd::arch::serial::SERIAL_PORT;", "E0433"),

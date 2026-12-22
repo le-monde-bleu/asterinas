@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 #![forbid(unsafe_code)]
-#[path = "../src/workloads/net/admission.rs"]
+#[path = "../runtime/adapters/net/admission.rs"]
 mod admission;
 use std::collections::VecDeque;
 

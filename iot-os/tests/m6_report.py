@@ -160,7 +160,7 @@ fields = (
 rows = []
 for arch in ("x86_64", "aarch64", "riscv64"):
     seal = obj(out / "m6" / arch, "frozen")
-    assert seal == obj(out / "m6/riscv64", "frozen") and "src/gate.rs" in seal
+    assert seal == obj(out / "m6/riscv64", "frozen") and "runtime/core/gate.rs" in seal
     for case in cases:
         rows.append(verify(arch, case))
     print("PASS M6", arch, len(cases), "boots, frozen files", len(seal))

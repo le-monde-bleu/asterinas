@@ -1,0 +1,13 @@
+[system]
+version = 1
+name = "actuator"
+platform = "x86_64"
+[application]
+package = "actuator"
+
+[scheduler]
+policy = "priority"
+[memory]
+heap = "slab"
+[devices]
+uart = "uart0"

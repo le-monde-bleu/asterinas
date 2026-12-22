@@ -1,0 +1,116 @@
+{
+  "alternatives": {},
+  "bindings": null,
+  "budget": {
+    "memory": "8MiB",
+    "stack_pages_per_task": 128
+  },
+  "build_context": {
+    "../rust-toolchain.toml": "78f3ccd3b9421f46009c520b7a93a5d07ff55a3c4853ba0ab8ba54283679269e",
+    "Cargo.lock": "15fea1f5e6dabe3e123ab4131c5cff5f7991439f7ddab4f470795cf34683c1ba",
+    "Cargo.toml": "f9b433bc737c073b30dd9f6507671b5d12600e73390a017df239cc42774a1ccf",
+    "OSDK.toml": "271b8b351511ba27dbcbd4856aca7a93c7fa9f20f397667c8c3227f817fbafeb",
+    "budget.ld": "40ccfd4c70735648ccb952035588e1c9ad4762cf079dc2f4123ea1c84baa07f8"
+  },
+  "clients": {},
+  "command": [
+    "cargo",
+    "osdk",
+    "build",
+    "--features",
+    "assembled,heap-slab,udp"
+  ],
+  "configuration": {
+    "application.package": "udp",
+    "devices.network": "ne2000",
+    "devices.uart": "uart0",
+    "execution.model": "thread",
+    "execution.workers": 1,
+    "memory.check": false,
+    "memory.classes": "standard",
+    "memory.heap": "slab",
+    "memory.order": "recent",
+    "memory.placement": "first",
+    "memory.reclaim": "release-empty",
+    "network.admission": "whole",
+    "network.queue": "shared",
+    "resources.memory_budget": "8MiB",
+    "scheduler.capacity": 8,
+    "scheduler.events.exit": "oldest",
+    "scheduler.events.spawn": "defer",
+    "scheduler.events.wake": "defer",
+    "scheduler.events.yield": "oldest",
+    "scheduler.partition": "rank",
+    "scheduler.policy": "fifo",
+    "scheduler.quantum": 0,
+    "scheduler.ready_queue": "packed",
+    "scheduler.wait": "highest",
+    "services.event": false,
+    "services.timer": true,
+    "system.name": "S7",
+    "system.platform": "x86_64",
+    "system.version": 1,
+    "task.attributes": [
+      "priority"
+    ],
+    "task.max_tasks": 8
+  },
+  "features": [
+    "heap-slab",
+    "udp"
+  ],
+  "graph": {
+    "fifo": [
+      "ready-queue"
+    ],
+    "heap": [],
+    "heap-slab": [],
+    "kernel": [
+      "heap",
+      "ready-queue",
+      "task",
+      "timer"
+    ],
+    "network": [],
+    "packed": [
+      "ready-queue"
+    ],
+    "priority-attribute": [],
+    "ready-queue": [],
+    "recent": [],
+    "release-empty": [],
+    "standard": [],
+    "task": [
+      "priority-attribute"
+    ],
+    "thread": [],
+    "timer": [],
+    "uart": [],
+    "udp": [
+      "network",
+      "thread",
+      "uart"
+    ]
+  },
+  "id": "156153628dd3b16d68e7956989a7b9aa24391b69adfea6a488a395a1986fada4",
+  "inputs": {
+    "system.toml": "58bb8815f70573c6c473f0c6b39f034e995308bde487db8dcf767e58cd931985"
+  },
+  "modules": {},
+  "origin": "legacy-v1",
+  "permissions": [],
+  "platform": "x86_64",
+  "probes": [],
+  "recipe_sha256": "7887b15c8d0d94fff22abcfdcbaca76caf60724e38365fff380284718b62df54",
+  "requested": {},
+  "schema": 1,
+  "types": {
+    "Classes": "iot_components::SlabThrough<2048>",
+    "Extra": "()",
+    "Fifo": "Schedule<Oldest, Defer, Defer, Defer, Oldest>",
+    "Order": "iot_components::RecentFirst",
+    "Priority": "Schedule<Highest, Defer, iot_components::Higher, iot_components::Higher, Highest>",
+    "Retention": "iot_components::ReleaseEmpty",
+    "Store<const N: usize>": "crate::assembly::queues::Packed<N>"
+  }
+}

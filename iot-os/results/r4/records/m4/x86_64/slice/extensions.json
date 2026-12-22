@@ -1,0 +1,55 @@
+{
+  "configuration": {
+    "application.package": "my_app",
+    "components.my_app.path": "app",
+    "devices.sensor": true,
+    "execution.entries": [
+      "main"
+    ],
+    "execution.inputs": [
+      3,
+      9,
+      12,
+      6
+    ],
+    "execution.model": "event",
+    "execution.period_ticks": 3,
+    "execution.ranks": [
+      1
+    ],
+    "memory.check": false,
+    "memory.classes": "standard",
+    "memory.heap": "slab",
+    "memory.order": "recent",
+    "memory.reclaim": "release-empty",
+    "resources.memory_budget": "8MiB",
+    "scheduler.policy": "custom",
+    "scheduler.ready_queue": "packed",
+    "system.name": "window",
+    "system.platform": "x86_64",
+    "system.version": 2
+  },
+  "clients": {
+    "app": "878dc6dc03398f60e1a473f615802fe48ac4eb7d7d324b394fa73116e05cecba",
+    "rt-api": "c503dee6f2497d843aef09218e86ef267a474857cebb448b230113ad67bb09f3",
+    "rt-fifo": "177fa3bafa3b13c8abd55fb88fb8d19661ef6f871339d64daf8fa3cc191b80a2",
+    "rt-ring": "9f0beab270a24a07a2ef3e291b3a7acfa098e5dea2fff560edd0c17583dd969e",
+    "rt-split": "6b75b06d929faf490662c3d4d56736c18642f7c86da1b9b0d79de1538c6e5bf8",
+    "rt-tiered": "207c413892fa1a785b7d2791d3bd8844e0563a87ef3d05135bbe88619764d7d8"
+  },
+  "sdk": {
+    "udp.rs": "8a54ab6aaa364784d182ac399b3b236a13242ece78c8a45c4004df8b2c7d27b6",
+    "thread.rs": "41bff49e2fd234d90b1a5ac2e899f36b777cf3916c69bda56668a756cb5d7022",
+    "task.rs": "2a6a697920632fe1fc7450e016fcfa76f89b52024015e647e912a1df89cc59cd",
+    "service.rs": "e3ce7cc6b99e5c9f463be8912ffc75129bf32a99873ca3ee2938538fad524fd8",
+    "selector.rs": "9e28ba33c84d1e0c914494abfa450b446c2d49eff8d614eb599635d341bd92a4",
+    "memory.rs": "6e7fe5016f0c45fe938b81942477de5e5a39a92130bb69d1760f13bfb0f5f08e",
+    "events.rs": "84220cb3f3ca337275c44286946ded69f659aea0cc3621b471acdc509bff010b",
+    "event.rs": "821c7077f2b86b7a341d0b1d5222848b11504a0e6cd5e9b4e232e84e88d41f9a",
+    "app.rs": "b45f62206d623731c25a59065c38803107ea7df6180c2375da1bbbfce2bfb437"
+  },
+  "safe_root": "27473526f52aaead208aca18d07c108c1e6ba6ccfc0080571edf59a51222d38b",
+  "profile": "064d001ff4905236415722d25db70a1d6b1d684f2b50a18cbba01a83df919794",
+  "lock": "54ce47e8a8dd2f42797a068d9668263f68e4fd3aa2376b5cf9fb898cd6b4d16a",
+  "bindings_sha256": "02416d817dffb264c1738e62b0e274030a99d5260a70cfd7e9d5ed1e3a76941b"
+}
