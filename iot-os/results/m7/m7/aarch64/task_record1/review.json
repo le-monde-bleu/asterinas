@@ -1,0 +1,220 @@
+{
+  "version": 1,
+  "targets": [
+    "x86_64",
+    "aarch64",
+    "riscv64"
+  ],
+  "packages": {
+    "api": {
+      "sha256": "332c1ec85d329b286ccafd50191e84bfa8d47faf38ce2f0560a09b440c9bc5f4",
+      "dependencies": []
+    },
+    "bitmap": {
+      "sha256": "f75b4c5406dd0a54b5a47353c38889ff145feff8833d96a7fd839adbd763b434",
+      "dependencies": [
+        "ext-rt-api"
+      ],
+      "kind": "ready_queue",
+      "contract": 1,
+      "capacity": 8,
+      "state_bytes": 1024,
+      "queue": "none",
+      "context": "irq-locked"
+    },
+    "edf": {
+      "sha256": "a0fcd4f612d16c5bc1ad4dd7b8a49eed0fa9679b58b6c534eb922f3d658bbc78",
+      "dependencies": [
+        "ext-rt-api"
+      ],
+      "kind": "scheduler",
+      "contract": 1,
+      "capacity": 8,
+      "state_bytes": 1024,
+      "queue": "internal",
+      "context": "irq-locked"
+    },
+    "fifo": {
+      "sha256": "c429c8d02d733be51bca7d41f5e64722d13b66929460cbac60af0793c41363c2",
+      "dependencies": [
+        "ext-rt-api"
+      ],
+      "kind": "scheduler",
+      "contract": 1,
+      "capacity": 8,
+      "state_bytes": 1024,
+      "queue": "external",
+      "context": "irq-locked"
+    },
+    "fixed": {
+      "sha256": "3055676e406868b03fc52d788a45d458d143c4880a42f08e461f421e146ebd2f",
+      "dependencies": [
+        "ext-rt-api"
+      ],
+      "kind": "task_record",
+      "contract": 1,
+      "capacity": 8,
+      "state_bytes": 1024,
+      "queue": "none",
+      "context": "irq-locked"
+    },
+    "ordered": {
+      "sha256": "c7b03e2f2311fe93289ee21541bb5a2a0ab5a435d2b10c4d30a3991432db32e6",
+      "dependencies": [
+        "ext-rt-api"
+      ],
+      "kind": "controller",
+      "contract": 1,
+      "capacity": 8,
+      "state_bytes": 1024,
+      "queue": "none",
+      "context": "irq-locked"
+    },
+    "ring": {
+      "sha256": "f9e2436e374042d1ce7895c56192e86b741f1dc950c5fb8601a00bd309601f98",
+      "dependencies": [
+        "ext-rt-api"
+      ],
+      "kind": "ready_queue",
+      "contract": 1,
+      "capacity": 8,
+      "state_bytes": 1024,
+      "queue": "none",
+      "context": "irq-locked"
+    },
+    "split": {
+      "sha256": "376f812f512fb14415370a80779d4a32718c57b427b6acf629e67f8d3e100823",
+      "dependencies": [
+        "ext-rt-api"
+      ],
+      "kind": "task_record",
+      "contract": 1,
+      "capacity": 8,
+      "state_bytes": 1024,
+      "queue": "none",
+      "context": "irq-locked"
+    },
+    "tiered": {
+      "sha256": "7d60075de37ed02a88c758cab581bab7b2cfccade26439a0acf494e5f43ecc69",
+      "dependencies": [
+        "ext-rt-api"
+      ],
+      "kind": "controller",
+      "contract": 1,
+      "capacity": 8,
+      "state_bytes": 1024,
+      "queue": "none",
+      "context": "irq-locked"
+    },
+    "rotate": {
+      "sha256": "4035ae1b6ce10446fe15cea666b39b80d21485691afc2cded76d6e5e53d91e6b",
+      "dependencies": [
+        "ext-rt-api"
+      ],
+      "kind": "scheduler",
+      "contract": 1,
+      "capacity": 8,
+      "state_bytes": 1024,
+      "queue": "external",
+      "context": "irq-locked"
+    },
+    "line": {
+      "sha256": "e90fa55f0bb7b8e7afc914ca5020d3fa34037a9e8026a249861cbda41f053558",
+      "dependencies": [
+        "ext-rt-api"
+      ],
+      "kind": "ready_queue",
+      "contract": 1,
+      "capacity": 8,
+      "state_bytes": 1024,
+      "queue": "none",
+      "context": "irq-locked"
+    },
+    "list": {
+      "sha256": "80383d1a51b91cefc6da375c739b38482839502c3597a76d4c325073c38d2cd3",
+      "dependencies": [
+        "ext-rt-api"
+      ],
+      "kind": "task_record",
+      "contract": 1,
+      "capacity": 8,
+      "state_bytes": 1024,
+      "queue": "none",
+      "context": "irq-locked"
+    },
+    "states": {
+      "sha256": "967088033b0bca6682072a6a7e7357c8576df7f932ec9af65007d89fd67eea9c",
+      "dependencies": [
+        "ext-rt-api"
+      ],
+      "kind": "controller",
+      "contract": 1,
+      "capacity": 8,
+      "state_bytes": 1024,
+      "queue": "none",
+      "context": "irq-locked"
+    }
+  },
+  "memory": {
+    "api": {
+      "sha256": "b75f29316369ea09a813442de0f5bda0bbbf7eb535571de391c11057c1561441"
+    },
+    "binary": {
+      "kind": "pool",
+      "context": "pool-locked",
+      "version": 1,
+      "state_bytes": 10,
+      "classes": [],
+      "sha256": "3c2044298b0819c8096adb942563587f90d84a21cec19ab4c5e665fbab1ec2a9"
+    },
+    "bits": {
+      "kind": "pool",
+      "context": "pool-locked",
+      "version": 1,
+      "state_bytes": 2,
+      "classes": [],
+      "sha256": "9134e68774588f0b921163c88ab0dd52b9db1f0756c58eacf08f0daf1615cc99"
+    },
+    "slabs": {
+      "kind": "global_heap",
+      "context": "boot-irq",
+      "version": 1,
+      "state_bytes": 288,
+      "classes": [
+        16,
+        32,
+        64,
+        128,
+        256,
+        512,
+        1024,
+        2048
+      ],
+      "sha256": "84109126bee39c764445a238fb0ebd9df1eb12e1dc6aba5998725141b7bcd19c"
+    },
+    "pages": {
+      "kind": "global_heap",
+      "context": "boot-irq",
+      "version": 1,
+      "state_bytes": 8,
+      "classes": [],
+      "sha256": "c5358b5811b4d77933d6c5d6dd9f2cc86e3c9107361aca71d2e047c01435dd76"
+    },
+    "cells": {
+      "kind": "pool",
+      "context": "pool-locked",
+      "version": 1,
+      "state_bytes": 16,
+      "classes": [],
+      "sha256": "32392dc621c33912440a299bb389dadca5b89ca2932bcb3c310543c104741b98"
+    },
+    "bytes": {
+      "kind": "global_heap",
+      "context": "boot-irq",
+      "version": 1,
+      "state_bytes": 8,
+      "classes": [],
+      "sha256": "80a43ab6fec05ad4261333ef68d196dcca81296464b4a3fdcb9810e7d431b319"
+    }
+  }
+}

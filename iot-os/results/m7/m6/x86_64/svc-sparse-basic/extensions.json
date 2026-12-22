@@ -1,0 +1,52 @@
+{
+  "configuration": {
+    "system.version": 2,
+    "system.name": "service-example",
+    "system.platform": "x86_64",
+    "scheduler.policy": "custom",
+    "memory.heap": "slab",
+    "resources.memory_budget": "8MiB",
+    "application.package": "my_app",
+    "execution.model": "thread",
+    "devices.sensor": false,
+    "scheduler.ready_queue": "packed",
+    "memory.check": false,
+    "memory.reclaim": "release-empty",
+    "memory.classes": "standard",
+    "memory.order": "recent",
+    "execution.ranks": [
+      1
+    ],
+    "execution.entries": [
+      "main"
+    ],
+    "execution.inputs": [
+      4,
+      6
+    ],
+    "execution.period_ticks": 0,
+    "components.my_app.path": "app",
+    "components.double.path": "components/double"
+  },
+  "clients": {
+    "app": "eff368c312a43271843a48b9b2a2a9c21eaf51eb120cb82ca138423dd0c3a8d1",
+    "flow-api": "c3ccb30b301450d499d532473c9ac00493d9815118e6827e6f04e4bcd3dbbd4e",
+    "flow-sparse": "9daaffd00158e9095152aaced4848a4d25ea2425b972e14f3a072df11a8ff406",
+    "flow-basic": "df7e902b7bd9b6b6763647b573135282d89b5131fba8e58d86a07d1a4b211baf"
+  },
+  "sdk": {
+    "app.rs": "b45f62206d623731c25a59065c38803107ea7df6180c2375da1bbbfce2bfb437",
+    "event.rs": "821c7077f2b86b7a341d0b1d5222848b11504a0e6cd5e9b4e232e84e88d41f9a",
+    "events.rs": "84220cb3f3ca337275c44286946ded69f659aea0cc3621b471acdc509bff010b",
+    "memory.rs": "6e7fe5016f0c45fe938b81942477de5e5a39a92130bb69d1760f13bfb0f5f08e",
+    "selector.rs": "9e28ba33c84d1e0c914494abfa450b446c2d49eff8d614eb599635d341bd92a4",
+    "service.rs": "e3ce7cc6b99e5c9f463be8912ffc75129bf32a99873ca3ee2938538fad524fd8",
+    "task.rs": "2a6a697920632fe1fc7450e016fcfa76f89b52024015e647e912a1df89cc59cd",
+    "thread.rs": "41bff49e2fd234d90b1a5ac2e899f36b777cf3916c69bda56668a756cb5d7022",
+    "udp.rs": "8a54ab6aaa364784d182ac399b3b236a13242ece78c8a45c4004df8b2c7d27b6"
+  },
+  "safe_root": "27473526f52aaead208aca18d07c108c1e6ba6ccfc0080571edf59a51222d38b",
+  "profile": "40fd2d21c79a63a812648efd47b3eb09fa1b08fa53fd66a244015643a86226a8",
+  "lock": "a809d6b1c0f9c7903ede49acead38f2fd22744bde71954d0301a51cce69948d0",
+  "bindings_sha256": "375a08d1d7442bd835b7df9d31182d09292b15a3080ca73badc827696f6ea017"
+}

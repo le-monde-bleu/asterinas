@@ -16,6 +16,13 @@ struct State<A> {
 }
 impl<A: EventApplication> State<A> {
     fn handle(&mut self, v: u32) {
+        #[cfg(feature = "m7-meter")]
+        crate::meter::time(5, || self.dispatch(v));
+        #[cfg(not(feature = "m7-meter"))]
+        self.dispatch(v);
+    }
+    #[inline(always)]
+    fn dispatch(&mut self, v: u32) {
         self.ctx.sensor.observe(v);
         self.app
             .handle(crate::framework::map::<Mapper>(v), &mut self.ctx);

@@ -1,0 +1,61 @@
+{
+  "configuration": {
+    "system.version": 2,
+    "system.name": "service-example",
+    "system.platform": "x86_64",
+    "scheduler.policy": "custom",
+    "memory.heap": "mem.pages",
+    "resources.memory_budget": "8MiB",
+    "application.package": "my_app",
+    "execution.model": "thread",
+    "devices.sensor": false,
+    "memory.check": false,
+    "memory.order": "recent",
+    "memory.classes": "standard",
+    "scheduler.ready_queue": "packed",
+    "memory.reclaim": "release-empty",
+    "execution.ranks": [
+      1
+    ],
+    "execution.entries": [
+      "main"
+    ],
+    "execution.inputs": [
+      4,
+      6
+    ],
+    "execution.period_ticks": 0,
+    "components.my_app.path": "app",
+    "components.double.path": "components/double",
+    "memory.placement": "mem.bits"
+  },
+  "clients": {
+    "app": "40eab351d61130b543813ec084f32efcc0f71a0dffe5c164d1e63bc52999e8f5",
+    "rt-api": "c503dee6f2497d843aef09218e86ef267a474857cebb448b230113ad67bb09f3",
+    "rt-rotate": "027c2eb43b0aae02d908497c8e2616a601a8c034653c6e04096e743a120de5a4",
+    "rt-fixed": "aae8565094c557c63be43ebea91e87be124ff75970d114492cae05972053af94",
+    "rt-ordered": "45f434c167e0178dcf4790782e0d806448112afcec411ff8620dd6f3298629c4",
+    "rt-ring": "9f0beab270a24a07a2ef3e291b3a7acfa098e5dea2fff560edd0c17583dd969e",
+    "mem-api": "54a5f81d8c1c0312561c6a2786736dd6cf498e6b3789a90f6a5160f352898a83",
+    "mem-bits": "a25d6df4cba343886b74bbe85c1f94a99e167c2b42a08a247dfa97530c0d6201",
+    "mem-pages": "29a151a4d8f2c0ef93de085f3571f23c75b2bbe60650ed5f9fa3ba7619541d8a",
+    "flow-api": "c3ccb30b301450d499d532473c9ac00493d9815118e6827e6f04e4bcd3dbbd4e",
+    "flow-dense": "4d1c63acd918078e5467fd6bf1ddff4bad18d1a73213f1cb1fb9ac511e1baa33",
+    "flow-basic": "df7e902b7bd9b6b6763647b573135282d89b5131fba8e58d86a07d1a4b211baf"
+  },
+  "sdk": {
+    "app.rs": "b45f62206d623731c25a59065c38803107ea7df6180c2375da1bbbfce2bfb437",
+    "event.rs": "821c7077f2b86b7a341d0b1d5222848b11504a0e6cd5e9b4e232e84e88d41f9a",
+    "events.rs": "84220cb3f3ca337275c44286946ded69f659aea0cc3621b471acdc509bff010b",
+    "memory.rs": "6e7fe5016f0c45fe938b81942477de5e5a39a92130bb69d1760f13bfb0f5f08e",
+    "selector.rs": "9e28ba33c84d1e0c914494abfa450b446c2d49eff8d614eb599635d341bd92a4",
+    "service.rs": "e3ce7cc6b99e5c9f463be8912ffc75129bf32a99873ca3ee2938538fad524fd8",
+    "task.rs": "2a6a697920632fe1fc7450e016fcfa76f89b52024015e647e912a1df89cc59cd",
+    "thread.rs": "41bff49e2fd234d90b1a5ac2e899f36b777cf3916c69bda56668a756cb5d7022",
+    "udp.rs": "8a54ab6aaa364784d182ac399b3b236a13242ece78c8a45c4004df8b2c7d27b6"
+  },
+  "safe_root": "27473526f52aaead208aca18d07c108c1e6ba6ccfc0080571edf59a51222d38b",
+  "profile": "c69b5f75c0cecbbe181c65dd6b7edd974f46cf2590c6780ceae9b67affc0a6b2",
+  "lock": "97d9687334499445afae7227033c72bf9c2ef7561a1f17c68cd056395e10a15e",
+  "bindings_sha256": "469eb05d7e41bb3be3f5ee821d6d5a7b269882349088252a593ff1c7ca37b0d6"
+}

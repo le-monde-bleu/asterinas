@@ -1,0 +1,26 @@
+[system]
+version = 2
+name = "industrial-gateway"
+platform = "x86_64"
+
+[application]
+manifest = "app.toml"
+
+[permissions]
+allow = ["network.datagram"]
+
+[components.my_app]
+path = "app"
+
+[resources]
+memory_budget = "8MiB"
+
+[modules]
+scheduler = "rt.rotate"
+ready_queue = "rt.line"
+task_record = "rt.list"
+controller = "rt.states"
+global_heap = "mem.bytes"
+dispatcher = "client.scan"
+services = "client.checked"
+executor = "client.direct"

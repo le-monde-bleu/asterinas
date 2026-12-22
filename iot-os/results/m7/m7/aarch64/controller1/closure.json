@@ -1,0 +1,36 @@
+{
+  "features": [
+    "assembled",
+    "flow",
+    "mem-heap",
+    "mem-pool",
+    "modular",
+    "module-probe",
+    "priority",
+    "runtime"
+  ],
+  "clients": [
+    "ext-app",
+    "ext-flow-api",
+    "ext-flow-basic",
+    "ext-flow-dense",
+    "ext-mem-api",
+    "ext-mem-bits",
+    "ext-mem-pages",
+    "ext-rt-api",
+    "ext-rt-fifo",
+    "ext-rt-fixed",
+    "ext-rt-ring",
+    "ext-rt-states"
+  ],
+  "network_symbols": [],
+  "selected": {
+    "platform.pages@1": "ostd-frames",
+    "heap.global@1": "ext-mem-pages",
+    "output.publish@1": "bounded-output",
+    "platform.clock@1": "ostd-clock",
+    "platform.tasks@1": "ostd-tasks",
+    "service.call@1": "standard"
+  },
+  "elf_sha256": "939e741a02fa4ae084ea16041c74cee91d60d2cde409b75fe53e52177798aa72"
+}

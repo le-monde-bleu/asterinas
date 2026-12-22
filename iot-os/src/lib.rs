@@ -5,6 +5,9 @@
 
 extern crate alloc;
 
+#[cfg(feature = "m7-meter")]
+mod meter;
+
 use core::sync::atomic::{AtomicUsize, Ordering::SeqCst};
 
 use platform::sync::WaitQueue;
@@ -156,11 +159,15 @@ fn run() {
     }
     #[cfg(feature = "assembled")]
     {
+        #[cfg(feature = "m7-meter")]
+        meter::start();
         #[cfg(feature = "module-probe")]
         scheduler::probe();
         <recipe::Image as recipe::SystemRecipe>::start();
         #[cfg(feature = "flow")]
         flow::report();
+        #[cfg(feature = "m7-meter")]
+        meter::report();
         #[cfg(feature = "modular")]
         scheduler::report();
     }

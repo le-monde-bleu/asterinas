@@ -21,17 +21,14 @@ def select(doc, read):
     sources = {"flow-api": (ROOT / "flow/api/src/lib.rs").read_text()}
     for role, names in OPTIONS.items():
         choice = m.pop(role, "flow." + names[0])
-        if (
-            role == "executor"
-            and isinstance(choice, str)
-            and choice.startswith("client.")
-        ):
+        if isinstance(choice, str) and choice.startswith("client."):
             name = choice[7:]
-            need(re.fullmatch("[a-z][a-z0-9]{0,23}", name), "invalid executor name")
+            need(re.fullmatch("[a-z][a-z0-9]{0,23}", name), f"invalid {role} name")
             source = "#![no_std]\n#![forbid(unsafe_code)]\n" + read(
                 "flow/" + name + ".rs"
             )
             key = "client" + name
+            need(key not in roles.values(), "client flow role collision")
         else:
             need(
                 choice in ["flow." + n for n in names],
@@ -107,6 +104,19 @@ def emit(info):
         if role in info["roles"]:
             yield f"pub(super) type {alias} = ext_flow_{info['roles'][role]}::Plugin;"
             yield f"const _: () = assert!(core::mem::size_of::<{alias}>() <= 1024);"
+    if info["roles"]["services"].startswith("client"):
+        # Same typed interface as basic. Extra privileged operations stay closed.
+        yield """const _: () = {
+            let routes = <Bundle as ext_flow_api::Services>::TABLE;
+            assert!(routes.len() == 3);
+            let mut seen = 0u8;
+            let mut i = 0;
+            while i < 3 {
+                seen |= match routes[i].id {7 => 1, 42 => 2, 83 => 4, _ => 0};
+                i += 1;
+            }
+            assert!(seen == 7);
+        };"""
     yield f"pub(super) const OPERATION:u8={info['operation']};"
     if "executor" in info["roles"]:
         n = 2 if info["roles"]["executor"] == "workers" else 0

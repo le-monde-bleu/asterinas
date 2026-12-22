@@ -1,0 +1,125 @@
+{
+  "features": [
+    "flow",
+    "heap-slab",
+    "priority",
+    "runtime"
+  ],
+  "graph": {
+    "base": [],
+    "heap": [],
+    "heap-slab": [],
+    "ready-queue": [],
+    "priority-attribute": [],
+    "task": [
+      "priority-attribute"
+    ],
+    "timer": [],
+    "kernel": [
+      "heap",
+      "ready-queue",
+      "task",
+      "timer"
+    ],
+    "packed": [
+      "ready-queue"
+    ],
+    "priority": [
+      "priority-attribute",
+      "ready-queue"
+    ],
+    "recent": [],
+    "release-empty": [],
+    "standard": [],
+    "thread": [],
+    "port.Selector": [
+      "builtin"
+    ],
+    "port.Task": [
+      "builtin"
+    ],
+    "port.Routine": [
+      "builtin"
+    ],
+    "port.Hooks": [
+      "builtin"
+    ],
+    "port.Injector": [
+      "builtin"
+    ],
+    "port.Admission": [
+      "builtin"
+    ],
+    "port.Map": [
+      "builtin"
+    ],
+    "port.Pool": [
+      "builtin"
+    ],
+    "port.Classes": [
+      "builtin"
+    ],
+    "port.Order": [
+      "builtin"
+    ],
+    "port.Retention": [
+      "builtin"
+    ],
+    "ext-app": [
+      "iot-api"
+    ],
+    "job.0": [
+      "ext-app"
+    ],
+    "application.manifest": [
+      "ext-app",
+      "output.publish@1",
+      "service.call@1"
+    ],
+    "platform.pages@1": [
+      "ostd-frames"
+    ],
+    "heap.global@1": [
+      "slab",
+      "platform.pages@1"
+    ],
+    "output.publish@1": [
+      "bounded-output"
+    ],
+    "platform.clock@1": [
+      "ostd-clock"
+    ],
+    "platform.tasks@1": [
+      "ostd-tasks",
+      "platform.pages@1",
+      "platform.clock@1"
+    ],
+    "service.call@1": [
+      "standard"
+    ],
+    "ext-flow-api": [],
+    "ext-flow-sparse": [
+      "ext-flow-api"
+    ],
+    "ext-flow-scaled": [
+      "ext-flow-api"
+    ],
+    "module.dispatcher": [
+      "ext-flow-sparse"
+    ],
+    "module.services": [
+      "ext-flow-scaled"
+    ]
+  },
+  "command": [
+    "cargo",
+    "osdk",
+    "build",
+    "--scheme",
+    "riscv",
+    "--target-arch",
+    "riscv64",
+    "--features",
+    "assembled,flow,heap-slab,priority,runtime"
+  ]
+}

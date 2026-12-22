@@ -1,0 +1,41 @@
+BLOCK memory requires deployment --review
+BLOCK external memory review required
+BLOCK memory missing unknown
+BLOCK memory role
+BLOCK invalid memory identifier
+BLOCK heap binding conflict
+BLOCK invalid slab classes
+BLOCK invalid slab classes
+BLOCK invalid slab classes
+BLOCK invalid slab classes
+BLOCK invalid slab classes
+BLOCK invalid slab classes
+BLOCK memory contract
+BLOCK unexpected memory input
+BLOCK memory approval mismatch
+BLOCK unused pool
+error[E0382]: use of moved value: `b`
+   --> /dev/shm/m7client/tmpoarjh99b/linear.rs:2:84
+    |
+  2 | fn bad(p:&mut assembly::Pool,b:assembly::Block){let _=p.release(b);let _=p.release(b);}
+    |                              -                                  -                  ^ value used here after move
+    |                              |                                  |
+    |                              |                                  value moved here
+    |                              move occurs because `b` has type `Block`, which does not implement the `Copy` trait
+    |
+note: consider changing this parameter type in method `release` to borrow instead if owning the value isn't necessary
+   --> /dev/shm/iotm7/iot-os/src/assembly.rs:320:45
+    |
+320 |     pub(crate) fn release(&mut self, block: Block) -> Result<(), Block> {
+    |                   ------- in this method    ^^^^^ this parameter takes ownership of the value
+note: if `Block` implemented `Clone`, you could clone the value
+   --> /dev/shm/iotm7/iot-os/src/assembly.rs:257:1
+    |
+257 | pub(crate) struct Block {
+    | ^^^^^^^^^^^^^^^^^^^^^^^ consider implementing `Clone` for this type
+    |
+   ::: /dev/shm/m7client/tmpoarjh99b/linear.rs:2:65
+    |
+  2 | fn bad(p:&mut assembly::Pool,b:assembly::Block){let _=p.release(b);let _=p.release(b);}
+    |                                                                 - you could clone this value
+PASS M5 HOST

@@ -1,0 +1,16 @@
+[system]
+version = 1
+name = "S6"
+platform = "riscv64"
+[application]
+package = "gateway"
+[scheduler]
+policy = "multilevel"
+[execution]
+model = "thread"
+[memory]
+heap = "slab"
+placement = "best-fit"
+check = true
+[devices]
+uart = "uart0"

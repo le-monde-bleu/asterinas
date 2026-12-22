@@ -15,6 +15,7 @@ ostd = { path = "../ostd", version = "=0.19.0" }
 [features]
 assembled = []
 modular = []
+m7-meter = ["modular", "mem-heap", "flow"]
 flow = []
 flow-event = ["flow"]
 mem-pool = []

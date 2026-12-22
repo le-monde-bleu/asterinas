@@ -1,0 +1,138 @@
+{
+  "features": [
+    "flow",
+    "m7-meter",
+    "mem-heap",
+    "modular",
+    "udp"
+  ],
+  "graph": {
+    "ready-queue": [],
+    "fifo": [
+      "ready-queue"
+    ],
+    "heap": [
+      "module.global_heap"
+    ],
+    "priority-attribute": [],
+    "task": [
+      "priority-attribute"
+    ],
+    "timer": [],
+    "kernel": [
+      "heap",
+      "ready-queue",
+      "task",
+      "timer"
+    ],
+    "network": [],
+    "packed": [
+      "ready-queue"
+    ],
+    "thread": [],
+    "uart": [],
+    "udp": [
+      "network",
+      "thread",
+      "uart"
+    ],
+    "ext-app": [
+      "iot-api"
+    ],
+    "port.Datagram": [
+      "ext-app"
+    ],
+    "application.manifest": [
+      "ext-app",
+      "network.datagram@1"
+    ],
+    "platform.pages@1": [
+      "ostd-frames"
+    ],
+    "heap.global@1": [
+      "ext-mem-slabs",
+      "platform.pages@1"
+    ],
+    "platform.nic@1": [
+      "ne2000"
+    ],
+    "serial.frames@1": [
+      "board-port"
+    ],
+    "network.datagram@1": [
+      "udp-worker",
+      "platform.nic@1",
+      "serial.frames@1"
+    ],
+    "platform.clock@1": [
+      "ostd-clock"
+    ],
+    "platform.tasks@1": [
+      "ostd-tasks",
+      "platform.pages@1",
+      "platform.clock@1"
+    ],
+    "ext-rt-api": [],
+    "ext-rt-fifo": [
+      "ext-rt-api"
+    ],
+    "ext-rt-fixed": [
+      "ext-rt-api"
+    ],
+    "ext-rt-ordered": [
+      "ext-rt-api"
+    ],
+    "ext-rt-ring": [
+      "ext-rt-api"
+    ],
+    "module.scheduler": [
+      "ext-rt-fifo"
+    ],
+    "module.task_record": [
+      "ext-rt-fixed"
+    ],
+    "module.controller": [
+      "ext-rt-ordered"
+    ],
+    "module.ready_queue": [
+      "ext-rt-ring"
+    ],
+    "ext-mem-api": [],
+    "ext-mem-slabs": [
+      "ext-mem-api"
+    ],
+    "module.global_heap": [
+      "ext-mem-slabs"
+    ],
+    "ext-flow-api": [],
+    "ext-flow-dense": [
+      "ext-flow-api"
+    ],
+    "ext-flow-basic": [
+      "ext-flow-api"
+    ],
+    "ext-flow-event": [
+      "ext-flow-api"
+    ],
+    "module.dispatcher": [
+      "ext-flow-dense"
+    ],
+    "module.services": [
+      "ext-flow-basic"
+    ],
+    "module.executor": [
+      "ext-flow-event"
+    ]
+  },
+  "command": [
+    "cargo",
+    "osdk",
+    "build",
+    "--scheme",
+    "arm",
+    "--target-arch",
+    "aarch64",
+    "--features",
+    "assembled,flow,m7-meter,mem-heap,modular,udp"
+  ]
+}

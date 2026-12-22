@@ -1,0 +1,57 @@
+{
+  "configuration": {
+    "application.package": "udp",
+    "scheduler.policy": "fifo",
+    "scheduler.ready_queue": "packed",
+    "scheduler.events.wake": "defer",
+    "scheduler.events.exit": "oldest",
+    "scheduler.partition": "rank",
+    "scheduler.wait": "highest",
+    "memory.heap": "slab",
+    "memory.placement": "first",
+    "memory.reclaim": "release-empty",
+    "memory.order": "recent",
+    "memory.classes": "standard",
+    "network.queue": "shared",
+    "network.admission": "whole",
+    "system.name": "industrial-gateway",
+    "system.platform": "riscv64",
+    "system.version": 1,
+    "task.max_tasks": 8,
+    "task.attributes": [
+      "priority"
+    ],
+    "scheduler.capacity": 8,
+    "scheduler.quantum": 0,
+    "scheduler.events.spawn": "defer",
+    "scheduler.events.yield": "oldest",
+    "execution.model": "thread",
+    "execution.workers": 1,
+    "memory.check": false,
+    "services.timer": true,
+    "services.event": false,
+    "devices.uart": "uart0",
+    "devices.network": "ne2000",
+    "resources.memory_budget": "8MiB",
+    "application.worker": "my_app",
+    "components.my_app.path": "app"
+  },
+  "clients": {
+    "app": "55fb97c89fd1ffd38208b8d4caa750013d9e1a1270b3e5220b4c8ed4d47d1145"
+  },
+  "sdk": {
+    "app.rs": "b45f62206d623731c25a59065c38803107ea7df6180c2375da1bbbfce2bfb437",
+    "event.rs": "821c7077f2b86b7a341d0b1d5222848b11504a0e6cd5e9b4e232e84e88d41f9a",
+    "events.rs": "84220cb3f3ca337275c44286946ded69f659aea0cc3621b471acdc509bff010b",
+    "memory.rs": "6e7fe5016f0c45fe938b81942477de5e5a39a92130bb69d1760f13bfb0f5f08e",
+    "selector.rs": "9e28ba33c84d1e0c914494abfa450b446c2d49eff8d614eb599635d341bd92a4",
+    "service.rs": "e3ce7cc6b99e5c9f463be8912ffc75129bf32a99873ca3ee2938538fad524fd8",
+    "task.rs": "2a6a697920632fe1fc7450e016fcfa76f89b52024015e647e912a1df89cc59cd",
+    "thread.rs": "41bff49e2fd234d90b1a5ac2e899f36b777cf3916c69bda56668a756cb5d7022",
+    "udp.rs": "8a54ab6aaa364784d182ac399b3b236a13242ece78c8a45c4004df8b2c7d27b6"
+  },
+  "safe_root": "27473526f52aaead208aca18d07c108c1e6ba6ccfc0080571edf59a51222d38b",
+  "profile": "bc684a448639cdd67f424efaa65a3e60e207e27f8735190e70ca74d05a4f0bd2",
+  "lock": "753c201370abc05ae961b72f13de7656b5716155f3fe506703888c2f71e778ef",
+  "bindings_sha256": "b341a087b510d5725e9b5c29e15f0c4e7ca8fedcabb67463851a7f56d22d65e0"
+}

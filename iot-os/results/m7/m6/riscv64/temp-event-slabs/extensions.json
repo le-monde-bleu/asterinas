@@ -1,0 +1,56 @@
+{
+  "configuration": {
+    "system.version": 2,
+    "system.name": "temperature",
+    "system.platform": "riscv64",
+    "scheduler.policy": "custom",
+    "memory.heap": "mem.slabs",
+    "resources.memory_budget": "8MiB",
+    "application.package": "my_app",
+    "execution.model": "event",
+    "execution.inputs": [
+      29,
+      30,
+      200,
+      28
+    ],
+    "execution.period_ticks": 3,
+    "devices.sensor": true,
+    "scheduler.ready_queue": "packed",
+    "memory.reclaim": "release-empty",
+    "memory.check": false,
+    "memory.classes": "standard",
+    "memory.order": "recent",
+    "execution.ranks": [
+      1
+    ],
+    "execution.entries": [
+      "main"
+    ],
+    "components.my_app.path": "app"
+  },
+  "clients": {
+    "app": "07165ae9b2914795a048994e282d66e1e6058058f309349a8ac15c2578d95411",
+    "mem-api": "54a5f81d8c1c0312561c6a2786736dd6cf498e6b3789a90f6a5160f352898a83",
+    "mem-slabs": "e168ec6212dbe5e3cf7d4de6fd9696e188c9db590d2d274c780bdcf4989c9b92",
+    "flow-api": "c3ccb30b301450d499d532473c9ac00493d9815118e6827e6f04e4bcd3dbbd4e",
+    "flow-dense": "4d1c63acd918078e5467fd6bf1ddff4bad18d1a73213f1cb1fb9ac511e1baa33",
+    "flow-basic": "df7e902b7bd9b6b6763647b573135282d89b5131fba8e58d86a07d1a4b211baf",
+    "flow-event": "98f46fb866721bd79c5c5c282a86c104bb55eeabe0f2e228e8d11cb3c479621f"
+  },
+  "sdk": {
+    "app.rs": "b45f62206d623731c25a59065c38803107ea7df6180c2375da1bbbfce2bfb437",
+    "event.rs": "821c7077f2b86b7a341d0b1d5222848b11504a0e6cd5e9b4e232e84e88d41f9a",
+    "events.rs": "84220cb3f3ca337275c44286946ded69f659aea0cc3621b471acdc509bff010b",
+    "memory.rs": "6e7fe5016f0c45fe938b81942477de5e5a39a92130bb69d1760f13bfb0f5f08e",
+    "selector.rs": "9e28ba33c84d1e0c914494abfa450b446c2d49eff8d614eb599635d341bd92a4",
+    "service.rs": "e3ce7cc6b99e5c9f463be8912ffc75129bf32a99873ca3ee2938538fad524fd8",
+    "task.rs": "2a6a697920632fe1fc7450e016fcfa76f89b52024015e647e912a1df89cc59cd",
+    "thread.rs": "41bff49e2fd234d90b1a5ac2e899f36b777cf3916c69bda56668a756cb5d7022",
+    "udp.rs": "8a54ab6aaa364784d182ac399b3b236a13242ece78c8a45c4004df8b2c7d27b6"
+  },
+  "safe_root": "27473526f52aaead208aca18d07c108c1e6ba6ccfc0080571edf59a51222d38b",
+  "profile": "524048c838a7245e920cbfd9abce1ecaa50a6091ffd4ad0f418fceef18706b7e",
+  "lock": "8c06740c0dfcc55403b06f2f22cb8b97c99bd1317cf5b3fefd8195bbba70bc32",
+  "bindings_sha256": "92f489847dcd17984c509cca7bf496483d48ea91ff4963ae8a5622528a6e2368"
+}

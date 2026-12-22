@@ -74,13 +74,16 @@ def udp(port, d, arch, vectors, echo=False):
     print("UDP", len(rows), "busy", busy, "timeouts", 0, flush=True)
 
 
-def run(image, case, arch, d, vectors, *, peers=None):
+def run(image, case, arch, d, vectors, *, peers=None, wall=False):
     d.mkdir(exist_ok=True, parents=True)
     qemu = {
         "riscv64": "qemu-system-riscv64 -machine virt -cpu rv64 -accel tcg",
         "aarch64": "qemu-system-aarch64 -machine virt,gic-version=3,highmem=off -cpu cortex-a72 -accel tcg -icount shift=2,sleep=off",
         "x86_64": "qemu-system-x86_64 -machine q35 -bios /root/ovmf/release/OVMF.fd -accel kvm -cpu host -device isa-debug-exit,iobase=0xf4,iosize=0x04",
     }[arch].split()
+    if wall and arch == "aarch64":
+        i = qemu.index("-icount")
+        del qemu[i:i+2]
     qemu.extend(
         "-m 512M -smp 1 -display none -monitor none -serial stdio -no-reboot".split()
     )

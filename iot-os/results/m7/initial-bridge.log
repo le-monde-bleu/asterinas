@@ -1,0 +1,1346 @@
+    Blocking waiting for file lock on package cache
+kernel direct: iot-api, iot-apps, iot-components, ostd
+kernel local closure: align_ext, aster-iot, id-alloc, int-to-c-enum, int-to-c-enum-derive, iot-api, iot-apps, iot-components, linux-boot-params, ostd, ostd-macros, ostd-pod, ostd-pod-macros, ostd-test, padding-struct
+     Locking 91 packages to highest Rust 1.102.0-nightly compatible versions
+   Compiling compiler_builtins v0.1.160 (/root/.rustup/toolchains/nightly-2026-11-16-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/compiler-builtins/compiler-builtins)
+   Compiling core v0.0.0 (/root/.rustup/toolchains/nightly-2026-11-16-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core)
+   Compiling proc-macro2 v1.0.107
+   Compiling quote v1.0.47
+   Compiling unicode-ident v1.0.27
+   Compiling libc v0.2.191
+   Compiling zerocopy v0.8.66
+   Compiling syn v1.0.109
+   Compiling getrandom v0.3.4
+   Compiling cfg-if v1.0.5
+   Compiling radium v0.7.0
+   Compiling const_fn v0.4.12
+   Compiling thiserror v2.0.21
+   Compiling fnv v1.0.7
+   Compiling rustversion v1.0.23
+   Compiling ident_case v1.0.1
+   Compiling strsim v0.10.0
+   Compiling autocfg v1.5.2
+   Compiling x86 v0.52.0
+   Compiling paste v1.0.15
+   Compiling num-traits v0.2.19
+   Compiling syn v2.0.119
+   Compiling syn v3.0.10
+   Compiling rand_core v0.9.5
+   Compiling ptr_meta_derive v0.3.2
+   Compiling thiserror-impl v2.0.21
+   Compiling darling_core v0.13.4
+   Compiling zerocopy-derive v0.8.66
+   Compiling ostd-pod-macros v0.4.0 (/dev/shm/iotm7/ostd/libs/ostd-pod/macros)
+   Compiling int-to-c-enum-derive v0.2.0 (/dev/shm/iotm7/ostd/libs/int-to-c-enum/derive)
+   Compiling padding-struct v0.2.0 (/dev/shm/iotm7/ostd/libs/padding-struct)
+   Compiling ppv-lite86 v0.2.21
+   Compiling rand_chacha v0.9.0
+   Compiling rand v0.9.5
+   Compiling darling_macro v0.13.4
+   Compiling darling v0.13.4
+   Compiling inherit-methods-macro v0.1.0 (https://github.com/asterinas/inherit-methods-macro?rev=98f7e3e#98f7e3eb)
+   Compiling ostd-macros v0.19.0 (/dev/shm/iotm7/ostd/libs/ostd-macros)
+   Compiling alloc v0.0.0 (/root/.rustup/toolchains/nightly-2026-11-16-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/alloc)
+   Compiling bitflags v2.13.2
+   Compiling scopeguard v1.2.0
+   Compiling bit_field v0.10.4
+   Compiling uguid v2.2.1
+   Compiling tap v1.0.1
+   Compiling bitflags v1.3.2
+   Compiling log v0.4.35
+   Compiling volatile v0.4.6
+   Compiling funty v2.0.0
+   Compiling ptr_meta v0.3.2
+   Compiling gimli v0.34.1
+   Compiling gimli v0.28.1
+   Compiling volatile v0.6.1
+   Compiling smallvec v1.16.6
+   Compiling align_ext v0.1.0 (/dev/shm/iotm7/ostd/libs/align_ext)
+   Compiling linux-boot-params v0.19.0 (/dev/shm/iotm7/ostd/libs/linux-bzimage/boot-params)
+   Compiling lock_api v0.4.14
+   Compiling wyz v0.5.1
+   Compiling raw-cpuid v10.7.0
+   Compiling multiboot2-common v0.3.0
+   Compiling ostd-test v0.19.0 (/dev/shm/iotm7/ostd/libs/ostd-test)
+   Compiling int-to-c-enum v0.2.0 (/dev/shm/iotm7/ostd/libs/int-to-c-enum)
+   Compiling uefi-raw v0.14.0
+   Compiling uefi-raw v0.12.0
+   Compiling uart_16550 v0.10.0
+   Compiling iot-api v0.1.0 (/dev/shm/iotm7/regx86_64/kernel/crates/api)
+   Compiling x86_64 v0.15.5
+   Compiling acpi v5.2.0
+   Compiling iot-apps v0.1.0 (/dev/shm/iotm7/regx86_64/kernel/crates/apps)
+   Compiling iot-components v0.1.0 (/dev/shm/iotm7/regx86_64/kernel/crates/components)
+   Compiling spin v0.9.9
+   Compiling bitvec v1.1.1
+   Compiling lazy_static v1.5.1
+   Compiling iced-x86 v1.22.0
+   Compiling unwinding v0.2.11
+   Compiling multiboot2 v0.24.1
+   Compiling id-alloc v0.1.0 (/dev/shm/iotm7/ostd/libs/id-alloc)
+   Compiling tdx-guest v0.5.0
+   Compiling ostd-pod v0.4.0 (/dev/shm/iotm7/ostd/libs/ostd-pod)
+   Compiling ostd v0.19.0 (/dev/shm/iotm7/ostd)
+   Compiling aster-iot v0.1.0 (/dev/shm/iotm7/regx86_64/kernel)
+   Compiling osdk-frame-allocator v0.19.0 (/dev/shm/iotm7/osdk/deps/frame-allocator)
+   Compiling osdk-heap-allocator v0.19.0 (/dev/shm/iotm7/osdk/deps/heap-allocator)
+warning: associated constants `SERVICE`, `PUBLISH`, `CLOCK`, `LABEL`, and `SPAWN` are never used
+  --> /dev/shm/iotm7/regx86_64/kernel/src/system.rs:9:11
+   |
+ 5 | pub(super) trait SystemRecipe {
+   |                  ------------ associated constants in this trait
+...
+ 9 |     const SERVICE: bool = true;
+   |           ^^^^^^^
+10 |     const PUBLISH: bool = true;
+   |           ^^^^^^^
+11 |     const CLOCK: bool = true;
+   |           ^^^^^
+12 |     const LABEL: bool = true;
+   |           ^^^^^
+13 |     const SPAWN: bool = true;
+   |           ^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `aster-iot` (lib) generated 1 warning
+   Compiling aster-iot-osdk-bin v0.1.0 (/dev/shm/iotm7/regx86_64/kernel/target/osdk/aster-iot-run-base)
+    Finished `dev` profile [unoptimized] target(s) in 5m 49s
+warning: the following packages contain code that will be rejected by a future version of Rust: core v0.0.0 (/root/.rustup/toolchains/nightly-2026-11-16-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core)
+note: to see what the problems were, use the option `--future-incompat-report`, or run `cargo report future-incompatibilities --id 1`
+grub-mkrescue: warning: cannot open directory `/usr/local/grub/share/locale': No such file or directory.
+xorriso 1.5.6 : RockRidge filesystem manipulator, libburnia project.
+
+Drive current: -outdev 'stdio:/dev/shm/iotm7/regx86_64/kernel/target/osdk/aster-iot-osdk-bin.iso'
+Media current: stdio file, overwriteable
+Media status : is blank
+Media summary: 0 sessions, 0 data blocks, 0 data, 2858m free
+Added to ISO image: directory '/'='/dev/shm/m7client/grub.Yt3GkU'
+xorriso : UPDATE :     298 files added in 1 seconds
+Added to ISO image: directory '/'='/dev/shm/iotm7/regx86_64/kernel/target/osdk/iso_root'
+xorriso : UPDATE :     302 files added in 1 seconds
+xorriso : UPDATE : Thank you for being patient. Working since 0 seconds.
+ISO image produced: 7018 sectors
+Written to medium : 7018 sectors at LBA 0
+Writing to 'stdio:/dev/shm/iotm7/regx86_64/kernel/target/osdk/aster-iot-osdk-bin.iso' completed successfully.
+
+    Blocking waiting for file lock on package cache
+     Locking 2 packages to highest Rust 1.102.0-nightly compatible versions
+      Adding osdk-frame-allocator v0.19.0 (/dev/shm/iotm7/osdk/deps/frame-allocator)
+      Adding osdk-heap-allocator v0.19.0 (/dev/shm/iotm7/osdk/deps/heap-allocator)
+    Blocking waiting for file lock on package cache
+warning: associated constants `SERVICE`, `PUBLISH`, `CLOCK`, `LABEL`, and `SPAWN` are never used
+  --> /dev/shm/iotm7/regx86_64/kernel/src/system.rs:9:11
+   |
+ 5 | pub(super) trait SystemRecipe {
+   |                  ------------ associated constants in this trait
+...
+ 9 |     const SERVICE: bool = true;
+   |           ^^^^^^^
+10 |     const PUBLISH: bool = true;
+   |           ^^^^^^^
+11 |     const CLOCK: bool = true;
+   |           ^^^^^
+12 |     const LABEL: bool = true;
+   |           ^^^^^
+13 |     const SPAWN: bool = true;
+   |           ^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `aster-iot` (lib) generated 1 warning
+    Finished `dev` profile [unoptimized] target(s) in 0.96s
+warning: the following packages contain code that will be rejected by a future version of Rust: core v0.0.0 (/root/.rustup/toolchains/nightly-2026-11-16-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core)
+note: to see what the problems were, use the option `--future-incompat-report`, or run `cargo report future-incompatibilities --id 1`
+grub-mkrescue: warning: cannot open directory `/usr/local/grub/share/locale': No such file or directory.
+xorriso 1.5.6 : RockRidge filesystem manipulator, libburnia project.
+
+Drive current: -outdev 'stdio:/dev/shm/iotm7/regx86_64/kernel/target/osdk/aster-iot-osdk-bin.iso'
+Media current: stdio file, overwriteable
+Media status : is blank
+Media summary: 0 sessions, 0 data blocks, 0 data, 2870m free
+Added to ISO image: directory '/'='/dev/shm/m7client/grub.7jBLFj'
+xorriso : UPDATE :     298 files added in 1 seconds
+Added to ISO image: directory '/'='/dev/shm/iotm7/regx86_64/kernel/target/osdk/iso_root'
+xorriso : UPDATE :     302 files added in 1 seconds
+xorriso : UPDATE :  78.90% done
+ISO image produced: 7018 sectors
+Written to medium : 7018 sectors at LBA 0
+Writing to 'stdio:/dev/shm/iotm7/regx86_64/kernel/target/osdk/aster-iot-osdk-bin.iso' completed successfully.
+
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+kernel direct: iot-api, iot-apps, iot-components, ostd
+kernel local closure: align_ext, aster-iot, id-alloc, int-to-c-enum, int-to-c-enum-derive, iot-api, iot-apps, iot-components, linux-boot-params, ostd, ostd-macros, ostd-pod, ostd-pod-macros, ostd-test, padding-struct
+aster-iot-run-base direct: aster-iot, osdk-frame-allocator, osdk-heap-allocator, ostd
+aster-iot-run-base local closure: align_ext, aster-iot, aster-iot-osdk-bin, id-alloc, int-to-c-enum, int-to-c-enum-derive, iot-api, iot-apps, iot-components, linux-boot-params, osdk-frame-allocator, osdk-heap-allocator, ostd, ostd-macros, ostd-pod, ostd-pod-macros, ostd-test, padding-struct
+Matched 75 resolved x86_64 package IDs in the boot graph.
+/dev/shm/iotm7/regx86_64/tmpczzcjcjc/control/system.toml
+{
+  "text": 2671510,
+  "data": 14865,
+  "bss": 282480,
+  "iot_heap": 1048576,
+  "iot_image": 2983584,
+  "iot_limit": 8388608,
+  "iot_stacks": 4194304,
+  "slack": 162144,
+  "features": [
+    "assembled",
+    "heap-check",
+    "heap-slab",
+    "heap-small",
+    "heap-spread",
+    "priority",
+    "ring"
+  ],
+  "elf_sha256": "a7849e90bcb5ce2df6bf82098cd002ae46dbf931554ab14ca2f4f5227d9a681d",
+  "image_sha256": "0b5ecdf00ddef82128005619f8a4e5a920a38360d6974fee6ad44209223b37ba",
+  "lock_sha256": "02f251af96c598887efebde42371904199dd3747293c7a0026ad2644511bd504",
+  "image": "target/osdk/aster-iot/aster-iot-osdk-bin.iso",
+  "rustc": "rustc 1.102.0-nightly (5f4effd57 2026-11-13)"
+}
+PASS x86_64 control
+kernel direct: ext-app, ext-events, ext-memory, ext-selector, ext-service, ext-task, iot-api, iot-apps, iot-components, ostd
+kernel local closure: align_ext, aster-iot, ext-app, ext-events, ext-memory, ext-selector, ext-service, ext-task, id-alloc, int-to-c-enum, int-to-c-enum-derive, iot-api, iot-apps, iot-components, linux-boot-params, ostd, ostd-macros, ostd-pod, ostd-pod-macros, ostd-test, padding-struct
+     Locking 2 packages to highest Rust 1.102.0-nightly compatible versions
+      Adding osdk-frame-allocator v0.19.0 (/dev/shm/iotm7/osdk/deps/frame-allocator)
+      Adding osdk-heap-allocator v0.19.0 (/dev/shm/iotm7/osdk/deps/heap-allocator)
+     Locking 97 packages to highest Rust 1.102.0-nightly compatible versions
+    Blocking waiting for file lock on package cache
+   Compiling iot-api v0.1.0 (/dev/shm/iotm7/regx86_64/kernel/crates/api)
+   Compiling ext-service v0.1.0 (/dev/shm/iotm7/regx86_64/kernel/crates/ext-service)
+   Compiling ext-events v0.1.0 (/dev/shm/iotm7/regx86_64/kernel/crates/ext-events)
+   Compiling iot-components v0.1.0 (/dev/shm/iotm7/regx86_64/kernel/crates/components)
+   Compiling ext-memory v0.1.0 (/dev/shm/iotm7/regx86_64/kernel/crates/ext-memory)
+   Compiling ext-app v0.1.0 (/dev/shm/iotm7/regx86_64/kernel/crates/ext-app)
+   Compiling ext-selector v0.1.0 (/dev/shm/iotm7/regx86_64/kernel/crates/ext-selector)
+   Compiling ext-task v0.1.0 (/dev/shm/iotm7/regx86_64/kernel/crates/ext-task)
+   Compiling iot-apps v0.1.0 (/dev/shm/iotm7/regx86_64/kernel/crates/apps)
+   Compiling aster-iot v0.1.0 (/dev/shm/iotm7/regx86_64/kernel)
+warning: struct `Offset` is never constructed
+  --> /dev/shm/iotm7/regx86_64/kernel/src/framework/mod.rs:44:19
+   |
+44 | pub(crate) struct Offset;
+   |                   ^^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `aster-iot` (lib) generated 1 warning
+   Compiling aster-iot-osdk-bin v0.1.0 (/dev/shm/iotm7/regx86_64/kernel/target/osdk/aster-iot-run-base)
+    Finished `dev` profile [unoptimized] target(s) in 12.53s
+warning: the following packages contain code that will be rejected by a future version of Rust: core v0.0.0 (/root/.rustup/toolchains/nightly-2026-11-16-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core)
+note: to see what the problems were, use the option `--future-incompat-report`, or run `cargo report future-incompatibilities --id 1`
+grub-mkrescue: warning: cannot open directory `/usr/local/grub/share/locale': No such file or directory.
+xorriso 1.5.6 : RockRidge filesystem manipulator, libburnia project.
+
+Drive current: -outdev 'stdio:/dev/shm/iotm7/regx86_64/kernel/target/osdk/aster-iot-osdk-bin.iso'
+Media current: stdio file, overwriteable
+Media status : is blank
+Media summary: 0 sessions, 0 data blocks, 0 data, 2832m free
+Added to ISO image: directory '/'='/dev/shm/m7client/grub.vug7Jr'
+xorriso : UPDATE :     298 files added in 1 seconds
+Added to ISO image: directory '/'='/dev/shm/iotm7/regx86_64/kernel/target/osdk/iso_root'
+xorriso : UPDATE :     302 files added in 1 seconds
+xorriso : UPDATE :  76.42% done
+ISO image produced: 7056 sectors
+Written to medium : 7056 sectors at LBA 0
+Writing to 'stdio:/dev/shm/iotm7/regx86_64/kernel/target/osdk/aster-iot-osdk-bin.iso' completed successfully.
+
+    Blocking waiting for file lock on package cache
+kernel direct: ext-app, ext-events, ext-memory, ext-selector, ext-service, ext-task, iot-api, iot-apps, iot-components, ostd
+kernel local closure: align_ext, aster-iot, ext-app, ext-events, ext-memory, ext-selector, ext-service, ext-task, id-alloc, int-to-c-enum, int-to-c-enum-derive, iot-api, iot-apps, iot-components, linux-boot-params, ostd, ostd-macros, ostd-pod, ostd-pod-macros, ostd-test, padding-struct
+aster-iot-run-base direct: aster-iot, osdk-frame-allocator, osdk-heap-allocator, ostd
+aster-iot-run-base local closure: align_ext, aster-iot, aster-iot-osdk-bin, ext-app, ext-events, ext-memory, ext-selector, ext-service, ext-task, id-alloc, int-to-c-enum, int-to-c-enum-derive, iot-api, iot-apps, iot-components, linux-boot-params, osdk-frame-allocator, osdk-heap-allocator, ostd, ostd-macros, ostd-pod, ostd-pod-macros, ostd-test, padding-struct
+Matched 81 resolved x86_64 package IDs in the boot graph.
+    Blocking waiting for file lock on package cache
+/dev/shm/iotm7/regx86_64/tmpczzcjcjc/event/system.toml
+{
+  "text": 2708266,
+  "data": 14945,
+  "bss": 282544,
+  "iot_heap": 1048576,
+  "iot_image": 3020512,
+  "iot_limit": 8388608,
+  "iot_stacks": 4194304,
+  "slack": 125216,
+  "features": [
+    "assembled",
+    "heap-check",
+    "heap-slab",
+    "heap-small",
+    "heap-spread",
+    "priority",
+    "ring",
+    "runtime"
+  ],
+  "elf_sha256": "9d6dfcadc418b98236aeee6e7fa1c185f167d95225eb3a480add0f50a5bdaced",
+  "image_sha256": "b35ef13d78eefe720272bc3fae0595d5b2b13c29c5167d623a58b0887e383158",
+  "lock_sha256": "a4578ea642ce876f8bae6971e7792840895284eae1b5a9410c6cbc78d1242d66",
+  "image": "target/osdk/aster-iot/aster-iot-osdk-bin.iso",
+  "rustc": "rustc 1.102.0-nightly (5f4effd57 2026-11-13)"
+}
+PASS x86_64 event
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+kernel direct: ext-app, ext-events, ext-memory, ext-selector, ext-service, ext-task, iot-api, iot-apps, iot-components, ostd
+kernel local closure: align_ext, aster-iot, ext-app, ext-events, ext-memory, ext-selector, ext-service, ext-task, id-alloc, int-to-c-enum, int-to-c-enum-derive, iot-api, iot-apps, iot-components, linux-boot-params, ostd, ostd-macros, ostd-pod, ostd-pod-macros, ostd-test, padding-struct
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+     Locking 2 packages to highest Rust 1.102.0-nightly compatible versions
+      Adding osdk-frame-allocator v0.19.0 (/dev/shm/iotm7/osdk/deps/frame-allocator)
+      Adding osdk-heap-allocator v0.19.0 (/dev/shm/iotm7/osdk/deps/heap-allocator)
+   Compiling iot-api v0.1.0 (/dev/shm/iotm7/regx86_64/kernel/crates/api)
+   Compiling iot-components v0.1.0 (/dev/shm/iotm7/regx86_64/kernel/crates/components)
+   Compiling ext-selector v0.1.0 (/dev/shm/iotm7/regx86_64/kernel/crates/ext-selector)
+   Compiling ext-task v0.1.0 (/dev/shm/iotm7/regx86_64/kernel/crates/ext-task)
+   Compiling ext-events v0.1.0 (/dev/shm/iotm7/regx86_64/kernel/crates/ext-events)
+   Compiling iot-apps v0.1.0 (/dev/shm/iotm7/regx86_64/kernel/crates/apps)
+   Compiling ext-memory v0.1.0 (/dev/shm/iotm7/regx86_64/kernel/crates/ext-memory)
+   Compiling ext-app v0.1.0 (/dev/shm/iotm7/regx86_64/kernel/crates/ext-app)
+   Compiling ext-service v0.1.0 (/dev/shm/iotm7/regx86_64/kernel/crates/ext-service)
+   Compiling aster-iot v0.1.0 (/dev/shm/iotm7/regx86_64/kernel)
+warning: type alias `Handler` is never used
+ --> /dev/shm/iotm7/regx86_64/kernel/src/registry.rs:3:6
+  |
+3 | type Handler<C, I, O> = fn(&mut C, I) -> O;
+  |      ^^^^^^^
+  |
+  = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: struct `Registry` is never constructed
+ --> /dev/shm/iotm7/regx86_64/kernel/src/registry.rs:4:19
+  |
+4 | pub(crate) struct Registry<C, I, O, const N: usize> {
+  |                   ^^^^^^^^
+
+warning: enum `Error` is never used
+ --> /dev/shm/iotm7/regx86_64/kernel/src/registry.rs:9:17
+  |
+9 | pub(crate) enum Error {
+  |                 ^^^^^
+
+warning: associated items `new`, `register`, `replace`, `remove`, and `invoke` are never used
+  --> /dev/shm/iotm7/regx86_64/kernel/src/registry.rs:15:19
+   |
+14 | impl<C, I, O, const N: usize> Registry<C, I, O, N> {
+   | -------------------------------------------------- associated items in this implementation
+15 |     pub(crate) fn new(state: C) -> Self {
+   |                   ^^^
+...
+21 |     pub(crate) fn register(&mut self, id: usize, h: Handler<C, I, O>) -> Result<(), Error> {
+   |                   ^^^^^^^^
+...
+29 |     pub(crate) fn replace(
+   |                   ^^^^^^^
+...
+42 |     pub(crate) fn remove(&mut self, id: usize) -> Result<(), Error> {
+   |                   ^^^^^^
+...
+50 |     pub(crate) fn invoke(&mut self, id: usize, input: I) -> Result<O, Error> {
+   |                   ^^^^^^
+
+warning: function `map` is never used
+ --> /dev/shm/iotm7/regx86_64/kernel/src/framework/mod.rs:9:15
+  |
+9 | pub(super) fn map<M: EventHandler>(value: u32) -> u32 {
+  |               ^^^
+
+warning: method `observe` is never used
+  --> /dev/shm/iotm7/regx86_64/kernel/src/framework/mod.rs:21:19
+   |
+16 | impl Sensor {
+   | ----------- method in this implementation
+...
+21 |     pub(super) fn observe(&mut self, value: u32) {
+   |                   ^^^^^^^
+
+warning: associated function `read` is never used
+  --> /dev/shm/iotm7/regx86_64/kernel/src/framework/mod.rs:34:8
+   |
+33 | pub(crate) trait SampleSource {
+   |                  ------------ associated function in this trait
+34 |     fn read(value: u32) -> u32;
+   |        ^^^^
+
+warning: struct `Offset` is never constructed
+  --> /dev/shm/iotm7/regx86_64/kernel/src/framework/mod.rs:44:19
+   |
+44 | pub(crate) struct Offset;
+   |                   ^^^^^^
+
+warning: type alias `Mapper` is never used
+  --> /dev/shm/iotm7/regx86_64/kernel/src/runtime.rs:15:6
+   |
+15 | type Mapper = <Image as SystemRecipe>::Map;
+   |      ^^^^^^
+
+warning: variant `Events` is never constructed
+   --> /dev/shm/iotm7/regx86_64/kernel/src/runtime.rs:244:5
+    |
+238 | pub(crate) enum Job {
+    |                 --- variant in this enum
+...
+244 |     Events(fn(&mut Context, &[u32]), &'static [u32]),
+    |     ^^^^^^
+
+warning: function `events` is never used
+   --> /dev/shm/iotm7/regx86_64/kernel/src/runtime.rs:253:15
+    |
+253 | pub(crate) fn events<A: EventApplication, const PERIOD: usize>(ctx: &mut Context, inputs: &[u32]) {
+    |               ^^^^^^
+
+warning: `aster-iot` (lib) generated 11 warnings
+   Compiling aster-iot-osdk-bin v0.1.0 (/dev/shm/iotm7/regx86_64/kernel/target/osdk/aster-iot-run-base)
+    Finished `dev` profile [unoptimized] target(s) in 11.73s
+warning: the following packages contain code that will be rejected by a future version of Rust: core v0.0.0 (/root/.rustup/toolchains/nightly-2026-11-16-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core)
+note: to see what the problems were, use the option `--future-incompat-report`, or run `cargo report future-incompatibilities --id 1`
+grub-mkrescue: warning: cannot open directory `/usr/local/grub/share/locale': No such file or directory.
+xorriso 1.5.6 : RockRidge filesystem manipulator, libburnia project.
+
+Drive current: -outdev 'stdio:/dev/shm/iotm7/regx86_64/kernel/target/osdk/aster-iot-osdk-bin.iso'
+Media current: stdio file, overwriteable
+Media status : is blank
+Media summary: 0 sessions, 0 data blocks, 0 data, 3347m free
+Added to ISO image: directory '/'='/dev/shm/m7client/grub.FEdMtf'
+xorriso : UPDATE :     298 files added in 1 seconds
+Added to ISO image: directory '/'='/dev/shm/iotm7/regx86_64/kernel/target/osdk/iso_root'
+xorriso : UPDATE :     302 files added in 1 seconds
+xorriso : UPDATE :  76.49% done
+ISO image produced: 7056 sectors
+Written to medium : 7056 sectors at LBA 0
+Writing to 'stdio:/dev/shm/iotm7/regx86_64/kernel/target/osdk/aster-iot-osdk-bin.iso' completed successfully.
+
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+kernel direct: ext-app, ext-events, ext-memory, ext-selector, ext-service, ext-task, iot-api, iot-apps, iot-components, ostd
+kernel local closure: align_ext, aster-iot, ext-app, ext-events, ext-memory, ext-selector, ext-service, ext-task, id-alloc, int-to-c-enum, int-to-c-enum-derive, iot-api, iot-apps, iot-components, linux-boot-params, ostd, ostd-macros, ostd-pod, ostd-pod-macros, ostd-test, padding-struct
+aster-iot-run-base direct: aster-iot, osdk-frame-allocator, osdk-heap-allocator, ostd
+aster-iot-run-base local closure: align_ext, aster-iot, aster-iot-osdk-bin, ext-app, ext-events, ext-memory, ext-selector, ext-service, ext-task, id-alloc, int-to-c-enum, int-to-c-enum-derive, iot-api, iot-apps, iot-components, linux-boot-params, osdk-frame-allocator, osdk-heap-allocator, ostd, ostd-macros, ostd-pod, ostd-pod-macros, ostd-test, padding-struct
+Matched 81 resolved x86_64 package IDs in the boot graph.
+/dev/shm/iotm7/regx86_64/tmpczzcjcjc/thread/system.toml
+{
+  "text": 2707026,
+  "data": 14945,
+  "bss": 282544,
+  "iot_heap": 1048576,
+  "iot_image": 3020512,
+  "iot_limit": 8388608,
+  "iot_stacks": 4194304,
+  "slack": 125216,
+  "features": [
+    "assembled",
+    "heap-check",
+    "heap-slab",
+    "heap-small",
+    "heap-spread",
+    "priority",
+    "ring",
+    "runtime"
+  ],
+  "elf_sha256": "130cab985384ccb8b69fd1e856cd5ab87328e4919b1d8e5784507bc294dccded",
+  "image_sha256": "cf48ad70ec5f8faf554d3c8d13cf2aa75a046d5cb83b2349e5af021d8b0db709",
+  "lock_sha256": "a4578ea642ce876f8bae6971e7792840895284eae1b5a9410c6cbc78d1242d66",
+  "image": "target/osdk/aster-iot/aster-iot-osdk-bin.iso",
+  "rustc": "rustc 1.102.0-nightly (5f4effd57 2026-11-13)"
+}
+PASS x86_64 thread
+kernel direct: ext-app, ext-events, ext-memory, ext-selector, ext-service, ext-task, iot-api, iot-apps, iot-components, ostd
+kernel local closure: align_ext, aster-iot, ext-app, ext-events, ext-memory, ext-selector, ext-service, ext-task, id-alloc, int-to-c-enum, int-to-c-enum-derive, iot-api, iot-apps, iot-components, linux-boot-params, ostd, ostd-macros, ostd-pod, ostd-pod-macros, ostd-test, padding-struct
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+     Locking 2 packages to highest Rust 1.102.0-nightly compatible versions
+      Adding osdk-frame-allocator v0.19.0 (/dev/shm/iotm7/osdk/deps/frame-allocator)
+      Adding osdk-heap-allocator v0.19.0 (/dev/shm/iotm7/osdk/deps/heap-allocator)
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+     Locking 97 packages to highest Rust 1.102.0-nightly compatible versions
+    Blocking waiting for file lock on package cache
+   Compiling iot-api v0.1.0 (/dev/shm/iotm7/regx86_64/kernel/crates/api)
+   Compiling iot-apps v0.1.0 (/dev/shm/iotm7/regx86_64/kernel/crates/apps)
+   Compiling ext-memory v0.1.0 (/dev/shm/iotm7/regx86_64/kernel/crates/ext-memory)
+   Compiling ext-app v0.1.0 (/dev/shm/iotm7/regx86_64/kernel/crates/ext-app)
+   Compiling ext-selector v0.1.0 (/dev/shm/iotm7/regx86_64/kernel/crates/ext-selector)
+   Compiling ext-task v0.1.0 (/dev/shm/iotm7/regx86_64/kernel/crates/ext-task)
+   Compiling iot-components v0.1.0 (/dev/shm/iotm7/regx86_64/kernel/crates/components)
+   Compiling ext-events v0.1.0 (/dev/shm/iotm7/regx86_64/kernel/crates/ext-events)
+   Compiling ext-service v0.1.0 (/dev/shm/iotm7/regx86_64/kernel/crates/ext-service)
+   Compiling aster-iot v0.1.0 (/dev/shm/iotm7/regx86_64/kernel)
+warning: struct `Offset` is never constructed
+  --> /dev/shm/iotm7/regx86_64/kernel/src/framework/mod.rs:44:19
+   |
+44 | pub(crate) struct Offset;
+   |                   ^^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `aster-iot` (lib) generated 1 warning
+   Compiling aster-iot-osdk-bin v0.1.0 (/dev/shm/iotm7/regx86_64/kernel/target/osdk/aster-iot-run-base)
+    Finished `dev` profile [unoptimized] target(s) in 21.10s
+warning: the following packages contain code that will be rejected by a future version of Rust: core v0.0.0 (/root/.rustup/toolchains/nightly-2026-11-16-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core)
+note: to see what the problems were, use the option `--future-incompat-report`, or run `cargo report future-incompatibilities --id 1`
+grub-mkrescue: warning: cannot open directory `/usr/local/grub/share/locale': No such file or directory.
+xorriso 1.5.6 : RockRidge filesystem manipulator, libburnia project.
+
+Drive current: -outdev 'stdio:/dev/shm/iotm7/regx86_64/kernel/target/osdk/aster-iot-osdk-bin.iso'
+Media current: stdio file, overwriteable
+Media status : is blank
+Media summary: 0 sessions, 0 data blocks, 0 data, 3259m free
+Added to ISO image: directory '/'='/dev/shm/m7client/grub.R2TnQD'
+xorriso : UPDATE :     298 files added in 1 seconds
+Added to ISO image: directory '/'='/dev/shm/iotm7/regx86_64/kernel/target/osdk/iso_root'
+xorriso : UPDATE :     302 files added in 1 seconds
+xorriso : UPDATE :  37.32% done
+ISO image produced: 7056 sectors
+Written to medium : 7056 sectors at LBA 0
+Writing to 'stdio:/dev/shm/iotm7/regx86_64/kernel/target/osdk/aster-iot-osdk-bin.iso' completed successfully.
+
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+kernel direct: ext-app, ext-events, ext-memory, ext-selector, ext-service, ext-task, iot-api, iot-apps, iot-components, ostd
+kernel local closure: align_ext, aster-iot, ext-app, ext-events, ext-memory, ext-selector, ext-service, ext-task, id-alloc, int-to-c-enum, int-to-c-enum-derive, iot-api, iot-apps, iot-components, linux-boot-params, ostd, ostd-macros, ostd-pod, ostd-pod-macros, ostd-test, padding-struct
+aster-iot-run-base direct: aster-iot, osdk-frame-allocator, osdk-heap-allocator, ostd
+aster-iot-run-base local closure: align_ext, aster-iot, aster-iot-osdk-bin, ext-app, ext-events, ext-memory, ext-selector, ext-service, ext-task, id-alloc, int-to-c-enum, int-to-c-enum-derive, iot-api, iot-apps, iot-components, linux-boot-params, osdk-frame-allocator, osdk-heap-allocator, ostd, ostd-macros, ostd-pod, ostd-pod-macros, ostd-test, padding-struct
+Matched 81 resolved x86_64 package IDs in the boot graph.
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+/dev/shm/iotm7/regx86_64/tmpczzcjcjc/alternate/system.toml
+{
+  "text": 2707858,
+  "data": 14945,
+  "bss": 282544,
+  "iot_heap": 1048576,
+  "iot_image": 3020512,
+  "iot_limit": 8388608,
+  "iot_stacks": 4194304,
+  "slack": 125216,
+  "features": [
+    "assembled",
+    "heap-cache",
+    "heap-check",
+    "heap-slab",
+    "heap-spread",
+    "priority",
+    "ring",
+    "runtime"
+  ],
+  "elf_sha256": "c671379fa372ae45b6c7a31a78be825c42c204e2d1d0d290c0b517c16f66460a",
+  "image_sha256": "3df7caa5691d5e1104791f12fe8c15ae936eed6fa13b55169d238e69608a631a",
+  "lock_sha256": "a4578ea642ce876f8bae6971e7792840895284eae1b5a9410c6cbc78d1242d66",
+  "image": "target/osdk/aster-iot/aster-iot-osdk-bin.iso",
+  "rustc": "rustc 1.102.0-nightly (5f4effd57 2026-11-13)"
+}
+PASS x86_64 alternate
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+kernel direct: ext-app, ext-events, ext-memory, ext-selector, ext-service, ext-task, iot-api, iot-apps, iot-components, ostd
+kernel local closure: align_ext, aster-iot, ext-app, ext-events, ext-memory, ext-selector, ext-service, ext-task, id-alloc, int-to-c-enum, int-to-c-enum-derive, iot-api, iot-apps, iot-components, linux-boot-params, ostd, ostd-macros, ostd-pod, ostd-pod-macros, ostd-test, padding-struct
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+     Locking 2 packages to highest Rust 1.102.0-nightly compatible versions
+      Adding osdk-frame-allocator v0.19.0 (/dev/shm/iotm7/osdk/deps/frame-allocator)
+      Adding osdk-heap-allocator v0.19.0 (/dev/shm/iotm7/osdk/deps/heap-allocator)
+    Blocking waiting for file lock on package cache
+     Locking 97 packages to highest Rust 1.102.0-nightly compatible versions
+   Compiling iot-api v0.1.0 (/dev/shm/iotm7/regx86_64/kernel/crates/api)
+   Compiling ext-memory v0.1.0 (/dev/shm/iotm7/regx86_64/kernel/crates/ext-memory)
+   Compiling ext-app v0.1.0 (/dev/shm/iotm7/regx86_64/kernel/crates/ext-app)
+   Compiling ext-selector v0.1.0 (/dev/shm/iotm7/regx86_64/kernel/crates/ext-selector)
+   Compiling iot-apps v0.1.0 (/dev/shm/iotm7/regx86_64/kernel/crates/apps)
+   Compiling ext-task v0.1.0 (/dev/shm/iotm7/regx86_64/kernel/crates/ext-task)
+   Compiling ext-events v0.1.0 (/dev/shm/iotm7/regx86_64/kernel/crates/ext-events)
+   Compiling ext-service v0.1.0 (/dev/shm/iotm7/regx86_64/kernel/crates/ext-service)
+   Compiling iot-components v0.1.0 (/dev/shm/iotm7/regx86_64/kernel/crates/components)
+warning: unused variable: `view`
+ --> /dev/shm/iotm7/regx86_64/kernel/crates/ext-memory/src/plugin.rs:8:16
+  |
+8 |     fn propose(view: &impl FreeRegions, layout: Layout) -> Option<usize> {
+  |                ^^^^ help: if this is intentional, prefix it with an underscore: `_view`
+  |
+  = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused variable: `layout`
+ --> /dev/shm/iotm7/regx86_64/kernel/crates/ext-memory/src/plugin.rs:8:41
+  |
+8 |     fn propose(view: &impl FreeRegions, layout: Layout) -> Option<usize> {
+  |                                         ^^^^^^ help: if this is intentional, prefix it with an underscore: `_layout`
+
+warning: `ext-memory` (lib) generated 2 warnings (run `cargo fix --lib -p ext-memory` to apply 2 suggestions)
+   Compiling aster-iot v0.1.0 (/dev/shm/iotm7/regx86_64/kernel)
+warning: struct `Offset` is never constructed
+  --> /dev/shm/iotm7/regx86_64/kernel/src/framework/mod.rs:44:19
+   |
+44 | pub(crate) struct Offset;
+   |                   ^^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `aster-iot` (lib) generated 1 warning
+   Compiling aster-iot-osdk-bin v0.1.0 (/dev/shm/iotm7/regx86_64/kernel/target/osdk/aster-iot-run-base)
+    Finished `dev` profile [unoptimized] target(s) in 18.37s
+warning: the following packages contain code that will be rejected by a future version of Rust: core v0.0.0 (/root/.rustup/toolchains/nightly-2026-11-16-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core)
+note: to see what the problems were, use the option `--future-incompat-report`, or run `cargo report future-incompatibilities --id 1`
+grub-mkrescue: warning: cannot open directory `/usr/local/grub/share/locale': No such file or directory.
+xorriso 1.5.6 : RockRidge filesystem manipulator, libburnia project.
+
+Drive current: -outdev 'stdio:/dev/shm/iotm7/regx86_64/kernel/target/osdk/aster-iot-osdk-bin.iso'
+Media current: stdio file, overwriteable
+Media status : is blank
+Media summary: 0 sessions, 0 data blocks, 0 data, 3193m free
+Added to ISO image: directory '/'='/dev/shm/m7client/grub.fautPr'
+xorriso : UPDATE :     298 files added in 1 seconds
+Added to ISO image: directory '/'='/dev/shm/iotm7/regx86_64/kernel/target/osdk/iso_root'
+xorriso : UPDATE :     302 files added in 1 seconds
+xorriso : UPDATE :  48.07% done
+ISO image produced: 7057 sectors
+Written to medium : 7057 sectors at LBA 0
+Writing to 'stdio:/dev/shm/iotm7/regx86_64/kernel/target/osdk/aster-iot-osdk-bin.iso' completed successfully.
+
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+kernel direct: ext-app, ext-events, ext-memory, ext-selector, ext-service, ext-task, iot-api, iot-apps, iot-components, ostd
+kernel local closure: align_ext, aster-iot, ext-app, ext-events, ext-memory, ext-selector, ext-service, ext-task, id-alloc, int-to-c-enum, int-to-c-enum-derive, iot-api, iot-apps, iot-components, linux-boot-params, ostd, ostd-macros, ostd-pod, ostd-pod-macros, ostd-test, padding-struct
+aster-iot-run-base direct: aster-iot, osdk-frame-allocator, osdk-heap-allocator, ostd
+aster-iot-run-base local closure: align_ext, aster-iot, aster-iot-osdk-bin, ext-app, ext-events, ext-memory, ext-selector, ext-service, ext-task, id-alloc, int-to-c-enum, int-to-c-enum-derive, iot-api, iot-apps, iot-components, linux-boot-params, osdk-frame-allocator, osdk-heap-allocator, ostd, ostd-macros, ostd-pod, ostd-pod-macros, ostd-test, padding-struct
+Matched 81 resolved x86_64 package IDs in the boot graph.
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+/dev/shm/iotm7/regx86_64/tmpczzcjcjc/invalid/system.toml
+{
+  "text": 2709270,
+  "data": 14945,
+  "bss": 282544,
+  "iot_heap": 1048576,
+  "iot_image": 3020512,
+  "iot_limit": 8388608,
+  "iot_stacks": 4194304,
+  "slack": 125216,
+  "features": [
+    "assembled",
+    "heap-check",
+    "heap-slab",
+    "heap-small",
+    "heap-spread",
+    "priority",
+    "ring",
+    "runtime"
+  ],
+  "elf_sha256": "05c64447dd2c9b20f1a994924257fff2316b1dcd57d5f9f0b82673aad83b8fde",
+  "image_sha256": "2e9b6352366d06de2ef2243802f19aab9cb75742922dae31e6f8763782c479e0",
+  "lock_sha256": "a4578ea642ce876f8bae6971e7792840895284eae1b5a9410c6cbc78d1242d66",
+  "image": "target/osdk/aster-iot/aster-iot-osdk-bin.iso",
+  "rustc": "rustc 1.102.0-nightly (5f4effd57 2026-11-13)"
+}
+PASS x86_64 invalid
+kernel direct: ext-app, ext-events, ext-memory, ext-selector, ext-service, ext-task, iot-api, iot-apps, iot-components, ostd
+kernel local closure: align_ext, aster-iot, ext-app, ext-events, ext-memory, ext-selector, ext-service, ext-task, id-alloc, int-to-c-enum, int-to-c-enum-derive, iot-api, iot-apps, iot-components, linux-boot-params, ostd, ostd-macros, ostd-pod, ostd-pod-macros, ostd-test, padding-struct
+     Locking 2 packages to highest Rust 1.102.0-nightly compatible versions
+      Adding osdk-frame-allocator v0.19.0 (/dev/shm/iotm7/osdk/deps/frame-allocator)
+      Adding osdk-heap-allocator v0.19.0 (/dev/shm/iotm7/osdk/deps/heap-allocator)
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+   Compiling iot-api v0.1.0 (/dev/shm/iotm7/regx86_64/kernel/crates/api)
+   Compiling ext-memory v0.1.0 (/dev/shm/iotm7/regx86_64/kernel/crates/ext-memory)
+   Compiling ext-app v0.1.0 (/dev/shm/iotm7/regx86_64/kernel/crates/ext-app)
+   Compiling ext-service v0.1.0 (/dev/shm/iotm7/regx86_64/kernel/crates/ext-service)
+   Compiling iot-components v0.1.0 (/dev/shm/iotm7/regx86_64/kernel/crates/components)
+   Compiling ext-events v0.1.0 (/dev/shm/iotm7/regx86_64/kernel/crates/ext-events)
+   Compiling ext-selector v0.1.0 (/dev/shm/iotm7/regx86_64/kernel/crates/ext-selector)
+   Compiling ext-task v0.1.0 (/dev/shm/iotm7/regx86_64/kernel/crates/ext-task)
+   Compiling iot-apps v0.1.0 (/dev/shm/iotm7/regx86_64/kernel/crates/apps)
+warning: unused import: `SchedulerEventHandler`
+ --> /dev/shm/iotm7/regx86_64/kernel/crates/ext-selector/src/plugin.rs:2:21
+  |
+2 | use iot_api::{Rank, SchedulerEventHandler, Select};
+  |                     ^^^^^^^^^^^^^^^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: `ext-selector` (lib) generated 1 warning (run `cargo fix --lib -p ext-selector` to apply 1 suggestion)
+   Compiling aster-iot v0.1.0 (/dev/shm/iotm7/regx86_64/kernel)
+warning: struct `Offset` is never constructed
+  --> /dev/shm/iotm7/regx86_64/kernel/src/framework/mod.rs:44:19
+   |
+44 | pub(crate) struct Offset;
+   |                   ^^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `aster-iot` (lib) generated 1 warning
+   Compiling aster-iot-osdk-bin v0.1.0 (/dev/shm/iotm7/regx86_64/kernel/target/osdk/aster-iot-run-base)
+    Finished `dev` profile [unoptimized] target(s) in 13.05s
+warning: the following packages contain code that will be rejected by a future version of Rust: core v0.0.0 (/root/.rustup/toolchains/nightly-2026-11-16-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core)
+note: to see what the problems were, use the option `--future-incompat-report`, or run `cargo report future-incompatibilities --id 1`
+grub-mkrescue: warning: cannot open directory `/usr/local/grub/share/locale': No such file or directory.
+xorriso 1.5.6 : RockRidge filesystem manipulator, libburnia project.
+
+Drive current: -outdev 'stdio:/dev/shm/iotm7/regx86_64/kernel/target/osdk/aster-iot-osdk-bin.iso'
+Media current: stdio file, overwriteable
+Media status : is blank
+Media summary: 0 sessions, 0 data blocks, 0 data, 3151m free
+Added to ISO image: directory '/'='/dev/shm/m7client/grub.w6t2Sc'
+xorriso : UPDATE :     298 files added in 1 seconds
+Added to ISO image: directory '/'='/dev/shm/iotm7/regx86_64/kernel/target/osdk/iso_root'
+xorriso : UPDATE :     302 files added in 1 seconds
+xorriso : UPDATE :  63.63% done
+ISO image produced: 7056 sectors
+Written to medium : 7056 sectors at LBA 0
+Writing to 'stdio:/dev/shm/iotm7/regx86_64/kernel/target/osdk/aster-iot-osdk-bin.iso' completed successfully.
+
+kernel direct: ext-app, ext-events, ext-memory, ext-selector, ext-service, ext-task, iot-api, iot-apps, iot-components, ostd
+kernel local closure: align_ext, aster-iot, ext-app, ext-events, ext-memory, ext-selector, ext-service, ext-task, id-alloc, int-to-c-enum, int-to-c-enum-derive, iot-api, iot-apps, iot-components, linux-boot-params, ostd, ostd-macros, ostd-pod, ostd-pod-macros, ostd-test, padding-struct
+aster-iot-run-base direct: aster-iot, osdk-frame-allocator, osdk-heap-allocator, ostd
+aster-iot-run-base local closure: align_ext, aster-iot, aster-iot-osdk-bin, ext-app, ext-events, ext-memory, ext-selector, ext-service, ext-task, id-alloc, int-to-c-enum, int-to-c-enum-derive, iot-api, iot-apps, iot-components, linux-boot-params, osdk-frame-allocator, osdk-heap-allocator, ostd, ostd-macros, ostd-pod, ostd-pod-macros, ostd-test, padding-struct
+Matched 81 resolved x86_64 package IDs in the boot graph.
+/dev/shm/iotm7/regx86_64/tmpczzcjcjc/hooks/system.toml
+{
+  "text": 2708274,
+  "data": 14945,
+  "bss": 282544,
+  "iot_heap": 1048576,
+  "iot_image": 3020512,
+  "iot_limit": 8388608,
+  "iot_stacks": 4194304,
+  "slack": 125216,
+  "features": [
+    "assembled",
+    "heap-check",
+    "heap-slab",
+    "heap-small",
+    "heap-spread",
+    "priority",
+    "ring",
+    "runtime"
+  ],
+  "elf_sha256": "d597b26809b94dfe69ed5f00b4c943dcb81acf80ab7f79529cff58cfd1017bc4",
+  "image_sha256": "68a303fce8c8a1feaba598370bedf5451740f42324efaf8759ae73b2702cd969",
+  "lock_sha256": "a4578ea642ce876f8bae6971e7792840895284eae1b5a9410c6cbc78d1242d66",
+  "image": "target/osdk/aster-iot/aster-iot-osdk-bin.iso",
+  "rustc": "rustc 1.102.0-nightly (5f4effd57 2026-11-13)"
+}
+PASS x86_64 hooks
+kernel direct: ext-app, ext-events, ext-memory, ext-selector, ext-service, ext-task, iot-api, iot-apps, iot-components, ostd
+kernel local closure: align_ext, aster-iot, ext-app, ext-events, ext-memory, ext-selector, ext-service, ext-task, id-alloc, int-to-c-enum, int-to-c-enum-derive, iot-api, iot-apps, iot-components, linux-boot-params, ostd, ostd-macros, ostd-pod, ostd-pod-macros, ostd-test, padding-struct
+     Locking 2 packages to highest Rust 1.102.0-nightly compatible versions
+      Adding osdk-frame-allocator v0.19.0 (/dev/shm/iotm7/osdk/deps/frame-allocator)
+      Adding osdk-heap-allocator v0.19.0 (/dev/shm/iotm7/osdk/deps/heap-allocator)
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+   Compiling iot-api v0.1.0 (/dev/shm/iotm7/regx86_64/kernel/crates/api)
+   Compiling iot-components v0.1.0 (/dev/shm/iotm7/regx86_64/kernel/crates/components)
+   Compiling ext-events v0.1.0 (/dev/shm/iotm7/regx86_64/kernel/crates/ext-events)
+   Compiling ext-selector v0.1.0 (/dev/shm/iotm7/regx86_64/kernel/crates/ext-selector)
+   Compiling ext-task v0.1.0 (/dev/shm/iotm7/regx86_64/kernel/crates/ext-task)
+   Compiling iot-apps v0.1.0 (/dev/shm/iotm7/regx86_64/kernel/crates/apps)
+   Compiling ext-app v0.1.0 (/dev/shm/iotm7/regx86_64/kernel/crates/ext-app)
+   Compiling ext-memory v0.1.0 (/dev/shm/iotm7/regx86_64/kernel/crates/ext-memory)
+   Compiling ext-service v0.1.0 (/dev/shm/iotm7/regx86_64/kernel/crates/ext-service)
+   Compiling aster-iot v0.1.0 (/dev/shm/iotm7/regx86_64/kernel)
+warning: struct `Offset` is never constructed
+  --> /dev/shm/iotm7/regx86_64/kernel/src/framework/mod.rs:44:19
+   |
+44 | pub(crate) struct Offset;
+   |                   ^^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `aster-iot` (lib) generated 1 warning
+   Compiling aster-iot-osdk-bin v0.1.0 (/dev/shm/iotm7/regx86_64/kernel/target/osdk/aster-iot-run-base)
+    Finished `dev` profile [unoptimized] target(s) in 11.50s
+warning: the following packages contain code that will be rejected by a future version of Rust: core v0.0.0 (/root/.rustup/toolchains/nightly-2026-11-16-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core)
+note: to see what the problems were, use the option `--future-incompat-report`, or run `cargo report future-incompatibilities --id 1`
+grub-mkrescue: warning: cannot open directory `/usr/local/grub/share/locale': No such file or directory.
+xorriso 1.5.6 : RockRidge filesystem manipulator, libburnia project.
+
+Drive current: -outdev 'stdio:/dev/shm/iotm7/regx86_64/kernel/target/osdk/aster-iot-osdk-bin.iso'
+Media current: stdio file, overwriteable
+Media status : is blank
+Media summary: 0 sessions, 0 data blocks, 0 data, 3043m free
+Added to ISO image: directory '/'='/dev/shm/m7client/grub.c9D48C'
+xorriso : UPDATE :     298 files added in 1 seconds
+Added to ISO image: directory '/'='/dev/shm/iotm7/regx86_64/kernel/target/osdk/iso_root'
+xorriso : UPDATE :     302 files added in 1 seconds
+xorriso : UPDATE :  47.84% done
+ISO image produced: 7057 sectors
+Written to medium : 7057 sectors at LBA 0
+Writing to 'stdio:/dev/shm/iotm7/regx86_64/kernel/target/osdk/aster-iot-osdk-bin.iso' completed successfully.
+
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+kernel direct: ext-app, ext-events, ext-memory, ext-selector, ext-service, ext-task, iot-api, iot-apps, iot-components, ostd
+kernel local closure: align_ext, aster-iot, ext-app, ext-events, ext-memory, ext-selector, ext-service, ext-task, id-alloc, int-to-c-enum, int-to-c-enum-derive, iot-api, iot-apps, iot-components, linux-boot-params, ostd, ostd-macros, ostd-pod, ostd-pod-macros, ostd-test, padding-struct
+aster-iot-run-base direct: aster-iot, osdk-frame-allocator, osdk-heap-allocator, ostd
+aster-iot-run-base local closure: align_ext, aster-iot, aster-iot-osdk-bin, ext-app, ext-events, ext-memory, ext-selector, ext-service, ext-task, id-alloc, int-to-c-enum, int-to-c-enum-derive, iot-api, iot-apps, iot-components, linux-boot-params, osdk-frame-allocator, osdk-heap-allocator, ostd, ostd-macros, ostd-pod, ostd-pod-macros, ostd-test, padding-struct
+Matched 81 resolved x86_64 package IDs in the boot graph.
+/dev/shm/iotm7/regx86_64/tmpczzcjcjc/cleanup/system.toml
+{
+  "text": 2708458,
+  "data": 14945,
+  "bss": 282544,
+  "iot_heap": 1048576,
+  "iot_image": 3020512,
+  "iot_limit": 8388608,
+  "iot_stacks": 4194304,
+  "slack": 125216,
+  "features": [
+    "assembled",
+    "heap-check",
+    "heap-slab",
+    "heap-small",
+    "heap-spread",
+    "priority",
+    "ring",
+    "runtime"
+  ],
+  "elf_sha256": "f04438b768ae9816d6f0c7af6314d788bb0950b65534631f7eaec318e9a71036",
+  "image_sha256": "a33c3ecb3f27621e2af8ee68917e3a06809802b016a29b1633757bd6e5e5d29b",
+  "lock_sha256": "a4578ea642ce876f8bae6971e7792840895284eae1b5a9410c6cbc78d1242d66",
+  "image": "target/osdk/aster-iot/aster-iot-osdk-bin.iso",
+  "rustc": "rustc 1.102.0-nightly (5f4effd57 2026-11-13)"
+}
+PASS x86_64 cleanup
+BLOCK app unsafe error: declaration of an `unsafe` function
+BLOCK app yield_now error[E0599]: no method named `yield_now` found for mutable reference `&mut dyn EventContext` in the current scope
+BLOCK app network error[E0599]: no method named `network` found for mutable reference `&mut dyn EventContext` in the current scope
+BLOCK app ostd error[E0433]: cannot find module or crate `ostd` in this scope
+BLOCK app aster_iot error[E0433]: cannot find module or crate `aster_iot` in this scope
+BLOCK selector Select error[E0277]: the trait bound `ext_selector::Plugin: iot_api::Select<u8>` is not satisfied
+BLOCK memory E0080 error[E0080]: evaluation panicked: assertion failed: matches!(<Image as SystemRecipe>::Classes::MAX, 256 | 2048)
+BLOCK task cannot be sent between threads error[E0277]: `*mut u8` cannot be sent between threads safely
+kernel direct: iot-api, iot-apps, iot-components, ostd
+kernel local closure: align_ext, aster-iot, id-alloc, int-to-c-enum, int-to-c-enum-derive, iot-api, iot-apps, iot-components, linux-boot-params, ostd, ostd-macros, ostd-pod, ostd-pod-macros, ostd-test, padding-struct
+     Locking 2 packages to highest Rust 1.102.0-nightly compatible versions
+      Adding osdk-frame-allocator v0.19.0 (/dev/shm/iotm7/osdk/deps/frame-allocator)
+      Adding osdk-heap-allocator v0.19.0 (/dev/shm/iotm7/osdk/deps/heap-allocator)
+     Locking 91 packages to highest Rust 1.102.0-nightly compatible versions
+   Compiling iot-api v0.1.0 (/dev/shm/iotm7/regx86_64/kernel/crates/api)
+   Compiling iot-components v0.1.0 (/dev/shm/iotm7/regx86_64/kernel/crates/components)
+   Compiling iot-apps v0.1.0 (/dev/shm/iotm7/regx86_64/kernel/crates/apps)
+   Compiling aster-iot v0.1.0 (/dev/shm/iotm7/regx86_64/kernel)
+warning: unnecessary qualification
+  --> /dev/shm/iotm7/regx86_64/kernel/target/iot-profile.rs:12:21
+   |
+12 |     type Selector = iot_components::Highest;
+   |                     ^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = note: requested on the command line with `-W unused-qualifications`
+help: remove the unnecessary path segments
+   |
+12 -     type Selector = iot_components::Highest;
+12 +     type Selector = Highest;
+   |
+
+warning: struct `Offset` is never constructed
+  --> /dev/shm/iotm7/regx86_64/kernel/src/framework/mod.rs:44:19
+   |
+44 | pub(crate) struct Offset;
+   |                   ^^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: variant `Idle` is never constructed
+   --> /dev/shm/iotm7/regx86_64/kernel/src/runtime.rs:239:5
+    |
+238 | pub(crate) enum Job {
+    |                 --- variant in this enum
+239 |     Idle,
+    |     ^^^^
+
+warning: `aster-iot` (lib) generated 3 warnings (run `cargo fix --lib -p aster-iot` to apply 1 suggestion)
+   Compiling aster-iot-osdk-bin v0.1.0 (/dev/shm/iotm7/regx86_64/kernel/target/osdk/aster-iot-run-base)
+    Finished `dev` profile [unoptimized] target(s) in 9.79s
+warning: the following packages contain code that will be rejected by a future version of Rust: core v0.0.0 (/root/.rustup/toolchains/nightly-2026-11-16-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core)
+note: to see what the problems were, use the option `--future-incompat-report`, or run `cargo report future-incompatibilities --id 1`
+grub-mkrescue: warning: cannot open directory `/usr/local/grub/share/locale': No such file or directory.
+xorriso 1.5.6 : RockRidge filesystem manipulator, libburnia project.
+
+Drive current: -outdev 'stdio:/dev/shm/iotm7/regx86_64/kernel/target/osdk/aster-iot-osdk-bin.iso'
+Media current: stdio file, overwriteable
+Media status : is blank
+Media summary: 0 sessions, 0 data blocks, 0 data, 2971m free
+Added to ISO image: directory '/'='/dev/shm/m7client/grub.nnGEgF'
+xorriso : UPDATE :     298 files added in 1 seconds
+Added to ISO image: directory '/'='/dev/shm/iotm7/regx86_64/kernel/target/osdk/iso_root'
+xorriso : UPDATE :     302 files added in 1 seconds
+ISO image produced: 7017 sectors
+Written to medium : 7017 sectors at LBA 0
+Writing to 'stdio:/dev/shm/iotm7/regx86_64/kernel/target/osdk/aster-iot-osdk-bin.iso' completed successfully.
+
+kernel direct: iot-api, iot-apps, iot-components, ostd
+kernel local closure: align_ext, aster-iot, id-alloc, int-to-c-enum, int-to-c-enum-derive, iot-api, iot-apps, iot-components, linux-boot-params, ostd, ostd-macros, ostd-pod, ostd-pod-macros, ostd-test, padding-struct
+aster-iot-run-base direct: aster-iot, osdk-frame-allocator, osdk-heap-allocator, ostd
+aster-iot-run-base local closure: align_ext, aster-iot, aster-iot-osdk-bin, id-alloc, int-to-c-enum, int-to-c-enum-derive, iot-api, iot-apps, iot-components, linux-boot-params, osdk-frame-allocator, osdk-heap-allocator, ostd, ostd-macros, ostd-pod, ostd-pod-macros, ostd-test, padding-struct
+Matched 75 resolved x86_64 package IDs in the boot graph.
+{
+  "text": 2671750,
+  "data": 14945,
+  "bss": 282480,
+  "iot_heap": 1048576,
+  "iot_image": 2983584,
+  "iot_limit": 8388608,
+  "iot_stacks": 4194304,
+  "slack": 162144,
+  "features": [
+    "assembled",
+    "heap-slab",
+    "priority",
+    "runtime"
+  ],
+  "elf_sha256": "7d137d56d24d6a4a792d3666d7b8e1ee66e3a890405e4fa230b6ea41ba26f4b9",
+  "image_sha256": "d49f87c026b8c8a38dd6a3a349a7d23d41881994130f1085b5a60651b4463103",
+  "lock_sha256": "02f251af96c598887efebde42371904199dd3747293c7a0026ad2644511bd504",
+  "image": "target/osdk/aster-iot/aster-iot-osdk-bin.iso",
+  "rustc": "rustc 1.102.0-nightly (5f4effd57 2026-11-13)"
+}
+PASS x86_64 standard 0 clients, unchanged kernel sources
+BLOCK standard execution.ranks expected 1..7 u8 ranks
+BLOCK standard execution.ranks expected 1..7 u8 ranks
+BLOCK standard execution.inputs expected up to 64 u32 inputs
+BLOCK standard execution.entries unknown provider bogus
+BLOCK standard scheduler.selector unknown provider unregistered
+kernel direct: ext-app, ext-selector, iot-api, iot-apps, iot-components, ostd
+kernel local closure: align_ext, aster-iot, ext-app, ext-selector, id-alloc, int-to-c-enum, int-to-c-enum-derive, iot-api, iot-apps, iot-components, linux-boot-params, ostd, ostd-macros, ostd-pod, ostd-pod-macros, ostd-test, padding-struct
+     Locking 2 packages to highest Rust 1.102.0-nightly compatible versions
+      Adding osdk-frame-allocator v0.19.0 (/dev/shm/iotm7/osdk/deps/frame-allocator)
+      Adding osdk-heap-allocator v0.19.0 (/dev/shm/iotm7/osdk/deps/heap-allocator)
+     Locking 93 packages to highest Rust 1.102.0-nightly compatible versions
+   Compiling iot-api v0.1.0 (/dev/shm/iotm7/regx86_64/kernel/crates/api)
+   Compiling ext-selector v0.1.0 (/dev/shm/iotm7/regx86_64/kernel/crates/ext-selector)
+   Compiling iot-components v0.1.0 (/dev/shm/iotm7/regx86_64/kernel/crates/components)
+   Compiling ext-app v0.1.0 (/dev/shm/iotm7/regx86_64/kernel/crates/ext-app)
+   Compiling iot-apps v0.1.0 (/dev/shm/iotm7/regx86_64/kernel/crates/apps)
+   Compiling aster-iot v0.1.0 (/dev/shm/iotm7/regx86_64/kernel)
+warning: struct `Offset` is never constructed
+  --> /dev/shm/iotm7/regx86_64/kernel/src/framework/mod.rs:44:19
+   |
+44 | pub(crate) struct Offset;
+   |                   ^^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `aster-iot` (lib) generated 1 warning
+   Compiling aster-iot-osdk-bin v0.1.0 (/dev/shm/iotm7/regx86_64/kernel/target/osdk/aster-iot-run-base)
+    Finished `dev` profile [unoptimized] target(s) in 9.80s
+warning: the following packages contain code that will be rejected by a future version of Rust: core v0.0.0 (/root/.rustup/toolchains/nightly-2026-11-16-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core)
+note: to see what the problems were, use the option `--future-incompat-report`, or run `cargo report future-incompatibilities --id 1`
+grub-mkrescue: warning: cannot open directory `/usr/local/grub/share/locale': No such file or directory.
+xorriso 1.5.6 : RockRidge filesystem manipulator, libburnia project.
+
+Drive current: -outdev 'stdio:/dev/shm/iotm7/regx86_64/kernel/target/osdk/aster-iot-osdk-bin.iso'
+Media current: stdio file, overwriteable
+Media status : is blank
+Media summary: 0 sessions, 0 data blocks, 0 data, 2906m free
+Added to ISO image: directory '/'='/dev/shm/m7client/grub.hbxVMH'
+xorriso : UPDATE :     298 files added in 1 seconds
+Added to ISO image: directory '/'='/dev/shm/iotm7/regx86_64/kernel/target/osdk/iso_root'
+xorriso : UPDATE :     302 files added in 1 seconds
+xorriso : UPDATE :  99.83% done
+ISO image produced: 7058 sectors
+Written to medium : 7058 sectors at LBA 0
+Writing to 'stdio:/dev/shm/iotm7/regx86_64/kernel/target/osdk/aster-iot-osdk-bin.iso' completed successfully.
+
+kernel direct: ext-app, ext-selector, iot-api, iot-apps, iot-components, ostd
+kernel local closure: align_ext, aster-iot, ext-app, ext-selector, id-alloc, int-to-c-enum, int-to-c-enum-derive, iot-api, iot-apps, iot-components, linux-boot-params, ostd, ostd-macros, ostd-pod, ostd-pod-macros, ostd-test, padding-struct
+aster-iot-run-base direct: aster-iot, osdk-frame-allocator, osdk-heap-allocator, ostd
+aster-iot-run-base local closure: align_ext, aster-iot, aster-iot-osdk-bin, ext-app, ext-selector, id-alloc, int-to-c-enum, int-to-c-enum-derive, iot-api, iot-apps, iot-components, linux-boot-params, osdk-frame-allocator, osdk-heap-allocator, ostd, ostd-macros, ostd-pod, ostd-pod-macros, ostd-test, padding-struct
+Matched 77 resolved x86_64 package IDs in the boot graph.
+/dev/shm/iotm7/regx86_64/tmp4sb4fsew/partial/system.toml
+{
+  "text": 2708142,
+  "data": 14945,
+  "bss": 282528,
+  "iot_heap": 1048576,
+  "iot_image": 3020496,
+  "iot_limit": 8388608,
+  "iot_stacks": 4194304,
+  "slack": 125232,
+  "features": [
+    "assembled",
+    "heap-check",
+    "heap-slab",
+    "heap-small",
+    "heap-spread",
+    "priority",
+    "ring",
+    "runtime"
+  ],
+  "elf_sha256": "2968c889ac07f990be4ca26f674dd9987dc0d6f8b942b18f7fd4b369c1bd0366",
+  "image_sha256": "c884be383d0140a44feaed931c36fb2e90c366cae4aaefc33650b1f2e0538e20",
+  "lock_sha256": "642919ae96e0cc0ff0aea544eaaf12d5deee9a008ea37a258952f57deb7eecb7",
+  "image": "target/osdk/aster-iot/aster-iot-osdk-bin.iso",
+  "rustc": "rustc 1.102.0-nightly (5f4effd57 2026-11-13)"
+}
+PASS x86_64 partial 2 clients, unchanged kernel sources
+BLOCK partial execution.ranks expected 1..7 u8 ranks
+BLOCK partial execution.ranks expected 1..7 u8 ranks
+BLOCK partial execution.inputs expected up to 64 u32 inputs
+BLOCK partial execution.entries unknown provider bogus
+BLOCK partial scheduler.selector unknown provider unregistered
+kernel direct: ext-app, ext-events, ext-gate, ext-memory, ext-peer, ext-selector, ext-service, ext-task, iot-api, iot-apps, iot-components, ostd
+kernel local closure: align_ext, aster-iot, ext-app, ext-events, ext-gate, ext-memory, ext-peer, ext-selector, ext-service, ext-task, id-alloc, int-to-c-enum, int-to-c-enum-derive, iot-api, iot-apps, iot-components, linux-boot-params, ostd, ostd-macros, ostd-pod, ostd-pod-macros, ostd-test, padding-struct
+     Locking 2 packages to highest Rust 1.102.0-nightly compatible versions
+      Adding osdk-frame-allocator v0.19.0 (/dev/shm/iotm7/osdk/deps/frame-allocator)
+      Adding osdk-heap-allocator v0.19.0 (/dev/shm/iotm7/osdk/deps/heap-allocator)
+   Compiling iot-api v0.1.0 (/dev/shm/iotm7/regx86_64/kernel/crates/api)
+   Compiling ext-task v0.1.0 (/dev/shm/iotm7/regx86_64/kernel/crates/ext-task)
+   Compiling ext-app v0.1.0 (/dev/shm/iotm7/regx86_64/kernel/crates/ext-app)
+   Compiling ext-memory v0.1.0 (/dev/shm/iotm7/regx86_64/kernel/crates/ext-memory)
+   Compiling iot-components v0.1.0 (/dev/shm/iotm7/regx86_64/kernel/crates/components)
+   Compiling ext-peer v0.1.0 (/dev/shm/iotm7/regx86_64/kernel/crates/ext-peer)
+   Compiling ext-service v0.1.0 (/dev/shm/iotm7/regx86_64/kernel/crates/ext-service)
+   Compiling iot-apps v0.1.0 (/dev/shm/iotm7/regx86_64/kernel/crates/apps)
+   Compiling ext-gate v0.1.0 (/dev/shm/iotm7/regx86_64/kernel/crates/ext-gate)
+   Compiling ext-events v0.1.0 (/dev/shm/iotm7/regx86_64/kernel/crates/ext-events)
+   Compiling ext-selector v0.1.0 (/dev/shm/iotm7/regx86_64/kernel/crates/ext-selector)
+   Compiling aster-iot v0.1.0 (/dev/shm/iotm7/regx86_64/kernel)
+warning: type alias `Handler` is never used
+ --> /dev/shm/iotm7/regx86_64/kernel/src/registry.rs:3:6
+  |
+3 | type Handler<C, I, O> = fn(&mut C, I) -> O;
+  |      ^^^^^^^
+  |
+  = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: struct `Registry` is never constructed
+ --> /dev/shm/iotm7/regx86_64/kernel/src/registry.rs:4:19
+  |
+4 | pub(crate) struct Registry<C, I, O, const N: usize> {
+  |                   ^^^^^^^^
+
+warning: enum `Error` is never used
+ --> /dev/shm/iotm7/regx86_64/kernel/src/registry.rs:9:17
+  |
+9 | pub(crate) enum Error {
+  |                 ^^^^^
+
+warning: associated items `new`, `register`, `replace`, `remove`, and `invoke` are never used
+  --> /dev/shm/iotm7/regx86_64/kernel/src/registry.rs:15:19
+   |
+14 | impl<C, I, O, const N: usize> Registry<C, I, O, N> {
+   | -------------------------------------------------- associated items in this implementation
+15 |     pub(crate) fn new(state: C) -> Self {
+   |                   ^^^
+...
+21 |     pub(crate) fn register(&mut self, id: usize, h: Handler<C, I, O>) -> Result<(), Error> {
+   |                   ^^^^^^^^
+...
+29 |     pub(crate) fn replace(
+   |                   ^^^^^^^
+...
+42 |     pub(crate) fn remove(&mut self, id: usize) -> Result<(), Error> {
+   |                   ^^^^^^
+...
+50 |     pub(crate) fn invoke(&mut self, id: usize, input: I) -> Result<O, Error> {
+   |                   ^^^^^^
+
+warning: function `map` is never used
+ --> /dev/shm/iotm7/regx86_64/kernel/src/framework/mod.rs:9:15
+  |
+9 | pub(super) fn map<M: EventHandler>(value: u32) -> u32 {
+  |               ^^^
+
+warning: method `observe` is never used
+  --> /dev/shm/iotm7/regx86_64/kernel/src/framework/mod.rs:21:19
+   |
+16 | impl Sensor {
+   | ----------- method in this implementation
+...
+21 |     pub(super) fn observe(&mut self, value: u32) {
+   |                   ^^^^^^^
+
+warning: associated function `read` is never used
+  --> /dev/shm/iotm7/regx86_64/kernel/src/framework/mod.rs:34:8
+   |
+33 | pub(crate) trait SampleSource {
+   |                  ------------ associated function in this trait
+34 |     fn read(value: u32) -> u32;
+   |        ^^^^
+
+warning: struct `Offset` is never constructed
+  --> /dev/shm/iotm7/regx86_64/kernel/src/framework/mod.rs:44:19
+   |
+44 | pub(crate) struct Offset;
+   |                   ^^^^^^
+
+warning: type alias `Mapper` is never used
+  --> /dev/shm/iotm7/regx86_64/kernel/src/runtime.rs:15:6
+   |
+15 | type Mapper = <Image as SystemRecipe>::Map;
+   |      ^^^^^^
+
+warning: variant `Events` is never constructed
+   --> /dev/shm/iotm7/regx86_64/kernel/src/runtime.rs:244:5
+    |
+238 | pub(crate) enum Job {
+    |                 --- variant in this enum
+...
+244 |     Events(fn(&mut Context, &[u32]), &'static [u32]),
+    |     ^^^^^^
+
+warning: function `events` is never used
+   --> /dev/shm/iotm7/regx86_64/kernel/src/runtime.rs:253:15
+    |
+253 | pub(crate) fn events<A: EventApplication, const PERIOD: usize>(ctx: &mut Context, inputs: &[u32]) {
+    |               ^^^^^^
+
+warning: `aster-iot` (lib) generated 11 warnings
+   Compiling aster-iot-osdk-bin v0.1.0 (/dev/shm/iotm7/regx86_64/kernel/target/osdk/aster-iot-run-base)
+    Finished `dev` profile [unoptimized] target(s) in 10.82s
+warning: the following packages contain code that will be rejected by a future version of Rust: core v0.0.0 (/root/.rustup/toolchains/nightly-2026-11-16-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core)
+note: to see what the problems were, use the option `--future-incompat-report`, or run `cargo report future-incompatibilities --id 1`
+grub-mkrescue: warning: cannot open directory `/usr/local/grub/share/locale': No such file or directory.
+xorriso 1.5.6 : RockRidge filesystem manipulator, libburnia project.
+
+Drive current: -outdev 'stdio:/dev/shm/iotm7/regx86_64/kernel/target/osdk/aster-iot-osdk-bin.iso'
+Media current: stdio file, overwriteable
+Media status : is blank
+Media summary: 0 sessions, 0 data blocks, 0 data, 2831m free
+Added to ISO image: directory '/'='/dev/shm/m7client/grub.jzYXAt'
+xorriso : UPDATE :     298 files added in 1 seconds
+Added to ISO image: directory '/'='/dev/shm/iotm7/regx86_64/kernel/target/osdk/iso_root'
+xorriso : UPDATE :     302 files added in 1 seconds
+xorriso : UPDATE :  82.46% done
+ISO image produced: 7054 sectors
+Written to medium : 7054 sectors at LBA 0
+Writing to 'stdio:/dev/shm/iotm7/regx86_64/kernel/target/osdk/aster-iot-osdk-bin.iso' completed successfully.
+
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+kernel direct: ext-app, ext-events, ext-gate, ext-memory, ext-peer, ext-selector, ext-service, ext-task, iot-api, iot-apps, iot-components, ostd
+kernel local closure: align_ext, aster-iot, ext-app, ext-events, ext-gate, ext-memory, ext-peer, ext-selector, ext-service, ext-task, id-alloc, int-to-c-enum, int-to-c-enum-derive, iot-api, iot-apps, iot-components, linux-boot-params, ostd, ostd-macros, ostd-pod, ostd-pod-macros, ostd-test, padding-struct
+aster-iot-run-base direct: aster-iot, osdk-frame-allocator, osdk-heap-allocator, ostd
+aster-iot-run-base local closure: align_ext, aster-iot, aster-iot-osdk-bin, ext-app, ext-events, ext-gate, ext-memory, ext-peer, ext-selector, ext-service, ext-task, id-alloc, int-to-c-enum, int-to-c-enum-derive, iot-api, iot-apps, iot-components, linux-boot-params, osdk-frame-allocator, osdk-heap-allocator, ostd, ostd-macros, ostd-pod, ostd-pod-macros, ostd-test, padding-struct
+Matched 83 resolved x86_64 package IDs in the boot graph.
+/dev/shm/iotm7/regx86_64/tmp4sb4fsew/dynamic/system.toml
+{
+  "text": 2704618,
+  "data": 14945,
+  "bss": 282544,
+  "iot_heap": 1048576,
+  "iot_image": 3020512,
+  "iot_limit": 8388608,
+  "iot_stacks": 4194304,
+  "slack": 125216,
+  "features": [
+    "assembled",
+    "heap-check",
+    "heap-slab",
+    "heap-small",
+    "heap-spread",
+    "priority",
+    "ring",
+    "runtime"
+  ],
+  "elf_sha256": "cb5796b8a4a8cc9ae37c49cb86d1b063273403b60192f9c1097a139086c28125",
+  "image_sha256": "275e6f684ad0c8e60673dbe17e7ac7d98cdb60aab4a5915efe9ffa498d839a48",
+  "lock_sha256": "7bfef203d80056e9d9668aa61f46a6e6c816badb097bdbfc53232daac74fed81",
+  "image": "target/osdk/aster-iot/aster-iot-osdk-bin.iso",
+  "rustc": "rustc 1.102.0-nightly (5f4effd57 2026-11-13)"
+}
+PASS x86_64 dynamic 8 clients, unchanged kernel sources
+BLOCK dynamic execution.ranks expected 1..7 u8 ranks
+BLOCK dynamic execution.ranks expected 1..7 u8 ranks
+BLOCK dynamic execution.inputs expected up to 64 u32 inputs
+BLOCK dynamic execution.entries unknown provider bogus
+BLOCK dynamic scheduler.selector unknown provider unregistered
+kernel direct: ext-memory, iot-api, iot-apps, iot-components, ostd
+kernel local closure: align_ext, aster-iot, ext-memory, id-alloc, int-to-c-enum, int-to-c-enum-derive, iot-api, iot-apps, iot-components, linux-boot-params, ostd, ostd-macros, ostd-pod, ostd-pod-macros, ostd-test, padding-struct
+     Locking 2 packages to highest Rust 1.102.0-nightly compatible versions
+      Adding osdk-frame-allocator v0.19.0 (/dev/shm/iotm7/osdk/deps/frame-allocator)
+      Adding osdk-heap-allocator v0.19.0 (/dev/shm/iotm7/osdk/deps/heap-allocator)
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+     Locking 92 packages to highest Rust 1.102.0-nightly compatible versions
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+   Compiling iot-api v0.1.0 (/dev/shm/iotm7/regx86_64/kernel/crates/api)
+   Compiling iot-apps v0.1.0 (/dev/shm/iotm7/regx86_64/kernel/crates/apps)
+   Compiling ext-memory v0.1.0 (/dev/shm/iotm7/regx86_64/kernel/crates/ext-memory)
+   Compiling iot-components v0.1.0 (/dev/shm/iotm7/regx86_64/kernel/crates/components)
+   Compiling aster-iot v0.1.0 (/dev/shm/iotm7/regx86_64/kernel)
+warning: unnecessary qualification
+   --> /dev/shm/iotm7/regx86_64/kernel/src/services.rs:122:36
+    |
+122 |         iot_api::Stage::apply(&mut crate::recipe::GatewayCodec::default(), *self.0)
+    |                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = note: requested on the command line with `-W unused-qualifications`
+help: remove the unnecessary path segments
+    |
+122 -         iot_api::Stage::apply(&mut crate::recipe::GatewayCodec::default(), *self.0)
+122 +         iot_api::Stage::apply(&mut recipe::GatewayCodec::default(), *self.0)
+    |
+
+warning: associated constants `SERVICE`, `PUBLISH`, `CLOCK`, `LABEL`, and `SPAWN` are never used
+  --> /dev/shm/iotm7/regx86_64/kernel/src/system.rs:9:11
+   |
+ 5 | pub(super) trait SystemRecipe {
+   |                  ------------ associated constants in this trait
+...
+ 9 |     const SERVICE: bool = true;
+   |           ^^^^^^^
+10 |     const PUBLISH: bool = true;
+   |           ^^^^^^^
+11 |     const CLOCK: bool = true;
+   |           ^^^^^
+12 |     const LABEL: bool = true;
+   |           ^^^^^
+13 |     const SPAWN: bool = true;
+   |           ^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `aster-iot` (lib) generated 2 warnings (run `cargo fix --lib -p aster-iot` to apply 1 suggestion)
+   Compiling aster-iot-osdk-bin v0.1.0 (/dev/shm/iotm7/regx86_64/kernel/target/osdk/aster-iot-run-base)
+    Finished `dev` profile [unoptimized] target(s) in 8.40s
+warning: the following packages contain code that will be rejected by a future version of Rust: core v0.0.0 (/root/.rustup/toolchains/nightly-2026-11-16-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core)
+note: to see what the problems were, use the option `--future-incompat-report`, or run `cargo report future-incompatibilities --id 1`
+grub-mkrescue: warning: cannot open directory `/usr/local/grub/share/locale': No such file or directory.
+xorriso 1.5.6 : RockRidge filesystem manipulator, libburnia project.
+
+Drive current: -outdev 'stdio:/dev/shm/iotm7/regx86_64/kernel/target/osdk/aster-iot-osdk-bin.iso'
+Media current: stdio file, overwriteable
+Media status : is blank
+Media summary: 0 sessions, 0 data blocks, 0 data, 2753m free
+Added to ISO image: directory '/'='/dev/shm/m7client/grub.rfJeiZ'
+xorriso : UPDATE :     298 files added in 1 seconds
+Added to ISO image: directory '/'='/dev/shm/iotm7/regx86_64/kernel/target/osdk/iso_root'
+xorriso : UPDATE :     302 files added in 1 seconds
+xorriso : UPDATE :  83.11% done
+ISO image produced: 7027 sectors
+Written to medium : 7027 sectors at LBA 0
+Writing to 'stdio:/dev/shm/iotm7/regx86_64/kernel/target/osdk/aster-iot-osdk-bin.iso' completed successfully.
+
+    Blocking waiting for file lock on package cache
+kernel direct: ext-memory, iot-api, iot-apps, iot-components, ostd
+kernel local closure: align_ext, aster-iot, ext-memory, id-alloc, int-to-c-enum, int-to-c-enum-derive, iot-api, iot-apps, iot-components, linux-boot-params, ostd, ostd-macros, ostd-pod, ostd-pod-macros, ostd-test, padding-struct
+aster-iot-run-base direct: aster-iot, osdk-frame-allocator, osdk-heap-allocator, ostd
+aster-iot-run-base local closure: align_ext, aster-iot, aster-iot-osdk-bin, ext-memory, id-alloc, int-to-c-enum, int-to-c-enum-derive, iot-api, iot-apps, iot-components, linux-boot-params, osdk-frame-allocator, osdk-heap-allocator, ostd, ostd-macros, ostd-pod, ostd-pod-macros, ostd-test, padding-struct
+Matched 76 resolved x86_64 package IDs in the boot graph.
+    Blocking waiting for file lock on package cache
+/dev/shm/iotm7/regx86_64/tmpgma9aub_/bridge/system.toml
+{
+  "text": 2677342,
+  "data": 15345,
+  "bss": 283648,
+  "iot_heap": 1048576,
+  "iot_image": 2993152,
+  "iot_limit": 8388608,
+  "iot_stacks": 4194304,
+  "slack": 152576,
+  "features": [
+    "assembled",
+    "gateway",
+    "heap-slab",
+    "priority",
+    "ring"
+  ],
+  "elf_sha256": "b7c96df95f090e40bbd3377d579ccee696b4c1fc6a3cdd350428b5a34e4c5a75",
+  "image_sha256": "ed3caca1787de4bada5e232fdb53cb540f08da465fe60840d1b08cea31f63c6f",
+  "lock_sha256": "af7149da231e59427910514a3958dbf744ef88e317c0ad40c1495dc2251973b1",
+  "image": "target/osdk/aster-iot/aster-iot-osdk-bin.iso",
+  "rustc": "rustc 1.102.0-nightly (5f4effd57 2026-11-13)"
+}
+PASS priority-gateway-reverse
+PASS x86_64 reverse 1000 frames
+kernel direct: ext-memory, iot-api, iot-apps, iot-components, ostd
+kernel local closure: align_ext, aster-iot, ext-memory, id-alloc, int-to-c-enum, int-to-c-enum-derive, iot-api, iot-apps, iot-components, linux-boot-params, ostd, ostd-macros, ostd-pod, ostd-pod-macros, ostd-test, padding-struct
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+     Locking 2 packages to highest Rust 1.102.0-nightly compatible versions
+      Adding osdk-frame-allocator v0.19.0 (/dev/shm/iotm7/osdk/deps/frame-allocator)
+      Adding osdk-heap-allocator v0.19.0 (/dev/shm/iotm7/osdk/deps/heap-allocator)
+   Compiling iot-api v0.1.0 (/dev/shm/iotm7/regx86_64/kernel/crates/api)
+   Compiling iot-apps v0.1.0 (/dev/shm/iotm7/regx86_64/kernel/crates/apps)
+   Compiling ext-memory v0.1.0 (/dev/shm/iotm7/regx86_64/kernel/crates/ext-memory)
+   Compiling iot-components v0.1.0 (/dev/shm/iotm7/regx86_64/kernel/crates/components)
+   Compiling aster-iot v0.1.0 (/dev/shm/iotm7/regx86_64/kernel)
+warning: unnecessary qualification
+   --> /dev/shm/iotm7/regx86_64/kernel/src/services.rs:122:36
+    |
+122 |         iot_api::Stage::apply(&mut crate::recipe::GatewayCodec::default(), *self.0)
+    |                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = note: requested on the command line with `-W unused-qualifications`
+help: remove the unnecessary path segments
+    |
+122 -         iot_api::Stage::apply(&mut crate::recipe::GatewayCodec::default(), *self.0)
+122 +         iot_api::Stage::apply(&mut recipe::GatewayCodec::default(), *self.0)
+    |
+
+warning: associated constants `SERVICE`, `PUBLISH`, `CLOCK`, `LABEL`, and `SPAWN` are never used
+  --> /dev/shm/iotm7/regx86_64/kernel/src/system.rs:9:11
+   |
+ 5 | pub(super) trait SystemRecipe {
+   |                  ------------ associated constants in this trait
+...
+ 9 |     const SERVICE: bool = true;
+   |           ^^^^^^^
+10 |     const PUBLISH: bool = true;
+   |           ^^^^^^^
+11 |     const CLOCK: bool = true;
+   |           ^^^^^
+12 |     const LABEL: bool = true;
+   |           ^^^^^
+13 |     const SPAWN: bool = true;
+   |           ^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `aster-iot` (lib) generated 2 warnings (run `cargo fix --lib -p aster-iot` to apply 1 suggestion)
+   Compiling aster-iot-osdk-bin v0.1.0 (/dev/shm/iotm7/regx86_64/kernel/target/osdk/aster-iot-run-base)
+    Finished `dev` profile [unoptimized] target(s) in 9.17s
+warning: the following packages contain code that will be rejected by a future version of Rust: core v0.0.0 (/root/.rustup/toolchains/nightly-2026-11-16-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core)
+note: to see what the problems were, use the option `--future-incompat-report`, or run `cargo report future-incompatibilities --id 1`
+grub-mkrescue: warning: cannot open directory `/usr/local/grub/share/locale': No such file or directory.
+xorriso 1.5.6 : RockRidge filesystem manipulator, libburnia project.
+
+Drive current: -outdev 'stdio:/dev/shm/iotm7/regx86_64/kernel/target/osdk/aster-iot-osdk-bin.iso'
+Media current: stdio file, overwriteable
+Media status : is blank
+Media summary: 0 sessions, 0 data blocks, 0 data, 2345m free
+Added to ISO image: directory '/'='/dev/shm/m7client/grub.mXdisU'
+xorriso : UPDATE :     298 files added in 1 seconds
+Added to ISO image: directory '/'='/dev/shm/iotm7/regx86_64/kernel/target/osdk/iso_root'
+xorriso : UPDATE :     302 files added in 1 seconds
+ISO image produced: 7024 sectors
+Written to medium : 7024 sectors at LBA 0
+Writing to 'stdio:/dev/shm/iotm7/regx86_64/kernel/target/osdk/aster-iot-osdk-bin.iso' completed successfully.
+
+
+UNIX-SIGNAL:  SIGSEGV  errno= 0
+xorriso : ABORT : Trying to shut down drive and library
+xorriso : ABORT : Wait the normal burning time before any kill -9
+
+xorriso : ABORT : Program done. Even if you do not see a shell prompt.
+
+grub-mkrescue: error: `xorriso` invocation failed
+.
+
+thread 'main' (1757626) panicked at src/commands/build/grub.rs:93:9:
+Failed to run Command {
+    program: "grub-mkrescue",
+    args: [
+        "grub-mkrescue",
+        "/dev/shm/iotm7/regx86_64/kernel/target/osdk/iso_root",
+        "-o",
+        "/dev/shm/iotm7/regx86_64/kernel/target/osdk/aster-iot-osdk-bin.iso",
+    ],
+    create_pidfd: false,
+}.
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+Traceback (most recent call last):
+  File "/dev/shm/iotm7/iot-os/tests/bridge.py", line 52, in <module>
+    image = sdk.project.build(target, snapshot[1], profile, isolated=True)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/dev/shm/iotm7/iot-os/tools/project.py", line 200, in build
+    run(command(plan))
+  File "/dev/shm/iotm7/iot-os/tools/project.py", line 162, in run
+    subprocess.run(args, cwd=project, check=True)
+  File "/usr/lib/python3.12/subprocess.py", line 571, in run
+    raise CalledProcessError(retcode, process.args,
+subprocess.CalledProcessError: Command '['cargo', 'osdk', 'build', '--features', 'assembled,gateway,heap-slab,priority,ring']' returned non-zero exit status 101.

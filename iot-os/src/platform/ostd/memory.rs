@@ -1,15 +1,17 @@
 // SPDX-License-Identifier: MPL-2.0
 //! Fixed OSTD authority. A provider receives only class, index and occupancy.
-use crate::recipe::{HeapBackend, SLOT_CLASSES};
 use core::alloc::{AllocError, Layout};
+
 use ext_mem_api::{Heap, Return, Target};
 use ostd::{
     mm::{
-        heap::{GlobalHeapAllocator, HeapSlot, Slab, SlotInfo},
         HasPaddr, PAGE_SIZE,
+        heap::{GlobalHeapAllocator, HeapSlot, Slab, SlotInfo},
     },
     sync::{LocalIrqDisabled, SpinLock},
 };
+
+use crate::recipe::{HeapBackend, SLOT_CLASSES};
 
 const _: () = {
     assert!(PAGE_SIZE == 4096);
@@ -178,10 +180,24 @@ impl GlobalHeapAllocator for Authority {
         if FAIL.swap(false, core::sync::atomic::Ordering::SeqCst) {
             return Err(AllocError);
         }
-        BANK.lock().take(l)
+        #[cfg(not(feature = "m7-meter"))]
+        {
+            BANK.lock().take(l)
+        }
+        #[cfg(feature = "m7-meter")]
+        {
+            crate::meter::time(2, || BANK.lock().take(l))
+        }
     }
     fn dealloc(&self, s: HeapSlot) -> Result<(), AllocError> {
-        BANK.lock().give(s)
+        #[cfg(not(feature = "m7-meter"))]
+        {
+            BANK.lock().give(s)
+        }
+        #[cfg(feature = "m7-meter")]
+        {
+            crate::meter::time(3, || BANK.lock().give(s))
+        }
     }
 }
 
@@ -205,9 +221,11 @@ pub(crate) fn verify() {
     };
     assert!(boot > 0);
     for (n, a) in [(0, 1), (1, 8192)] {
-        assert!(Authority
-            .alloc(Layout::from_size_align(n, a).unwrap())
-            .is_err());
+        assert!(
+            Authority
+                .alloc(Layout::from_size_align(n, a).unwrap())
+                .is_err()
+        );
     }
     for n in [
         1, 15, 16, 17, 31, 32, 33, 63, 64, 65, 127, 128, 129, 255, 256, 257, 511, 512, 513, 1023,
@@ -245,5 +263,22 @@ pub(crate) fn verify() {
     };
     assert!(a >= 2216 && a == d && p == r && p > 0);
     assert_eq!(s == 0, SLOT_CLASSES.is_empty());
-    ostd::early_println!("M5 HEAP classes={} boot={} alloc={} free={} pages={} returned={} small={} peak={} state={}",SLOT_CLASSES.len(),boot,a,d,p,r,s,peak,size_of::<Bank>());
+    ostd::early_println!(
+        "M5 HEAP classes={} boot={} alloc={} free={} pages={} returned={} small={} peak={} state={}",
+        SLOT_CLASSES.len(),
+        boot,
+        a,
+        d,
+        p,
+        r,
+        s,
+        peak,
+        size_of::<Bank>()
+    );
+}
+
+#[cfg(feature = "m7-meter")]
+pub(crate) fn activity() -> (usize, usize) {
+    let b = BANK.lock();
+    (b.new - b.returned, b.peak)
 }

@@ -1,0 +1,157 @@
+{
+  "features": [
+    "flow",
+    "flow-event",
+    "m7-meter",
+    "mem-heap",
+    "modular",
+    "priority",
+    "runtime"
+  ],
+  "graph": {
+    "base": [],
+    "heap": [
+      "module.global_heap"
+    ],
+    "ready-queue": [],
+    "priority-attribute": [],
+    "task": [
+      "priority-attribute"
+    ],
+    "timer": [],
+    "kernel": [
+      "heap",
+      "ready-queue",
+      "task",
+      "timer"
+    ],
+    "packed": [
+      "ready-queue"
+    ],
+    "priority": [
+      "priority-attribute",
+      "ready-queue"
+    ],
+    "thread": [],
+    "port.Selector": [
+      "builtin"
+    ],
+    "port.Task": [
+      "builtin"
+    ],
+    "port.Routine": [
+      "builtin"
+    ],
+    "port.Hooks": [
+      "builtin"
+    ],
+    "port.Injector": [
+      "builtin"
+    ],
+    "port.Admission": [
+      "builtin"
+    ],
+    "port.Map": [
+      "builtin"
+    ],
+    "port.Pool": [
+      "builtin"
+    ],
+    "ext-app": [
+      "iot-api"
+    ],
+    "job.0": [
+      "ext-app"
+    ],
+    "application.manifest": [
+      "ext-app",
+      "output.publish@1",
+      "sensor.read@1",
+      "timer.periodic@1"
+    ],
+    "platform.pages@1": [
+      "ostd-frames"
+    ],
+    "heap.global@1": [
+      "ext-mem-slabs",
+      "platform.pages@1"
+    ],
+    "output.publish@1": [
+      "bounded-output"
+    ],
+    "platform.clock@1": [
+      "ostd-clock"
+    ],
+    "platform.tasks@1": [
+      "ostd-tasks",
+      "platform.pages@1",
+      "platform.clock@1"
+    ],
+    "timer.periodic@1": [
+      "tick-timer",
+      "platform.clock@1"
+    ],
+    "sensor.read@1": [
+      "simulated-sensor",
+      "timer.periodic@1"
+    ],
+    "ext-rt-api": [],
+    "ext-rt-fifo": [
+      "ext-rt-api"
+    ],
+    "ext-rt-fixed": [
+      "ext-rt-api"
+    ],
+    "ext-rt-ordered": [
+      "ext-rt-api"
+    ],
+    "ext-rt-ring": [
+      "ext-rt-api"
+    ],
+    "module.scheduler": [
+      "ext-rt-fifo"
+    ],
+    "module.task_record": [
+      "ext-rt-fixed"
+    ],
+    "module.controller": [
+      "ext-rt-ordered"
+    ],
+    "module.ready_queue": [
+      "ext-rt-ring"
+    ],
+    "ext-mem-api": [],
+    "ext-mem-slabs": [
+      "ext-mem-api"
+    ],
+    "module.global_heap": [
+      "ext-mem-slabs"
+    ],
+    "ext-flow-api": [],
+    "ext-flow-dense": [
+      "ext-flow-api"
+    ],
+    "ext-flow-basic": [
+      "ext-flow-api"
+    ],
+    "ext-flow-workers": [
+      "ext-flow-api"
+    ],
+    "module.dispatcher": [
+      "ext-flow-dense"
+    ],
+    "module.services": [
+      "ext-flow-basic"
+    ],
+    "module.executor": [
+      "ext-flow-workers"
+    ]
+  },
+  "command": [
+    "cargo",
+    "osdk",
+    "build",
+    "--features",
+    "assembled,flow,flow-event,m7-meter,mem-heap,modular,priority,runtime"
+  ]
+}

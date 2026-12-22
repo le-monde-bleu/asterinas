@@ -1,0 +1,56 @@
+{
+  "features": [
+    "heap-slab",
+    "monitor",
+    "priority",
+    "thread-events"
+  ],
+  "graph": {
+    "event": [],
+    "heap": [],
+    "heap-slab": [],
+    "ready-queue": [],
+    "priority-attribute": [],
+    "task": [
+      "priority-attribute"
+    ],
+    "timer": [],
+    "kernel": [
+      "heap",
+      "ready-queue",
+      "task",
+      "timer"
+    ],
+    "uart": [],
+    "monitor": [
+      "event",
+      "uart"
+    ],
+    "packed": [
+      "ready-queue"
+    ],
+    "priority": [
+      "priority-attribute",
+      "ready-queue"
+    ],
+    "recent": [],
+    "release-empty": [],
+    "standard": [],
+    "thread": [],
+    "thread-events": [
+      "event",
+      "thread"
+    ]
+  },
+  "command": [
+    "cargo",
+    "osdk",
+    "build",
+    "--scheme",
+    "arm",
+    "--target-arch",
+    "aarch64",
+    "--features",
+    "assembled,heap-slab,monitor,priority,thread-events"
+  ]
+}

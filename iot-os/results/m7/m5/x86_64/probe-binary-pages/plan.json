@@ -1,0 +1,90 @@
+{
+  "features": [
+    "gateway",
+    "mem-heap",
+    "mem-pool",
+    "mem-probe",
+    "priority"
+  ],
+  "graph": {
+    "thread": [],
+    "uart": [],
+    "gateway": [
+      "thread",
+      "uart"
+    ],
+    "heap": [
+      "module.global_heap"
+    ],
+    "ready-queue": [],
+    "priority-attribute": [],
+    "task": [
+      "priority-attribute"
+    ],
+    "timer": [],
+    "kernel": [
+      "heap",
+      "ready-queue",
+      "task",
+      "timer"
+    ],
+    "packed": [
+      "ready-queue"
+    ],
+    "priority": [
+      "priority-attribute",
+      "ready-queue"
+    ],
+    "ext-app": [
+      "iot-api"
+    ],
+    "port.Logic": [
+      "ext-app"
+    ],
+    "application.manifest": [
+      "ext-app",
+      "serial.frames@1"
+    ],
+    "platform.pages@1": [
+      "ostd-frames"
+    ],
+    "heap.global@1": [
+      "ext-mem-pages",
+      "platform.pages@1"
+    ],
+    "platform.clock@1": [
+      "ostd-clock"
+    ],
+    "platform.tasks@1": [
+      "ostd-tasks",
+      "platform.pages@1",
+      "platform.clock@1"
+    ],
+    "serial.frames@1": [
+      "board-port"
+    ],
+    "pool": [
+      "module.pool"
+    ],
+    "ext-mem-api": [],
+    "ext-mem-binary": [
+      "ext-mem-api"
+    ],
+    "ext-mem-pages": [
+      "ext-mem-api"
+    ],
+    "module.pool": [
+      "ext-mem-binary"
+    ],
+    "module.global_heap": [
+      "ext-mem-pages"
+    ]
+  },
+  "command": [
+    "cargo",
+    "osdk",
+    "build",
+    "--features",
+    "assembled,gateway,mem-heap,mem-pool,mem-probe,priority"
+  ]
+}

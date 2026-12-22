@@ -1,0 +1,138 @@
+BLOCK role collision
+BLOCK invalid dispatcher
+BLOCK invalid services
+BLOCK wrong contract
+BLOCK memory role
+BLOCK review digest
+BLOCK memory approval
+PASS approval and role negatives
+MODEL m4-model seeds=1..10 steps>=10000
+   Compiling ext-rt-api v0.1.0 (/tmp/tmp0usou3mn/scratch/critical/api)
+   Compiling ext-rt-ordered v0.1.0 (/tmp/tmp0usou3mn/scratch/critical/ordered)
+   Compiling ext-rt-bitmap v0.1.0 (/tmp/tmp0usou3mn/scratch/critical/bitmap)
+   Compiling ext-rt-ring v0.1.0 (/tmp/tmp0usou3mn/scratch/critical/ring)
+   Compiling ext-rt-fifo v0.1.0 (/tmp/tmp0usou3mn/scratch/critical/fifo)
+   Compiling ext-rt-edf v0.1.0 (/tmp/tmp0usou3mn/scratch/critical/edf)
+   Compiling ext-rt-fixed v0.1.0 (/tmp/tmp0usou3mn/scratch/critical/fixed)
+   Compiling ext-rt-split v0.1.0 (/tmp/tmp0usou3mn/scratch/critical/split)
+   Compiling ext-rt-tiered v0.1.0 (/tmp/tmp0usou3mn/scratch/critical/tiered)
+   Compiling m4-model v0.1.0 (/tmp/tmp0usou3mn/scratch/critical/model)
+warning: the `#![no_std]` attribute can only be used at the crate root
+ --> /dev/shm/iotm7/client/rotate.rs:2:1
+  |
+2 | #![no_std]
+  | ^^^^^^^^^^
+  |
+  = help: the crate root is at `model/src/lib.rs`
+  = note: `#[warn(unused_attributes)]` (part of `#[warn(unused)]`) on by default
+
+warning: the `#![no_std]` attribute can only be used at the crate root
+ --> /dev/shm/iotm7/client/line.rs:2:1
+  |
+2 | #![no_std]
+  | ^^^^^^^^^^
+  |
+  = help: the crate root is at `model/src/lib.rs`
+
+warning: the `#![no_std]` attribute can only be used at the crate root
+ --> /dev/shm/iotm7/client/list.rs:2:1
+  |
+2 | #![no_std]
+  | ^^^^^^^^^^
+  |
+  = help: the crate root is at `model/src/lib.rs`
+
+warning: the `#![no_std]` attribute can only be used at the crate root
+ --> /dev/shm/iotm7/client/states.rs:2:1
+  |
+2 | #![no_std]
+  | ^^^^^^^^^^
+  |
+  = help: the crate root is at `model/src/lib.rs`
+
+warning: `m4-model` (lib test) generated 4 warnings
+    Finished `test` profile [unoptimized] target(s) in 14.13s
+     Running unittests src/lib.rs (/tmp/tmp0usou3mn/scratch/critical/target/debug/build/m4-model/e2f62a9bf8731421/out/m4_model-e2f62a9bf8731421)
+
+running 6 tests
+test rollback::reverse_and_once ... ok
+test rollback::deadline_wrap_and_ties ... ok
+test test::interrupted ... ok
+test test::rebuild ... ok
+test test::faults ... ok
+test test::differential ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 34.27s
+
+MODEL m5-model seeds=1..10 steps>=10000
+   Compiling ext-mem-api v0.1.0 (/tmp/tmp0usou3mn/scratch/critical/memory/api)
+   Compiling ext-mem-slabs v0.1.0 (/tmp/tmp0usou3mn/scratch/critical/memory/slabs)
+   Compiling ext-mem-pages v0.1.0 (/tmp/tmp0usou3mn/scratch/critical/memory/pages)
+   Compiling ext-mem-bits v0.1.0 (/tmp/tmp0usou3mn/scratch/critical/memory/bits)
+   Compiling ext-mem-binary v0.1.0 (/tmp/tmp0usou3mn/scratch/critical/memory/binary)
+   Compiling m5-model v0.1.0 (/tmp/tmp0usou3mn/scratch/critical/memory/model)
+warning: the `#![no_std]` attribute can only be used at the crate root
+ --> /dev/shm/iotm7/client/cells.rs:2:1
+  |
+2 | #![no_std]
+  | ^^^^^^^^^^
+  |
+  = help: the crate root is at `model/src/lib.rs`
+  = note: `#[warn(unused_attributes)]` (part of `#[warn(unused)]`) on by default
+
+warning: the `#![no_std]` attribute can only be used at the crate root
+ --> /dev/shm/iotm7/client/bytes.rs:2:1
+  |
+2 | #![no_std]
+  | ^^^^^^^^^^
+  |
+  = help: the crate root is at `model/src/lib.rs`
+
+warning: `m5-model` (lib test) generated 2 warnings
+    Finished `test` profile [unoptimized] target(s) in 6.73s
+     Running unittests src/lib.rs (/tmp/tmp0usou3mn/scratch/critical/memory/target/debug/build/m5-model/30f25f5c28b454b2/out/m5_model-30f25f5c28b454b2)
+
+running 6 tests
+test tests::invalid_index ... ok
+test tests::duplicate_and_stale ... ok
+test tests::layout_boundaries ... ok
+test tests::heap_reference ... ok
+test tests::buddy ... ok
+test tests::bitmap ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.26s
+
+MODEL m6-model seeds=1..10 steps>=10000
+   Compiling ext-flow-api v0.1.0 (/tmp/tmp0usou3mn/scratch/flow/api)
+   Compiling ext-flow-workers v0.1.0 (/tmp/tmp0usou3mn/scratch/flow/workers)
+   Compiling ext-flow-scaled v0.1.0 (/tmp/tmp0usou3mn/scratch/flow/scaled)
+   Compiling ext-flow-dense v0.1.0 (/tmp/tmp0usou3mn/scratch/flow/dense)
+   Compiling ext-flow-basic v0.1.0 (/tmp/tmp0usou3mn/scratch/flow/basic)
+   Compiling ext-flow-sparse v0.1.0 (/tmp/tmp0usou3mn/scratch/flow/sparse)
+   Compiling ext-flow-event v0.1.0 (/tmp/tmp0usou3mn/scratch/flow/event)
+   Compiling m6-model v0.1.0 (/tmp/tmp0usou3mn/scratch/flow/model)
+warning: variant `Endpoint` is never constructed
+  --> model/src/../../../src/gate.rs:10:5
+   |
+ 7 | pub enum Caller {
+   |          ------ variant in this enum
+...
+10 |     Endpoint,
+   |     ^^^^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `m6-model` (lib test) generated 1 warning
+    Finished `test` profile [unoptimized] target(s) in 9.11s
+     Running unittests src/lib.rs (/tmp/tmp0usou3mn/scratch/flow/target/debug/build/m6-model/a8f9d1e970dc2dc0/out/m6_model-a8f9d1e970dc2dc0)
+
+running 5 tests
+test tests::reject_without_commit ... ok
+test tests::external ... ok
+test tests::workers ... ok
+test tests::event ... ok
+test tests::matrix ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.00s
+
+M7 MODEL OK

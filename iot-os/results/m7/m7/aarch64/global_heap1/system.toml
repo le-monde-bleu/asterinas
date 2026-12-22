@@ -1,0 +1,24 @@
+[system]
+version=2
+name="service-example"
+platform = "aarch64"
+[application]
+manifest="app.toml"
+[permissions]
+allow=["service.call","output.publish","sensor.read","task.spawn"]
+[components.my_app]
+path="app"
+[components.double]
+path="components/double"
+[bindings]
+"service.call@1" = "standard"
+
+[modules]
+scheduler = "rt.fifo"
+ready_queue = "rt.ring"
+task_record = "rt.fixed"
+controller = "rt.ordered"
+pool = "mem.bits"
+global_heap = "mem.bytes"
+dispatcher = "flow.dense"
+services = "flow.basic"

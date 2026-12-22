@@ -1,0 +1,20 @@
+[system]
+version = 2
+name = "arbitrary_name"
+platform = "riscv64"
+
+[application]
+manifest = "app.toml"
+
+[permissions]
+allow = ["sensor.read", "timer.periodic", "output.publish"]
+
+[components.my_app]
+path = "app"
+
+[resources]
+memory_budget = "8MiB"
+
+[parameters]
+inputs = [3, 9, 12, 6]
+period_ticks = 3

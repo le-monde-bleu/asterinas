@@ -8,8 +8,8 @@ use super::engine::Engine;
 use crate::{
     lifecycle::Error,
     platform::{
-        inject_scheduler, CpuId, EnqueueFlags, LocalRunQueue, Scheduler, SpinLock, Task,
-        UpdateFlags,
+        CpuId, EnqueueFlags, LocalRunQueue, Scheduler, SpinLock, Task, UpdateFlags,
+        inject_scheduler,
     },
     recipe::{self, Metadata, OnDispatch},
 };
@@ -92,7 +92,12 @@ impl Scheduler<Task> for Policy {
             assert!(q.tasks[k.i()].is_none());
             q.tasks[k.i()] = Some(t);
         }
+        #[cfg(not(feature = "m7-meter"))]
         let urgent = q.state.enqueue(k, wake).expect("reserved or sleeping");
+        #[cfg(feature = "m7-meter")]
+        let urgent = crate::meter::time(0, || {
+            q.state.enqueue(k, wake).expect("reserved or sleeping")
+        });
         urgent.then_some(CpuId::bsp())
     }
     fn local_rq_with(&self, f: &mut dyn FnMut(&dyn LocalRunQueue<Task>)) {
@@ -120,7 +125,10 @@ impl LocalRunQueue<Task> for Queue {
     }
     fn try_pick_next(&mut self) -> Option<&Arc<Task>> {
         let prev = self.state.current;
+        #[cfg(not(feature = "m7-meter"))]
         let k = self.state.pick()?;
+        #[cfg(feature = "m7-meter")]
+        let k = crate::meter::time(1, || self.state.pick())?;
         if core::mem::take(&mut self.requested) && prev.is_some() && prev != Some(k) {
             self.switches += 1
         }
@@ -248,6 +256,8 @@ pub(super) fn probe() {
     services::yield_now();
     platform::early_println!(
         "M4 guarded={} busy={} before_yield={} after=1",
-        locked, busy, point
+        locked,
+        busy,
+        point
     );
 }

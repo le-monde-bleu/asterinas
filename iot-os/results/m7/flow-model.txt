@@ -1,0 +1,32 @@
+   Compiling ext-flow-api v0.1.0 (/dev/shm/iotm7/iot-os/flow/api)
+   Compiling ext-flow-scaled v0.1.0 (/dev/shm/iotm7/iot-os/flow/scaled)
+   Compiling ext-flow-dense v0.1.0 (/dev/shm/iotm7/iot-os/flow/dense)
+   Compiling ext-flow-sparse v0.1.0 (/dev/shm/iotm7/iot-os/flow/sparse)
+   Compiling ext-flow-basic v0.1.0 (/dev/shm/iotm7/iot-os/flow/basic)
+   Compiling ext-flow-event v0.1.0 (/dev/shm/iotm7/iot-os/flow/event)
+   Compiling ext-flow-workers v0.1.0 (/dev/shm/iotm7/iot-os/flow/workers)
+   Compiling m6-model v0.1.0 (/dev/shm/iotm7/iot-os/flow/model)
+warning: variant `Endpoint` is never constructed
+  --> model/src/../../../src/gate.rs:10:5
+   |
+ 7 | pub enum Caller {
+   |          ------ variant in this enum
+...
+10 |     Endpoint,
+   |     ^^^^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `m6-model` (lib test) generated 1 warning
+    Finished `test` profile [unoptimized] target(s) in 4.91s
+     Running unittests src/lib.rs (iot-os/flow/target/debug/build/m6-model/a8f9d1e970dc2dc0/out/m6_model-a8f9d1e970dc2dc0)
+
+running 5 tests
+test tests::event ... ok
+test tests::reject_without_commit ... ok
+test tests::external ... ok
+test tests::workers ... ok
+test tests::matrix ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.37s
+

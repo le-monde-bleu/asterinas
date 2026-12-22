@@ -1,0 +1,61 @@
+{
+  "configuration": {
+    "application.package": "udp",
+    "scheduler.policy": "fifo",
+    "scheduler.ready_queue": "packed",
+    "scheduler.events.wake": "defer",
+    "scheduler.events.exit": "oldest",
+    "scheduler.partition": "rank",
+    "scheduler.wait": "highest",
+    "memory.heap": "slab",
+    "memory.placement": "first",
+    "memory.reclaim": "release-empty",
+    "memory.order": "recent",
+    "memory.classes": "standard",
+    "network.queue": "shared",
+    "network.admission": "whole",
+    "system.name": "industrial-gateway",
+    "system.platform": "x86_64",
+    "system.version": 1,
+    "task.max_tasks": 8,
+    "task.attributes": [
+      "priority"
+    ],
+    "scheduler.capacity": 8,
+    "scheduler.quantum": 0,
+    "scheduler.events.spawn": "defer",
+    "scheduler.events.yield": "oldest",
+    "execution.model": "thread",
+    "execution.workers": 1,
+    "memory.check": false,
+    "services.timer": true,
+    "services.event": false,
+    "devices.uart": "uart0",
+    "devices.network": "ne2000",
+    "resources.memory_budget": "8MiB",
+    "application.worker": "my_app",
+    "components.my_app.path": "app"
+  },
+  "clients": {
+    "app": "55fb97c89fd1ffd38208b8d4caa750013d9e1a1270b3e5220b4c8ed4d47d1145",
+    "flow-api": "c3ccb30b301450d499d532473c9ac00493d9815118e6827e6f04e4bcd3dbbd4e",
+    "flow-dense": "4d1c63acd918078e5467fd6bf1ddff4bad18d1a73213f1cb1fb9ac511e1baa33",
+    "flow-basic": "df7e902b7bd9b6b6763647b573135282d89b5131fba8e58d86a07d1a4b211baf",
+    "flow-workers": "9686e1adbc7e133650fd6aaddf3daae2f89a1c4b27b1dc1ffd811ebb481d05ba"
+  },
+  "sdk": {
+    "app.rs": "b45f62206d623731c25a59065c38803107ea7df6180c2375da1bbbfce2bfb437",
+    "event.rs": "821c7077f2b86b7a341d0b1d5222848b11504a0e6cd5e9b4e232e84e88d41f9a",
+    "events.rs": "84220cb3f3ca337275c44286946ded69f659aea0cc3621b471acdc509bff010b",
+    "memory.rs": "6e7fe5016f0c45fe938b81942477de5e5a39a92130bb69d1760f13bfb0f5f08e",
+    "selector.rs": "9e28ba33c84d1e0c914494abfa450b446c2d49eff8d614eb599635d341bd92a4",
+    "service.rs": "e3ce7cc6b99e5c9f463be8912ffc75129bf32a99873ca3ee2938538fad524fd8",
+    "task.rs": "2a6a697920632fe1fc7450e016fcfa76f89b52024015e647e912a1df89cc59cd",
+    "thread.rs": "41bff49e2fd234d90b1a5ac2e899f36b777cf3916c69bda56668a756cb5d7022",
+    "udp.rs": "8a54ab6aaa364784d182ac399b3b236a13242ece78c8a45c4004df8b2c7d27b6"
+  },
+  "safe_root": "27473526f52aaead208aca18d07c108c1e6ba6ccfc0080571edf59a51222d38b",
+  "profile": "8cd15e8993380bab713c5a557fa5a73c03a4f95280ecd0686999c5afdf2363d2",
+  "lock": "2bc2e30c32808374fe5df5d6a66997ea41e951212b8e41584fb6e503495c4cca",
+  "bindings_sha256": "ec96b81f1acb18639dbdc13ce0368b2161168a295dc32896d4b2a9eccf96419f"
+}

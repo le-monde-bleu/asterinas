@@ -1,0 +1,57 @@
+{
+  "configuration": {
+    "system.version": 2,
+    "system.name": "cooperative",
+    "system.platform": "x86_64",
+    "application.package": "my_app",
+    "scheduler.policy": "custom",
+    "scheduler.selector": "my_selector",
+    "scheduler.hooks": "builtin",
+    "execution.model": "thread",
+    "execution.ranks": [
+      2,
+      1
+    ],
+    "execution.entries": [
+      "main",
+      "main"
+    ],
+    "memory.heap": "slab",
+    "memory.check": true,
+    "devices.sensor": true,
+    "memory.classes": "standard",
+    "memory.order": "recent",
+    "memory.reclaim": "release-empty",
+    "resources.memory_budget": "8MiB",
+    "scheduler.ready_queue": "packed",
+    "execution.inputs": [
+      4,
+      6
+    ],
+    "execution.period_ticks": 0,
+    "components.my_app.path": "app",
+    "components.my_events.path": "components/my_events",
+    "components.my_memory.path": "components/my_memory",
+    "components.my_selector.path": "components/my_selector",
+    "components.my_service.path": "components/my_service",
+    "components.my_task.path": "components/my_task"
+  },
+  "clients": {
+    "app": "0d2c2b26dca54c941a76763126f0fa2048fac77a3b989eb1abd1706394d2e141",
+    "selector": "08086aa104cc9590a3a2c258045ddd973070a13aa01dcb39a18fb69b2fd28aab"
+  },
+  "sdk": {
+    "udp.rs": "8a54ab6aaa364784d182ac399b3b236a13242ece78c8a45c4004df8b2c7d27b6",
+    "thread.rs": "41bff49e2fd234d90b1a5ac2e899f36b777cf3916c69bda56668a756cb5d7022",
+    "task.rs": "2a6a697920632fe1fc7450e016fcfa76f89b52024015e647e912a1df89cc59cd",
+    "service.rs": "e3ce7cc6b99e5c9f463be8912ffc75129bf32a99873ca3ee2938538fad524fd8",
+    "selector.rs": "9e28ba33c84d1e0c914494abfa450b446c2d49eff8d614eb599635d341bd92a4",
+    "memory.rs": "6e7fe5016f0c45fe938b81942477de5e5a39a92130bb69d1760f13bfb0f5f08e",
+    "events.rs": "84220cb3f3ca337275c44286946ded69f659aea0cc3621b471acdc509bff010b",
+    "event.rs": "821c7077f2b86b7a341d0b1d5222848b11504a0e6cd5e9b4e232e84e88d41f9a",
+    "app.rs": "b45f62206d623731c25a59065c38803107ea7df6180c2375da1bbbfce2bfb437"
+  },
+  "safe_root": "27473526f52aaead208aca18d07c108c1e6ba6ccfc0080571edf59a51222d38b",
+  "profile": "fc3c8691379fad017a572109b97fcab043640f1b3e3ea67a6aa4616d82cf81ee",
+  "lock": "1d155533fc9f7973538f1af8f72f49425c6c1b1557b41a1e1251753b08b4aaf4"
+}

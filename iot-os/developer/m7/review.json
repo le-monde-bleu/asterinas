@@ -1,0 +1,66 @@
+{
+  "rotate": {
+    "sha256": "4035ae1b6ce10446fe15cea666b39b80d21485691afc2cded76d6e5e53d91e6b",
+    "dependencies": [
+      "ext-rt-api"
+    ],
+    "kind": "scheduler",
+    "contract": 1,
+    "capacity": 8,
+    "state_bytes": 1024,
+    "queue": "external",
+    "context": "irq-locked"
+  },
+  "line": {
+    "sha256": "e90fa55f0bb7b8e7afc914ca5020d3fa34037a9e8026a249861cbda41f053558",
+    "dependencies": [
+      "ext-rt-api"
+    ],
+    "kind": "ready_queue",
+    "contract": 1,
+    "capacity": 8,
+    "state_bytes": 1024,
+    "queue": "none",
+    "context": "irq-locked"
+  },
+  "list": {
+    "sha256": "80383d1a51b91cefc6da375c739b38482839502c3597a76d4c325073c38d2cd3",
+    "dependencies": [
+      "ext-rt-api"
+    ],
+    "kind": "task_record",
+    "contract": 1,
+    "capacity": 8,
+    "state_bytes": 1024,
+    "queue": "none",
+    "context": "irq-locked"
+  },
+  "states": {
+    "sha256": "967088033b0bca6682072a6a7e7357c8576df7f932ec9af65007d89fd67eea9c",
+    "dependencies": [
+      "ext-rt-api"
+    ],
+    "kind": "controller",
+    "contract": 1,
+    "capacity": 8,
+    "state_bytes": 1024,
+    "queue": "none",
+    "context": "irq-locked"
+  },
+  "cells": {
+    "kind": "pool",
+    "context": "pool-locked",
+    "version": 1,
+    "state_bytes": 16,
+    "classes": [],
+    "sha256": "32392dc621c33912440a299bb389dadca5b89ca2932bcb3c310543c104741b98"
+  },
+  "bytes": {
+    "kind": "global_heap",
+    "context": "boot-irq",
+    "version": 1,
+    "state_bytes": 8,
+    "classes": [],
+    "sha256": "80a43ab6fec05ad4261333ef68d196dcca81296464b4a3fdcb9810e7d431b319"
+  }
+}

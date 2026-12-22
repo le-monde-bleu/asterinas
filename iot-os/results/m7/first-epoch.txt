@@ -1,0 +1,23 @@
+/dev/shm/m7client/tmpdsl4ijuu/rolling/system.toml
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+kernel direct: ext-app, ext-events, iot-api, iot-apps, iot-components, ostd
+kernel local closure: align_ext, aster-iot, ext-app, ext-events, id-alloc, iot-api, iot-apps, iot-components, ostd, ostd-macros, ostd-pod, ostd-pod-macros, ostd-test, padding-struct
+error: failed to select a version for `aster-iot`.
+    ... required by package `aster-iot-osdk-bin v0.1.0 (/dev/shm/iotm7/regriscv64/kernel/target/osdk/aster-iot-run-base)`
+versions that meet the requirements `*` (locked to 0.1.0) are: 0.1.0
+
+package `aster-iot-osdk-bin` depends on `aster-iot` with feature `flow` but `aster-iot` does not have that feature.
+help: available features: actuator, assembled, best-fit, buddy, counted, default, dense, dual, exit-fifo, gateway, heap-cache, heap-check, heap-pages, heap-slab, heap-small, heap-spread, levels, mixed, monitor, parity, passive, priority, quantum3, reserved, reverse, ring, runtime, segmented, single, slice, thread-events, udp, wait-oldest, worst-fit
+
+
+failed to select a version for `aster-iot` which could resolve this conflict
+Traceback (most recent call last):
+  File "/dev/shm/iotm7/epoch/../kit/epoch.py", line 45, in <module>
+    image = sdk.project.build(p, snap[1], profile, isolated=True)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/dev/shm/iotm7/p13/tools/project.py", line 170, in build
+    subprocess.run(
+  File "/usr/lib/python3.12/subprocess.py", line 571, in run
+    raise CalledProcessError(retcode, process.args,
+subprocess.CalledProcessError: Command '['cargo', 'metadata', '--offline', '--format-version', '1', '--manifest-path', 'target/osdk/aster-iot-run-base/Cargo.toml']' returned non-zero exit status 101.

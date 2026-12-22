@@ -1,0 +1,19 @@
+[system]
+version = 2
+name = "industrial-gateway"
+platform = "aarch64"
+
+[application]
+manifest = "app.toml"
+
+[permissions]
+allow = ["network.datagram"]
+
+[components.my_app]
+path = "app"
+
+[resources]
+memory_budget = "8MiB"
+
+[modules]
+executor = "flow.event"

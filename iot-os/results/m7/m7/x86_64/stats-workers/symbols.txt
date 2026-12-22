@@ -1,0 +1,256 @@
+ffffffff88074120 T <[core::option::Option<ext_flow_api::Route>]>::get::<usize>
+ffffffff88074140 T <[core::option::Option<ext_flow_api::Route>]>::get_mut::<usize>
+ffffffff88073720 T <core::option::Option<for<'a> fn(&'a mut dyn ext_flow_api::Sink + 'a, u64, usize) -> core::result::Result<(), ext_flow_api::Error>>>::ok_or::<ext_flow_api::Error>
+ffffffff88061260 T <core::option::Option<core::result::Result<ext_flow_api::Request, ext_flow_api::Error>>>::ok_or::<ext_flow_api::Error>
+ffffffff88061af0 T <core::option::Option<ext_rt_api::Job>>::map::<ext_rt_api::Key, <ext_rt_fifo::Plugin<ext_rt_ring::Plugin> as ext_rt_api::Scheduler>::event::{closure#0}>
+ffffffff88061bd0 T <core::option::Option<ext_rt_api::Key>>::map::<ext_rt_api::Job, <aster_iot::engine::Engine<ext_rt_fixed::Plugin, ext_rt_ordered::Plugin, ext_rt_fifo::Plugin<ext_rt_ring::Plugin>>>::current_job::{closure#0}>
+ffffffff88061c80 T <core::option::Option<ext_mem_api::Target>>::ok_or::<core::alloc::AllocError>
+ffffffff88072c30 T <core::option::Option<ext_mem_api::Target>>::or_else::<<ext_mem_slabs::Plugin as ext_mem_api::Heap>::plan::{closure#0}>
+ffffffff88074160 T <core::option::Option<ext_flow_api::Route>>::ok_or::<ext_flow_api::Error>
+ffffffff880737a0 T <core::option::Option<&mut for<'a> fn(&'a mut dyn ext_flow_api::Sink + 'a, u64, usize) -> core::result::Result<(), ext_flow_api::Error>>>::ok_or::<ext_flow_api::Error>
+ffffffff88074200 T <core::option::Option<&mut core::option::Option<ext_flow_api::Route>>>::ok_or::<ext_flow_api::Error>
+ffffffff88061e20 T <core::option::Option<&ext_flow_api::Route>>::ok_or::<ext_flow_api::Error>
+ffffffff88061ea0 T <core::option::Option<&aster_iot::engine::Slot>>::is_some_and::<<aster_iot::engine::Engine<ext_rt_fixed::Plugin, ext_rt_ordered::Plugin, ext_rt_fifo::Plugin<ext_rt_ring::Plugin>>>::valid::{closure#0}>
+ffffffff88072cd0 T <core::option::Option<(usize, &u64)>>::map::<usize, ext_mem_slabs::first::{closure#1}>
+ffffffff88072d50 T <core::option::Option<usize>>::map::<ext_mem_api::Target, ext_mem_api::Target::New>
+ffffffff88072db0 T <core::option::Option<usize>>::map::<ext_mem_api::Target, ext_mem_api::Target::Reuse>
+ffffffff88062810 T <core::option::Option<u32>>::ok_or::<ext_flow_api::Error>
+ffffffff88062870 T <core::option::Option<u64>>::ok_or::<ext_flow_api::Error>
+ffffffff8806bd70 T <core::result::Result<ext_rt_api::Key, aster_iot::engine::Fault>>::map_err::<aster_iot::lifecycle::Error, aster_iot::scheduler::spawn<aster_iot::runtime::thermal::events<ext_app::plugin::Plugin, 3>::{closure#0}>::{closure#2}>
+ffffffff8806bdf0 T <core::result::Result<ext_rt_api::Key, aster_iot::engine::Fault>>::map_err::<aster_iot::lifecycle::Error, aster_iot::scheduler::spawn<aster_iot::runtime::spawn::{closure#0}>::{closure#2}>
+ffffffff8806be70 T <core::result::Result<ext_rt_api::Key, aster_iot::engine::Fault>>::map_err::<aster_iot::lifecycle::Error, aster_iot::scheduler::spawn<aster_iot::run>::{closure#2}>
+ffffffff8806bef0 T <core::result::Result<ext_flow_api::Request, ext_flow_api::Error>>::map::<(), <aster_iot::dispatch::gate::Pending<ext_flow_basic::Plugin> as ext_flow_api::Chain>::call::{closure#1}>
+ffffffff8806bf80 T <core::result::Result<ext_flow_api::Request, ext_flow_api::Error>>::and_then::<ext_flow_api::Request, <aster_iot::dispatch::gate::Pending<ext_flow_basic::Plugin> as ext_flow_api::Chain>::call::{closure#0}>
+ffffffff88073820 T <core::result::Result<(), ext_flow_api::Error>>::and::<()>
+ffffffff8807141c T <core::ptr::non_null::NonNull<[core::option::Option<ext_rt_api::Job>]>>::cast::<core::option::Option<ext_rt_api::Job>>
+ffffffff88074278 T <core::ptr::non_null::NonNull<[ext_flow_api::Route]>>::cast::<ext_flow_api::Route>
+ffffffff88073898 T core::mem::replace::<for<'a> fn(&'a mut dyn ext_flow_api::Sink + 'a, u64, usize) -> core::result::Result<(), ext_flow_api::Error>>
+ffffffff88071420 T core::mem::replace::<core::option::Option<&ext_rt_api::Job>>
+ffffffff8806de60 T core::result::unwrap_failed::<ext_flow_api::Error>
+ffffffff8805b1dd T core::panicking::assert_failed::<core::option::Option<ext_rt_api::Job>, core::option::Option<ext_rt_api::Job>>
+ffffffff8805b224 T core::panicking::assert_failed::<core::result::Result<(), ext_flow_api::Error>, core::result::Result<(), ext_flow_api::Error>>
+ffffffff8805b26b T core::panicking::assert_failed::<ext_rt_api::Key, ext_rt_api::Key>
+ffffffff8805b2b2 T core::panicking::assert_failed::<ext_rt_api::Command, ext_rt_api::Command>
+ffffffff8805b2f9 T core::panicking::assert_failed::<ext_mem_api::Return, ext_mem_api::Return>
+ffffffff8805b390 t aster_iot::flow::start::<ext_flow_workers::Plugin>
+ffffffff8805b4a0 T aster_iot::meter::time::<core::option::Option<ext_rt_api::Key>, <aster_iot::scheduler::Queue as ostd::task::scheduler::LocalRunQueue>::try_pick_next::{closure#0}>
+ffffffff8805b5c0 T aster_iot::meter::time::<core::result::Result<ext_flow_api::Request, ext_flow_api::Error>, aster_iot::flow::call::{closure#0}>
+ffffffff8806417a T core::iter::adapters::map::map_fold::<&aster_iot::engine::Slot, usize, usize, <core::iter::adapters::filter::Filter<_, _> as core::iter::traits::iterator::Iterator>::count::to_usize<&aster_iot::engine::Slot, <aster_iot::engine::Engine<ext_rt_fixed::Plugin, ext_rt_ordered::Plugin, ext_rt_fifo::Plugin<ext_rt_ring::Plugin>>>::live::{closure#0}>::{closure#0}, <usize as core::iter::traits::accum::Sum>::sum<core::iter::adapters::map::Map<core::slice::iter::Iter<aster_iot::engine::Slot>, <core::iter::adapters::filter::Filter<_, _> as core::iter::traits::iterator::Iterator>::count::to_usize<&aster_iot::engine::Slot, <aster_iot::engine::Engine<ext_rt_fixed::Plugin, ext_rt_ordered::Plugin, ext_rt_fifo::Plugin<ext_rt_ring::Plugin>>>::live::{closure#0}>::{closure#0}>>::{closure#0}>
+ffffffff88071430 T core::iter::adapters::flatten::try_flatten_one::<&core::option::Option<ext_rt_api::Job>, (), core::ops::control_flow::ControlFlow<()>, core::iter::traits::iterator::Iterator::any::check<&ext_rt_api::Job, <ext_rt_ring::Plugin as ext_rt_api::ReadyQueue>::insert::{closure#0}>::{closure#0}>
+ffffffff88071434 T core::iter::traits::iterator::Iterator::any::check::<&ext_rt_api::Job, <ext_rt_ring::Plugin as ext_rt_api::ReadyQueue>::insert::{closure#0}>
+ffffffff88072e0d T core::iter::traits::iterator::Iterator::find::check::<(usize, &u64), ext_mem_slabs::first::{closure#0}>
+ffffffff88071438 T core::iter::traits::iterator::Iterator::find::check::<usize, <ext_rt_ring::Plugin as ext_rt_api::ReadyQueue>::remove::{closure#0}>
+ffffffff880547c7 T <core::iter::adapters::filter::Filter<_, _> as core::iter::traits::iterator::Iterator>::count::to_usize::<&aster_iot::engine::Slot, <aster_iot::engine::Engine<ext_rt_fixed::Plugin, ext_rt_ordered::Plugin, ext_rt_fifo::Plugin<ext_rt_ring::Plugin>>>::live::{closure#0}>
+ffffffff88072e10 T <core::iter::adapters::enumerate::Enumerate<_> as core::iter::traits::iterator::Iterator>::try_fold::enumerate::<&u64, (), core::ops::control_flow::ControlFlow<(usize, &u64)>, core::iter::traits::iterator::Iterator::find::check<(usize, &u64), ext_mem_slabs::first::{closure#0}>::{closure#0}>
+ffffffff88064180 T <core::iter::adapters::map::Map<core::slice::iter::Iter<aster_iot::engine::Slot>, <core::iter::adapters::filter::Filter<_, _> as core::iter::traits::iterator::Iterator>::count::to_usize<&aster_iot::engine::Slot, <aster_iot::engine::Engine<ext_rt_fixed::Plugin, ext_rt_ordered::Plugin, ext_rt_fifo::Plugin<ext_rt_ring::Plugin>>>::live::{closure#0}>::{closure#0}> as core::iter::traits::iterator::Iterator>::fold::<usize, <usize as core::iter::traits::accum::Sum>::sum<core::iter::adapters::map::Map<core::slice::iter::Iter<aster_iot::engine::Slot>, <core::iter::adapters::filter::Filter<_, _> as core::iter::traits::iterator::Iterator>::count::to_usize<&aster_iot::engine::Slot, <aster_iot::engine::Engine<ext_rt_fixed::Plugin, ext_rt_ordered::Plugin, ext_rt_fifo::Plugin<ext_rt_ring::Plugin>>>::live::{closure#0}>::{closure#0}>>::{closure#0}>
+ffffffff88071440 T <core::iter::adapters::fuse::Fuse<core::slice::iter::Iter<core::option::Option<ext_rt_api::Job>>> as core::iter::traits::iterator::Iterator>::try_fold::<(), core::iter::adapters::flatten::try_flatten_one<&core::option::Option<ext_rt_api::Job>, (), core::ops::control_flow::ControlFlow<()>, core::iter::traits::iterator::Iterator::any::check<&ext_rt_api::Job, <ext_rt_ring::Plugin as ext_rt_api::ReadyQueue>::insert::{closure#0}>::{closure#0}>::{closure#0}, core::ops::control_flow::ControlFlow<()>>
+ffffffff8805cab0 T <core::slice::iter::Iter<ext_flow_api::Route> as core::iter::traits::iterator::Iterator>::any::<<aster_iot::dispatch::gate::Gate<ext_flow_dense::Plugin, ext_flow_basic::Plugin>>::new::{closure#0}>
+ffffffff8805cb20 T <core::slice::iter::Iter<ext_flow_api::Route> as core::iter::traits::iterator::Iterator>::any::<<ext_flow_api::Route as core::slice::cmp::SliceContains>::slice_contains::{closure#0}>
+ffffffff8805cb90 T <core::slice::iter::Iter<ext_flow_api::Route> as core::iter::traits::iterator::Iterator>::find::<<aster_iot::dispatch::gate::Gate<ext_flow_dense::Plugin, ext_flow_basic::Plugin>>::invoke::{closure#0}>
+ffffffff8805cc10 T <core::slice::iter::Iter<aster_iot::engine::Slot> as core::iter::traits::iterator::Iterator>::fold::<usize, core::iter::adapters::map::map_fold<&aster_iot::engine::Slot, usize, usize, <core::iter::adapters::filter::Filter<_, _> as core::iter::traits::iterator::Iterator>::count::to_usize<&aster_iot::engine::Slot, <aster_iot::engine::Engine<ext_rt_fixed::Plugin, ext_rt_ordered::Plugin, ext_rt_fifo::Plugin<ext_rt_ring::Plugin>>>::live::{closure#0}>::{closure#0}, <usize as core::iter::traits::accum::Sum>::sum<core::iter::adapters::map::Map<core::slice::iter::Iter<aster_iot::engine::Slot>, <core::iter::adapters::filter::Filter<_, _> as core::iter::traits::iterator::Iterator>::count::to_usize<&aster_iot::engine::Slot, <aster_iot::engine::Engine<ext_rt_fixed::Plugin, ext_rt_ordered::Plugin, ext_rt_fifo::Plugin<ext_rt_ring::Plugin>>>::live::{closure#0}>::{closure#0}>>::{closure#0}>::{closure#0}>
+ffffffff8805cd00 T <core::slice::iter::Iter<aster_iot::engine::Slot> as core::iter::traits::iterator::Iterator>::position::<<aster_iot::engine::Engine<ext_rt_fixed::Plugin, ext_rt_ordered::Plugin, ext_rt_fifo::Plugin<ext_rt_ring::Plugin>>>::reserve::{closure#0}>
+ffffffff88071450 T <core::iter::adapters::fuse::Fuse<core::slice::iter::Iter<core::option::Option<ext_rt_api::Job>>> as core::iter::adapters::fuse::FuseImpl<core::slice::iter::Iter<core::option::Option<ext_rt_api::Job>>>>::try_fold::<(), core::iter::adapters::flatten::try_flatten_one<&core::option::Option<ext_rt_api::Job>, (), core::ops::control_flow::ControlFlow<()>, core::iter::traits::iterator::Iterator::any::check<&ext_rt_api::Job, <ext_rt_ring::Plugin as ext_rt_api::ReadyQueue>::insert::{closure#0}>::{closure#0}>::{closure#0}, core::ops::control_flow::ControlFlow<()>>
+ffffffff880714f0 T <core::iter::adapters::flatten::Flatten<core::slice::iter::Iter<core::option::Option<ext_rt_api::Job>>> as core::iter::traits::iterator::Iterator>::try_fold::<(), core::iter::traits::iterator::Iterator::any::check<&ext_rt_api::Job, <ext_rt_ring::Plugin as ext_rt_api::ReadyQueue>::insert::{closure#0}>::{closure#0}, core::ops::control_flow::ControlFlow<()>>
+ffffffff88071500 T <core::iter::adapters::flatten::FlattenCompat<core::slice::iter::Iter<core::option::Option<ext_rt_api::Job>>, core::option::Iter<ext_rt_api::Job>> as core::iter::traits::iterator::Iterator>::try_fold::<(), core::iter::traits::iterator::Iterator::any::check<&ext_rt_api::Job, <ext_rt_ring::Plugin as ext_rt_api::ReadyQueue>::insert::{closure#0}>::{closure#0}, core::ops::control_flow::ControlFlow<()>>
+ffffffff8805cf80 T <usize as core::iter::traits::accum::Sum>::sum::<core::iter::adapters::map::Map<core::slice::iter::Iter<aster_iot::engine::Slot>, <core::iter::adapters::filter::Filter<_, _> as core::iter::traits::iterator::Iterator>::count::to_usize<&aster_iot::engine::Slot, <aster_iot::engine::Engine<ext_rt_fixed::Plugin, ext_rt_ordered::Plugin, ext_rt_fifo::Plugin<ext_rt_ring::Plugin>>>::live::{closure#0}>::{closure#0}>>
+ffffffff88072e20 T <core::iter::adapters::enumerate::Enumerate<core::slice::iter::Iter<u64>> as core::iter::traits::iterator::Iterator>::try_fold::<(), core::iter::traits::iterator::Iterator::find::check<(usize, &u64), ext_mem_slabs::first::{closure#0}>::{closure#0}, core::ops::control_flow::ControlFlow<(usize, &u64)>>
+ffffffff88071540 T <core::ops::range::Range<usize> as core::iter::traits::iterator::Iterator>::find::<<ext_rt_ring::Plugin as ext_rt_api::ReadyQueue>::remove::{closure#0}>
+ffffffff88071590 T <core::ops::range::Range<usize> as core::iter::traits::iterator::Iterator>::try_fold::<(), core::iter::traits::iterator::Iterator::find::check<usize, <ext_rt_ring::Plugin as ext_rt_api::ReadyQueue>::remove::{closure#0}>::{closure#0}, core::ops::control_flow::ControlFlow<usize>>
+ffffffff88071630 T <core::slice::iter::Iter<core::option::Option<ext_rt_api::Job>> as core::iter::traits::iterator::Iterator>::try_fold::<(), core::iter::adapters::flatten::try_flatten_one<&core::option::Option<ext_rt_api::Job>, (), core::ops::control_flow::ControlFlow<()>, core::iter::traits::iterator::Iterator::any::check<&ext_rt_api::Job, <ext_rt_ring::Plugin as ext_rt_api::ReadyQueue>::insert::{closure#0}>::{closure#0}>::{closure#0}, core::ops::control_flow::ControlFlow<()>>
+ffffffff8805cf90 T <core::slice::iter::Iter<aster_iot::engine::Slot> as core::iter::traits::iterator::Iterator>::map::<usize, <core::iter::adapters::filter::Filter<_, _> as core::iter::traits::iterator::Iterator>::count::to_usize<&aster_iot::engine::Slot, <aster_iot::engine::Engine<ext_rt_fixed::Plugin, ext_rt_ordered::Plugin, ext_rt_fifo::Plugin<ext_rt_ring::Plugin>>>::live::{closure#0}>::{closure#0}>
+ffffffff8805cf98 T <core::slice::iter::Iter<aster_iot::engine::Slot> as core::iter::traits::iterator::Iterator>::filter::<<aster_iot::engine::Engine<ext_rt_fixed::Plugin, ext_rt_ordered::Plugin, ext_rt_fifo::Plugin<ext_rt_ring::Plugin>>>::live::{closure#0}>
+ffffffff88072e40 T <core::slice::iter::Iter<u64> as core::iter::traits::iterator::Iterator>::try_fold::<(), <core::iter::adapters::enumerate::Enumerate<_> as core::iter::traits::iterator::Iterator>::try_fold::enumerate<&u64, (), core::ops::control_flow::ControlFlow<(usize, &u64)>, core::iter::traits::iterator::Iterator::find::check<(usize, &u64), ext_mem_slabs::first::{closure#0}>::{closure#0}>::{closure#0}, core::ops::control_flow::ControlFlow<(usize, &u64)>>
+ffffffff880641b0 T <core::iter::adapters::map::Map<core::slice::iter::Iter<aster_iot::engine::Slot>, <core::iter::adapters::filter::Filter<_, _> as core::iter::traits::iterator::Iterator>::count::to_usize<&aster_iot::engine::Slot, <aster_iot::engine::Engine<ext_rt_fixed::Plugin, ext_rt_ordered::Plugin, ext_rt_fifo::Plugin<ext_rt_ring::Plugin>>>::live::{closure#0}>::{closure#0}> as core::iter::traits::iterator::Iterator>::sum::<usize>
+ffffffff880716d0 T <core::iter::adapters::flatten::Flatten<core::slice::iter::Iter<core::option::Option<ext_rt_api::Job>>> as core::iter::traits::iterator::Iterator>::any::<<ext_rt_ring::Plugin as ext_rt_api::ReadyQueue>::insert::{closure#0}>
+ffffffff88072f00 T <core::iter::adapters::enumerate::Enumerate<core::slice::iter::Iter<u64>> as core::iter::traits::iterator::Iterator>::find::<ext_mem_slabs::first::{closure#0}>
+ffffffff88064540 T core::iter::adapters::map::map_fold::<&aster_iot::engine::Slot, usize, usize, <core::iter::adapters::filter::Filter<_, _> as core::iter::traits::iterator::Iterator>::count::to_usize<&aster_iot::engine::Slot, <aster_iot::engine::Engine<ext_rt_fixed::Plugin, ext_rt_ordered::Plugin, ext_rt_fifo::Plugin<ext_rt_ring::Plugin>>>::live::{closure#0}>::{closure#0}, <usize as core::iter::traits::accum::Sum>::sum<core::iter::adapters::map::Map<core::slice::iter::Iter<aster_iot::engine::Slot>, <core::iter::adapters::filter::Filter<_, _> as core::iter::traits::iterator::Iterator>::count::to_usize<&aster_iot::engine::Slot, <aster_iot::engine::Engine<ext_rt_fixed::Plugin, ext_rt_ordered::Plugin, ext_rt_fifo::Plugin<ext_rt_ring::Plugin>>>::live::{closure#0}>::{closure#0}>>::{closure#0}>::{closure#0}
+ffffffff88071720 T core::iter::adapters::flatten::try_flatten_one::<&core::option::Option<ext_rt_api::Job>, (), core::ops::control_flow::ControlFlow<()>, core::iter::traits::iterator::Iterator::any::check<&ext_rt_api::Job, <ext_rt_ring::Plugin as ext_rt_api::ReadyQueue>::insert::{closure#0}>::{closure#0}>::{closure#0}
+ffffffff880717a0 T core::iter::traits::iterator::Iterator::any::check::<&ext_rt_api::Job, <ext_rt_ring::Plugin as ext_rt_api::ReadyQueue>::insert::{closure#0}>::{closure#0}
+ffffffff88072f20 T core::iter::traits::iterator::Iterator::find::check::<(usize, &u64), ext_mem_slabs::first::{closure#0}>::{closure#0}
+ffffffff880717c0 T core::iter::traits::iterator::Iterator::find::check::<usize, <ext_rt_ring::Plugin as ext_rt_api::ReadyQueue>::remove::{closure#0}>::{closure#0}
+ffffffff880549d0 T <core::iter::adapters::filter::Filter<_, _> as core::iter::traits::iterator::Iterator>::count::to_usize::<&aster_iot::engine::Slot, <aster_iot::engine::Engine<ext_rt_fixed::Plugin, ext_rt_ordered::Plugin, ext_rt_fifo::Plugin<ext_rt_ring::Plugin>>>::live::{closure#0}>::{closure#0}
+ffffffff88072f80 T <core::iter::adapters::enumerate::Enumerate<_> as core::iter::traits::iterator::Iterator>::try_fold::enumerate::<&u64, (), core::ops::control_flow::ControlFlow<(usize, &u64)>, core::iter::traits::iterator::Iterator::find::check<(usize, &u64), ext_mem_slabs::first::{closure#0}>::{closure#0}>::{closure#0}
+ffffffff8805d160 T <usize as core::iter::traits::accum::Sum>::sum::<core::iter::adapters::map::Map<core::slice::iter::Iter<aster_iot::engine::Slot>, <core::iter::adapters::filter::Filter<_, _> as core::iter::traits::iterator::Iterator>::count::to_usize<&aster_iot::engine::Slot, <aster_iot::engine::Engine<ext_rt_fixed::Plugin, ext_rt_ordered::Plugin, ext_rt_fifo::Plugin<ext_rt_ring::Plugin>>>::live::{closure#0}>::{closure#0}>>::{closure#0}
+ffffffff88073000 t ext_mem_slabs::first::{closure#0}
+ffffffff88073010 t ext_mem_slabs::first::{closure#1}
+ffffffff88064580 t <aster_iot::engine::Engine<ext_rt_fixed::Plugin, ext_rt_ordered::Plugin, ext_rt_fifo::Plugin<ext_rt_ring::Plugin>>>::current_job::{closure#0}
+ffffffff880645a0 t <aster_iot::engine::Engine<ext_rt_fixed::Plugin, ext_rt_ordered::Plugin, ext_rt_fifo::Plugin<ext_rt_ring::Plugin>>>::live::{closure#0}
+ffffffff880645c0 T <aster_iot::engine::Engine<ext_rt_fixed::Plugin, ext_rt_ordered::Plugin, ext_rt_fifo::Plugin<ext_rt_ring::Plugin>>>::valid::{closure#0}
+ffffffff88064600 T <aster_iot::engine::Engine<ext_rt_fixed::Plugin, ext_rt_ordered::Plugin, ext_rt_fifo::Plugin<ext_rt_ring::Plugin>>>::reserve::{closure#0}
+ffffffff88054ac0 t <aster_iot::dispatch::gate::Gate<ext_flow_dense::Plugin, ext_flow_basic::Plugin>>::new::{closure#0}
+ffffffff88054ad0 t <aster_iot::dispatch::gate::Gate<ext_flow_dense::Plugin, ext_flow_basic::Plugin>>::invoke::{closure#0}
+ffffffff88073080 t <ext_mem_slabs::Plugin as ext_mem_api::Heap>::plan::{closure#0}
+ffffffff88054b00 T <aster_iot::dispatch::gate::Pending<ext_flow_basic::Plugin> as ext_flow_api::Chain>::call::{closure#0}
+ffffffff88054b78 T <aster_iot::dispatch::gate::Pending<ext_flow_basic::Plugin> as ext_flow_api::Chain>::call::{closure#1}
+ffffffff88071820 t <ext_rt_ring::Plugin as ext_rt_api::ReadyQueue>::insert::{closure#0}
+ffffffff88071830 t <ext_rt_ring::Plugin as ext_rt_api::ReadyQueue>::remove::{closure#0}
+ffffffff880646c0 T <ext_rt_fifo::Plugin<ext_rt_ring::Plugin> as ext_rt_api::Scheduler>::event::{closure#0}
+ffffffff8805d350 T <ext_flow_api::Route as core::slice::cmp::SliceContains>::slice_contains::{closure#0}
+ffffffff880730a0 t ext_mem_api::Target::New
+ffffffff880730b0 t ext_mem_api::Target::Reuse
+ffffffff881c8400 T ext_mem_api::classify
+ffffffff881c86d8 T ext_flow_api::reject
+ffffffff881c86e0 T ext_flow_api::deliver
+ffffffff880730c0 t ext_mem_slabs::class
+ffffffff88073100 t ext_mem_slabs::first
+ffffffff881c86d0 T <ext_rt_api::Key>::i
+ffffffff881c8710 T <ext_flow_api::Request>::kind
+ffffffff880718b8 T <[core::option::Option<ext_rt_api::Job>]>::iter
+ffffffff88074280 T <[ext_flow_api::Route]>::iter
+ffffffff88054d60 T <[ext_flow_api::Route]>::contains
+ffffffff880738a0 T <core::option::Option<for<'a> fn(&'a mut dyn ext_flow_api::Sink + 'a, u64, usize) -> core::result::Result<(), ext_flow_api::Error>>>::as_mut
+ffffffff880738e0 T <core::option::Option<for<'a> fn(&'a mut dyn ext_flow_api::Sink + 'a, u64, usize) -> core::result::Result<(), ext_flow_api::Error>>>::is_none
+ffffffff880738f0 T <core::option::Option<for<'a> fn(&'a mut dyn ext_flow_api::Sink + 'a, u64, usize) -> core::result::Result<(), ext_flow_api::Error>>>::is_some
+ffffffff880648a0 T <core::option::Option<core::result::Result<ext_flow_api::Request, ext_flow_api::Error>>>::is_none
+ffffffff880648b0 T <core::option::Option<core::result::Result<ext_flow_api::Request, ext_flow_api::Error>>>::is_some
+ffffffff880718c0 T <core::option::Option<ext_rt_api::Job>>::iter
+ffffffff880718d0 T <core::option::Option<ext_rt_api::Job>>::as_ref
+ffffffff88064930 T <core::option::Option<ext_rt_api::Job>>::is_none
+ffffffff88064940 T <core::option::Option<ext_rt_api::Job>>::is_some
+ffffffff88064970 T <core::option::Option<ext_rt_api::Key>>::is_some
+ffffffff88074290 T <core::option::Option<ext_flow_api::Route>>::is_some
+ffffffff88071910 T <core::option::Option<&ext_rt_api::Job>>::take
+ffffffff88072860 T <core::option::Option<(ext_rt_api::Key, u8)>>::is_some
+ffffffff8806e140 T <core::result::Result<ext_flow_api::Request, ext_flow_api::Error>>::is_ok
+ffffffff88064b20 t <aster_iot::engine::Engine<ext_rt_fixed::Plugin, ext_rt_ordered::Plugin, ext_rt_fifo::Plugin<ext_rt_ring::Plugin>>>::current_job
+ffffffff88064b70 T <aster_iot::engine::Engine<ext_rt_fixed::Plugin, ext_rt_ordered::Plugin, ext_rt_fifo::Plugin<ext_rt_ring::Plugin>>>::at
+ffffffff88064b90 T <aster_iot::engine::Engine<ext_rt_fixed::Plugin, ext_rt_ordered::Plugin, ext_rt_fifo::Plugin<ext_rt_ring::Plugin>>>::job
+ffffffff88064c90 t <aster_iot::engine::Engine<ext_rt_fixed::Plugin, ext_rt_ordered::Plugin, ext_rt_fifo::Plugin<ext_rt_ring::Plugin>>>::live
+ffffffff88064cc0 t <aster_iot::engine::Engine<ext_rt_fixed::Plugin, ext_rt_ordered::Plugin, ext_rt_fifo::Plugin<ext_rt_ring::Plugin>>>::pick
+ffffffff880650b0 t <aster_iot::engine::Engine<ext_rt_fixed::Plugin, ext_rt_ordered::Plugin, ext_rt_fifo::Plugin<ext_rt_ring::Plugin>>>::abort
+ffffffff88065250 t <aster_iot::engine::Engine<ext_rt_fixed::Plugin, ext_rt_ordered::Plugin, ext_rt_fifo::Plugin<ext_rt_ring::Plugin>>>::stamp
+ffffffff88065310 T <aster_iot::engine::Engine<ext_rt_fixed::Plugin, ext_rt_ordered::Plugin, ext_rt_fifo::Plugin<ext_rt_ring::Plugin>>>::valid
+ffffffff88065370 T <aster_iot::engine::Engine<ext_rt_fixed::Plugin, ext_rt_ordered::Plugin, ext_rt_fifo::Plugin<ext_rt_ring::Plugin>>>::commit
+ffffffff88065730 t <aster_iot::engine::Engine<ext_rt_fixed::Plugin, ext_rt_ordered::Plugin, ext_rt_fifo::Plugin<ext_rt_ring::Plugin>>>::detach
+ffffffff880659d0 t <aster_iot::engine::Engine<ext_rt_fixed::Plugin, ext_rt_ordered::Plugin, ext_rt_fifo::Plugin<ext_rt_ring::Plugin>>>::update
+ffffffff88065d50 t <aster_iot::engine::Engine<ext_rt_fixed::Plugin, ext_rt_ordered::Plugin, ext_rt_fifo::Plugin<ext_rt_ring::Plugin>>>::command
+ffffffff88065e00 t <aster_iot::engine::Engine<ext_rt_fixed::Plugin, ext_rt_ordered::Plugin, ext_rt_fifo::Plugin<ext_rt_ring::Plugin>>>::enqueue
+ffffffff88066080 T <aster_iot::engine::Engine<ext_rt_fixed::Plugin, ext_rt_ordered::Plugin, ext_rt_fifo::Plugin<ext_rt_ring::Plugin>>>::reserve
+ffffffff880665f0 T <core::iter::adapters::map::Map<core::slice::iter::Iter<aster_iot::engine::Slot>, <core::iter::adapters::filter::Filter<_, _> as core::iter::traits::iterator::Iterator>::count::to_usize<&aster_iot::engine::Slot, <aster_iot::engine::Engine<ext_rt_fixed::Plugin, ext_rt_ordered::Plugin, ext_rt_fifo::Plugin<ext_rt_ring::Plugin>>>::live::{closure#0}>::{closure#0}>>::new
+ffffffff88071940 T <core::iter::adapters::fuse::Fuse<core::slice::iter::Iter<core::option::Option<ext_rt_api::Job>>>>::new
+ffffffff88055d20 T <core::iter::adapters::filter::Filter<core::slice::iter::Iter<aster_iot::engine::Slot>, <aster_iot::engine::Engine<ext_rt_fixed::Plugin, ext_rt_ordered::Plugin, ext_rt_fifo::Plugin<ext_rt_ring::Plugin>>>::live::{closure#0}>>::new
+ffffffff880742c0 T <core::option::Option<&core::option::Option<ext_flow_api::Route>>>::copied
+ffffffff880719a0 T <core::ptr::non_null::NonNull<[core::option::Option<ext_rt_api::Job>]>>::from_ref
+ffffffff88074320 T <core::ptr::non_null::NonNull<[ext_flow_api::Route]>>::from_ref
+ffffffff880719d0 T <core::slice::iter::Iter<core::option::Option<ext_rt_api::Job>>>::new
+ffffffff88074350 T <core::slice::iter::Iter<ext_flow_api::Route>>::new
+ffffffff88071a50 T <core::iter::adapters::flatten::Flatten<core::slice::iter::Iter<core::option::Option<ext_rt_api::Job>>>>::new
+ffffffff88074420 T <core::option::Option<core::option::Option<ext_flow_api::Route>>>::flatten
+ffffffff88057570 t <aster_iot::dispatch::gate::Gate<ext_flow_dense::Plugin, ext_flow_basic::Plugin>>::new
+ffffffff880577a0 t <aster_iot::dispatch::gate::Gate<ext_flow_dense::Plugin, ext_flow_basic::Plugin>>::stage
+ffffffff88057990 t <aster_iot::dispatch::gate::Gate<ext_flow_dense::Plugin, ext_flow_basic::Plugin>>::invoke
+ffffffff88071b50 T <core::iter::adapters::flatten::FlattenCompat<core::slice::iter::Iter<core::option::Option<ext_rt_api::Job>>, core::option::Iter<ext_rt_api::Job>>>::new
+ffffffff880740a0 T <ext_flow_basic::Plugin as ext_flow_api::Services>::apply
+ffffffff880745d0 T <ext_flow_dense::Plugin as ext_flow_api::Dispatcher>::build
+ffffffff880747e0 T <ext_flow_dense::Plugin as ext_flow_api::Dispatcher>::dispatch
+ffffffff880732b0 T <ext_mem_slabs::Plugin as ext_mem_api::Heap>::plan
+ffffffff88073350 T <ext_mem_slabs::Plugin as ext_mem_api::Heap>::release
+ffffffff880734d0 T <ext_mem_slabs::Plugin as ext_mem_api::Heap>::acquired
+ffffffff88073930 T <ext_flow_workers::Plugin as ext_flow_api::Executor>::run
+ffffffff88073b00 T <ext_flow_workers::Plugin as ext_flow_api::Executor>::push
+ffffffff88073bf0 T <ext_flow_workers::Plugin as ext_flow_api::Executor>::stop
+ffffffff88073c50 T <ext_flow_workers::Plugin as ext_flow_api::Executor>::drain
+ffffffff88073dd0 T <ext_flow_workers::Plugin as ext_flow_api::Executor>::pending
+ffffffff88073de0 T <ext_flow_workers::Plugin as ext_flow_api::Executor>::replace
+ffffffff88073e90 T <ext_flow_workers::Plugin as ext_flow_api::Executor>::register
+ffffffff88058550 T <aster_iot::dispatch::gate::Pending<ext_flow_basic::Plugin> as ext_flow_api::Chain>::call
+ffffffff88058680 T <aster_iot::dispatch::gate::Pending<ext_flow_basic::Plugin> as ext_flow_api::Chain>::enter
+ffffffff880587d0 T <aster_iot::dispatch::gate::Pending<ext_flow_basic::Plugin> as ext_flow_api::Chain>::leave
+ffffffff88074ae0 T <usize as core::slice::index::SliceIndex<[core::option::Option<ext_flow_api::Route>]>>::get
+ffffffff88074b20 T <usize as core::slice::index::SliceIndex<[core::option::Option<ext_flow_api::Route>]>>::get_mut
+ffffffff88058eb0 T <aster_iot::runtime::thermal::Source<ext_app::plugin::Plugin, 3> as ext_flow_api::Sink>::process
+ffffffff88059110 T <core::iter::adapters::filter::Filter<core::slice::iter::Iter<aster_iot::engine::Slot>, <aster_iot::engine::Engine<ext_rt_fixed::Plugin, ext_rt_ordered::Plugin, ext_rt_fifo::Plugin<ext_rt_ring::Plugin>>>::live::{closure#0}> as core::iter::traits::iterator::Iterator>::count
+ffffffff8806a130 T <&core::option::Option<ext_rt_api::Job> as core::fmt::Debug>::fmt
+ffffffff8806f8b0 T <&core::result::Result<(), ext_flow_api::Error> as core::fmt::Debug>::fmt
+ffffffff8806a140 T <&ext_rt_api::Job as core::fmt::Debug>::fmt
+ffffffff8806a150 T <&ext_rt_api::Key as core::fmt::Debug>::fmt
+ffffffff8806a160 T <&ext_rt_api::Command as core::fmt::Debug>::fmt
+ffffffff880591a0 T <&ext_mem_api::Return as core::fmt::Debug>::fmt
+ffffffff880591b0 T <&ext_flow_api::Error as core::fmt::Debug>::fmt
+ffffffff88071da0 T <core::slice::iter::Iter<core::option::Option<ext_rt_api::Job>> as core::iter::traits::iterator::Iterator>::next
+ffffffff88074b60 T <core::slice::iter::Iter<ext_flow_api::Route> as core::iter::traits::iterator::Iterator>::next
+ffffffff88072890 t <ext_rt_api::Key as core::cmp::PartialEq>::eq
+ffffffff88071e20 t <ext_rt_api::Key as core::cmp::PartialEq>::eq
+ffffffff8806a1f0 t <ext_rt_api::Key as core::cmp::PartialEq>::eq
+ffffffff8806a380 t <ext_rt_api::Key as core::fmt::Debug>::fmt
+ffffffff88059310 t <ext_flow_api::Kind as core::cmp::PartialEq>::eq
+ffffffff8806a74c T <core::option::Option<for<'a> fn(&'a mut dyn ext_flow_api::Sink + 'a, u64, usize) -> core::result::Result<(), ext_flow_api::Error>> as core::default::Default>::default
+ffffffff880594f0 T <&ext_flow_api::Error as core::cmp::PartialEq>::eq
+ffffffff88071e70 T <&core::option::Option<ext_rt_api::Job> as core::iter::traits::collect::IntoIterator>::into_iter
+ffffffff8806ace0 T <core::option::Option<ext_rt_api::Job> as core::ops::try_trait::Try>::branch
+ffffffff8806ad90 T <core::option::Option<ext_rt_api::Key> as core::ops::try_trait::Try>::branch
+ffffffff880728d0 T <core::option::Option<(ext_rt_api::Key, u8)> as core::ops::try_trait::Try>::branch
+ffffffff88071f60 T <core::option::Option<ext_rt_api::Job> as core::ops::try_trait::FromResidual<core::option::Option<!>>>::from_residual
+ffffffff8806ae90 T <core::option::Option<ext_rt_api::Key> as core::ops::try_trait::FromResidual<core::option::Option<!>>>::from_residual
+ffffffff8806af40 T <core::option::Option<ext_rt_api::Job> as core::fmt::Debug>::fmt
+ffffffff88072950 T <ext_rt_fixed::Plugin as ext_rt_api::TaskRecord>::init
+ffffffff88072a70 T <ext_rt_fixed::Plugin as ext_rt_api::TaskRecord>::rank
+ffffffff88072ba0 T <ext_rt_fixed::Plugin as ext_rt_api::TaskRecord>::finish
+ffffffff88072710 T <ext_rt_ordered::Plugin as ext_rt_api::Controller>::plan
+ffffffff88071fd0 T <ext_rt_ring::Plugin as ext_rt_api::ReadyQueue>::at
+ffffffff880720b0 T <ext_rt_ring::Plugin as ext_rt_api::ReadyQueue>::insert
+ffffffff88072240 T <ext_rt_ring::Plugin as ext_rt_api::ReadyQueue>::remove
+ffffffff8806b140 T <ext_rt_fifo::Plugin<ext_rt_ring::Plugin> as ext_rt_api::Scheduler>::at
+ffffffff8806b160 T <ext_rt_fifo::Plugin<ext_rt_ring::Plugin> as ext_rt_api::Scheduler>::take
+ffffffff8806b180 T <ext_rt_fifo::Plugin<ext_rt_ring::Plugin> as ext_rt_api::Scheduler>::tick
+ffffffff8806b230 T <ext_rt_fifo::Plugin<ext_rt_ring::Plugin> as ext_rt_api::Scheduler>::event
+ffffffff8806b4d0 T <ext_rt_fifo::Plugin<ext_rt_ring::Plugin> as ext_rt_api::Scheduler>::requeue
+ffffffff88060a40 t <ext_flow_workers::Plugin as core::default::Default>::default
+ffffffff88074bd8 T <&[ext_flow_api::Route] as core::iter::traits::collect::IntoIterator>::into_iter
+ffffffff88059cd0 T <aster_iot::runtime::thermal::Source<ext_app::plugin::Plugin, 3> as ext_flow_api::Driver>::poll
+ffffffff8806b540 t <ext_rt_api::Job as core::cmp::PartialEq>::eq
+ffffffff8806b5b0 t <ext_rt_api::Job as core::fmt::Debug>::fmt
+ffffffff88059fb0 t <ext_flow_api::Request as core::cmp::PartialEq>::eq
+ffffffff88072610 T <core::ptr::non_null::NonNull<core::option::Option<ext_rt_api::Job>> as core::cmp::PartialEq>::eq
+ffffffff88074be0 T <core::ptr::non_null::NonNull<ext_flow_api::Route> as core::cmp::PartialEq>::eq
+ffffffff8805a200 t <ext_mem_api::Return as core::cmp::PartialEq>::eq
+ffffffff8806b630 T <core::option::Option<ext_rt_api::Job> as core::cmp::PartialEq>::eq
+ffffffff8806b6a0 T <core::option::Option<ext_rt_api::Key> as core::cmp::PartialEq>::eq
+ffffffff8805a210 T <ext_flow_api::Route as core::slice::cmp::SliceContains>::slice_contains
+ffffffff8805a260 t <ext_mem_api::Return as core::fmt::Debug>::fmt
+ffffffff8806b710 t <ext_rt_api::Event as core::cmp::PartialEq>::eq
+ffffffff88072688 T <core::option::Item<&ext_rt_api::Job> as core::iter::traits::iterator::Iterator>::next
+ffffffff8805a2e0 t <ext_flow_api::Route as core::cmp::PartialEq>::eq
+ffffffff8805a350 t <ext_flow_api::Error as core::fmt::Debug>::fmt
+ffffffff88072690 T <core::option::Iter<ext_rt_api::Job> as core::iter::traits::iterator::Iterator>::next
+ffffffff88073ee0 T <core::result::Result<for<'a> fn(&'a mut dyn ext_flow_api::Sink + 'a, u64, usize) -> core::result::Result<(), ext_flow_api::Error>, ext_flow_api::Error> as core::ops::try_trait::Try>::branch
+ffffffff8806f940 T <core::result::Result<core::result::Result<ext_flow_api::Request, ext_flow_api::Error>, ext_flow_api::Error> as core::ops::try_trait::Try>::branch
+ffffffff8806fe90 T <core::result::Result<aster_iot::dispatch::gate::Gate<ext_flow_dense::Plugin, ext_flow_basic::Plugin>, ext_flow_api::Error> as core::ops::try_trait::Try>::branch
+ffffffff88070190 T <core::result::Result<ext_flow_dense::Plugin, ext_flow_api::Error> as core::ops::try_trait::Try>::branch
+ffffffff88070210 T <core::result::Result<ext_rt_api::Key, aster_iot::lifecycle::Error> as core::ops::try_trait::Try>::branch
+ffffffff88070270 T <core::result::Result<ext_mem_api::Target, core::alloc::AllocError> as core::ops::try_trait::Try>::branch
+ffffffff88073f40 T <core::result::Result<ext_flow_api::Step, ext_flow_api::Error> as core::ops::try_trait::Try>::branch
+ffffffff88074bf0 T <core::result::Result<ext_flow_api::Route, ext_flow_api::Error> as core::ops::try_trait::Try>::branch
+ffffffff880702d0 T <core::result::Result<ext_flow_api::Request, ext_flow_api::Error> as core::ops::try_trait::Try>::branch
+ffffffff88073fb0 T <core::result::Result<&mut for<'a> fn(&'a mut dyn ext_flow_api::Sink + 'a, u64, usize) -> core::result::Result<(), ext_flow_api::Error>, ext_flow_api::Error> as core::ops::try_trait::Try>::branch
+ffffffff88074c80 T <core::result::Result<&mut core::option::Option<ext_flow_api::Route>, ext_flow_api::Error> as core::ops::try_trait::Try>::branch
+ffffffff88070590 T <core::result::Result<&ext_flow_api::Route, ext_flow_api::Error> as core::ops::try_trait::Try>::branch
+ffffffff88070750 T <core::result::Result<u32, ext_flow_api::Error> as core::ops::try_trait::Try>::branch
+ffffffff88074ce0 T <core::result::Result<(), ext_flow_api::Error> as core::ops::try_trait::Try>::branch
+ffffffff88074010 T <core::result::Result<(), ext_flow_api::Error> as core::ops::try_trait::Try>::branch
+ffffffff880708b0 T <core::result::Result<u64, ext_flow_api::Error> as core::ops::try_trait::Try>::branch
+ffffffff8805a420 t <ext_flow_api::Error as core::cmp::PartialEq>::eq
+ffffffff88074050 T <core::result::Result<for<'a> fn(&'a mut dyn ext_flow_api::Sink + 'a, u64, usize) -> core::result::Result<(), ext_flow_api::Error>, ext_flow_api::Error> as core::ops::try_trait::FromResidual<core::result::Result<!, ext_flow_api::Error>>>::from_residual
+ffffffff88070d10 T <core::result::Result<aster_iot::dispatch::gate::Gate<ext_flow_dense::Plugin, ext_flow_basic::Plugin>, ext_flow_api::Error> as core::ops::try_trait::FromResidual<core::result::Result<!, ext_flow_api::Error>>>::from_residual
+ffffffff88074d20 T <core::result::Result<ext_flow_dense::Plugin, ext_flow_api::Error> as core::ops::try_trait::FromResidual<core::result::Result<!, ext_flow_api::Error>>>::from_residual
+ffffffff88070ec0 T <core::result::Result<ext_rt_api::Key, aster_iot::engine::Fault> as core::ops::try_trait::FromResidual<core::result::Result<!, aster_iot::engine::Fault>>>::from_residual
+ffffffff88070ef0 T <core::result::Result<ext_flow_api::Step, ext_flow_api::Error> as core::ops::try_trait::FromResidual<core::result::Result<!, ext_flow_api::Error>>>::from_residual
+ffffffff88070f30 T <core::result::Result<ext_flow_api::Request, ext_flow_api::Error> as core::ops::try_trait::FromResidual<core::result::Result<!, ext_flow_api::Error>>>::from_residual
+ffffffff88071010 T <core::result::Result<u32, ext_flow_api::Error> as core::ops::try_trait::FromResidual<core::result::Result<!, ext_flow_api::Error>>>::from_residual
+ffffffff88074d50 T <core::result::Result<(), ext_flow_api::Error> as core::ops::try_trait::FromResidual<core::result::Result<!, ext_flow_api::Error>>>::from_residual
+ffffffff88074080 T <core::result::Result<(), ext_flow_api::Error> as core::ops::try_trait::FromResidual<core::result::Result<!, ext_flow_api::Error>>>::from_residual
+ffffffff88071070 T <core::result::Result<u64, ext_flow_api::Error> as core::ops::try_trait::FromResidual<core::result::Result<!, ext_flow_api::Error>>>::from_residual
+ffffffff880710f0 T <core::result::Result<(), ext_flow_api::Error> as core::fmt::Debug>::fmt
+ffffffff8806b720 t <ext_rt_api::Command as core::fmt::Debug>::fmt
+ffffffff8806b7b0 t <ext_rt_api::Command as core::cmp::PartialEq>::eq
+ffffffff88071190 T <core::result::Result<(), ext_flow_api::Error> as core::cmp::PartialEq>::eq
+ffffffff8806b7c0 T <core::option::Option<ext_rt_api::Key> as core::cmp::PartialEq>::ne
+ffffffff880726e0 T <core::slice::iter::Iter<core::option::Option<ext_rt_api::Job>> as core::iter::traits::iterator::Iterator>::fuse
+ffffffff880726f0 T <core::slice::iter::Iter<core::option::Option<ext_rt_api::Job>> as core::iter::traits::iterator::Iterator>::flatten
+ffffffff88073700 t <ext_mem_api::Target::New as core::ops::function::FnOnce<(usize,)>>::call_once
+ffffffff88073710 t <ext_mem_api::Target::Reuse as core::ops::function::FnOnce<(usize,)>>::call_once
+ffffffff8806b7e0 T <ext_rt_api::Job as core::cmp::PartialEq>::ne
+ffffffff8806b7f0 T <ext_rt_api::Command as core::cmp::PartialEq>::ne
+ffffffff8805a4e0 T <ext_flow_api::Kind as core::cmp::PartialEq>::ne
+ffffffff8805a4f0 T <ext_flow_api::Route as core::cmp::PartialEq>::ne
+ffffffff8805a500 T <ext_flow_api::Request as core::cmp::PartialEq>::ne

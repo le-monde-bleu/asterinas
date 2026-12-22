@@ -1,0 +1,14 @@
+/dev/shm/m7client/tmpjb2lcuwl/rolling/system.toml
+    Blocking waiting for file lock on package cache
+kernel direct: ext-app, ext-events, iot-api, iot-apps, iot-components, ostd
+kernel local closure: align_ext, aster-iot, ext-app, ext-events, id-alloc, iot-api, iot-apps, iot-components, ostd, ostd-macros, ostd-pod, ostd-pod-macros, ostd-test, padding-struct
+error: manifest path `target/osdk/aster-iot-run-base/Cargo.toml` does not exist
+Traceback (most recent call last):
+  File "/dev/shm/iotm7/epoch/../kit/epoch.py", line 49, in <module>
+    image = sdk.project.build(p, snap[1], profile, isolated=True)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/dev/shm/iotm7/p13/tools/project.py", line 170, in build
+    subprocess.run(
+  File "/usr/lib/python3.12/subprocess.py", line 571, in run
+    raise CalledProcessError(retcode, process.args,
+subprocess.CalledProcessError: Command '['cargo', 'metadata', '--offline', '--format-version', '1', '--manifest-path', 'target/osdk/aster-iot-run-base/Cargo.toml']' returned non-zero exit status 101.

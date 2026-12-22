@@ -20,7 +20,10 @@ pub(crate) fn call(
 ) -> Result<Request> {
     let start = crate::platform::read_tsc();
     let mut g = Gate::<Router, Bundle>::new()?;
+    #[cfg(not(feature = "m7-meter"))]
     let result = g.invoke(c, ctx, allowed, id, input);
+    #[cfg(feature = "m7-meter")]
+    let result = crate::meter::time(4, || g.invoke(c, ctx, allowed, id, input));
     COUNTER.fetch_add(
         crate::platform::read_tsc().wrapping_sub(start) as usize,
         Relaxed,

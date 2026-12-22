@@ -319,6 +319,21 @@ Inv.5 仍未启用。所有应用和服务处于同一内核地址空间。Safe 
 
 [模型](results/m6/flow-model.txt)验证异常处理链、票号和在途排空。[组装负例](results/m6/flow-host.txt)与[构建及板级记录](results/m6/flow.csv)验证拒绝、外部 crate 边界和真实路径。普通构件没有 OSTD 依赖。主机、工具链、核心和受审关键构件仍受信任。Safe Rust 和依赖审计无法排除死循环、panic、资源耗尽或恶意业务输出，不能由此推导出应用间地址空间隔离。
 
+## M7 · 冻结接口与外部实现验收
+
+从 M6 `f366e29d2` 出发。沿用 M4–M6 及 S17、S22–S25。没有改动 OSTD 和 OSDK。框架的受信边界包括受控的构建环境、依赖检查、IoT 核心和部署者认可的关键实现。普通构件能影响业务正确性和可用性。全部应用仍在同一内核地址空间。
+
+| 条目 | 依赖与维护点 | 证据和限制 |
+| --- | --- | --- |
+| M-01 · IoT-Inv.30 | [审核包](developer/m7/review.json)限定代码、依赖与描述。根目录由部署方控制。普通分发器、服务集合和执行器只能依赖值接口，不能从应用清单授予调度或内存权限 | [分层检查](results/m7/layers.txt)、[外部模型](results/m7/model7.log)和[依赖指纹](results/m7/m7/riscv64/svc-all/clients.json)。摘要检测字节漂移，不验证审核者身份。冻结框架与可写客户工程分离。未抵御恶意工具链 |
+| M-02 · IoT-Inv.28 | 沿用 Inv.1、2、4、8。list 按完整键查找，states 只保存槽阶段，代次、发布、回滚和 OSTD Task 归属仍由 [Engine](src/engine.rs) 和 [适配器](src/modular.rs) 复核 | [状态模型](developer/m7/host.py)与[发放退出](results/m7/m7/aarch64/controller1/run.uart)。单核没有覆盖 SMP 的并发过期竞争 |
+| M-03 · IoT-Inv.27 | rotate 经 ReadyQueue 取出和重新排队，line 只移动有界数组。禁用本地 IRQ 的锁保护提交。OSTD 负责实际切换，核心复核任务集合与键 | [单项替换](results/m7/substitutions.csv)、[调度轨迹](results/m7/m7/x86_64/scheduler1/run.uart)。外部实现必须保证有界进展，类型系统不能证明公平性 |
+| M-04 · IoT-Inv.29 | 沿用 Inv.1、4、10，Slab 对照另依赖 Inv.9。cells 管理 16 个单元，实际字节存储、重叠和释放由 Arena 检查。bytes 只对整页做 checked 记账，槽构造与页归还保留在 OSTD 及内存适配器 | [外部六包代码量](results/m7/effort.csv)和[堆对照](results/m7/performance.csv)。活动页数不等于应用私有页数，8 MiB 链接预算不强制动态页配额 |
+| M-05 · S17 | [生成器](tools/flow.py)对外部基础服务包静态复核 7、42、83 各一次。运行时 [Gate](src/gate.rs) 复核路由元数据和调用上下文，错误不提交。中断路由未开放 | [分层重放](results/m7/layers.txt)中重复号被 E0080 拒绝，同号错签名在 Gate 初始化时拒绝。服务实现可以产生错误业务值，内核不为业务结果背书 |
+| M-06 · IoT-Inv.31–33 | 继续沿用 S25 的 Inv.6、7 平台前提。direct 执行器只能获得票号和受控回调。硬件与原报文、队首消费和应答保留在核心 | [双端口记录](results/m7/m7/riscv64/udp-time1/peers.json)、[运行计数](results/m7/samples.csv)。没有增加自由发包、认证或故障隔离能力 |
+
+[测量构件](src/meter.rs)仅在专用镜像启用。开始前的堆请求直接透传。测量区间内使用平台计数器和静态原子量，在锁外统一打印。不为测量取消运行时检查。计数包含计时和调度扰动，无法给出实板截止期或最坏时延保证。原子量只用于观测，不作为权限或调度依据。单次引导内计数远低于 64 位上限，未设计长期运行溢出处理。
+
 ## 后续维护
 
 新增功能时先核对论文不变量的适用条件，再列出上层新增约束和负责检查的组件，最后更新接口条目及验证证据。没有对应论文编号的上层约束单独保留。

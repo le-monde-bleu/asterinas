@@ -349,7 +349,7 @@ def rust(plan):
     for flag in sorted(FEATURES):
         # Archived pre-M4 plans do not carry critical types. They cannot
         # compile the modular adapter and retain their original assertions.
-        if flag in ("flow","flow-event") and flag not in f:
+        if flag in ("flow","flow-event","m7-meter") and flag not in f:
             continue
         if flag.startswith("mem-") and not {"mem-pool","mem-heap"}.intersection(f):
             continue
