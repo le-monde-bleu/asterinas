@@ -1,0 +1,60 @@
+# SPDX-License-Identifier: MPL-2.0
+version = 1
+
+[domains.rt]
+api = "critical/api/src/lib.rs"
+review = true
+
+[domains.mem]
+api = "critical/memory/api/src/lib.rs"
+review = true
+
+[domains.flow]
+api = "flow/api/src/lib.rs"
+review = false
+
+[roles.scheduler]
+domain = "rt"
+trait = "Scheduler"
+context = "irq-locked"
+queue = ["external", "internal"]
+
+[roles.ready_queue]
+domain = "rt"
+trait = "ReadyQueue"
+context = "irq-locked"
+
+[roles.task_record]
+domain = "rt"
+trait = "TaskRecord"
+context = "irq-locked"
+
+[roles.controller]
+domain = "rt"
+trait = "Controller"
+context = "irq-locked"
+
+[roles.pool]
+domain = "mem"
+trait = "Pool"
+context = "pool-locked"
+
+[roles.global_heap]
+domain = "mem"
+trait = "Heap"
+context = "boot-irq"
+
+[roles.dispatcher]
+domain = "flow"
+trait = "Dispatcher"
+context = "value-only"
+
+[roles.services]
+domain = "flow"
+trait = "Services"
+context = "value-only"
+
+[roles.executor]
+domain = "flow"
+trait = "Executor"
+context = "value-only"

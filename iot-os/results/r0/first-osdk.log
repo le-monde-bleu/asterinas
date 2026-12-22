@@ -1,0 +1,21 @@
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+x86_64 direct: ext-app, iot-api, iot-apps, iot-components, ostd
+x86_64 local closure: align_ext, aster-iot, ext-app, id-alloc, int-to-c-enum, int-to-c-enum-derive, iot-api, iot-apps, iot-components, linux-boot-params, ostd, ostd-macros, ostd-pod, ostd-pod-macros, ostd-test, padding-struct
+    Blocking waiting for file lock on package cache
+error: package collision in the lockfile: packages align_ext v0.1.0 (/dev/shm/iotm7/ostd/libs/align_ext) and align_ext v0.1.0 (/dev/shm/iotr01/ostd/libs/align_ext) are different, but only one can be written to lockfile unambiguously
+[Error]: Cargo build failed
+Traceback (most recent call last):
+  File "/dev/shm/iotm7/iot-os/tests/m4_board.py", line 91, in <module>
+    test(case)
+  File "/dev/shm/iotm7/iot-os/tests/m4_board.py", line 60, in test
+    image = sdk.project.build(p, snap[1], profile, isolated=True)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/dev/shm/iotm7/iot-os/tools/project.py", line 182, in build
+    run(command(plan))
+  File "/dev/shm/iotm7/iot-os/tools/project.py", line 162, in run
+    subprocess.run(args, cwd=project, check=True)
+  File "/usr/lib/python3.12/subprocess.py", line 571, in run
+    raise CalledProcessError(retcode, process.args,
+subprocess.CalledProcessError: Command '['cargo', 'osdk', 'build', '--features', 'assembled,heap-slab,priority,runtime']' returned non-zero exit status 6.

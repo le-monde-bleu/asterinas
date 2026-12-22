@@ -1,0 +1,3160 @@
+{
+  "bundles": {
+    "execution.events": "events",
+    "memory.strategy": "memory"
+  },
+  "capabilities": {
+    "console.write@1": [
+      {
+        "default": false,
+        "name": "serial-console",
+        "owns": [
+          "uart0"
+        ],
+        "provides": "console.write@1",
+        "requires": []
+      }
+    ],
+    "heap.global@1": [
+      {
+        "default": false,
+        "name": "slab",
+        "owns": [],
+        "provides": "heap.global@1",
+        "requires": [
+          "platform.pages@1"
+        ]
+      }
+    ],
+    "network.datagram@1": [
+      {
+        "default": false,
+        "name": "udp-worker",
+        "owns": [],
+        "provides": "network.datagram@1",
+        "requires": [
+          "platform.nic@1",
+          "serial.frames@1"
+        ]
+      }
+    ],
+    "output.publish@1": [
+      {
+        "default": false,
+        "name": "bounded-output",
+        "owns": [],
+        "provides": "output.publish@1",
+        "requires": []
+      }
+    ],
+    "platform.clock@1": [
+      {
+        "default": false,
+        "name": "ostd-clock",
+        "owns": [],
+        "provides": "platform.clock@1",
+        "requires": []
+      }
+    ],
+    "platform.nic@1": [
+      {
+        "default": false,
+        "name": "ne2000",
+        "owns": [
+          "nic0"
+        ],
+        "provides": "platform.nic@1",
+        "requires": []
+      }
+    ],
+    "platform.pages@1": [
+      {
+        "default": false,
+        "name": "ostd-frames",
+        "owns": [],
+        "provides": "platform.pages@1",
+        "requires": []
+      }
+    ],
+    "platform.tasks@1": [
+      {
+        "default": false,
+        "name": "ostd-tasks",
+        "owns": [],
+        "provides": "platform.tasks@1",
+        "requires": [
+          "platform.pages@1",
+          "platform.clock@1"
+        ]
+      }
+    ],
+    "sensor.read@1": [
+      {
+        "default": true,
+        "name": "simulated-sensor",
+        "owns": [],
+        "provides": "sensor.read@1",
+        "requires": [
+          "timer.periodic@1"
+        ]
+      },
+      {
+        "default": false,
+        "name": "offset-sensor",
+        "owns": [],
+        "provides": "sensor.read@1",
+        "requires": [
+          "timer.periodic@1"
+        ]
+      }
+    ],
+    "serial.frames@1": [
+      {
+        "default": false,
+        "name": "board-port",
+        "owns": [
+          "uart0"
+        ],
+        "provides": "serial.frames@1",
+        "requires": []
+      }
+    ],
+    "service.call@1": [
+      {
+        "default": false,
+        "name": "standard",
+        "owns": [],
+        "provides": "service.call@1",
+        "requires": []
+      }
+    ],
+    "task.label@1": [
+      {
+        "default": false,
+        "name": "task-record",
+        "owns": [],
+        "provides": "task.label@1",
+        "requires": [
+          "platform.tasks@1"
+        ]
+      }
+    ],
+    "task.spawn@1": [
+      {
+        "default": false,
+        "name": "controller",
+        "owns": [],
+        "provides": "task.spawn@1",
+        "requires": [
+          "platform.tasks@1"
+        ]
+      }
+    ],
+    "timer.periodic@1": [
+      {
+        "default": false,
+        "name": "tick-timer",
+        "owns": [],
+        "provides": "timer.periodic@1",
+        "requires": [
+          "platform.clock@1"
+        ]
+      }
+    ]
+  },
+  "components": {
+    "actuator": {
+      "implementation": "iot_apps::Actuator",
+      "requires": [
+        "event",
+        "uart"
+      ]
+    },
+    "base": {
+      "implementation": "probe"
+    },
+    "best-fit": {
+      "implementation": "Fit<256,16,false>",
+      "resources": [
+        "gateway-pool"
+      ]
+    },
+    "buddy": {
+      "implementation": "buddy",
+      "resources": [
+        "gateway-pool"
+      ]
+    },
+    "counted": {
+      "implementation": "AtomicUsize",
+      "requires": [
+        "task"
+      ]
+    },
+    "default": {
+      "implementation": "osdk-heap-allocator"
+    },
+    "dense": {
+      "implementation": "heap::Class"
+    },
+    "dual": {
+      "implementation": "net::mixed"
+    },
+    "event": {
+      "implementation": "registry::Registry"
+    },
+    "exit-fifo": {
+      "implementation": "Oldest",
+      "requires": [
+        "priority"
+      ]
+    },
+    "fifo": {
+      "implementation": "Schedule<Oldest, ...>",
+      "requires": [
+        "ready-queue"
+      ]
+    },
+    "first": {
+      "implementation": "Scan<256,16,false>",
+      "resources": [
+        "gateway-pool"
+      ]
+    },
+    "gateway": {
+      "implementation": "gateway::run",
+      "requires": [
+        "uart",
+        "thread"
+      ]
+    },
+    "heap": {
+      "implementation": "GlobalAlloc",
+      "resources": [
+        "global-heap"
+      ]
+    },
+    "heap-cache": {
+      "implementation": "iot_components::KeepOne"
+    },
+    "heap-check": {
+      "implementation": "heap::verify"
+    },
+    "heap-pages": {
+      "conflicts": [
+        "heap-slab"
+      ],
+      "implementation": "SlabThrough<0>"
+    },
+    "heap-slab": {
+      "implementation": "heap::Heap"
+    },
+    "heap-small": {
+      "implementation": "SlabThrough<256>"
+    },
+    "heap-spread": {
+      "implementation": "iot_components::Rotate"
+    },
+    "kernel": {
+      "implementation": "services",
+      "requires": [
+        "timer",
+        "ready-queue",
+        "task",
+        "heap"
+      ],
+      "resources": [
+        "scheduler",
+        "timer-callback"
+      ]
+    },
+    "levels": {
+      "conflicts": [
+        "exit-fifo"
+      ],
+      "implementation": "levels::Levels",
+      "requires": [
+        "priority"
+      ]
+    },
+    "mixed": {
+      "implementation": "net::run",
+      "requires": [
+        "udp",
+        "heap-slab",
+        "heap-check"
+      ]
+    },
+    "monitor": {
+      "implementation": "iot_apps::Monitor",
+      "requires": [
+        "event",
+        "uart"
+      ]
+    },
+    "network": {
+      "implementation": "net",
+      "resources": [
+        "ne2000"
+      ]
+    },
+    "packed": {
+      "implementation": "assembly::queues::Packed",
+      "requires": [
+        "ready-queue"
+      ]
+    },
+    "parity": {
+      "implementation": "levels::ByParity<true>"
+    },
+    "passive": {
+      "implementation": "Defer",
+      "requires": [
+        "priority"
+      ]
+    },
+    "priority": {
+      "implementation": "iot_components::Highest",
+      "requires": [
+        "priority-attribute",
+        "ready-queue"
+      ]
+    },
+    "priority-attribute": {
+      "implementation": "contract::Ranked"
+    },
+    "quantum3": {
+      "implementation": "quantum::Quantum<3>"
+    },
+    "ready-queue": {
+      "implementation": "assembly::queues::QueueStore",
+      "resources": [
+        "8 entries"
+      ]
+    },
+    "recent": {
+      "implementation": "iot_components::RecentFirst"
+    },
+    "release-empty": {
+      "implementation": "iot_components::ReleaseEmpty"
+    },
+    "reserved": {
+      "implementation": "net::mixed"
+    },
+    "reverse": {
+      "implementation": "Scan",
+      "requires": [
+        "gateway"
+      ],
+      "resources": [
+        "gateway-pool"
+      ]
+    },
+    "ring": {
+      "implementation": "assembly::queues::Ring",
+      "requires": [
+        "ready-queue"
+      ]
+    },
+    "segmented": {
+      "implementation": "net::mixed"
+    },
+    "shared": {
+      "implementation": "net::mixed"
+    },
+    "single": {
+      "implementation": "gateway",
+      "requires": [
+        "gateway"
+      ]
+    },
+    "slice": {
+      "conflicts": [
+        "priority"
+      ],
+      "implementation": "quantum",
+      "requires": [
+        "ready-queue",
+        "timer"
+      ]
+    },
+    "standard": {
+      "implementation": "SlabThrough<2048>"
+    },
+    "task": {
+      "implementation": "recipe::Record",
+      "requires": [
+        "priority-attribute"
+      ],
+      "resources": [
+        "8 slots"
+      ]
+    },
+    "thread": {
+      "implementation": "contract::Thread"
+    },
+    "thread-events": {
+      "implementation": "events",
+      "requires": [
+        "event",
+        "thread"
+      ]
+    },
+    "timer": {
+      "implementation": "ostd::timer"
+    },
+    "uart": {
+      "implementation": "serial",
+      "resources": [
+        "uart0"
+      ]
+    },
+    "udp": {
+      "implementation": "net::run",
+      "requires": [
+        "uart",
+        "network",
+        "thread"
+      ]
+    },
+    "wait-oldest": {
+      "implementation": "Oldest"
+    },
+    "whole": {
+      "implementation": "net::mixed"
+    },
+    "worst-fit": {
+      "implementation": "Fit<256,16,true>",
+      "resources": [
+        "gateway-pool"
+      ]
+    }
+  },
+  "defaults": {
+    "controller": "rt.ordered",
+    "dispatcher": "flow.dense",
+    "executor": "flow.event",
+    "ready_queue": "rt.ring",
+    "scheduler": "rt.fifo",
+    "services": "flow.basic",
+    "task_record": "rt.fixed"
+  },
+  "domains": {
+    "flow": {
+      "api": "flow/api/src/lib.rs",
+      "review": false
+    },
+    "mem": {
+      "api": "critical/memory/api/src/lib.rs",
+      "review": true
+    },
+    "rt": {
+      "api": "critical/api/src/lib.rs",
+      "review": true
+    }
+  },
+  "implementations": {
+    "flow.basic": {
+      "metadata": {
+        "context": "value-only",
+        "contract": 1
+      },
+      "role": "services",
+      "source": "flow/basic/src/lib.rs",
+      "source_sha256": "df7e902b7bd9b6b6763647b573135282d89b5131fba8e58d86a07d1a4b211baf"
+    },
+    "flow.dense": {
+      "metadata": {
+        "context": "value-only",
+        "contract": 1
+      },
+      "role": "dispatcher",
+      "source": "flow/dense/src/lib.rs",
+      "source_sha256": "4d1c63acd918078e5467fd6bf1ddff4bad18d1a73213f1cb1fb9ac511e1baa33"
+    },
+    "flow.event": {
+      "metadata": {
+        "context": "value-only",
+        "contract": 1
+      },
+      "role": "executor",
+      "source": "flow/event/src/lib.rs",
+      "source_sha256": "98f46fb866721bd79c5c5c282a86c104bb55eeabe0f2e228e8d11cb3c479621f"
+    },
+    "flow.scaled": {
+      "metadata": {
+        "context": "value-only",
+        "contract": 1
+      },
+      "role": "services",
+      "source": "flow/scaled/src/lib.rs",
+      "source_sha256": "1c49bfaa7dc8371d32aa4379b8f08733c0f567b9025fc53bfbeae2bc86ee0ad3"
+    },
+    "flow.sparse": {
+      "metadata": {
+        "context": "value-only",
+        "contract": 1
+      },
+      "role": "dispatcher",
+      "source": "flow/sparse/src/lib.rs",
+      "source_sha256": "9daaffd00158e9095152aaced4848a4d25ea2425b972e14f3a072df11a8ff406"
+    },
+    "flow.workers": {
+      "metadata": {
+        "context": "value-only",
+        "contract": 1
+      },
+      "role": "executor",
+      "source": "flow/workers/src/lib.rs",
+      "source_sha256": "9686e1adbc7e133650fd6aaddf3daae2f89a1c4b27b1dc1ffd811ebb481d05ba"
+    },
+    "mem.binary": {
+      "metadata": {
+        "classes": [],
+        "context": "pool-locked",
+        "kind": "pool",
+        "sha256": "3c2044298b0819c8096adb942563587f90d84a21cec19ab4c5e665fbab1ec2a9",
+        "state_bytes": 10,
+        "version": 1
+      },
+      "role": "pool",
+      "source": "critical/memory/binary/src/lib.rs",
+      "source_sha256": "6126c2b8dac8ad906a8f30f3ab29727046626920762583617db7133c1f95858e"
+    },
+    "mem.bits": {
+      "metadata": {
+        "classes": [],
+        "context": "pool-locked",
+        "kind": "pool",
+        "sha256": "9134e68774588f0b921163c88ab0dd52b9db1f0756c58eacf08f0daf1615cc99",
+        "state_bytes": 2,
+        "version": 1
+      },
+      "role": "pool",
+      "source": "critical/memory/bits/src/lib.rs",
+      "source_sha256": "a25d6df4cba343886b74bbe85c1f94a99e167c2b42a08a247dfa97530c0d6201"
+    },
+    "mem.pages": {
+      "metadata": {
+        "classes": [],
+        "context": "boot-irq",
+        "kind": "global_heap",
+        "sha256": "c5358b5811b4d77933d6c5d6dd9f2cc86e3c9107361aca71d2e047c01435dd76",
+        "state_bytes": 8,
+        "version": 1
+      },
+      "role": "global_heap",
+      "source": "critical/memory/pages/src/lib.rs",
+      "source_sha256": "29a151a4d8f2c0ef93de085f3571f23c75b2bbe60650ed5f9fa3ba7619541d8a"
+    },
+    "mem.slabs": {
+      "metadata": {
+        "classes": [
+          16,
+          32,
+          64,
+          128,
+          256,
+          512,
+          1024,
+          2048
+        ],
+        "context": "boot-irq",
+        "kind": "global_heap",
+        "sha256": "84109126bee39c764445a238fb0ebd9df1eb12e1dc6aba5998725141b7bcd19c",
+        "state_bytes": 288,
+        "version": 1
+      },
+      "role": "global_heap",
+      "source": "critical/memory/slabs/src/lib.rs",
+      "source_sha256": "e168ec6212dbe5e3cf7d4de6fd9696e188c9db590d2d274c780bdcf4989c9b92"
+    },
+    "rt.bitmap": {
+      "metadata": {
+        "capacity": 8,
+        "context": "irq-locked",
+        "contract": 1,
+        "dependencies": [
+          "ext-rt-api"
+        ],
+        "kind": "ready_queue",
+        "queue": "none",
+        "sha256": "f75b4c5406dd0a54b5a47353c38889ff145feff8833d96a7fd839adbd763b434",
+        "state_bytes": 1024
+      },
+      "role": "ready_queue",
+      "source": "critical/bitmap/src/lib.rs",
+      "source_sha256": "c566d73518410f71ad78d040b957324852ec4c5c05f1d88b3a07b936b8ccf92b"
+    },
+    "rt.edf": {
+      "metadata": {
+        "capacity": 8,
+        "context": "irq-locked",
+        "contract": 1,
+        "dependencies": [
+          "ext-rt-api"
+        ],
+        "kind": "scheduler",
+        "queue": "internal",
+        "sha256": "a0fcd4f612d16c5bc1ad4dd7b8a49eed0fa9679b58b6c534eb922f3d658bbc78",
+        "state_bytes": 1024
+      },
+      "role": "scheduler",
+      "source": "critical/edf/src/lib.rs",
+      "source_sha256": "5df8f01f43b015e848b669637f45500e668772e7c1d261e5e882ab76a812c85f"
+    },
+    "rt.fifo": {
+      "metadata": {
+        "capacity": 8,
+        "context": "irq-locked",
+        "contract": 1,
+        "dependencies": [
+          "ext-rt-api"
+        ],
+        "kind": "scheduler",
+        "queue": "external",
+        "sha256": "c429c8d02d733be51bca7d41f5e64722d13b66929460cbac60af0793c41363c2",
+        "state_bytes": 1024
+      },
+      "role": "scheduler",
+      "source": "critical/fifo/src/lib.rs",
+      "source_sha256": "177fa3bafa3b13c8abd55fb88fb8d19661ef6f871339d64daf8fa3cc191b80a2"
+    },
+    "rt.fixed": {
+      "metadata": {
+        "capacity": 8,
+        "context": "irq-locked",
+        "contract": 1,
+        "dependencies": [
+          "ext-rt-api"
+        ],
+        "kind": "task_record",
+        "queue": "none",
+        "sha256": "3055676e406868b03fc52d788a45d458d143c4880a42f08e461f421e146ebd2f",
+        "state_bytes": 1024
+      },
+      "role": "task_record",
+      "source": "critical/fixed/src/lib.rs",
+      "source_sha256": "aae8565094c557c63be43ebea91e87be124ff75970d114492cae05972053af94"
+    },
+    "rt.ordered": {
+      "metadata": {
+        "capacity": 8,
+        "context": "irq-locked",
+        "contract": 1,
+        "dependencies": [
+          "ext-rt-api"
+        ],
+        "kind": "controller",
+        "queue": "none",
+        "sha256": "c7b03e2f2311fe93289ee21541bb5a2a0ab5a435d2b10c4d30a3991432db32e6",
+        "state_bytes": 1024
+      },
+      "role": "controller",
+      "source": "critical/ordered/src/lib.rs",
+      "source_sha256": "45f434c167e0178dcf4790782e0d806448112afcec411ff8620dd6f3298629c4"
+    },
+    "rt.ring": {
+      "metadata": {
+        "capacity": 8,
+        "context": "irq-locked",
+        "contract": 1,
+        "dependencies": [
+          "ext-rt-api"
+        ],
+        "kind": "ready_queue",
+        "queue": "none",
+        "sha256": "f9e2436e374042d1ce7895c56192e86b741f1dc950c5fb8601a00bd309601f98",
+        "state_bytes": 1024
+      },
+      "role": "ready_queue",
+      "source": "critical/ring/src/lib.rs",
+      "source_sha256": "9f0beab270a24a07a2ef3e291b3a7acfa098e5dea2fff560edd0c17583dd969e"
+    },
+    "rt.split": {
+      "metadata": {
+        "capacity": 8,
+        "context": "irq-locked",
+        "contract": 1,
+        "dependencies": [
+          "ext-rt-api"
+        ],
+        "kind": "task_record",
+        "queue": "none",
+        "sha256": "376f812f512fb14415370a80779d4a32718c57b427b6acf629e67f8d3e100823",
+        "state_bytes": 1024
+      },
+      "role": "task_record",
+      "source": "critical/split/src/lib.rs",
+      "source_sha256": "6b75b06d929faf490662c3d4d56736c18642f7c86da1b9b0d79de1538c6e5bf8"
+    },
+    "rt.tiered": {
+      "metadata": {
+        "capacity": 8,
+        "context": "irq-locked",
+        "contract": 1,
+        "dependencies": [
+          "ext-rt-api"
+        ],
+        "kind": "controller",
+        "queue": "none",
+        "sha256": "7d60075de37ed02a88c758cab581bab7b2cfccade26439a0acf494e5f43ecc69",
+        "state_bytes": 1024
+      },
+      "role": "controller",
+      "source": "critical/tiered/src/lib.rs",
+      "source_sha256": "207c413892fa1a785b7d2791d3bd8844e0563a87ef3d05135bbe88619764d7d8"
+    }
+  },
+  "legacy": {
+    "categories": {
+      "devices": {
+        "implementations": [
+          {
+            "authority": "framework",
+            "binding": null,
+            "conflicts": [],
+            "evidence": {
+              "aarch64": {
+                "config": "results/m1/aarch64/temperature/system.toml",
+                "uart": "results/m1/aarch64/temperature/run.uart"
+              },
+              "riscv64": {
+                "config": "results/m1/riscv64/temperature/system.toml",
+                "uart": "results/m1/riscv64/temperature/run.uart"
+              },
+              "x86_64": {
+                "config": "results/m1/x86_64/temperature/system.toml",
+                "uart": "results/m1/x86_64/temperature/run.uart"
+              }
+            },
+            "example": "src/framework/mod.rs",
+            "name": "sample",
+            "platforms": [
+              "x86_64",
+              "aarch64",
+              "riscv64"
+            ],
+            "requires": [
+              "EventContext"
+            ],
+            "settings": {},
+            "source": "src/framework/mod.rs",
+            "status": "builtin"
+          },
+          {
+            "authority": "framework",
+            "binding": null,
+            "conflicts": [],
+            "evidence": {},
+            "example": null,
+            "name": "UART",
+            "platforms": [
+              "x86_64",
+              "aarch64",
+              "riscv64"
+            ],
+            "requires": [
+              "uart0"
+            ],
+            "settings": {},
+            "source": "src/platform/ostd/serial.rs",
+            "status": "implemented"
+          },
+          {
+            "authority": "none",
+            "binding": null,
+            "conflicts": [],
+            "evidence": {},
+            "example": null,
+            "name": "external physical sensor",
+            "platforms": [],
+            "requires": [
+              "device"
+            ],
+            "settings": {},
+            "source": null,
+            "status": "missing"
+          }
+        ],
+        "interfaces": {
+          "Device": {
+            "bound": "one Message",
+            "context": "event",
+            "failure": "u16 status",
+            "locked_review": false,
+            "review": false,
+            "signature": "pub trait Device { fn handle(&mut self, message: Message) -> u16; }",
+            "source": "crates/api/src/lib.rs",
+            "state": "exclusive handler borrow per message"
+          }
+        },
+        "internal": {
+          "Sensor": {
+            "bound": "one u32",
+            "context": "managed callback",
+            "failure": "Denied if disabled",
+            "review": true,
+            "signature": "observe(u32), sample() -> Result<u32,Denied>",
+            "source": "src/framework/mod.rs",
+            "state": "one optional sample per job, grant fixed at construction"
+          }
+        }
+      },
+      "execution": {
+        "implementations": [
+          {
+            "authority": "framework",
+            "binding": null,
+            "conflicts": [],
+            "evidence": {
+              "aarch64": {
+                "config": "results/m1/aarch64/standard/system.toml",
+                "uart": "results/m1/aarch64/standard/run.uart"
+              },
+              "riscv64": {
+                "config": "results/m1/riscv64/standard/system.toml",
+                "uart": "results/m1/riscv64/standard/run.uart"
+              },
+              "x86_64": {
+                "config": "results/m1/x86_64/standard/system.toml",
+                "uart": "results/m1/x86_64/standard/run.uart"
+              }
+            },
+            "example": "crates/components/src/events.rs",
+            "name": "identity",
+            "platforms": [
+              "x86_64",
+              "aarch64",
+              "riscv64"
+            ],
+            "requires": [
+              "EventHandler"
+            ],
+            "settings": {},
+            "source": "crates/components/src/events.rs",
+            "status": "builtin"
+          },
+          {
+            "authority": "ordinary",
+            "binding": null,
+            "conflicts": [],
+            "evidence": {
+              "aarch64": {
+                "config": "results/m1/aarch64/mapper/system.toml",
+                "uart": "results/m1/aarch64/mapper/run.uart"
+              },
+              "riscv64": {
+                "config": "results/m1/riscv64/mapper/system.toml",
+                "uart": "results/m1/riscv64/mapper/run.uart"
+              },
+              "x86_64": {
+                "config": "results/m1/x86_64/mapper/system.toml",
+                "uart": "results/m1/x86_64/mapper/run.uart"
+              }
+            },
+            "example": "developer/p13/handler.rs",
+            "name": "add-four",
+            "platforms": [
+              "x86_64",
+              "aarch64",
+              "riscv64"
+            ],
+            "requires": [
+              "EventHandler"
+            ],
+            "settings": {},
+            "source": "developer/p13/handler.rs",
+            "status": "external"
+          },
+          {
+            "authority": "framework",
+            "binding": "application.package",
+            "conflicts": [
+              "one board role"
+            ],
+            "evidence": {},
+            "example": "examples/base.toml",
+            "name": "base",
+            "platforms": [
+              "x86_64",
+              "aarch64",
+              "riscv64"
+            ],
+            "requires": [],
+            "settings": {
+              "application.package": "base"
+            },
+            "source": "src/workloads/mod.rs",
+            "status": "builtin"
+          },
+          {
+            "authority": "framework",
+            "binding": "application.package",
+            "conflicts": [
+              "one board role"
+            ],
+            "evidence": {},
+            "example": "examples/monitor.toml",
+            "name": "monitor",
+            "platforms": [
+              "x86_64",
+              "aarch64",
+              "riscv64"
+            ],
+            "requires": [
+              "event",
+              "uart"
+            ],
+            "settings": {
+              "application.package": "monitor"
+            },
+            "source": "src/workloads/events.rs",
+            "status": "builtin"
+          },
+          {
+            "authority": "framework",
+            "binding": "application.package",
+            "conflicts": [
+              "one board role"
+            ],
+            "evidence": {},
+            "example": "examples/actuator.toml",
+            "name": "actuator",
+            "platforms": [
+              "x86_64",
+              "aarch64",
+              "riscv64"
+            ],
+            "requires": [
+              "event",
+              "uart"
+            ],
+            "settings": {
+              "application.package": "actuator"
+            },
+            "source": "src/workloads/events.rs",
+            "status": "builtin"
+          },
+          {
+            "authority": "framework",
+            "binding": "application.package",
+            "conflicts": [
+              "one board role"
+            ],
+            "evidence": {},
+            "example": "examples/gateway.toml",
+            "name": "gateway",
+            "platforms": [
+              "x86_64",
+              "aarch64",
+              "riscv64"
+            ],
+            "requires": [
+              "uart",
+              "thread"
+            ],
+            "settings": {
+              "application.package": "gateway"
+            },
+            "source": "src/workloads/gateway.rs",
+            "status": "builtin"
+          },
+          {
+            "authority": "framework",
+            "binding": "application.package",
+            "conflicts": [
+              "one board role"
+            ],
+            "evidence": {},
+            "example": "examples/udp.toml",
+            "name": "udp",
+            "platforms": [
+              "x86_64",
+              "aarch64",
+              "riscv64"
+            ],
+            "requires": [
+              "uart",
+              "network",
+              "thread"
+            ],
+            "settings": {
+              "application.package": "udp"
+            },
+            "source": "src/workloads/net/mod.rs",
+            "status": "builtin"
+          },
+          {
+            "authority": "framework",
+            "binding": "application.package",
+            "conflicts": [
+              "one board role"
+            ],
+            "evidence": {},
+            "example": "examples/mixed.toml",
+            "name": "mixed",
+            "platforms": [
+              "x86_64",
+              "aarch64",
+              "riscv64"
+            ],
+            "requires": [
+              "udp",
+              "heap-slab",
+              "heap-check"
+            ],
+            "settings": {
+              "application.package": "mixed"
+            },
+            "source": "src/workloads/net/mixed.rs",
+            "status": "builtin"
+          },
+          {
+            "authority": "ordinary",
+            "binding": "execution.handler",
+            "conflicts": [
+              "requires matching descriptor and recipe version"
+            ],
+            "evidence": {
+              "aarch64": {
+                "config": "results/m1/aarch64/mapper/system.toml",
+                "uart": "results/m1/aarch64/mapper/run.uart"
+              },
+              "riscv64": {
+                "config": "results/m1/riscv64/mapper/system.toml",
+                "uart": "results/m1/riscv64/mapper/run.uart"
+              },
+              "x86_64": {
+                "config": "results/m1/x86_64/mapper/system.toml",
+                "uart": "results/m1/x86_64/mapper/run.uart"
+              }
+            },
+            "example": "developer/p13/handler.rs",
+            "name": "execution.handler",
+            "platforms": [
+              "x86_64",
+              "aarch64",
+              "riscv64"
+            ],
+            "requires": [
+              "EventHandler"
+            ],
+            "settings": {},
+            "source": "developer/p13/handler.rs",
+            "status": "external"
+          },
+          {
+            "authority": "ordinary",
+            "binding": "execution.entries",
+            "conflicts": [
+              "requires matching descriptor and recipe version"
+            ],
+            "evidence": {
+              "aarch64": {
+                "config": "results/m1/aarch64/starter/system.toml",
+                "uart": "results/m1/aarch64/starter/run.uart"
+              },
+              "riscv64": {
+                "config": "results/m1/riscv64/starter/system.toml",
+                "uart": "results/m1/riscv64/starter/run.uart"
+              },
+              "x86_64": {
+                "config": "results/m1/x86_64/starter/system.toml",
+                "uart": "results/m1/x86_64/starter/run.uart"
+              }
+            },
+            "example": "tools/sdk/app.rs",
+            "name": "execution.entries",
+            "platforms": [
+              "x86_64",
+              "aarch64",
+              "riscv64"
+            ],
+            "requires": [
+              "EventApplication",
+              "ThreadApplication"
+            ],
+            "settings": {},
+            "source": "tools/sdk/app.rs",
+            "status": "external"
+          },
+          {
+            "authority": "ordinary",
+            "binding": "application.logic",
+            "conflicts": [
+              "requires matching v1 board role"
+            ],
+            "evidence": {
+              "aarch64": {
+                "config": "results/m2/aarch64/monitor/system.toml",
+                "uart": "results/m2/aarch64/monitor/run.uart"
+              },
+              "riscv64": {
+                "config": "results/m2/riscv64/monitor/system.toml",
+                "uart": "results/m2/riscv64/monitor/run.uart"
+              },
+              "x86_64": {
+                "config": "results/m2/x86_64/monitor/system.toml",
+                "uart": "results/m2/x86_64/monitor/run.uart"
+              }
+            },
+            "example": "applications/monitor/system.toml",
+            "name": "monitor logic",
+            "platforms": [
+              "x86_64",
+              "aarch64",
+              "riscv64"
+            ],
+            "requires": [
+              "Device"
+            ],
+            "settings": {},
+            "source": "applications/monitor/app/src/lib.rs",
+            "status": "external"
+          },
+          {
+            "authority": "ordinary",
+            "binding": "application.logic",
+            "conflicts": [
+              "requires matching v1 board role"
+            ],
+            "evidence": {
+              "aarch64": {
+                "config": "results/m2/aarch64/actuator/system.toml",
+                "uart": "results/m2/aarch64/actuator/run.uart"
+              },
+              "riscv64": {
+                "config": "results/m2/riscv64/actuator/system.toml",
+                "uart": "results/m2/riscv64/actuator/run.uart"
+              },
+              "x86_64": {
+                "config": "results/m2/x86_64/actuator/system.toml",
+                "uart": "results/m2/x86_64/actuator/run.uart"
+              }
+            },
+            "example": "applications/actuator/system.toml",
+            "name": "actuator logic",
+            "platforms": [
+              "x86_64",
+              "aarch64",
+              "riscv64"
+            ],
+            "requires": [
+              "Device"
+            ],
+            "settings": {},
+            "source": "applications/actuator/app/src/lib.rs",
+            "status": "external"
+          },
+          {
+            "authority": "ordinary",
+            "binding": "application.logic",
+            "conflicts": [
+              "requires matching v1 board role"
+            ],
+            "evidence": {
+              "aarch64": {
+                "config": "results/m2/aarch64/gateway/system.toml",
+                "uart": "results/m2/aarch64/gateway/run.uart"
+              },
+              "riscv64": {
+                "config": "results/m2/riscv64/gateway/system.toml",
+                "uart": "results/m2/riscv64/gateway/run.uart"
+              },
+              "x86_64": {
+                "config": "results/m2/x86_64/gateway/system.toml",
+                "uart": "results/m2/x86_64/gateway/run.uart"
+              }
+            },
+            "example": "applications/gateway/system.toml",
+            "name": "gateway logic",
+            "platforms": [
+              "x86_64",
+              "aarch64",
+              "riscv64"
+            ],
+            "requires": [
+              "Stage"
+            ],
+            "settings": {},
+            "source": "applications/gateway/app/src/lib.rs",
+            "status": "external"
+          }
+        ],
+        "interfaces": {
+          "EventApplication": {
+            "bound": "64 configured inputs",
+            "context": "event",
+            "failure": "no return channel, panic stops image",
+            "locked_review": false,
+            "review": false,
+            "signature": "pub trait EventApplication: Default { fn init(&mut self, context: &mut dyn EventContext); fn handle(&mut self, event: u32, context: &mut dyn EventContext); }",
+            "source": "crates/api/src/lib.rs",
+            "state": "one Default instance per job, exclusive callback borrow"
+          },
+          "EventContext": {
+            "bound": "4 published values per job",
+            "context": "managed event or thread",
+            "failure": "Denied",
+            "locked_review": false,
+            "review": true,
+            "signature": "pub trait EventContext { fn task_label(&self) -> u32; fn ticks(&self) -> usize; fn service(&mut self, value: u32) -> Result<u32, Denied>; fn publish(&mut self, value: u32) -> Result<(), Denied>; fn sample(&self) -> Result<u32, Denied>; }",
+            "source": "crates/api/src/lib.rs",
+            "state": "borrow core context for callback, no device handle"
+          },
+          "EventHandler": {
+            "bound": "u32",
+            "context": "event",
+            "failure": "no return channel",
+            "locked_review": false,
+            "review": false,
+            "signature": "pub trait EventHandler { fn map(input: u32) -> u32; }",
+            "source": "crates/api/src/lib.rs",
+            "state": "one value per invocation"
+          },
+          "ThreadApplication": {
+            "bound": "7 initial managed jobs",
+            "context": "thread",
+            "failure": "no return channel, panic stops image",
+            "locked_review": false,
+            "review": false,
+            "signature": "pub trait ThreadApplication { fn run(context: &mut dyn ThreadContext); }",
+            "source": "crates/api/src/lib.rs",
+            "state": "borrow context until return"
+          },
+          "ThreadContext": {
+            "bound": "8 task slots including root",
+            "context": "managed thread",
+            "failure": "Denied",
+            "locked_review": false,
+            "review": true,
+            "signature": "pub trait ThreadContext: EventContext { fn yield_now(&self); fn spawn(&mut self, rank: u8, body: fn(&mut dyn ThreadContext)) -> Result<(), Denied>; }",
+            "source": "crates/api/src/lib.rs",
+            "state": "borrow core context, core owns spawned task"
+          }
+        }
+      },
+      "memory": {
+        "implementations": [
+          {
+            "authority": "reviewed",
+            "binding": null,
+            "conflicts": [
+              "ordinary client"
+            ],
+            "evidence": {
+              "x86_64": {
+                "config": "experiments/m0/bank_main.rs",
+                "uart": "results/m0/x86_64/bank/first.uart"
+              }
+            },
+            "example": "experiments/m0/bank.rs",
+            "name": "full heap",
+            "platforms": [
+              "x86_64"
+            ],
+            "requires": [
+              "GlobalHeapAllocator"
+            ],
+            "settings": {},
+            "source": "experiments/m0/bank.rs",
+            "status": "review-only"
+          },
+          {
+            "authority": "framework",
+            "binding": "memory.heap",
+            "conflicts": [
+              "one global heap"
+            ],
+            "evidence": {},
+            "example": "examples/base.toml",
+            "name": "default",
+            "platforms": [
+              "x86_64",
+              "aarch64",
+              "riscv64"
+            ],
+            "requires": [],
+            "settings": {
+              "memory.heap": "default"
+            },
+            "source": "../osdk/deps/heap-allocator/src/lib.rs",
+            "status": "builtin"
+          },
+          {
+            "authority": "framework",
+            "binding": "memory.heap",
+            "conflicts": [
+              "one global heap",
+              "heap-slab"
+            ],
+            "evidence": {},
+            "example": "examples/base.toml",
+            "name": "pages",
+            "platforms": [
+              "x86_64",
+              "aarch64",
+              "riscv64"
+            ],
+            "requires": [],
+            "settings": {
+              "memory.heap": "pages"
+            },
+            "source": "src/platform/ostd/heap.rs",
+            "status": "builtin"
+          },
+          {
+            "authority": "framework",
+            "binding": "memory.heap",
+            "conflicts": [
+              "one global heap"
+            ],
+            "evidence": {},
+            "example": "examples/base.toml",
+            "name": "slab",
+            "platforms": [
+              "x86_64",
+              "aarch64",
+              "riscv64"
+            ],
+            "requires": [],
+            "settings": {
+              "memory.heap": "slab"
+            },
+            "source": "src/platform/ostd/heap.rs",
+            "status": "builtin"
+          },
+          {
+            "authority": "framework",
+            "binding": "memory.heap",
+            "conflicts": [
+              "one global heap"
+            ],
+            "evidence": {},
+            "example": "examples/base.toml",
+            "name": "dense",
+            "platforms": [
+              "x86_64",
+              "aarch64",
+              "riscv64"
+            ],
+            "requires": [],
+            "settings": {
+              "memory.heap": "dense"
+            },
+            "source": "src/platform/ostd/heap.rs",
+            "status": "builtin"
+          },
+          {
+            "authority": "framework",
+            "binding": "memory.placement",
+            "conflicts": [
+              "override requires gateway"
+            ],
+            "evidence": {},
+            "example": "examples/gateway.toml",
+            "name": "first",
+            "platforms": [
+              "x86_64",
+              "aarch64",
+              "riscv64"
+            ],
+            "requires": [],
+            "settings": {
+              "memory.placement": "first"
+            },
+            "source": "crates/components/src/lib.rs",
+            "status": "builtin"
+          },
+          {
+            "authority": "framework",
+            "binding": "memory.placement",
+            "conflicts": [
+              "override requires gateway"
+            ],
+            "evidence": {},
+            "example": "examples/gateway.toml",
+            "name": "reverse",
+            "platforms": [
+              "x86_64",
+              "aarch64",
+              "riscv64"
+            ],
+            "requires": [
+              "gateway"
+            ],
+            "settings": {
+              "memory.placement": "reverse"
+            },
+            "source": "crates/components/src/lib.rs",
+            "status": "builtin"
+          },
+          {
+            "authority": "framework",
+            "binding": "memory.placement",
+            "conflicts": [
+              "override requires gateway"
+            ],
+            "evidence": {},
+            "example": "examples/gateway.toml",
+            "name": "best-fit",
+            "platforms": [
+              "x86_64",
+              "aarch64",
+              "riscv64"
+            ],
+            "requires": [],
+            "settings": {
+              "memory.placement": "best-fit"
+            },
+            "source": "crates/components/src/lib.rs",
+            "status": "builtin"
+          },
+          {
+            "authority": "framework",
+            "binding": "memory.placement",
+            "conflicts": [
+              "override requires gateway"
+            ],
+            "evidence": {},
+            "example": "examples/gateway.toml",
+            "name": "worst-fit",
+            "platforms": [
+              "x86_64",
+              "aarch64",
+              "riscv64"
+            ],
+            "requires": [],
+            "settings": {
+              "memory.placement": "worst-fit"
+            },
+            "source": "crates/components/src/lib.rs",
+            "status": "builtin"
+          },
+          {
+            "authority": "framework",
+            "binding": "memory.placement",
+            "conflicts": [
+              "override requires gateway"
+            ],
+            "evidence": {},
+            "example": "examples/gateway.toml",
+            "name": "buddy",
+            "platforms": [
+              "x86_64",
+              "aarch64",
+              "riscv64"
+            ],
+            "requires": [],
+            "settings": {
+              "memory.placement": "buddy"
+            },
+            "source": "src/buddy.rs",
+            "status": "builtin"
+          },
+          {
+            "authority": "framework",
+            "binding": "memory.reclaim",
+            "conflicts": [
+              "override requires slab"
+            ],
+            "evidence": {},
+            "example": "examples/base.toml",
+            "name": "release-empty",
+            "platforms": [
+              "x86_64",
+              "aarch64",
+              "riscv64"
+            ],
+            "requires": [],
+            "settings": {
+              "memory.heap": "slab",
+              "memory.reclaim": "release-empty"
+            },
+            "source": "src/platform/ostd/heap.rs",
+            "status": "builtin"
+          },
+          {
+            "authority": "framework",
+            "binding": "memory.reclaim",
+            "conflicts": [
+              "override requires slab"
+            ],
+            "evidence": {},
+            "example": "examples/base.toml",
+            "name": "keep-one",
+            "platforms": [
+              "x86_64",
+              "aarch64",
+              "riscv64"
+            ],
+            "requires": [],
+            "settings": {
+              "memory.heap": "slab",
+              "memory.reclaim": "keep-one"
+            },
+            "source": "src/platform/ostd/heap.rs",
+            "status": "builtin"
+          },
+          {
+            "authority": "framework",
+            "binding": "memory.order",
+            "conflicts": [
+              "override requires slab"
+            ],
+            "evidence": {},
+            "example": "examples/base.toml",
+            "name": "recent",
+            "platforms": [
+              "x86_64",
+              "aarch64",
+              "riscv64"
+            ],
+            "requires": [],
+            "settings": {
+              "memory.heap": "slab",
+              "memory.order": "recent"
+            },
+            "source": "src/platform/ostd/heap.rs",
+            "status": "builtin"
+          },
+          {
+            "authority": "framework",
+            "binding": "memory.order",
+            "conflicts": [
+              "override requires slab"
+            ],
+            "evidence": {},
+            "example": "examples/base.toml",
+            "name": "rotate",
+            "platforms": [
+              "x86_64",
+              "aarch64",
+              "riscv64"
+            ],
+            "requires": [],
+            "settings": {
+              "memory.heap": "slab",
+              "memory.order": "rotate"
+            },
+            "source": "src/platform/ostd/heap.rs",
+            "status": "builtin"
+          },
+          {
+            "authority": "framework",
+            "binding": "memory.classes",
+            "conflicts": [
+              "override requires slab"
+            ],
+            "evidence": {},
+            "example": "examples/base.toml",
+            "name": "standard",
+            "platforms": [
+              "x86_64",
+              "aarch64",
+              "riscv64"
+            ],
+            "requires": [],
+            "settings": {
+              "memory.classes": "standard",
+              "memory.heap": "slab"
+            },
+            "source": "src/platform/ostd/heap.rs",
+            "status": "builtin"
+          },
+          {
+            "authority": "framework",
+            "binding": "memory.classes",
+            "conflicts": [
+              "override requires slab"
+            ],
+            "evidence": {},
+            "example": "examples/base.toml",
+            "name": "small",
+            "platforms": [
+              "x86_64",
+              "aarch64",
+              "riscv64"
+            ],
+            "requires": [],
+            "settings": {
+              "memory.classes": "small",
+              "memory.heap": "slab"
+            },
+            "source": "src/platform/ostd/heap.rs",
+            "status": "builtin"
+          },
+          {
+            "authority": "ordinary",
+            "binding": "memory.placement",
+            "conflicts": [
+              "requires matching descriptor and recipe version"
+            ],
+            "evidence": {
+              "aarch64": {
+                "config": "results/m1/aarch64/extensions/system.toml",
+                "uart": "results/m1/aarch64/extensions/run.uart"
+              },
+              "riscv64": {
+                "config": "results/m1/riscv64/extensions/system.toml",
+                "uart": "results/m1/riscv64/extensions/run.uart"
+              },
+              "x86_64": {
+                "config": "results/m1/x86_64/extensions/system.toml",
+                "uart": "results/m1/x86_64/extensions/run.uart"
+              }
+            },
+            "example": "developer/p13/placement.rs",
+            "name": "memory.placement",
+            "platforms": [
+              "x86_64",
+              "aarch64",
+              "riscv64"
+            ],
+            "requires": [
+              "Placement"
+            ],
+            "settings": {},
+            "source": "developer/p13/placement.rs",
+            "status": "external"
+          },
+          {
+            "authority": "ordinary",
+            "binding": "memory.classes_provider",
+            "conflicts": [
+              "requires matching descriptor and recipe version"
+            ],
+            "evidence": {
+              "aarch64": {
+                "config": "results/m1/aarch64/starter/system.toml",
+                "uart": "results/m1/aarch64/starter/run.uart"
+              },
+              "riscv64": {
+                "config": "results/m1/riscv64/starter/system.toml",
+                "uart": "results/m1/riscv64/starter/run.uart"
+              },
+              "x86_64": {
+                "config": "results/m1/x86_64/starter/system.toml",
+                "uart": "results/m1/x86_64/starter/run.uart"
+              }
+            },
+            "example": "tools/sdk/memory.rs",
+            "name": "memory.classes_provider",
+            "platforms": [
+              "x86_64",
+              "aarch64",
+              "riscv64"
+            ],
+            "requires": [
+              "SlabLimit"
+            ],
+            "settings": {},
+            "source": "tools/sdk/memory.rs",
+            "status": "external"
+          },
+          {
+            "authority": "ordinary",
+            "binding": "memory.order_provider",
+            "conflicts": [
+              "requires matching descriptor and recipe version"
+            ],
+            "evidence": {
+              "aarch64": {
+                "config": "results/m1/aarch64/starter/system.toml",
+                "uart": "results/m1/aarch64/starter/run.uart"
+              },
+              "riscv64": {
+                "config": "results/m1/riscv64/starter/system.toml",
+                "uart": "results/m1/riscv64/starter/run.uart"
+              },
+              "x86_64": {
+                "config": "results/m1/x86_64/starter/system.toml",
+                "uart": "results/m1/x86_64/starter/run.uart"
+              }
+            },
+            "example": "tools/sdk/memory.rs",
+            "name": "memory.order_provider",
+            "platforms": [
+              "x86_64",
+              "aarch64",
+              "riscv64"
+            ],
+            "requires": [
+              "PartialOrder"
+            ],
+            "settings": {},
+            "source": "tools/sdk/memory.rs",
+            "status": "external"
+          },
+          {
+            "authority": "ordinary",
+            "binding": "memory.reclaim_provider",
+            "conflicts": [
+              "requires matching descriptor and recipe version"
+            ],
+            "evidence": {
+              "aarch64": {
+                "config": "results/m1/aarch64/starter/system.toml",
+                "uart": "results/m1/aarch64/starter/run.uart"
+              },
+              "riscv64": {
+                "config": "results/m1/riscv64/starter/system.toml",
+                "uart": "results/m1/riscv64/starter/run.uart"
+              },
+              "x86_64": {
+                "config": "results/m1/x86_64/starter/system.toml",
+                "uart": "results/m1/x86_64/starter/run.uart"
+              }
+            },
+            "example": "tools/sdk/memory.rs",
+            "name": "memory.reclaim_provider",
+            "platforms": [
+              "x86_64",
+              "aarch64",
+              "riscv64"
+            ],
+            "requires": [
+              "Reclaim"
+            ],
+            "settings": {},
+            "source": "tools/sdk/memory.rs",
+            "status": "external"
+          },
+          {
+            "authority": "ordinary",
+            "binding": "memory.placement_provider",
+            "conflicts": [
+              "requires matching descriptor and recipe version"
+            ],
+            "evidence": {
+              "aarch64": {
+                "config": "results/m1/aarch64/custom/system.toml",
+                "uart": "results/m1/aarch64/custom/run.uart"
+              },
+              "riscv64": {
+                "config": "results/m1/riscv64/custom/system.toml",
+                "uart": "results/m1/riscv64/custom/run.uart"
+              },
+              "x86_64": {
+                "config": "results/m1/x86_64/custom/system.toml",
+                "uart": "results/m1/x86_64/custom/run.uart"
+              }
+            },
+            "example": "developer/p13/placement.rs",
+            "name": "memory.placement_provider",
+            "platforms": [
+              "x86_64",
+              "aarch64",
+              "riscv64"
+            ],
+            "requires": [
+              "Placement"
+            ],
+            "settings": {},
+            "source": "developer/p13/placement.rs",
+            "status": "external"
+          }
+        ],
+        "interfaces": {
+          "FreeRegions": {
+            "bound": "256 bytes / 16-byte units",
+            "context": "task",
+            "failure": "false",
+            "locked_review": false,
+            "review": true,
+            "signature": "pub trait FreeRegions { fn fits(&self, offset: usize, layout: Layout) -> bool; }",
+            "source": "crates/api/src/lib.rs",
+            "state": "shared snapshot until proposal"
+          },
+          "PartialOrder": {
+            "bound": "one bool",
+            "context": "const",
+            "failure": "compile-time mismatch",
+            "locked_review": false,
+            "review": false,
+            "signature": "pub trait PartialOrder { const OLDEST_FIRST: bool; }",
+            "source": "crates/api/src/lib.rs",
+            "state": "image constant"
+          },
+          "Placement": {
+            "bound": "16 positions in managed pool",
+            "context": "task",
+            "failure": "None or rejected offset",
+            "locked_review": false,
+            "review": false,
+            "signature": "pub trait Placement { fn propose(view: &impl FreeRegions, layout: Layout) -> Option<usize>; }",
+            "source": "crates/api/src/lib.rs",
+            "state": "borrow free view for one proposal, core commits"
+          },
+          "Reclaim": {
+            "bound": "one spare per class at most",
+            "context": "const",
+            "failure": "compile-time mismatch",
+            "locked_review": false,
+            "review": false,
+            "signature": "pub trait Reclaim { const KEEP_ONE: bool; }",
+            "source": "crates/api/src/lib.rs",
+            "state": "image constant"
+          },
+          "SlabLimit": {
+            "bound": "0, 256 or 2048 depending on profile",
+            "context": "const",
+            "failure": "compile-time mismatch",
+            "locked_review": false,
+            "review": false,
+            "signature": "pub trait SlabLimit { const MAX: usize; }",
+            "source": "crates/api/src/lib.rs",
+            "state": "image constant"
+          }
+        },
+        "internal": {
+          "full heap": {
+            "bound": "128 small pages",
+            "context": "pre-main and IRQ-disabled allocator",
+            "failure": "AllocError, OOM may abort",
+            "review": true,
+            "signature": "Layout -> HeapSlot / AllocError, HeapSlot -> Result",
+            "source": "experiments/m0/bank_main.rs",
+            "state": "adapter owns slot types, module holds pages"
+          }
+        }
+      },
+      "messaging": {
+        "implementations": [
+          {
+            "authority": "framework",
+            "binding": null,
+            "conflicts": [],
+            "evidence": {
+              "aarch64": {
+                "config": "results/m1/aarch64/standard/system.toml",
+                "uart": "results/m1/aarch64/standard/run.uart"
+              },
+              "riscv64": {
+                "config": "results/m1/riscv64/standard/system.toml",
+                "uart": "results/m1/riscv64/standard/run.uart"
+              },
+              "x86_64": {
+                "config": "results/m1/x86_64/standard/system.toml",
+                "uart": "results/m1/x86_64/standard/run.uart"
+              }
+            },
+            "example": "src/runtime.rs",
+            "name": "bounded publish",
+            "platforms": [
+              "x86_64",
+              "aarch64",
+              "riscv64"
+            ],
+            "requires": [
+              "AdmissionPolicy"
+            ],
+            "settings": {},
+            "source": "src/runtime.rs",
+            "status": "implemented"
+          },
+          {
+            "authority": "none",
+            "binding": null,
+            "conflicts": [],
+            "evidence": {},
+            "example": null,
+            "name": "external channel backend",
+            "platforms": [],
+            "requires": [
+              "channel"
+            ],
+            "settings": {},
+            "source": null,
+            "status": "missing"
+          },
+          {
+            "authority": "ordinary",
+            "binding": "execution.admission",
+            "conflicts": [
+              "requires matching descriptor and recipe version"
+            ],
+            "evidence": {
+              "aarch64": {
+                "config": "results/m1/aarch64/starter/system.toml",
+                "uart": "results/m1/aarch64/starter/run.uart"
+              },
+              "riscv64": {
+                "config": "results/m1/riscv64/starter/system.toml",
+                "uart": "results/m1/riscv64/starter/run.uart"
+              },
+              "x86_64": {
+                "config": "results/m1/x86_64/starter/system.toml",
+                "uart": "results/m1/x86_64/starter/run.uart"
+              }
+            },
+            "example": "tools/sdk/events.rs",
+            "name": "execution.admission",
+            "platforms": [
+              "x86_64",
+              "aarch64",
+              "riscv64"
+            ],
+            "requires": [
+              "AdmissionPolicy"
+            ],
+            "settings": {},
+            "source": "tools/sdk/events.rs",
+            "status": "external"
+          }
+        ],
+        "interfaces": {
+          "AdmissionPolicy": {
+            "bound": "4 output slots",
+            "context": "publish",
+            "failure": "false or core rejects",
+            "locked_review": false,
+            "review": false,
+            "signature": "pub trait AdmissionPolicy { fn accept(used: usize, capacity: usize) -> bool; }",
+            "source": "crates/api/src/lib.rs",
+            "state": "read counts, core owns storage"
+          }
+        }
+      },
+      "network": {
+        "implementations": [
+          {
+            "authority": "framework",
+            "binding": null,
+            "conflicts": [],
+            "evidence": {},
+            "example": null,
+            "name": "NE2000",
+            "platforms": [
+              "x86_64",
+              "aarch64",
+              "riscv64"
+            ],
+            "requires": [
+              "network"
+            ],
+            "settings": {},
+            "source": "src/workloads/net/mod.rs",
+            "status": "implemented"
+          },
+          {
+            "authority": "framework",
+            "binding": "network.queue",
+            "conflicts": [
+              "override requires mixed"
+            ],
+            "evidence": {},
+            "example": "examples/mixed.toml",
+            "name": "shared",
+            "platforms": [
+              "x86_64",
+              "aarch64",
+              "riscv64"
+            ],
+            "requires": [],
+            "settings": {
+              "network.queue": "shared"
+            },
+            "source": "src/workloads/net/mixed.rs",
+            "status": "builtin"
+          },
+          {
+            "authority": "framework",
+            "binding": "network.queue",
+            "conflicts": [
+              "override requires mixed"
+            ],
+            "evidence": {},
+            "example": "examples/mixed.toml",
+            "name": "reserved",
+            "platforms": [
+              "x86_64",
+              "aarch64",
+              "riscv64"
+            ],
+            "requires": [],
+            "settings": {
+              "network.queue": "reserved"
+            },
+            "source": "src/workloads/net/mixed.rs",
+            "status": "builtin"
+          },
+          {
+            "authority": "framework",
+            "binding": "network.admission",
+            "conflicts": [
+              "override requires mixed"
+            ],
+            "evidence": {},
+            "example": "examples/mixed.toml",
+            "name": "whole",
+            "platforms": [
+              "x86_64",
+              "aarch64",
+              "riscv64"
+            ],
+            "requires": [],
+            "settings": {
+              "network.admission": "whole"
+            },
+            "source": "src/workloads/net/admission.rs",
+            "status": "builtin"
+          },
+          {
+            "authority": "framework",
+            "binding": "network.admission",
+            "conflicts": [
+              "override requires mixed"
+            ],
+            "evidence": {},
+            "example": "examples/mixed.toml",
+            "name": "segmented",
+            "platforms": [
+              "x86_64",
+              "aarch64",
+              "riscv64"
+            ],
+            "requires": [],
+            "settings": {
+              "network.admission": "segmented"
+            },
+            "source": "src/workloads/net/admission.rs",
+            "status": "builtin"
+          },
+          {
+            "authority": "ordinary",
+            "binding": "application.worker",
+            "conflicts": [
+              "requires matching descriptor and recipe version"
+            ],
+            "evidence": {
+              "aarch64": {
+                "config": "results/m1/aarch64/industry/system.toml",
+                "uart": "results/m1/aarch64/industry/run.uart"
+              },
+              "riscv64": {
+                "config": "results/m1/riscv64/industry/system.toml",
+                "uart": "results/m1/riscv64/industry/run.uart"
+              },
+              "x86_64": {
+                "config": "results/m1/x86_64/industry/system.toml",
+                "uart": "results/m1/x86_64/industry/run.uart"
+              }
+            },
+            "example": "applications/industrial-gateway/app/src/lib.rs",
+            "name": "application.worker",
+            "platforms": [
+              "x86_64",
+              "aarch64",
+              "riscv64"
+            ],
+            "requires": [
+              "DatagramWorker"
+            ],
+            "settings": {},
+            "source": "applications/industrial-gateway/app/src/lib.rs",
+            "status": "external"
+          }
+        ],
+        "interfaces": {
+          "DatagramWorker": {
+            "bound": "12 input bytes",
+            "context": "UDP worker",
+            "failure": "status 2 and lane 255 reserved",
+            "locked_review": false,
+            "review": false,
+            "signature": "pub trait DatagramWorker { fn process(lane: u8, request: [u8; 12]) -> (u8, u32); }",
+            "source": "crates/api/src/lib.rs",
+            "state": "copy request and response, core owns socket"
+          }
+        }
+      },
+      "scheduler": {
+        "implementations": [
+          {
+            "authority": "framework",
+            "binding": null,
+            "conflicts": [],
+            "evidence": {
+              "aarch64": {
+                "config": "results/m1/aarch64/standard/system.toml",
+                "uart": "results/m1/aarch64/standard/run.uart"
+              },
+              "riscv64": {
+                "config": "results/m1/riscv64/standard/system.toml",
+                "uart": "results/m1/riscv64/standard/run.uart"
+              },
+              "x86_64": {
+                "config": "results/m1/x86_64/standard/system.toml",
+                "uart": "results/m1/x86_64/standard/run.uart"
+              }
+            },
+            "example": "crates/components/src/selector.rs",
+            "name": "Highest",
+            "platforms": [
+              "x86_64",
+              "aarch64",
+              "riscv64"
+            ],
+            "requires": [
+              "Select"
+            ],
+            "settings": {},
+            "source": "crates/components/src/selector.rs",
+            "status": "builtin"
+          },
+          {
+            "authority": "ordinary",
+            "binding": null,
+            "conflicts": [],
+            "evidence": {
+              "aarch64": {
+                "config": "results/m1/aarch64/selector/system.toml",
+                "uart": "results/m1/aarch64/selector/run.uart"
+              },
+              "riscv64": {
+                "config": "results/m1/riscv64/selector/system.toml",
+                "uart": "results/m1/riscv64/selector/run.uart"
+              },
+              "x86_64": {
+                "config": "results/m1/x86_64/selector/system.toml",
+                "uart": "results/m1/x86_64/selector/run.uart"
+              }
+            },
+            "example": "developer/p13/selector.rs",
+            "name": "near-two",
+            "platforms": [
+              "x86_64",
+              "aarch64",
+              "riscv64"
+            ],
+            "requires": [
+              "Select"
+            ],
+            "settings": {},
+            "source": "developer/p13/selector.rs",
+            "status": "external"
+          },
+          {
+            "authority": "reviewed",
+            "binding": null,
+            "conflicts": [
+              "ordinary client"
+            ],
+            "evidence": {
+              "x86_64": {
+                "config": "experiments/m0/sched_main.rs",
+                "uart": "results/m0/x86_64/sched/first.uart"
+              }
+            },
+            "example": "experiments/m0/sched.rs",
+            "name": "full scheduler",
+            "platforms": [
+              "x86_64"
+            ],
+            "requires": [
+              "Scheduler"
+            ],
+            "settings": {},
+            "source": "experiments/m0/sched.rs",
+            "status": "review-only"
+          },
+          {
+            "authority": "framework",
+            "binding": "scheduler.policy",
+            "conflicts": [
+              "one policy"
+            ],
+            "evidence": {},
+            "example": "examples/base.toml",
+            "name": "fifo",
+            "platforms": [
+              "x86_64",
+              "aarch64",
+              "riscv64"
+            ],
+            "requires": [
+              "ready-queue"
+            ],
+            "settings": {
+              "scheduler.policy": "fifo"
+            },
+            "source": "src/scheduler.rs",
+            "status": "builtin"
+          },
+          {
+            "authority": "framework",
+            "binding": "scheduler.policy",
+            "conflicts": [
+              "one policy"
+            ],
+            "evidence": {},
+            "example": "examples/base.toml",
+            "name": "priority",
+            "platforms": [
+              "x86_64",
+              "aarch64",
+              "riscv64"
+            ],
+            "requires": [
+              "priority-attribute",
+              "ready-queue"
+            ],
+            "settings": {
+              "scheduler.policy": "priority"
+            },
+            "source": "src/scheduler.rs",
+            "status": "builtin"
+          },
+          {
+            "authority": "framework",
+            "binding": "scheduler.policy",
+            "conflicts": [
+              "one policy",
+              "exit-fifo"
+            ],
+            "evidence": {},
+            "example": "examples/base.toml",
+            "name": "multilevel",
+            "platforms": [
+              "x86_64",
+              "aarch64",
+              "riscv64"
+            ],
+            "requires": [
+              "priority"
+            ],
+            "settings": {
+              "scheduler.policy": "multilevel"
+            },
+            "source": "src/policies/levels.rs",
+            "status": "builtin"
+          },
+          {
+            "authority": "framework",
+            "binding": "scheduler.policy",
+            "conflicts": [
+              "one policy",
+              "priority"
+            ],
+            "evidence": {},
+            "example": "examples/base.toml",
+            "name": "round-robin",
+            "platforms": [
+              "x86_64",
+              "aarch64",
+              "riscv64"
+            ],
+            "requires": [
+              "ready-queue",
+              "timer"
+            ],
+            "settings": {
+              "scheduler.policy": "round-robin"
+            },
+            "source": "src/policies/quantum.rs",
+            "status": "builtin"
+          },
+          {
+            "authority": "framework",
+            "binding": "scheduler.ready_queue",
+            "conflicts": [
+              "one store"
+            ],
+            "evidence": {},
+            "example": "examples/base.toml",
+            "name": "packed",
+            "platforms": [
+              "x86_64",
+              "aarch64",
+              "riscv64"
+            ],
+            "requires": [
+              "ready-queue"
+            ],
+            "settings": {
+              "scheduler.ready_queue": "packed"
+            },
+            "source": "src/policies/ready.rs",
+            "status": "builtin"
+          },
+          {
+            "authority": "framework",
+            "binding": "scheduler.ready_queue",
+            "conflicts": [
+              "one store"
+            ],
+            "evidence": {},
+            "example": "examples/base.toml",
+            "name": "ring",
+            "platforms": [
+              "x86_64",
+              "aarch64",
+              "riscv64"
+            ],
+            "requires": [
+              "ready-queue"
+            ],
+            "settings": {
+              "scheduler.ready_queue": "ring"
+            },
+            "source": "src/policies/ready.rs",
+            "status": "builtin"
+          },
+          {
+            "authority": "framework",
+            "binding": "scheduler.events.wake",
+            "conflicts": [
+              "override requires priority"
+            ],
+            "evidence": {},
+            "example": "examples/base.toml",
+            "name": "higher-priority",
+            "platforms": [
+              "x86_64",
+              "aarch64",
+              "riscv64"
+            ],
+            "requires": [],
+            "settings": {
+              "scheduler.events.wake": "higher-priority",
+              "scheduler.policy": "priority"
+            },
+            "source": "src/scheduler.rs",
+            "status": "builtin"
+          },
+          {
+            "authority": "framework",
+            "binding": "scheduler.events.wake",
+            "conflicts": [
+              "override requires priority"
+            ],
+            "evidence": {},
+            "example": "examples/base.toml",
+            "name": "defer",
+            "platforms": [
+              "x86_64",
+              "aarch64",
+              "riscv64"
+            ],
+            "requires": [
+              "priority"
+            ],
+            "settings": {
+              "scheduler.events.wake": "defer",
+              "scheduler.policy": "priority"
+            },
+            "source": "src/scheduler.rs",
+            "status": "builtin"
+          },
+          {
+            "authority": "framework",
+            "binding": "scheduler.events.exit",
+            "conflicts": [
+              "oldest excludes levels"
+            ],
+            "evidence": {},
+            "example": "examples/base.toml",
+            "name": "highest-priority",
+            "platforms": [
+              "x86_64",
+              "aarch64",
+              "riscv64"
+            ],
+            "requires": [],
+            "settings": {
+              "scheduler.events.exit": "highest-priority",
+              "scheduler.policy": "priority"
+            },
+            "source": "src/scheduler.rs",
+            "status": "builtin"
+          },
+          {
+            "authority": "framework",
+            "binding": "scheduler.events.exit",
+            "conflicts": [
+              "oldest excludes levels"
+            ],
+            "evidence": {},
+            "example": "examples/base.toml",
+            "name": "oldest",
+            "platforms": [
+              "x86_64",
+              "aarch64",
+              "riscv64"
+            ],
+            "requires": [
+              "priority"
+            ],
+            "settings": {
+              "scheduler.events.exit": "oldest",
+              "scheduler.policy": "priority"
+            },
+            "source": "src/scheduler.rs",
+            "status": "builtin"
+          },
+          {
+            "authority": "framework",
+            "binding": "scheduler.partition",
+            "conflicts": [
+              "override requires multilevel"
+            ],
+            "evidence": {},
+            "example": "examples/base.toml",
+            "name": "rank",
+            "platforms": [
+              "x86_64",
+              "aarch64",
+              "riscv64"
+            ],
+            "requires": [],
+            "settings": {
+              "scheduler.partition": "rank",
+              "scheduler.policy": "multilevel"
+            },
+            "source": "src/policies/levels.rs",
+            "status": "builtin"
+          },
+          {
+            "authority": "framework",
+            "binding": "scheduler.partition",
+            "conflicts": [
+              "override requires multilevel"
+            ],
+            "evidence": {},
+            "example": "examples/base.toml",
+            "name": "parity",
+            "platforms": [
+              "x86_64",
+              "aarch64",
+              "riscv64"
+            ],
+            "requires": [],
+            "settings": {
+              "scheduler.partition": "parity",
+              "scheduler.policy": "multilevel"
+            },
+            "source": "src/policies/levels.rs",
+            "status": "builtin"
+          },
+          {
+            "authority": "framework",
+            "binding": "scheduler.wait",
+            "conflicts": [
+              "override requires multilevel"
+            ],
+            "evidence": {},
+            "example": "examples/base.toml",
+            "name": "highest",
+            "platforms": [
+              "x86_64",
+              "aarch64",
+              "riscv64"
+            ],
+            "requires": [],
+            "settings": {
+              "scheduler.policy": "multilevel",
+              "scheduler.wait": "highest"
+            },
+            "source": "src/policies/levels.rs",
+            "status": "builtin"
+          },
+          {
+            "authority": "framework",
+            "binding": "scheduler.wait",
+            "conflicts": [
+              "override requires multilevel"
+            ],
+            "evidence": {},
+            "example": "examples/base.toml",
+            "name": "oldest",
+            "platforms": [
+              "x86_64",
+              "aarch64",
+              "riscv64"
+            ],
+            "requires": [],
+            "settings": {
+              "scheduler.policy": "multilevel",
+              "scheduler.wait": "oldest"
+            },
+            "source": "src/policies/levels.rs",
+            "status": "builtin"
+          },
+          {
+            "authority": "ordinary",
+            "binding": "scheduler.selector",
+            "conflicts": [
+              "requires matching descriptor and recipe version"
+            ],
+            "evidence": {
+              "aarch64": {
+                "config": "results/m1/aarch64/selector/system.toml",
+                "uart": "results/m1/aarch64/selector/run.uart"
+              },
+              "riscv64": {
+                "config": "results/m1/riscv64/selector/system.toml",
+                "uart": "results/m1/riscv64/selector/run.uart"
+              },
+              "x86_64": {
+                "config": "results/m1/x86_64/selector/system.toml",
+                "uart": "results/m1/x86_64/selector/run.uart"
+              }
+            },
+            "example": "developer/p13/selector.rs",
+            "name": "scheduler.selector",
+            "platforms": [
+              "x86_64",
+              "aarch64",
+              "riscv64"
+            ],
+            "requires": [
+              "Select"
+            ],
+            "settings": {},
+            "source": "developer/p13/selector.rs",
+            "status": "external"
+          },
+          {
+            "authority": "ordinary",
+            "binding": "scheduler.hooks",
+            "conflicts": [
+              "requires matching descriptor and recipe version"
+            ],
+            "evidence": {
+              "aarch64": {
+                "config": "results/m1/aarch64/quantum/system.toml",
+                "uart": "results/m1/aarch64/quantum/run.uart"
+              },
+              "riscv64": {
+                "config": "results/m1/riscv64/quantum/system.toml",
+                "uart": "results/m1/riscv64/quantum/run.uart"
+              },
+              "x86_64": {
+                "config": "results/m1/x86_64/quantum/system.toml",
+                "uart": "results/m1/x86_64/quantum/run.uart"
+              }
+            },
+            "example": "developer/p13/hooks.rs",
+            "name": "scheduler.hooks",
+            "platforms": [
+              "x86_64",
+              "aarch64",
+              "riscv64"
+            ],
+            "requires": [
+              "SchedulerEventHandler"
+            ],
+            "settings": {},
+            "source": "developer/p13/hooks.rs",
+            "status": "external"
+          }
+        ],
+        "interfaces": {
+          "Rank": {
+            "bound": "u8",
+            "context": "selection",
+            "failure": "infallible",
+            "locked_review": true,
+            "review": false,
+            "signature": "pub trait Rank { fn rank(&self) -> u8; }",
+            "source": "crates/api/src/lib.rs",
+            "state": "shared value for comparison"
+          },
+          "Request": {
+            "bound": "one comparison",
+            "context": "reviewed runqueue lock",
+            "failure": "false defers",
+            "locked_review": true,
+            "review": true,
+            "signature": "pub trait Request<A> { fn request(current: &A, incoming: &A) -> bool; }",
+            "source": "crates/api/src/lib.rs",
+            "state": "borrow two ranks for one event"
+          },
+          "SchedulerEventHandler": {
+            "bound": "0, 1 or 3 ticks",
+            "context": "const",
+            "failure": "compile-time mismatch",
+            "locked_review": false,
+            "review": false,
+            "signature": "pub trait SchedulerEventHandler { const PREEMPT_HIGHER: bool; const QUANTUM: u8; }",
+            "source": "crates/api/src/lib.rs",
+            "state": "image constants, tick state held by core"
+          },
+          "Select": {
+            "bound": "8 slots",
+            "context": "task snapshot or reviewed locked builtin",
+            "failure": "None or invalid index -> core fallback",
+            "locked_review": true,
+            "review": false,
+            "signature": "pub trait Select<A> { fn pick(ready: &[A]) -> Option<usize>; }",
+            "source": "crates/api/src/lib.rs",
+            "state": "borrowed candidate slice until return"
+          }
+        },
+        "internal": {
+          "full scheduler": {
+            "bound": "8 handles",
+            "context": "IRQ-disabled critical section",
+            "failure": "closed probe only, overflow panics",
+            "review": true,
+            "signature": "enqueue / update / pick / dequeue",
+            "source": "experiments/m0/sched_main.rs",
+            "state": "adapter owns handles, module owns order"
+          }
+        }
+      },
+      "services": {
+        "implementations": [
+          {
+            "authority": "framework",
+            "binding": null,
+            "conflicts": [],
+            "evidence": {},
+            "example": null,
+            "name": "dispatcher",
+            "platforms": [
+              "x86_64",
+              "aarch64",
+              "riscv64"
+            ],
+            "requires": [
+              "Route"
+            ],
+            "settings": {},
+            "source": "src/dispatch.rs",
+            "status": "implemented"
+          },
+          {
+            "authority": "ordinary",
+            "binding": "services.routine",
+            "conflicts": [
+              "requires matching descriptor and recipe version"
+            ],
+            "evidence": {
+              "aarch64": {
+                "config": "results/m1/aarch64/extensions/system.toml",
+                "uart": "results/m1/aarch64/extensions/run.uart"
+              },
+              "riscv64": {
+                "config": "results/m1/riscv64/extensions/system.toml",
+                "uart": "results/m1/riscv64/extensions/run.uart"
+              },
+              "x86_64": {
+                "config": "results/m1/x86_64/extensions/system.toml",
+                "uart": "results/m1/x86_64/extensions/run.uart"
+              }
+            },
+            "example": "developer/p13/filter.rs",
+            "name": "services.routine",
+            "platforms": [
+              "x86_64",
+              "aarch64",
+              "riscv64"
+            ],
+            "requires": [
+              "ServiceRoutine"
+            ],
+            "settings": {},
+            "source": "developer/p13/filter.rs",
+            "status": "external"
+          },
+          {
+            "authority": "ordinary",
+            "binding": "services.injector",
+            "conflicts": [
+              "requires matching descriptor and recipe version"
+            ],
+            "evidence": {
+              "aarch64": {
+                "config": "results/m1/aarch64/starter/system.toml",
+                "uart": "results/m1/aarch64/starter/run.uart"
+              },
+              "riscv64": {
+                "config": "results/m1/riscv64/starter/system.toml",
+                "uart": "results/m1/riscv64/starter/run.uart"
+              },
+              "x86_64": {
+                "config": "results/m1/x86_64/starter/system.toml",
+                "uart": "results/m1/x86_64/starter/run.uart"
+              }
+            },
+            "example": "tools/sdk/service.rs",
+            "name": "services.injector",
+            "platforms": [
+              "x86_64",
+              "aarch64",
+              "riscv64"
+            ],
+            "requires": [
+              "ServiceInjector"
+            ],
+            "settings": {},
+            "source": "tools/sdk/service.rs",
+            "status": "external"
+          }
+        ],
+        "interfaces": {
+          "ServiceInjector": {
+            "bound": "one u16 route id",
+            "context": "task",
+            "failure": "no return channel",
+            "locked_review": false,
+            "review": false,
+            "signature": "pub trait ServiceInjector { fn enter(id: u16); fn leave(id: u16); }",
+            "source": "crates/api/src/lib.rs",
+            "state": "enter/leave around synchronous call"
+          },
+          "ServiceRoutine": {
+            "bound": "u32",
+            "context": "task",
+            "failure": "Denied",
+            "locked_review": false,
+            "review": false,
+            "signature": "pub trait ServiceRoutine { fn call(input: u32) -> Result<u32, Denied>; }",
+            "source": "crates/api/src/lib.rs",
+            "state": "one copied request and reply"
+          },
+          "Stage": {
+            "bound": "one typed payload",
+            "context": "task",
+            "failure": "stage-specific Output",
+            "locked_review": false,
+            "review": false,
+            "signature": "pub trait Stage<Input> { type Output; fn apply(&mut self, input: Input) -> Self::Output; }",
+            "source": "crates/api/src/lib.rs",
+            "state": "consume input, exclusive stage borrow per call"
+          }
+        }
+      },
+      "task": {
+        "implementations": [
+          {
+            "authority": "framework",
+            "binding": null,
+            "conflicts": [],
+            "evidence": {},
+            "example": null,
+            "name": "record",
+            "platforms": [
+              "x86_64",
+              "aarch64",
+              "riscv64"
+            ],
+            "requires": [
+              "TaskAttribute"
+            ],
+            "settings": {},
+            "source": "src/recipe.rs",
+            "status": "implemented"
+          },
+          {
+            "authority": "ordinary",
+            "binding": "task.extension",
+            "conflicts": [
+              "requires matching descriptor and recipe version"
+            ],
+            "evidence": {
+              "aarch64": {
+                "config": "results/m1/aarch64/extensions/system.toml",
+                "uart": "results/m1/aarch64/extensions/run.uart"
+              },
+              "riscv64": {
+                "config": "results/m1/riscv64/extensions/system.toml",
+                "uart": "results/m1/riscv64/extensions/run.uart"
+              },
+              "x86_64": {
+                "config": "results/m1/x86_64/extensions/system.toml",
+                "uart": "results/m1/x86_64/extensions/run.uart"
+              }
+            },
+            "example": "developer/p13/task.rs",
+            "name": "task.extension",
+            "platforms": [
+              "x86_64",
+              "aarch64",
+              "riscv64"
+            ],
+            "requires": [
+              "TaskInitializer",
+              "TaskFinalizer"
+            ],
+            "settings": {},
+            "source": "developer/p13/task.rs",
+            "status": "external"
+          }
+        ],
+        "interfaces": {
+          "TaskAttribute": {
+            "bound": "64 bytes",
+            "context": "task",
+            "failure": "compile-time rejection",
+            "locked_review": false,
+            "review": false,
+            "signature": "pub trait TaskAttribute { fn label(value: Self::Value) -> u32; type Value: Copy + Send + Sync + 'static; }",
+            "source": "crates/api/src/lib.rs",
+            "state": "Copy value held from init to finish"
+          },
+          "TaskFinalizer": {
+            "bound": "once per successful guard",
+            "context": "finalization",
+            "failure": "no return channel",
+            "locked_review": false,
+            "review": false,
+            "signature": "pub trait TaskFinalizer: TaskAttribute { fn finish(value: Self::Value); }",
+            "source": "crates/api/src/lib.rs",
+            "state": "consume copy on guard drop"
+          },
+          "TaskInitializer": {
+            "bound": "once per creation",
+            "context": "creation",
+            "failure": "Denied",
+            "locked_review": false,
+            "review": false,
+            "signature": "pub trait TaskInitializer: TaskAttribute { fn init(rank: u8) -> Result<Self::Value, Denied>; }",
+            "source": "crates/api/src/lib.rs",
+            "state": "rank by value, returns task-owned value"
+          }
+        }
+      },
+      "timer": {
+        "implementations": [
+          {
+            "authority": "framework",
+            "binding": null,
+            "conflicts": [],
+            "evidence": {
+              "aarch64": {
+                "config": "results/m1/aarch64/standard/system.toml",
+                "uart": "results/m1/aarch64/standard/run.uart"
+              },
+              "riscv64": {
+                "config": "results/m1/riscv64/standard/system.toml",
+                "uart": "results/m1/riscv64/standard/run.uart"
+              },
+              "x86_64": {
+                "config": "results/m1/x86_64/standard/system.toml",
+                "uart": "results/m1/x86_64/standard/run.uart"
+              }
+            },
+            "example": "src/platform/ostd/mod.rs",
+            "name": "arm_probe",
+            "platforms": [
+              "x86_64",
+              "aarch64",
+              "riscv64"
+            ],
+            "requires": [
+              "single CPU"
+            ],
+            "settings": {},
+            "source": "src/platform/ostd/mod.rs",
+            "status": "implemented"
+          },
+          {
+            "authority": "none",
+            "binding": null,
+            "conflicts": [],
+            "evidence": {},
+            "example": null,
+            "name": "external timer driver",
+            "platforms": [],
+            "requires": [
+              "IRQ"
+            ],
+            "settings": {},
+            "source": null,
+            "status": "missing"
+          }
+        ],
+        "interfaces": {},
+        "internal": {
+          "arm_probe": {
+            "bound": "one local callback and one alarm",
+            "context": "single CPU boot task",
+            "failure": "no retry, registration once",
+            "review": true,
+            "signature": "() -> usize",
+            "source": "src/platform/ostd/mod.rs",
+            "state": "caller owns alarm until tick, guard dropped on return"
+          }
+        }
+      }
+    },
+    "counts": {
+      "choice_fields": 14,
+      "choice_values": 39,
+      "external_bindings": 15,
+      "public_traits": 23
+    }
+  },
+  "models": {
+    "actuator": [
+      "actuator",
+      "priority",
+      "event-loop"
+    ],
+    "datagram": [
+      "datagram",
+      "fifo",
+      "udp-workers"
+    ],
+    "event": [
+      "app",
+      "custom",
+      "event-loop"
+    ],
+    "gateway": [
+      "gateway",
+      "priority",
+      "frame-workers"
+    ],
+    "monitor": [
+      "monitor",
+      "priority",
+      "event-loop"
+    ],
+    "thread": [
+      "app",
+      "custom",
+      "thread"
+    ]
+  },
+  "platforms": [
+    "x86_64",
+    "aarch64",
+    "riscv64"
+  ],
+  "policies": {
+    "application.package": {
+      "choices": {
+        "actuator": "actuator",
+        "base": "",
+        "gateway": "gateway",
+        "mixed": "mixed",
+        "monitor": "monitor",
+        "udp": "udp"
+      },
+      "default": "base"
+    },
+    "memory.classes": {
+      "choices": {
+        "small": "heap-small",
+        "standard": ""
+      },
+      "default": "standard"
+    },
+    "memory.heap": {
+      "choices": {
+        "default": "",
+        "dense": "dense",
+        "pages": "heap-pages",
+        "slab": "heap-slab"
+      },
+      "default": "default"
+    },
+    "memory.order": {
+      "choices": {
+        "recent": "",
+        "rotate": "heap-spread"
+      },
+      "default": "recent"
+    },
+    "memory.placement": {
+      "choices": {
+        "best-fit": "best-fit",
+        "buddy": "buddy",
+        "first": "",
+        "reverse": "reverse",
+        "worst-fit": "worst-fit"
+      },
+      "default": "first"
+    },
+    "memory.reclaim": {
+      "choices": {
+        "keep-one": "heap-cache",
+        "release-empty": ""
+      },
+      "default": "release-empty"
+    },
+    "network.admission": {
+      "choices": {
+        "segmented": "segmented",
+        "whole": ""
+      },
+      "default": "whole"
+    },
+    "network.queue": {
+      "choices": {
+        "reserved": "reserved",
+        "shared": ""
+      },
+      "default": "shared"
+    },
+    "scheduler.events.exit": {
+      "choices": {
+        "highest-priority": "",
+        "oldest": "exit-fifo"
+      },
+      "default": "highest-priority"
+    },
+    "scheduler.events.wake": {
+      "choices": {
+        "defer": "passive",
+        "higher-priority": ""
+      },
+      "default": "higher-priority"
+    },
+    "scheduler.partition": {
+      "choices": {
+        "parity": "parity",
+        "rank": ""
+      },
+      "default": "rank"
+    },
+    "scheduler.policy": {
+      "choices": {
+        "fifo": "",
+        "multilevel": "levels",
+        "priority": "priority",
+        "round-robin": "slice"
+      },
+      "default": "fifo"
+    },
+    "scheduler.ready_queue": {
+      "choices": {
+        "packed": "",
+        "ring": "ring"
+      },
+      "default": "packed"
+    },
+    "scheduler.wait": {
+      "choices": {
+        "highest": "",
+        "oldest": "wait-oldest"
+      },
+      "default": "highest"
+    }
+  },
+  "ports": {
+    "Admission": {
+      "default": "Standard",
+      "field": "execution.admission",
+      "kind": "admission",
+      "parent": "execution.events"
+    },
+    "Classes": {
+      "default": null,
+      "field": "memory.classes_provider",
+      "kind": "classes",
+      "parent": "memory.strategy"
+    },
+    "Hooks": {
+      "default": "Standard",
+      "field": "scheduler.hooks",
+      "kind": "hooks",
+      "parent": "scheduler.selector"
+    },
+    "Injector": {
+      "default": "Standard",
+      "field": "services.injector",
+      "kind": "injector",
+      "parent": "services.routine"
+    },
+    "Map": {
+      "default": "Standard",
+      "field": "execution.handler",
+      "kind": "handler",
+      "parent": "execution.events"
+    },
+    "Order": {
+      "default": null,
+      "field": "memory.order_provider",
+      "kind": "order",
+      "parent": "memory.strategy"
+    },
+    "Pool": {
+      "default": "Scan<256,16,false>",
+      "field": "memory.placement",
+      "kind": "placement",
+      "parent": "memory.strategy"
+    },
+    "Retention": {
+      "default": null,
+      "field": "memory.reclaim_provider",
+      "kind": "reclaim",
+      "parent": "memory.strategy"
+    },
+    "Routine": {
+      "default": "Standard",
+      "field": "services.routine",
+      "kind": "service",
+      "parent": null
+    },
+    "Selector": {
+      "default": "Highest",
+      "field": "scheduler.selector",
+      "kind": "selector",
+      "parent": null
+    },
+    "Task": {
+      "default": "Standard",
+      "field": "task.extension",
+      "kind": "task",
+      "parent": null
+    }
+  },
+  "roles": {
+    "controller": {
+      "context": "irq-locked",
+      "domain": "rt",
+      "trait": "Controller"
+    },
+    "dispatcher": {
+      "context": "value-only",
+      "domain": "flow",
+      "trait": "Dispatcher"
+    },
+    "executor": {
+      "context": "value-only",
+      "domain": "flow",
+      "trait": "Executor"
+    },
+    "global_heap": {
+      "context": "boot-irq",
+      "domain": "mem",
+      "trait": "Heap"
+    },
+    "pool": {
+      "context": "pool-locked",
+      "domain": "mem",
+      "trait": "Pool"
+    },
+    "ready_queue": {
+      "context": "irq-locked",
+      "domain": "rt",
+      "trait": "ReadyQueue"
+    },
+    "scheduler": {
+      "context": "irq-locked",
+      "domain": "rt",
+      "queue": [
+        "external",
+        "internal"
+      ],
+      "trait": "Scheduler"
+    },
+    "services": {
+      "context": "value-only",
+      "domain": "flow",
+      "trait": "Services"
+    },
+    "task_record": {
+      "context": "irq-locked",
+      "domain": "rt",
+      "trait": "TaskRecord"
+    }
+  },
+  "version": 1
+}

@@ -1,0 +1,130 @@
+archive,reason,count
+host.txt,BLOCK .cargo/config.toml forbidden host,1
+host.txt,BLOCK Cargo.lock unapproved manifest,1
+host.txt,BLOCK Cargo.toml unapproved manifest,1
+host.txt,BLOCK E0053 error[E0053]: method `map` has an incompatible type for trait,1
+host.txt,BLOCK E0432 error[E0432]: unresolved import `aster_iot`,1
+host.txt,BLOCK E0432 error[E0432]: unresolved import `ostd`,1
+host.txt,BLOCK E0599 error[E0599]: no method named `yield_now` found for reference `&dyn EventContext` in the current scope,1
+host.txt,BLOCK S1 worker worker requires UDP,1
+host.txt,BLOCK S3 classes memory.heap requires slab,1
+host.txt,BLOCK S5 placement_provider placement provider requires Gateway frame pool,1
+host.txt,BLOCK S6 capacity gateway -> scheduler.capacity expected [8],1
+host.txt,BLOCK api/Cargo.toml unapproved manifest,1
+host.txt,BLOCK app/Cargo.toml unapproved manifest,6
+host.txt,BLOCK app/Cargo.toml unapproved manifest or lock: app/Cargo.toml,1
+host.txt,BLOCK app/build.rs forbidden host,1
+host.txt,BLOCK components/my_events/build.rs forbidden host input components/my_events/build.rs,1
+host.txt,BLOCK components/my_events/component.toml contract mismatch,1
+host.txt,BLOCK components/my_selector/Cargo.toml unapproved manifest,6
+host.txt,BLOCK components/my_selector/build.rs forbidden host,1
+host.txt,BLOCK components/my_selector/component.toml critical-path authority cannot be declared by a client,1
+host.txt,BLOCK cooperative period_ticks period requires event sensor,1
+host.txt,"BLOCK extensions handler duplicate or incompatible binding my_task: expected ['events', 'handler']",1
+host.txt,BLOCK incompatible binding,3
+host.txt,BLOCK industry network udp -> devices.network expected ['ne2000'],1
+host.txt,BLOCK invalid choice,1
+host.txt,BLOCK iot-api pub unsafe fn bypass() {} declaration of an `unsafe` function,1
+host.txt,BLOCK iot-api use aster_iot::assembly::Pool; E0433,1
+host.txt,BLOCK iot-api use ostd::arch::serial::SERIAL_PORT; E0433,1
+host.txt,BLOCK iot-apps pub unsafe fn bypass() {} declaration of an `unsafe` function,1
+host.txt,BLOCK iot-apps use aster_iot::assembly::Pool; E0433,1
+host.txt,BLOCK iot-apps use ostd::arch::serial::SERIAL_PORT; E0433,1
+host.txt,BLOCK iot-components pub unsafe fn bypass() {} declaration of an `unsafe` function,1
+host.txt,BLOCK iot-components use aster_iot::assembly::Pool; E0433,1
+host.txt,BLOCK iot-components use ostd::arch::serial::SERIAL_PORT; E0433,1
+host.txt,BLOCK logic requires,3
+host.txt,BLOCK metadata iot-api build dependency iot-api: forbidden dependency,1
+host.txt,BLOCK metadata iot-api build script iot-api: only a library is allowed,1
+host.txt,BLOCK metadata iot-api optional alias iot-api: forbidden dependency,1
+host.txt,BLOCK metadata iot-apps build dependency iot-apps: forbidden dependency,1
+host.txt,BLOCK metadata iot-apps build script iot-apps: only a library is allowed,1
+host.txt,BLOCK metadata iot-apps optional alias iot-apps: forbidden dependency,1
+host.txt,BLOCK metadata iot-components build dependency iot-components: forbidden dependency,1
+host.txt,BLOCK metadata iot-components build script iot-components: only a library is allowed,1
+host.txt,BLOCK metadata iot-components optional alias iot-components: forbidden dependency,1
+host.txt,BLOCK quantum hooks unknown provider unknown,1
+host.txt,BLOCK require new,1
+host.txt,BLOCK standard inputs expected up to 64 u32 inputs,1
+host.txt,BLOCK system.toml critical-path authority cannot be declared by a client,1
+host.txt,BLOCK system.toml duplicate,1
+host.txt,BLOCK system.toml expected components,1
+host.txt,BLOCK system.toml policy requires,1
+host.txt,BLOCK system.toml unapproved settings,1
+host.txt,BLOCK temperature sensor period requires event sensor,1
+host.txt,REJECT bad_unit E0080,1
+host.txt,REJECT conflict conflict,1
+host.txt,REJECT cycle cycle,1
+host.txt,REJECT devices.network devices.network,1
+host.txt,REJECT devices.uart devices.uart,1
+host.txt,REJECT execution.model execution.model,1
+host.txt,REJECT global-heap claimed,1
+host.txt,REJECT heap_reclaim_role E0277,1
+host.txt,REJECT heap_slot_role E0277,1
+host.txt,REJECT memory.check custom heap,1
+host.txt,REJECT memory.placement requires gateway,1
+host.txt,REJECT memory.reclaim requires slab,1
+host.txt,REJECT network.queue require mixed,1
+host.txt,REJECT no_rank E0277,1
+host.txt,REJECT overwrite overwrite,1
+host.txt,REJECT quantum quantum,1
+host.txt,REJECT resources.memory_budget memory_budget,1
+host.txt,REJECT rustc QueueStore,1
+host.txt,REJECT rustc profile mismatch,1
+host.txt,REJECT scheduler.capacity scheduler.capacity,1
+host.txt,REJECT scheduler.name unknown field,1
+host.txt,REJECT scheduler.partition multilevel,1
+host.txt,REJECT scheduler.policy scheduler.policy,1
+host.txt,REJECT scheduler.quantum scheduler.quantum,1
+host.txt,REJECT services.timer kernel -> timer,1
+host.txt,REJECT system.name system.name,1
+host.txt,REJECT system.platform system.platform,1
+host.txt,REJECT system.version system.version,1
+host.txt,REJECT task.attributes requires priority,2
+host.txt,REJECT task.max_tasks expected int,1
+host.txt,REJECT uart0 claimed,1
+host.txt,REJECT wrong_hook E0599,1
+host.txt,REJECT wrong_stage E0599,1
+flow-host.txt,BLOCK 95 requires scaled services,1
+flow-host.txt,BLOCK 95 requires thread service,1
+flow-host.txt,BLOCK application.manifest -> app.requires -> network.datagram@1 -> permissions.allow denied,1
+flow-host.txt,BLOCK application.manifest -> app.requires -> sensor.read@1 -> permissions.allow denied,1
+flow-host.txt,BLOCK executor task budget,1
+flow-host.txt,BLOCK expected ordinary local file flow/missing.rs,1
+flow-host.txt,BLOCK external unsafe,1
+flow-host.txt,BLOCK invalid executor name,1
+flow-host.txt,BLOCK modules.dispatcher incompatible,1
+flow-host.txt,BLOCK modules.executor incompatible,1
+flow-host.txt,BLOCK modules.services incompatible,1
+flow-host.txt,BLOCK service operation,1
+flow-host.txt,BLOCK thread requires synchronous service,1
+m3-host.txt,BLOCK app.model event -> app.requires incompatible ['task.spawn@1'],1
+m3-host.txt,BLOCK app.model event -> modules.scheduler expected custom,1
+m3-host.txt,BLOCK app.model event -> resources.outputs expected 4..4,1
+m3-host.txt,BLOCK app.model event -> resources.tasks expected 2..8,1
+m3-host.txt,BLOCK app.requires -> bindings.service.call@1 -> components.double expected service,1
+m3-host.txt,BLOCK app.requires -> sensor.read@1 -> timer.periodic@1 -> parameters.period_ticks,1
+m3-host.txt,BLOCK app.state_bytes expected 0..4096,1
+m3-host.txt,BLOCK application missing [] unknown/conflicting ['package'],1
+m3-host.txt,BLOCK application.manifest -> app.requires -> platform.clock@1 private platform interface,1
+m3-host.txt,BLOCK application.manifest -> app.requires -> sensor.read@1 -> bindings.sensor.read@1: no provider for missing,1
+m3-host.txt,BLOCK application.manifest -> app.requires -> sensor.read@1 -> permissions.allow denied,1
+m3-host.txt,"BLOCK application.manifest -> app.requires -> sensor.read@1 -> simulated-sensor -> timer.periodic@1 -> bindings.timer.periodic@1: ambiguous ['tick-timer', 'second']",1
+m3-host.txt,BLOCK application.manifest -> app.requires -> sensor.read@1 -> simulated-sensor -> timer.periodic@1 -> bindings.timer.periodic@1: no provider for timer.periodic@1,1
+m3-host.txt,BLOCK application.manifest -> app.requires -> sensor.read@1 -> simulated-sensor -> timer.periodic@1 -> loop -> sensor.read@1 initialization cycle,1
+m3-host.txt,BLOCK application.manifest -> app.requires -> sensor.read@2 -> bindings.sensor.read@2: no provider for sensor.read@2,1
+m3-host.txt,BLOCK application.manifest -> app.requires -> serial.frames@1 -> board-port: uart0 already owned by serial-console,1
+m3-host.txt,BLOCK application.manifest -> unused bindings ['platform.nic@1'],1
+m3-host.txt,BLOCK application.manifest requires app.toml,1
+m3-host.txt,BLOCK parameters missing [] unknown/conflicting ['unknown'],1
+memory-host.txt,BLOCK external memory review required,1
+memory-host.txt,BLOCK heap binding conflict,1
+memory-host.txt,BLOCK invalid memory identifier,1
+memory-host.txt,BLOCK invalid slab classes,6
+memory-host.txt,BLOCK memory approval mismatch,1
+memory-host.txt,BLOCK memory contract,1
+memory-host.txt,BLOCK memory missing unknown,1
+memory-host.txt,BLOCK memory requires deployment --review,1
+memory-host.txt,BLOCK memory role,1
+memory-host.txt,BLOCK unexpected memory input,1
+memory-host.txt,BLOCK unused pool,1

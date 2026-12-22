@@ -1,0 +1,413 @@
+config,version,roles,capabilities,ports,edges
+aarch64/actuator,1,0,0,0,{}
+aarch64/custom,2,0,0,11,{}
+aarch64/event,2,0,0,11,{}
+aarch64/gateway,1,0,0,0,{}
+aarch64/industrial-gateway,1,0,0,0,{}
+aarch64/legacy-actuator,1,0,0,0,{}
+aarch64/legacy-gateway,1,0,0,0,{}
+aarch64/legacy-monitor,1,0,0,0,{}
+aarch64/monitor,1,0,0,0,{}
+aarch64/product-actuator,2,0,5,0,{}
+aarch64/product-external-service,2,0,6,0,{}
+aarch64/product-gateway,2,0,5,0,{}
+aarch64/product-industrial-gateway,2,0,7,0,{}
+aarch64/product-monitor,2,0,5,0,{}
+aarch64/product-offset,2,0,7,0,{}
+aarch64/product-pruned,2,0,7,0,{}
+aarch64/product-renamed,2,0,7,0,{}
+aarch64/product-standard-service,2,0,6,0,{}
+aarch64/product-temperature,2,0,7,0,{}
+aarch64/product-window,2,0,7,0,{}
+aarch64/temperature,2,0,0,11,{}
+aarch64/thread,2,0,0,11,{}
+aarch64/udp,1,0,0,0,{}
+epoch/aarch64/frozen,2,0,0,11,{}
+epoch/aarch64/m3,2,0,0,11,{}
+epoch/aarch64/p13,2,0,0,11,{}
+epoch/riscv64/frozen,2,0,0,11,{}
+epoch/riscv64/m3,2,0,0,11,{}
+epoch/riscv64/p13,2,0,0,11,{}
+epoch/x86_64/frozen,2,0,0,11,{}
+epoch/x86_64/m3,2,0,0,11,{}
+epoch/x86_64/p13,2,0,0,11,{}
+firstbase/aarch64,2,4,7,0,"{""module.controller"": [""ext-rt-ordered""], ""module.ready_queue"": [""ext-rt-ring""], ""module.scheduler"": [""ext-rt-fifo""], ""module.task_record"": [""ext-rt-fixed""]}"
+firstbase/riscv64,2,4,7,0,"{""module.controller"": [""ext-rt-ordered""], ""module.ready_queue"": [""ext-rt-ring""], ""module.scheduler"": [""ext-rt-fifo""], ""module.task_record"": [""ext-rt-fixed""]}"
+firstbase/x86_64,2,4,7,0,"{""module.controller"": [""ext-rt-ordered""], ""module.ready_queue"": [""ext-rt-ring""], ""module.scheduler"": [""ext-rt-fifo""], ""module.task_record"": [""ext-rt-fixed""]}"
+m1/aarch64/cooperative,2,0,0,11,{}
+m1/aarch64/custom,1,0,0,0,{}
+m1/aarch64/denied,2,0,0,11,{}
+m1/aarch64/extensions,2,0,0,11,{}
+m1/aarch64/industry,1,0,0,0,{}
+m1/aarch64/mapper,2,0,0,11,{}
+m1/aarch64/quantum,2,0,0,11,{}
+m1/aarch64/S1,1,0,0,0,{}
+m1/aarch64/S2,1,0,0,0,{}
+m1/aarch64/S3,1,0,0,0,{}
+m1/aarch64/S4,1,0,0,0,{}
+m1/aarch64/S5,1,0,0,0,{}
+m1/aarch64/S6,1,0,0,0,{}
+m1/aarch64/S7,1,0,0,0,{}
+m1/aarch64/S8,1,0,0,0,{}
+m1/aarch64/selector,2,0,0,11,{}
+m1/aarch64/standard,2,0,0,11,{}
+m1/aarch64/starter,2,0,0,11,{}
+m1/aarch64/switch,2,0,0,11,{}
+m1/aarch64/temperature,2,0,0,11,{}
+m1/riscv64/cooperative,2,0,0,11,{}
+m1/riscv64/custom,1,0,0,0,{}
+m1/riscv64/denied,2,0,0,11,{}
+m1/riscv64/extensions,2,0,0,11,{}
+m1/riscv64/industry,1,0,0,0,{}
+m1/riscv64/mapper,2,0,0,11,{}
+m1/riscv64/quantum,2,0,0,11,{}
+m1/riscv64/S1,1,0,0,0,{}
+m1/riscv64/S2,1,0,0,0,{}
+m1/riscv64/S3,1,0,0,0,{}
+m1/riscv64/S4,1,0,0,0,{}
+m1/riscv64/S5,1,0,0,0,{}
+m1/riscv64/S6,1,0,0,0,{}
+m1/riscv64/S7,1,0,0,0,{}
+m1/riscv64/S8,1,0,0,0,{}
+m1/riscv64/selector,2,0,0,11,{}
+m1/riscv64/standard,2,0,0,11,{}
+m1/riscv64/starter,2,0,0,11,{}
+m1/riscv64/switch,2,0,0,11,{}
+m1/riscv64/temperature,2,0,0,11,{}
+m1/x86_64/cooperative,2,0,0,11,{}
+m1/x86_64/custom,1,0,0,0,{}
+m1/x86_64/denied,2,0,0,11,{}
+m1/x86_64/extensions,2,0,0,11,{}
+m1/x86_64/industry,1,0,0,0,{}
+m1/x86_64/mapper,2,0,0,11,{}
+m1/x86_64/quantum,2,0,0,11,{}
+m1/x86_64/S1,1,0,0,0,{}
+m1/x86_64/S2,1,0,0,0,{}
+m1/x86_64/S3,1,0,0,0,{}
+m1/x86_64/S4,1,0,0,0,{}
+m1/x86_64/S5,1,0,0,0,{}
+m1/x86_64/S6,1,0,0,0,{}
+m1/x86_64/S7,1,0,0,0,{}
+m1/x86_64/S8,1,0,0,0,{}
+m1/x86_64/selector,2,0,0,11,{}
+m1/x86_64/standard,2,0,0,11,{}
+m1/x86_64/starter,2,0,0,11,{}
+m1/x86_64/switch,2,0,0,11,{}
+m1/x86_64/temperature,2,0,0,11,{}
+m4/aarch64/base,2,4,7,0,"{""module.controller"": [""ext-rt-ordered""], ""module.ready_queue"": [""ext-rt-ring""], ""module.scheduler"": [""ext-rt-fifo""], ""module.task_record"": [""ext-rt-fixed""]}"
+m4/aarch64/bitmap,2,4,7,0,"{""module.controller"": [""ext-rt-tiered""], ""module.ready_queue"": [""ext-rt-bitmap""], ""module.scheduler"": [""ext-rt-fifo""], ""module.task_record"": [""ext-rt-split""]}"
+m4/aarch64/bitmap-app,2,4,7,0,"{""module.controller"": [""ext-rt-tiered""], ""module.ready_queue"": [""ext-rt-bitmap""], ""module.scheduler"": [""ext-rt-fifo""], ""module.task_record"": [""ext-rt-split""]}"
+m4/aarch64/controller,2,4,7,0,"{""module.controller"": [""ext-rt-tiered""], ""module.ready_queue"": [""ext-rt-ring""], ""module.scheduler"": [""ext-rt-fifo""], ""module.task_record"": [""ext-rt-fixed""]}"
+m4/aarch64/edf,2,3,7,0,"{""module.controller"": [""ext-rt-tiered""], ""module.scheduler"": [""ext-rt-edf""], ""module.task_record"": [""ext-rt-split""]}"
+m4/aarch64/edf-app,2,3,7,0,"{""module.controller"": [""ext-rt-tiered""], ""module.scheduler"": [""ext-rt-edf""], ""module.task_record"": [""ext-rt-split""]}"
+m4/aarch64/edf-udp,2,3,7,0,"{""module.controller"": [""ext-rt-tiered""], ""module.scheduler"": [""ext-rt-edf""], ""module.task_record"": [""ext-rt-split""]}"
+m4/aarch64/fifo,2,4,7,0,"{""module.controller"": [""ext-rt-tiered""], ""module.ready_queue"": [""ext-rt-ring""], ""module.scheduler"": [""ext-rt-fifo""], ""module.task_record"": [""ext-rt-split""]}"
+m4/aarch64/fifo-app,2,4,7,0,"{""module.controller"": [""ext-rt-tiered""], ""module.ready_queue"": [""ext-rt-ring""], ""module.scheduler"": [""ext-rt-fifo""], ""module.task_record"": [""ext-rt-split""]}"
+m4/aarch64/fifo-udp,2,4,7,0,"{""module.controller"": [""ext-rt-tiered""], ""module.ready_queue"": [""ext-rt-ring""], ""module.scheduler"": [""ext-rt-fifo""], ""module.task_record"": [""ext-rt-split""]}"
+m4/aarch64/legacy-app,2,0,7,0,{}
+m4/aarch64/legacy-udp,2,0,7,0,{}
+m4/aarch64/record,2,4,7,0,"{""module.controller"": [""ext-rt-ordered""], ""module.ready_queue"": [""ext-rt-ring""], ""module.scheduler"": [""ext-rt-fifo""], ""module.task_record"": [""ext-rt-split""]}"
+m4/aarch64/slice,2,4,7,0,"{""module.controller"": [""ext-rt-tiered""], ""module.ready_queue"": [""ext-rt-ring""], ""module.scheduler"": [""ext-rt-fifo""], ""module.task_record"": [""ext-rt-split""]}"
+m4/riscv64/base,2,4,7,0,"{""module.controller"": [""ext-rt-ordered""], ""module.ready_queue"": [""ext-rt-ring""], ""module.scheduler"": [""ext-rt-fifo""], ""module.task_record"": [""ext-rt-fixed""]}"
+m4/riscv64/bitmap,2,4,7,0,"{""module.controller"": [""ext-rt-tiered""], ""module.ready_queue"": [""ext-rt-bitmap""], ""module.scheduler"": [""ext-rt-fifo""], ""module.task_record"": [""ext-rt-split""]}"
+m4/riscv64/bitmap-app,2,4,7,0,"{""module.controller"": [""ext-rt-tiered""], ""module.ready_queue"": [""ext-rt-bitmap""], ""module.scheduler"": [""ext-rt-fifo""], ""module.task_record"": [""ext-rt-split""]}"
+m4/riscv64/controller,2,4,7,0,"{""module.controller"": [""ext-rt-tiered""], ""module.ready_queue"": [""ext-rt-ring""], ""module.scheduler"": [""ext-rt-fifo""], ""module.task_record"": [""ext-rt-fixed""]}"
+m4/riscv64/edf,2,3,7,0,"{""module.controller"": [""ext-rt-tiered""], ""module.scheduler"": [""ext-rt-edf""], ""module.task_record"": [""ext-rt-split""]}"
+m4/riscv64/edf-app,2,3,7,0,"{""module.controller"": [""ext-rt-tiered""], ""module.scheduler"": [""ext-rt-edf""], ""module.task_record"": [""ext-rt-split""]}"
+m4/riscv64/edf-udp,2,3,7,0,"{""module.controller"": [""ext-rt-tiered""], ""module.scheduler"": [""ext-rt-edf""], ""module.task_record"": [""ext-rt-split""]}"
+m4/riscv64/fifo,2,4,7,0,"{""module.controller"": [""ext-rt-tiered""], ""module.ready_queue"": [""ext-rt-ring""], ""module.scheduler"": [""ext-rt-fifo""], ""module.task_record"": [""ext-rt-split""]}"
+m4/riscv64/fifo-app,2,4,7,0,"{""module.controller"": [""ext-rt-tiered""], ""module.ready_queue"": [""ext-rt-ring""], ""module.scheduler"": [""ext-rt-fifo""], ""module.task_record"": [""ext-rt-split""]}"
+m4/riscv64/fifo-udp,2,4,7,0,"{""module.controller"": [""ext-rt-tiered""], ""module.ready_queue"": [""ext-rt-ring""], ""module.scheduler"": [""ext-rt-fifo""], ""module.task_record"": [""ext-rt-split""]}"
+m4/riscv64/legacy-app,2,0,7,0,{}
+m4/riscv64/legacy-udp,2,0,7,0,{}
+m4/riscv64/record,2,4,7,0,"{""module.controller"": [""ext-rt-ordered""], ""module.ready_queue"": [""ext-rt-ring""], ""module.scheduler"": [""ext-rt-fifo""], ""module.task_record"": [""ext-rt-split""]}"
+m4/riscv64/slice,2,4,7,0,"{""module.controller"": [""ext-rt-tiered""], ""module.ready_queue"": [""ext-rt-ring""], ""module.scheduler"": [""ext-rt-fifo""], ""module.task_record"": [""ext-rt-split""]}"
+m4/x86_64/base,2,4,7,0,"{""module.controller"": [""ext-rt-ordered""], ""module.ready_queue"": [""ext-rt-ring""], ""module.scheduler"": [""ext-rt-fifo""], ""module.task_record"": [""ext-rt-fixed""]}"
+m4/x86_64/bitmap,2,4,7,0,"{""module.controller"": [""ext-rt-tiered""], ""module.ready_queue"": [""ext-rt-bitmap""], ""module.scheduler"": [""ext-rt-fifo""], ""module.task_record"": [""ext-rt-split""]}"
+m4/x86_64/bitmap-app,2,4,7,0,"{""module.controller"": [""ext-rt-tiered""], ""module.ready_queue"": [""ext-rt-bitmap""], ""module.scheduler"": [""ext-rt-fifo""], ""module.task_record"": [""ext-rt-split""]}"
+m4/x86_64/controller,2,4,7,0,"{""module.controller"": [""ext-rt-tiered""], ""module.ready_queue"": [""ext-rt-ring""], ""module.scheduler"": [""ext-rt-fifo""], ""module.task_record"": [""ext-rt-fixed""]}"
+m4/x86_64/edf,2,3,7,0,"{""module.controller"": [""ext-rt-tiered""], ""module.scheduler"": [""ext-rt-edf""], ""module.task_record"": [""ext-rt-split""]}"
+m4/x86_64/edf-app,2,3,7,0,"{""module.controller"": [""ext-rt-tiered""], ""module.scheduler"": [""ext-rt-edf""], ""module.task_record"": [""ext-rt-split""]}"
+m4/x86_64/edf-udp,2,3,7,0,"{""module.controller"": [""ext-rt-tiered""], ""module.scheduler"": [""ext-rt-edf""], ""module.task_record"": [""ext-rt-split""]}"
+m4/x86_64/fifo,2,4,7,0,"{""module.controller"": [""ext-rt-tiered""], ""module.ready_queue"": [""ext-rt-ring""], ""module.scheduler"": [""ext-rt-fifo""], ""module.task_record"": [""ext-rt-split""]}"
+m4/x86_64/fifo-app,2,4,7,0,"{""module.controller"": [""ext-rt-tiered""], ""module.ready_queue"": [""ext-rt-ring""], ""module.scheduler"": [""ext-rt-fifo""], ""module.task_record"": [""ext-rt-split""]}"
+m4/x86_64/fifo-udp,2,4,7,0,"{""module.controller"": [""ext-rt-tiered""], ""module.ready_queue"": [""ext-rt-ring""], ""module.scheduler"": [""ext-rt-fifo""], ""module.task_record"": [""ext-rt-split""]}"
+m4/x86_64/legacy-app,2,0,7,0,{}
+m4/x86_64/legacy-udp,2,0,7,0,{}
+m4/x86_64/record,2,4,7,0,"{""module.controller"": [""ext-rt-ordered""], ""module.ready_queue"": [""ext-rt-ring""], ""module.scheduler"": [""ext-rt-fifo""], ""module.task_record"": [""ext-rt-split""]}"
+m4/x86_64/slice,2,4,7,0,"{""module.controller"": [""ext-rt-tiered""], ""module.ready_queue"": [""ext-rt-ring""], ""module.scheduler"": [""ext-rt-fifo""], ""module.task_record"": [""ext-rt-split""]}"
+m5/aarch64/abort-bits-pages,2,2,5,0,"{""module.global_heap"": [""ext-mem-pages""], ""module.pool"": [""ext-mem-bits""]}"
+m5/aarch64/gateway-binary-pages,2,2,5,0,"{""module.global_heap"": [""ext-mem-pages""], ""module.pool"": [""ext-mem-binary""]}"
+m5/aarch64/gateway-binary-slabs,2,2,5,0,"{""module.global_heap"": [""ext-mem-slabs""], ""module.pool"": [""ext-mem-binary""]}"
+m5/aarch64/gateway-bits-old,2,1,5,0,"{""module.pool"": [""ext-mem-bits""]}"
+m5/aarch64/gateway-bits-pages,2,2,5,0,"{""module.global_heap"": [""ext-mem-pages""], ""module.pool"": [""ext-mem-bits""]}"
+m5/aarch64/gateway-bits-slabs,2,2,5,0,"{""module.global_heap"": [""ext-mem-slabs""], ""module.pool"": [""ext-mem-bits""]}"
+m5/aarch64/gateway-old-old,2,0,5,0,{}
+m5/aarch64/gateway-old-slabs,2,1,5,0,"{""module.global_heap"": [""ext-mem-slabs""]}"
+m5/aarch64/joint-binary-slabs,2,5,5,0,"{""module.controller"": [""ext-rt-tiered""], ""module.global_heap"": [""ext-mem-slabs""], ""module.pool"": [""ext-mem-binary""], ""module.scheduler"": [""ext-rt-edf""], ""module.task_record"": [""ext-rt-split""]}"
+m5/aarch64/probe-binary-pages,2,2,5,0,"{""module.global_heap"": [""ext-mem-pages""], ""module.pool"": [""ext-mem-binary""]}"
+m5/aarch64/probe-binary-slabs,2,2,5,0,"{""module.global_heap"": [""ext-mem-slabs""], ""module.pool"": [""ext-mem-binary""]}"
+m5/aarch64/service-binary-pages,2,2,6,0,"{""module.global_heap"": [""ext-mem-pages""], ""module.pool"": [""ext-mem-binary""]}"
+m5/aarch64/service-binary-slabs,2,2,6,0,"{""module.global_heap"": [""ext-mem-slabs""], ""module.pool"": [""ext-mem-binary""]}"
+m5/aarch64/service-bits-pages,2,2,6,0,"{""module.global_heap"": [""ext-mem-pages""], ""module.pool"": [""ext-mem-bits""]}"
+m5/aarch64/service-bits-slabs,2,2,6,0,"{""module.global_heap"": [""ext-mem-slabs""], ""module.pool"": [""ext-mem-bits""]}"
+m5/aarch64/service-old-old,2,0,6,0,{}
+m5/riscv64/abort-bits-pages,2,2,5,0,"{""module.global_heap"": [""ext-mem-pages""], ""module.pool"": [""ext-mem-bits""]}"
+m5/riscv64/gateway-binary-pages,2,2,5,0,"{""module.global_heap"": [""ext-mem-pages""], ""module.pool"": [""ext-mem-binary""]}"
+m5/riscv64/gateway-binary-slabs,2,2,5,0,"{""module.global_heap"": [""ext-mem-slabs""], ""module.pool"": [""ext-mem-binary""]}"
+m5/riscv64/gateway-bits-old,2,1,5,0,"{""module.pool"": [""ext-mem-bits""]}"
+m5/riscv64/gateway-bits-pages,2,2,5,0,"{""module.global_heap"": [""ext-mem-pages""], ""module.pool"": [""ext-mem-bits""]}"
+m5/riscv64/gateway-bits-slabs,2,2,5,0,"{""module.global_heap"": [""ext-mem-slabs""], ""module.pool"": [""ext-mem-bits""]}"
+m5/riscv64/gateway-old-old,2,0,5,0,{}
+m5/riscv64/gateway-old-slabs,2,1,5,0,"{""module.global_heap"": [""ext-mem-slabs""]}"
+m5/riscv64/joint-binary-slabs,2,5,5,0,"{""module.controller"": [""ext-rt-tiered""], ""module.global_heap"": [""ext-mem-slabs""], ""module.pool"": [""ext-mem-binary""], ""module.scheduler"": [""ext-rt-edf""], ""module.task_record"": [""ext-rt-split""]}"
+m5/riscv64/probe-binary-pages,2,2,5,0,"{""module.global_heap"": [""ext-mem-pages""], ""module.pool"": [""ext-mem-binary""]}"
+m5/riscv64/probe-binary-slabs,2,2,5,0,"{""module.global_heap"": [""ext-mem-slabs""], ""module.pool"": [""ext-mem-binary""]}"
+m5/riscv64/service-binary-pages,2,2,6,0,"{""module.global_heap"": [""ext-mem-pages""], ""module.pool"": [""ext-mem-binary""]}"
+m5/riscv64/service-binary-slabs,2,2,6,0,"{""module.global_heap"": [""ext-mem-slabs""], ""module.pool"": [""ext-mem-binary""]}"
+m5/riscv64/service-bits-pages,2,2,6,0,"{""module.global_heap"": [""ext-mem-pages""], ""module.pool"": [""ext-mem-bits""]}"
+m5/riscv64/service-bits-slabs,2,2,6,0,"{""module.global_heap"": [""ext-mem-slabs""], ""module.pool"": [""ext-mem-bits""]}"
+m5/riscv64/service-old-old,2,0,6,0,{}
+m5/x86_64/abort-bits-pages,2,2,5,0,"{""module.global_heap"": [""ext-mem-pages""], ""module.pool"": [""ext-mem-bits""]}"
+m5/x86_64/gateway-binary-pages,2,2,5,0,"{""module.global_heap"": [""ext-mem-pages""], ""module.pool"": [""ext-mem-binary""]}"
+m5/x86_64/gateway-binary-slabs,2,2,5,0,"{""module.global_heap"": [""ext-mem-slabs""], ""module.pool"": [""ext-mem-binary""]}"
+m5/x86_64/gateway-bits-old,2,1,5,0,"{""module.pool"": [""ext-mem-bits""]}"
+m5/x86_64/gateway-bits-pages,2,2,5,0,"{""module.global_heap"": [""ext-mem-pages""], ""module.pool"": [""ext-mem-bits""]}"
+m5/x86_64/gateway-bits-slabs,2,2,5,0,"{""module.global_heap"": [""ext-mem-slabs""], ""module.pool"": [""ext-mem-bits""]}"
+m5/x86_64/gateway-old-old,2,0,5,0,{}
+m5/x86_64/gateway-old-slabs,2,1,5,0,"{""module.global_heap"": [""ext-mem-slabs""]}"
+m5/x86_64/joint-binary-slabs,2,5,5,0,"{""module.controller"": [""ext-rt-tiered""], ""module.global_heap"": [""ext-mem-slabs""], ""module.pool"": [""ext-mem-binary""], ""module.scheduler"": [""ext-rt-edf""], ""module.task_record"": [""ext-rt-split""]}"
+m5/x86_64/probe-binary-pages,2,2,5,0,"{""module.global_heap"": [""ext-mem-pages""], ""module.pool"": [""ext-mem-binary""]}"
+m5/x86_64/probe-binary-slabs,2,2,5,0,"{""module.global_heap"": [""ext-mem-slabs""], ""module.pool"": [""ext-mem-binary""]}"
+m5/x86_64/service-binary-pages,2,2,6,0,"{""module.global_heap"": [""ext-mem-pages""], ""module.pool"": [""ext-mem-binary""]}"
+m5/x86_64/service-binary-slabs,2,2,6,0,"{""module.global_heap"": [""ext-mem-slabs""], ""module.pool"": [""ext-mem-binary""]}"
+m5/x86_64/service-bits-pages,2,2,6,0,"{""module.global_heap"": [""ext-mem-pages""], ""module.pool"": [""ext-mem-bits""]}"
+m5/x86_64/service-bits-slabs,2,2,6,0,"{""module.global_heap"": [""ext-mem-slabs""], ""module.pool"": [""ext-mem-bits""]}"
+m5/x86_64/service-old-old,2,0,6,0,{}
+m6/aarch64/svc-dense-basic,2,2,6,0,"{""module.dispatcher"": [""ext-flow-dense""], ""module.services"": [""ext-flow-basic""]}"
+m6/aarch64/svc-dense-scaled,2,2,6,0,"{""module.dispatcher"": [""ext-flow-dense""], ""module.services"": [""ext-flow-scaled""]}"
+m6/aarch64/svc-old,2,0,6,0,{}
+m6/aarch64/svc-sparse-basic,2,2,6,0,"{""module.dispatcher"": [""ext-flow-sparse""], ""module.services"": [""ext-flow-basic""]}"
+m6/aarch64/svc-sparse-scaled,2,2,6,0,"{""module.dispatcher"": [""ext-flow-sparse""], ""module.services"": [""ext-flow-scaled""]}"
+m6/aarch64/temp-batch,2,3,7,0,"{""module.dispatcher"": [""ext-flow-dense""], ""module.executor"": [""ext-flow-clientbatch""], ""module.services"": [""ext-flow-basic""]}"
+m6/aarch64/temp-event,2,3,7,0,"{""module.dispatcher"": [""ext-flow-dense""], ""module.executor"": [""ext-flow-event""], ""module.services"": [""ext-flow-basic""]}"
+m6/aarch64/temp-event-pages,2,4,7,0,"{""module.dispatcher"": [""ext-flow-dense""], ""module.executor"": [""ext-flow-event""], ""module.global_heap"": [""ext-mem-pages""], ""module.services"": [""ext-flow-basic""]}"
+m6/aarch64/temp-event-slabs,2,4,7,0,"{""module.dispatcher"": [""ext-flow-dense""], ""module.executor"": [""ext-flow-event""], ""module.global_heap"": [""ext-mem-slabs""], ""module.services"": [""ext-flow-basic""]}"
+m6/aarch64/temp-joint,2,8,7,0,"{""module.controller"": [""ext-rt-tiered""], ""module.dispatcher"": [""ext-flow-sparse""], ""module.executor"": [""ext-flow-workers""], ""module.global_heap"": [""ext-mem-slabs""], ""module.ready_queue"": [""ext-rt-ring""], ""module.scheduler"": [""ext-rt-fifo""], ""module.services"": [""ext-flow-scaled""], ""module.task_record"": [""ext-rt-split""]}"
+m6/aarch64/temp-old,2,0,7,0,{}
+m6/aarch64/temp-workers,2,3,7,0,"{""module.dispatcher"": [""ext-flow-dense""], ""module.executor"": [""ext-flow-workers""], ""module.services"": [""ext-flow-basic""]}"
+m6/aarch64/temp-workers-pages,2,4,7,0,"{""module.dispatcher"": [""ext-flow-dense""], ""module.executor"": [""ext-flow-workers""], ""module.global_heap"": [""ext-mem-pages""], ""module.services"": [""ext-flow-basic""]}"
+m6/aarch64/temp-workers-slabs,2,4,7,0,"{""module.dispatcher"": [""ext-flow-dense""], ""module.executor"": [""ext-flow-workers""], ""module.global_heap"": [""ext-mem-slabs""], ""module.services"": [""ext-flow-basic""]}"
+m6/aarch64/udp-batch,2,3,7,0,"{""module.dispatcher"": [""ext-flow-dense""], ""module.executor"": [""ext-flow-clientbatch""], ""module.services"": [""ext-flow-basic""]}"
+m6/aarch64/udp-event,2,3,7,0,"{""module.dispatcher"": [""ext-flow-dense""], ""module.executor"": [""ext-flow-event""], ""module.services"": [""ext-flow-basic""]}"
+m6/aarch64/udp-joint,2,8,7,0,"{""module.controller"": [""ext-rt-tiered""], ""module.dispatcher"": [""ext-flow-sparse""], ""module.executor"": [""ext-flow-workers""], ""module.global_heap"": [""ext-mem-slabs""], ""module.ready_queue"": [""ext-rt-ring""], ""module.scheduler"": [""ext-rt-fifo""], ""module.services"": [""ext-flow-scaled""], ""module.task_record"": [""ext-rt-split""]}"
+m6/aarch64/udp-old,2,0,7,0,{}
+m6/aarch64/udp-workers,2,3,7,0,"{""module.dispatcher"": [""ext-flow-dense""], ""module.executor"": [""ext-flow-workers""], ""module.services"": [""ext-flow-basic""]}"
+m6/riscv64/svc-dense-basic,2,2,6,0,"{""module.dispatcher"": [""ext-flow-dense""], ""module.services"": [""ext-flow-basic""]}"
+m6/riscv64/svc-dense-scaled,2,2,6,0,"{""module.dispatcher"": [""ext-flow-dense""], ""module.services"": [""ext-flow-scaled""]}"
+m6/riscv64/svc-old,2,0,6,0,{}
+m6/riscv64/svc-sparse-basic,2,2,6,0,"{""module.dispatcher"": [""ext-flow-sparse""], ""module.services"": [""ext-flow-basic""]}"
+m6/riscv64/svc-sparse-scaled,2,2,6,0,"{""module.dispatcher"": [""ext-flow-sparse""], ""module.services"": [""ext-flow-scaled""]}"
+m6/riscv64/temp-batch,2,3,7,0,"{""module.dispatcher"": [""ext-flow-dense""], ""module.executor"": [""ext-flow-clientbatch""], ""module.services"": [""ext-flow-basic""]}"
+m6/riscv64/temp-event,2,3,7,0,"{""module.dispatcher"": [""ext-flow-dense""], ""module.executor"": [""ext-flow-event""], ""module.services"": [""ext-flow-basic""]}"
+m6/riscv64/temp-event-pages,2,4,7,0,"{""module.dispatcher"": [""ext-flow-dense""], ""module.executor"": [""ext-flow-event""], ""module.global_heap"": [""ext-mem-pages""], ""module.services"": [""ext-flow-basic""]}"
+m6/riscv64/temp-event-slabs,2,4,7,0,"{""module.dispatcher"": [""ext-flow-dense""], ""module.executor"": [""ext-flow-event""], ""module.global_heap"": [""ext-mem-slabs""], ""module.services"": [""ext-flow-basic""]}"
+m6/riscv64/temp-joint,2,8,7,0,"{""module.controller"": [""ext-rt-tiered""], ""module.dispatcher"": [""ext-flow-sparse""], ""module.executor"": [""ext-flow-workers""], ""module.global_heap"": [""ext-mem-slabs""], ""module.ready_queue"": [""ext-rt-ring""], ""module.scheduler"": [""ext-rt-fifo""], ""module.services"": [""ext-flow-scaled""], ""module.task_record"": [""ext-rt-split""]}"
+m6/riscv64/temp-old,2,0,7,0,{}
+m6/riscv64/temp-workers,2,3,7,0,"{""module.dispatcher"": [""ext-flow-dense""], ""module.executor"": [""ext-flow-workers""], ""module.services"": [""ext-flow-basic""]}"
+m6/riscv64/temp-workers-pages,2,4,7,0,"{""module.dispatcher"": [""ext-flow-dense""], ""module.executor"": [""ext-flow-workers""], ""module.global_heap"": [""ext-mem-pages""], ""module.services"": [""ext-flow-basic""]}"
+m6/riscv64/temp-workers-slabs,2,4,7,0,"{""module.dispatcher"": [""ext-flow-dense""], ""module.executor"": [""ext-flow-workers""], ""module.global_heap"": [""ext-mem-slabs""], ""module.services"": [""ext-flow-basic""]}"
+m6/riscv64/udp-batch,2,3,7,0,"{""module.dispatcher"": [""ext-flow-dense""], ""module.executor"": [""ext-flow-clientbatch""], ""module.services"": [""ext-flow-basic""]}"
+m6/riscv64/udp-event,2,3,7,0,"{""module.dispatcher"": [""ext-flow-dense""], ""module.executor"": [""ext-flow-event""], ""module.services"": [""ext-flow-basic""]}"
+m6/riscv64/udp-joint,2,8,7,0,"{""module.controller"": [""ext-rt-tiered""], ""module.dispatcher"": [""ext-flow-sparse""], ""module.executor"": [""ext-flow-workers""], ""module.global_heap"": [""ext-mem-slabs""], ""module.ready_queue"": [""ext-rt-ring""], ""module.scheduler"": [""ext-rt-fifo""], ""module.services"": [""ext-flow-scaled""], ""module.task_record"": [""ext-rt-split""]}"
+m6/riscv64/udp-old,2,0,7,0,{}
+m6/riscv64/udp-workers,2,3,7,0,"{""module.dispatcher"": [""ext-flow-dense""], ""module.executor"": [""ext-flow-workers""], ""module.services"": [""ext-flow-basic""]}"
+m6/x86_64/svc-dense-basic,2,2,6,0,"{""module.dispatcher"": [""ext-flow-dense""], ""module.services"": [""ext-flow-basic""]}"
+m6/x86_64/svc-dense-scaled,2,2,6,0,"{""module.dispatcher"": [""ext-flow-dense""], ""module.services"": [""ext-flow-scaled""]}"
+m6/x86_64/svc-old,2,0,6,0,{}
+m6/x86_64/svc-sparse-basic,2,2,6,0,"{""module.dispatcher"": [""ext-flow-sparse""], ""module.services"": [""ext-flow-basic""]}"
+m6/x86_64/svc-sparse-scaled,2,2,6,0,"{""module.dispatcher"": [""ext-flow-sparse""], ""module.services"": [""ext-flow-scaled""]}"
+m6/x86_64/temp-batch,2,3,7,0,"{""module.dispatcher"": [""ext-flow-dense""], ""module.executor"": [""ext-flow-clientbatch""], ""module.services"": [""ext-flow-basic""]}"
+m6/x86_64/temp-event,2,3,7,0,"{""module.dispatcher"": [""ext-flow-dense""], ""module.executor"": [""ext-flow-event""], ""module.services"": [""ext-flow-basic""]}"
+m6/x86_64/temp-event-pages,2,4,7,0,"{""module.dispatcher"": [""ext-flow-dense""], ""module.executor"": [""ext-flow-event""], ""module.global_heap"": [""ext-mem-pages""], ""module.services"": [""ext-flow-basic""]}"
+m6/x86_64/temp-event-slabs,2,4,7,0,"{""module.dispatcher"": [""ext-flow-dense""], ""module.executor"": [""ext-flow-event""], ""module.global_heap"": [""ext-mem-slabs""], ""module.services"": [""ext-flow-basic""]}"
+m6/x86_64/temp-joint,2,8,7,0,"{""module.controller"": [""ext-rt-tiered""], ""module.dispatcher"": [""ext-flow-sparse""], ""module.executor"": [""ext-flow-workers""], ""module.global_heap"": [""ext-mem-slabs""], ""module.ready_queue"": [""ext-rt-ring""], ""module.scheduler"": [""ext-rt-fifo""], ""module.services"": [""ext-flow-scaled""], ""module.task_record"": [""ext-rt-split""]}"
+m6/x86_64/temp-old,2,0,7,0,{}
+m6/x86_64/temp-workers,2,3,7,0,"{""module.dispatcher"": [""ext-flow-dense""], ""module.executor"": [""ext-flow-workers""], ""module.services"": [""ext-flow-basic""]}"
+m6/x86_64/temp-workers-pages,2,4,7,0,"{""module.dispatcher"": [""ext-flow-dense""], ""module.executor"": [""ext-flow-workers""], ""module.global_heap"": [""ext-mem-pages""], ""module.services"": [""ext-flow-basic""]}"
+m6/x86_64/temp-workers-slabs,2,4,7,0,"{""module.dispatcher"": [""ext-flow-dense""], ""module.executor"": [""ext-flow-workers""], ""module.global_heap"": [""ext-mem-slabs""], ""module.services"": [""ext-flow-basic""]}"
+m6/x86_64/udp-batch,2,3,7,0,"{""module.dispatcher"": [""ext-flow-dense""], ""module.executor"": [""ext-flow-clientbatch""], ""module.services"": [""ext-flow-basic""]}"
+m6/x86_64/udp-event,2,3,7,0,"{""module.dispatcher"": [""ext-flow-dense""], ""module.executor"": [""ext-flow-event""], ""module.services"": [""ext-flow-basic""]}"
+m6/x86_64/udp-joint,2,8,7,0,"{""module.controller"": [""ext-rt-tiered""], ""module.dispatcher"": [""ext-flow-sparse""], ""module.executor"": [""ext-flow-workers""], ""module.global_heap"": [""ext-mem-slabs""], ""module.ready_queue"": [""ext-rt-ring""], ""module.scheduler"": [""ext-rt-fifo""], ""module.services"": [""ext-flow-scaled""], ""module.task_record"": [""ext-rt-split""]}"
+m6/x86_64/udp-old,2,0,7,0,{}
+m6/x86_64/udp-workers,2,3,7,0,"{""module.dispatcher"": [""ext-flow-dense""], ""module.executor"": [""ext-flow-workers""], ""module.services"": [""ext-flow-basic""]}"
+m7/aarch64/controller0,2,8,6,0,"{""module.controller"": [""ext-rt-ordered""], ""module.dispatcher"": [""ext-flow-dense""], ""module.global_heap"": [""ext-mem-pages""], ""module.pool"": [""ext-mem-bits""], ""module.ready_queue"": [""ext-rt-ring""], ""module.scheduler"": [""ext-rt-fifo""], ""module.services"": [""ext-flow-basic""], ""module.task_record"": [""ext-rt-fixed""]}"
+m7/aarch64/controller1,2,8,6,0,"{""module.controller"": [""ext-rt-states""], ""module.dispatcher"": [""ext-flow-dense""], ""module.global_heap"": [""ext-mem-pages""], ""module.pool"": [""ext-mem-bits""], ""module.ready_queue"": [""ext-rt-ring""], ""module.scheduler"": [""ext-rt-fifo""], ""module.services"": [""ext-flow-basic""], ""module.task_record"": [""ext-rt-fixed""]}"
+m7/aarch64/dispatcher0,2,8,6,0,"{""module.controller"": [""ext-rt-ordered""], ""module.dispatcher"": [""ext-flow-dense""], ""module.global_heap"": [""ext-mem-pages""], ""module.pool"": [""ext-mem-bits""], ""module.ready_queue"": [""ext-rt-ring""], ""module.scheduler"": [""ext-rt-fifo""], ""module.services"": [""ext-flow-basic""], ""module.task_record"": [""ext-rt-fixed""]}"
+m7/aarch64/dispatcher1,2,8,6,0,"{""module.controller"": [""ext-rt-ordered""], ""module.dispatcher"": [""ext-flow-clientscan""], ""module.global_heap"": [""ext-mem-pages""], ""module.pool"": [""ext-mem-bits""], ""module.ready_queue"": [""ext-rt-ring""], ""module.scheduler"": [""ext-rt-fifo""], ""module.services"": [""ext-flow-basic""], ""module.task_record"": [""ext-rt-fixed""]}"
+m7/aarch64/executor0,2,8,7,0,"{""module.controller"": [""ext-rt-ordered""], ""module.dispatcher"": [""ext-flow-dense""], ""module.executor"": [""ext-flow-event""], ""module.global_heap"": [""ext-mem-pages""], ""module.ready_queue"": [""ext-rt-ring""], ""module.scheduler"": [""ext-rt-fifo""], ""module.services"": [""ext-flow-basic""], ""module.task_record"": [""ext-rt-fixed""]}"
+m7/aarch64/executor1,2,8,7,0,"{""module.controller"": [""ext-rt-ordered""], ""module.dispatcher"": [""ext-flow-dense""], ""module.executor"": [""ext-flow-clientdirect""], ""module.global_heap"": [""ext-mem-pages""], ""module.ready_queue"": [""ext-rt-ring""], ""module.scheduler"": [""ext-rt-fifo""], ""module.services"": [""ext-flow-basic""], ""module.task_record"": [""ext-rt-fixed""]}"
+m7/aarch64/global_heap0,2,8,6,0,"{""module.controller"": [""ext-rt-ordered""], ""module.dispatcher"": [""ext-flow-dense""], ""module.global_heap"": [""ext-mem-pages""], ""module.pool"": [""ext-mem-bits""], ""module.ready_queue"": [""ext-rt-ring""], ""module.scheduler"": [""ext-rt-fifo""], ""module.services"": [""ext-flow-basic""], ""module.task_record"": [""ext-rt-fixed""]}"
+m7/aarch64/global_heap1,2,8,6,0,"{""module.controller"": [""ext-rt-ordered""], ""module.dispatcher"": [""ext-flow-dense""], ""module.global_heap"": [""ext-mem-bytes""], ""module.pool"": [""ext-mem-bits""], ""module.ready_queue"": [""ext-rt-ring""], ""module.scheduler"": [""ext-rt-fifo""], ""module.services"": [""ext-flow-basic""], ""module.task_record"": [""ext-rt-fixed""]}"
+m7/aarch64/pool0,2,8,6,0,"{""module.controller"": [""ext-rt-ordered""], ""module.dispatcher"": [""ext-flow-dense""], ""module.global_heap"": [""ext-mem-pages""], ""module.pool"": [""ext-mem-bits""], ""module.ready_queue"": [""ext-rt-ring""], ""module.scheduler"": [""ext-rt-fifo""], ""module.services"": [""ext-flow-basic""], ""module.task_record"": [""ext-rt-fixed""]}"
+m7/aarch64/pool1,2,8,6,0,"{""module.controller"": [""ext-rt-ordered""], ""module.dispatcher"": [""ext-flow-dense""], ""module.global_heap"": [""ext-mem-pages""], ""module.pool"": [""ext-mem-cells""], ""module.ready_queue"": [""ext-rt-ring""], ""module.scheduler"": [""ext-rt-fifo""], ""module.services"": [""ext-flow-basic""], ""module.task_record"": [""ext-rt-fixed""]}"
+m7/aarch64/ready_queue0,2,8,6,0,"{""module.controller"": [""ext-rt-ordered""], ""module.dispatcher"": [""ext-flow-dense""], ""module.global_heap"": [""ext-mem-pages""], ""module.pool"": [""ext-mem-bits""], ""module.ready_queue"": [""ext-rt-ring""], ""module.scheduler"": [""ext-rt-fifo""], ""module.services"": [""ext-flow-basic""], ""module.task_record"": [""ext-rt-fixed""]}"
+m7/aarch64/ready_queue1,2,8,6,0,"{""module.controller"": [""ext-rt-ordered""], ""module.dispatcher"": [""ext-flow-dense""], ""module.global_heap"": [""ext-mem-pages""], ""module.pool"": [""ext-mem-bits""], ""module.ready_queue"": [""ext-rt-line""], ""module.scheduler"": [""ext-rt-fifo""], ""module.services"": [""ext-flow-basic""], ""module.task_record"": [""ext-rt-fixed""]}"
+m7/aarch64/scheduler0,2,8,6,0,"{""module.controller"": [""ext-rt-ordered""], ""module.dispatcher"": [""ext-flow-dense""], ""module.global_heap"": [""ext-mem-pages""], ""module.pool"": [""ext-mem-bits""], ""module.ready_queue"": [""ext-rt-ring""], ""module.scheduler"": [""ext-rt-fifo""], ""module.services"": [""ext-flow-basic""], ""module.task_record"": [""ext-rt-fixed""]}"
+m7/aarch64/scheduler1,2,8,6,0,"{""module.controller"": [""ext-rt-ordered""], ""module.dispatcher"": [""ext-flow-dense""], ""module.global_heap"": [""ext-mem-pages""], ""module.pool"": [""ext-mem-bits""], ""module.ready_queue"": [""ext-rt-ring""], ""module.scheduler"": [""ext-rt-rotate""], ""module.services"": [""ext-flow-basic""], ""module.task_record"": [""ext-rt-fixed""]}"
+m7/aarch64/services0,2,8,6,0,"{""module.controller"": [""ext-rt-ordered""], ""module.dispatcher"": [""ext-flow-dense""], ""module.global_heap"": [""ext-mem-pages""], ""module.pool"": [""ext-mem-bits""], ""module.ready_queue"": [""ext-rt-ring""], ""module.scheduler"": [""ext-rt-fifo""], ""module.services"": [""ext-flow-basic""], ""module.task_record"": [""ext-rt-fixed""]}"
+m7/aarch64/services1,2,8,6,0,"{""module.controller"": [""ext-rt-ordered""], ""module.dispatcher"": [""ext-flow-dense""], ""module.global_heap"": [""ext-mem-pages""], ""module.pool"": [""ext-mem-bits""], ""module.ready_queue"": [""ext-rt-ring""], ""module.scheduler"": [""ext-rt-fifo""], ""module.services"": [""ext-flow-clientchecked""], ""module.task_record"": [""ext-rt-fixed""]}"
+m7/aarch64/stats-all,2,8,7,0,"{""module.controller"": [""ext-rt-states""], ""module.dispatcher"": [""ext-flow-clientscan""], ""module.executor"": [""ext-flow-clientdirect""], ""module.global_heap"": [""ext-mem-bytes""], ""module.ready_queue"": [""ext-rt-line""], ""module.scheduler"": [""ext-rt-rotate""], ""module.services"": [""ext-flow-clientchecked""], ""module.task_record"": [""ext-rt-list""]}"
+m7/aarch64/stats-controller,2,8,7,0,"{""module.controller"": [""ext-rt-states""], ""module.dispatcher"": [""ext-flow-dense""], ""module.executor"": [""ext-flow-event""], ""module.global_heap"": [""ext-mem-pages""], ""module.ready_queue"": [""ext-rt-ring""], ""module.scheduler"": [""ext-rt-fifo""], ""module.services"": [""ext-flow-basic""], ""module.task_record"": [""ext-rt-fixed""]}"
+m7/aarch64/stats-dispatcher,2,8,7,0,"{""module.controller"": [""ext-rt-ordered""], ""module.dispatcher"": [""ext-flow-clientscan""], ""module.executor"": [""ext-flow-event""], ""module.global_heap"": [""ext-mem-pages""], ""module.ready_queue"": [""ext-rt-ring""], ""module.scheduler"": [""ext-rt-fifo""], ""module.services"": [""ext-flow-basic""], ""module.task_record"": [""ext-rt-fixed""]}"
+m7/aarch64/stats-global_heap,2,8,7,0,"{""module.controller"": [""ext-rt-ordered""], ""module.dispatcher"": [""ext-flow-dense""], ""module.executor"": [""ext-flow-event""], ""module.global_heap"": [""ext-mem-bytes""], ""module.ready_queue"": [""ext-rt-ring""], ""module.scheduler"": [""ext-rt-fifo""], ""module.services"": [""ext-flow-basic""], ""module.task_record"": [""ext-rt-fixed""]}"
+m7/aarch64/stats-hand,2,8,7,0,"{""module.controller"": [""ext-rt-ordered""], ""module.dispatcher"": [""ext-flow-dense""], ""module.executor"": [""ext-flow-event""], ""module.global_heap"": [""ext-mem-pages""], ""module.ready_queue"": [""ext-rt-ring""], ""module.scheduler"": [""ext-rt-fifo""], ""module.services"": [""ext-flow-basic""], ""module.task_record"": [""ext-rt-fixed""]}"
+m7/aarch64/stats-lanes,2,8,7,0,"{""module.controller"": [""ext-rt-ordered""], ""module.dispatcher"": [""ext-flow-dense""], ""module.executor"": [""ext-flow-workers""], ""module.global_heap"": [""ext-mem-pages""], ""module.ready_queue"": [""ext-rt-ring""], ""module.scheduler"": [""ext-rt-fifo""], ""module.services"": [""ext-flow-basic""], ""module.task_record"": [""ext-rt-fixed""]}"
+m7/aarch64/stats-min,2,0,7,0,{}
+m7/aarch64/stats-public,2,3,7,0,"{""module.dispatcher"": [""ext-flow-clientscan""], ""module.executor"": [""ext-flow-clientdirect""], ""module.services"": [""ext-flow-clientchecked""]}"
+m7/aarch64/stats-ready_queue,2,8,7,0,"{""module.controller"": [""ext-rt-ordered""], ""module.dispatcher"": [""ext-flow-dense""], ""module.executor"": [""ext-flow-event""], ""module.global_heap"": [""ext-mem-pages""], ""module.ready_queue"": [""ext-rt-line""], ""module.scheduler"": [""ext-rt-fifo""], ""module.services"": [""ext-flow-basic""], ""module.task_record"": [""ext-rt-fixed""]}"
+m7/aarch64/stats-scheduler,2,8,7,0,"{""module.controller"": [""ext-rt-ordered""], ""module.dispatcher"": [""ext-flow-dense""], ""module.executor"": [""ext-flow-event""], ""module.global_heap"": [""ext-mem-pages""], ""module.ready_queue"": [""ext-rt-ring""], ""module.scheduler"": [""ext-rt-rotate""], ""module.services"": [""ext-flow-basic""], ""module.task_record"": [""ext-rt-fixed""]}"
+m7/aarch64/stats-services,2,8,7,0,"{""module.controller"": [""ext-rt-ordered""], ""module.dispatcher"": [""ext-flow-dense""], ""module.executor"": [""ext-flow-event""], ""module.global_heap"": [""ext-mem-pages""], ""module.ready_queue"": [""ext-rt-ring""], ""module.scheduler"": [""ext-rt-fifo""], ""module.services"": [""ext-flow-clientchecked""], ""module.task_record"": [""ext-rt-fixed""]}"
+m7/aarch64/stats-slab,2,8,7,0,"{""module.controller"": [""ext-rt-ordered""], ""module.dispatcher"": [""ext-flow-dense""], ""module.executor"": [""ext-flow-event""], ""module.global_heap"": [""ext-mem-slabs""], ""module.ready_queue"": [""ext-rt-ring""], ""module.scheduler"": [""ext-rt-fifo""], ""module.services"": [""ext-flow-basic""], ""module.task_record"": [""ext-rt-fixed""]}"
+m7/aarch64/stats-task_record,2,8,7,0,"{""module.controller"": [""ext-rt-ordered""], ""module.dispatcher"": [""ext-flow-dense""], ""module.executor"": [""ext-flow-event""], ""module.global_heap"": [""ext-mem-pages""], ""module.ready_queue"": [""ext-rt-ring""], ""module.scheduler"": [""ext-rt-fifo""], ""module.services"": [""ext-flow-basic""], ""module.task_record"": [""ext-rt-list""]}"
+m7/aarch64/stats-time0,2,8,7,0,"{""module.controller"": [""ext-rt-ordered""], ""module.dispatcher"": [""ext-flow-dense""], ""module.executor"": [""ext-flow-event""], ""module.global_heap"": [""ext-mem-pages""], ""module.ready_queue"": [""ext-rt-ring""], ""module.scheduler"": [""ext-rt-fifo""], ""module.services"": [""ext-flow-basic""], ""module.task_record"": [""ext-rt-fixed""]}"
+m7/aarch64/stats-time1,2,8,7,0,"{""module.controller"": [""ext-rt-states""], ""module.dispatcher"": [""ext-flow-clientscan""], ""module.executor"": [""ext-flow-clientdirect""], ""module.global_heap"": [""ext-mem-bytes""], ""module.ready_queue"": [""ext-rt-line""], ""module.scheduler"": [""ext-rt-rotate""], ""module.services"": [""ext-flow-clientchecked""], ""module.task_record"": [""ext-rt-list""]}"
+m7/aarch64/stats-workers,2,8,7,0,"{""module.controller"": [""ext-rt-ordered""], ""module.dispatcher"": [""ext-flow-dense""], ""module.executor"": [""ext-flow-workers""], ""module.global_heap"": [""ext-mem-slabs""], ""module.ready_queue"": [""ext-rt-ring""], ""module.scheduler"": [""ext-rt-fifo""], ""module.services"": [""ext-flow-basic""], ""module.task_record"": [""ext-rt-fixed""]}"
+m7/aarch64/svc-all,2,8,6,0,"{""module.controller"": [""ext-rt-states""], ""module.dispatcher"": [""ext-flow-clientscan""], ""module.global_heap"": [""ext-mem-bytes""], ""module.pool"": [""ext-mem-cells""], ""module.ready_queue"": [""ext-rt-line""], ""module.scheduler"": [""ext-rt-rotate""], ""module.services"": [""ext-flow-clientchecked""], ""module.task_record"": [""ext-rt-list""]}"
+m7/aarch64/task_record0,2,8,6,0,"{""module.controller"": [""ext-rt-ordered""], ""module.dispatcher"": [""ext-flow-dense""], ""module.global_heap"": [""ext-mem-pages""], ""module.pool"": [""ext-mem-bits""], ""module.ready_queue"": [""ext-rt-ring""], ""module.scheduler"": [""ext-rt-fifo""], ""module.services"": [""ext-flow-basic""], ""module.task_record"": [""ext-rt-fixed""]}"
+m7/aarch64/task_record1,2,8,6,0,"{""module.controller"": [""ext-rt-ordered""], ""module.dispatcher"": [""ext-flow-dense""], ""module.global_heap"": [""ext-mem-pages""], ""module.pool"": [""ext-mem-bits""], ""module.ready_queue"": [""ext-rt-ring""], ""module.scheduler"": [""ext-rt-fifo""], ""module.services"": [""ext-flow-basic""], ""module.task_record"": [""ext-rt-list""]}"
+m7/aarch64/udp-lanes,2,8,7,0,"{""module.controller"": [""ext-rt-ordered""], ""module.dispatcher"": [""ext-flow-dense""], ""module.executor"": [""ext-flow-workers""], ""module.global_heap"": [""ext-mem-pages""], ""module.ready_queue"": [""ext-rt-ring""], ""module.scheduler"": [""ext-rt-fifo""], ""module.services"": [""ext-flow-basic""], ""module.task_record"": [""ext-rt-fixed""]}"
+m7/aarch64/udp-slab,2,8,7,0,"{""module.controller"": [""ext-rt-ordered""], ""module.dispatcher"": [""ext-flow-dense""], ""module.executor"": [""ext-flow-event""], ""module.global_heap"": [""ext-mem-slabs""], ""module.ready_queue"": [""ext-rt-ring""], ""module.scheduler"": [""ext-rt-fifo""], ""module.services"": [""ext-flow-basic""], ""module.task_record"": [""ext-rt-fixed""]}"
+m7/aarch64/udp-time0,2,8,7,0,"{""module.controller"": [""ext-rt-ordered""], ""module.dispatcher"": [""ext-flow-dense""], ""module.executor"": [""ext-flow-event""], ""module.global_heap"": [""ext-mem-pages""], ""module.ready_queue"": [""ext-rt-ring""], ""module.scheduler"": [""ext-rt-fifo""], ""module.services"": [""ext-flow-basic""], ""module.task_record"": [""ext-rt-fixed""]}"
+m7/aarch64/udp-time1,2,8,7,0,"{""module.controller"": [""ext-rt-states""], ""module.dispatcher"": [""ext-flow-clientscan""], ""module.executor"": [""ext-flow-clientdirect""], ""module.global_heap"": [""ext-mem-bytes""], ""module.ready_queue"": [""ext-rt-line""], ""module.scheduler"": [""ext-rt-rotate""], ""module.services"": [""ext-flow-clientchecked""], ""module.task_record"": [""ext-rt-list""]}"
+m7/aarch64/udp-workers,2,8,7,0,"{""module.controller"": [""ext-rt-ordered""], ""module.dispatcher"": [""ext-flow-dense""], ""module.executor"": [""ext-flow-workers""], ""module.global_heap"": [""ext-mem-slabs""], ""module.ready_queue"": [""ext-rt-ring""], ""module.scheduler"": [""ext-rt-fifo""], ""module.services"": [""ext-flow-basic""], ""module.task_record"": [""ext-rt-fixed""]}"
+m7/riscv64/controller0,2,8,6,0,"{""module.controller"": [""ext-rt-ordered""], ""module.dispatcher"": [""ext-flow-dense""], ""module.global_heap"": [""ext-mem-pages""], ""module.pool"": [""ext-mem-bits""], ""module.ready_queue"": [""ext-rt-ring""], ""module.scheduler"": [""ext-rt-fifo""], ""module.services"": [""ext-flow-basic""], ""module.task_record"": [""ext-rt-fixed""]}"
+m7/riscv64/controller1,2,8,6,0,"{""module.controller"": [""ext-rt-states""], ""module.dispatcher"": [""ext-flow-dense""], ""module.global_heap"": [""ext-mem-pages""], ""module.pool"": [""ext-mem-bits""], ""module.ready_queue"": [""ext-rt-ring""], ""module.scheduler"": [""ext-rt-fifo""], ""module.services"": [""ext-flow-basic""], ""module.task_record"": [""ext-rt-fixed""]}"
+m7/riscv64/dispatcher0,2,8,6,0,"{""module.controller"": [""ext-rt-ordered""], ""module.dispatcher"": [""ext-flow-dense""], ""module.global_heap"": [""ext-mem-pages""], ""module.pool"": [""ext-mem-bits""], ""module.ready_queue"": [""ext-rt-ring""], ""module.scheduler"": [""ext-rt-fifo""], ""module.services"": [""ext-flow-basic""], ""module.task_record"": [""ext-rt-fixed""]}"
+m7/riscv64/dispatcher1,2,8,6,0,"{""module.controller"": [""ext-rt-ordered""], ""module.dispatcher"": [""ext-flow-clientscan""], ""module.global_heap"": [""ext-mem-pages""], ""module.pool"": [""ext-mem-bits""], ""module.ready_queue"": [""ext-rt-ring""], ""module.scheduler"": [""ext-rt-fifo""], ""module.services"": [""ext-flow-basic""], ""module.task_record"": [""ext-rt-fixed""]}"
+m7/riscv64/executor0,2,8,7,0,"{""module.controller"": [""ext-rt-ordered""], ""module.dispatcher"": [""ext-flow-dense""], ""module.executor"": [""ext-flow-event""], ""module.global_heap"": [""ext-mem-pages""], ""module.ready_queue"": [""ext-rt-ring""], ""module.scheduler"": [""ext-rt-fifo""], ""module.services"": [""ext-flow-basic""], ""module.task_record"": [""ext-rt-fixed""]}"
+m7/riscv64/executor1,2,8,7,0,"{""module.controller"": [""ext-rt-ordered""], ""module.dispatcher"": [""ext-flow-dense""], ""module.executor"": [""ext-flow-clientdirect""], ""module.global_heap"": [""ext-mem-pages""], ""module.ready_queue"": [""ext-rt-ring""], ""module.scheduler"": [""ext-rt-fifo""], ""module.services"": [""ext-flow-basic""], ""module.task_record"": [""ext-rt-fixed""]}"
+m7/riscv64/global_heap0,2,8,6,0,"{""module.controller"": [""ext-rt-ordered""], ""module.dispatcher"": [""ext-flow-dense""], ""module.global_heap"": [""ext-mem-pages""], ""module.pool"": [""ext-mem-bits""], ""module.ready_queue"": [""ext-rt-ring""], ""module.scheduler"": [""ext-rt-fifo""], ""module.services"": [""ext-flow-basic""], ""module.task_record"": [""ext-rt-fixed""]}"
+m7/riscv64/global_heap1,2,8,6,0,"{""module.controller"": [""ext-rt-ordered""], ""module.dispatcher"": [""ext-flow-dense""], ""module.global_heap"": [""ext-mem-bytes""], ""module.pool"": [""ext-mem-bits""], ""module.ready_queue"": [""ext-rt-ring""], ""module.scheduler"": [""ext-rt-fifo""], ""module.services"": [""ext-flow-basic""], ""module.task_record"": [""ext-rt-fixed""]}"
+m7/riscv64/pool0,2,8,6,0,"{""module.controller"": [""ext-rt-ordered""], ""module.dispatcher"": [""ext-flow-dense""], ""module.global_heap"": [""ext-mem-pages""], ""module.pool"": [""ext-mem-bits""], ""module.ready_queue"": [""ext-rt-ring""], ""module.scheduler"": [""ext-rt-fifo""], ""module.services"": [""ext-flow-basic""], ""module.task_record"": [""ext-rt-fixed""]}"
+m7/riscv64/pool1,2,8,6,0,"{""module.controller"": [""ext-rt-ordered""], ""module.dispatcher"": [""ext-flow-dense""], ""module.global_heap"": [""ext-mem-pages""], ""module.pool"": [""ext-mem-cells""], ""module.ready_queue"": [""ext-rt-ring""], ""module.scheduler"": [""ext-rt-fifo""], ""module.services"": [""ext-flow-basic""], ""module.task_record"": [""ext-rt-fixed""]}"
+m7/riscv64/ready_queue0,2,8,6,0,"{""module.controller"": [""ext-rt-ordered""], ""module.dispatcher"": [""ext-flow-dense""], ""module.global_heap"": [""ext-mem-pages""], ""module.pool"": [""ext-mem-bits""], ""module.ready_queue"": [""ext-rt-ring""], ""module.scheduler"": [""ext-rt-fifo""], ""module.services"": [""ext-flow-basic""], ""module.task_record"": [""ext-rt-fixed""]}"
+m7/riscv64/ready_queue1,2,8,6,0,"{""module.controller"": [""ext-rt-ordered""], ""module.dispatcher"": [""ext-flow-dense""], ""module.global_heap"": [""ext-mem-pages""], ""module.pool"": [""ext-mem-bits""], ""module.ready_queue"": [""ext-rt-line""], ""module.scheduler"": [""ext-rt-fifo""], ""module.services"": [""ext-flow-basic""], ""module.task_record"": [""ext-rt-fixed""]}"
+m7/riscv64/scheduler0,2,8,6,0,"{""module.controller"": [""ext-rt-ordered""], ""module.dispatcher"": [""ext-flow-dense""], ""module.global_heap"": [""ext-mem-pages""], ""module.pool"": [""ext-mem-bits""], ""module.ready_queue"": [""ext-rt-ring""], ""module.scheduler"": [""ext-rt-fifo""], ""module.services"": [""ext-flow-basic""], ""module.task_record"": [""ext-rt-fixed""]}"
+m7/riscv64/scheduler1,2,8,6,0,"{""module.controller"": [""ext-rt-ordered""], ""module.dispatcher"": [""ext-flow-dense""], ""module.global_heap"": [""ext-mem-pages""], ""module.pool"": [""ext-mem-bits""], ""module.ready_queue"": [""ext-rt-ring""], ""module.scheduler"": [""ext-rt-rotate""], ""module.services"": [""ext-flow-basic""], ""module.task_record"": [""ext-rt-fixed""]}"
+m7/riscv64/services0,2,8,6,0,"{""module.controller"": [""ext-rt-ordered""], ""module.dispatcher"": [""ext-flow-dense""], ""module.global_heap"": [""ext-mem-pages""], ""module.pool"": [""ext-mem-bits""], ""module.ready_queue"": [""ext-rt-ring""], ""module.scheduler"": [""ext-rt-fifo""], ""module.services"": [""ext-flow-basic""], ""module.task_record"": [""ext-rt-fixed""]}"
+m7/riscv64/services1,2,8,6,0,"{""module.controller"": [""ext-rt-ordered""], ""module.dispatcher"": [""ext-flow-dense""], ""module.global_heap"": [""ext-mem-pages""], ""module.pool"": [""ext-mem-bits""], ""module.ready_queue"": [""ext-rt-ring""], ""module.scheduler"": [""ext-rt-fifo""], ""module.services"": [""ext-flow-clientchecked""], ""module.task_record"": [""ext-rt-fixed""]}"
+m7/riscv64/stats-all,2,8,7,0,"{""module.controller"": [""ext-rt-states""], ""module.dispatcher"": [""ext-flow-clientscan""], ""module.executor"": [""ext-flow-clientdirect""], ""module.global_heap"": [""ext-mem-bytes""], ""module.ready_queue"": [""ext-rt-line""], ""module.scheduler"": [""ext-rt-rotate""], ""module.services"": [""ext-flow-clientchecked""], ""module.task_record"": [""ext-rt-list""]}"
+m7/riscv64/stats-controller,2,8,7,0,"{""module.controller"": [""ext-rt-states""], ""module.dispatcher"": [""ext-flow-dense""], ""module.executor"": [""ext-flow-event""], ""module.global_heap"": [""ext-mem-pages""], ""module.ready_queue"": [""ext-rt-ring""], ""module.scheduler"": [""ext-rt-fifo""], ""module.services"": [""ext-flow-basic""], ""module.task_record"": [""ext-rt-fixed""]}"
+m7/riscv64/stats-dispatcher,2,8,7,0,"{""module.controller"": [""ext-rt-ordered""], ""module.dispatcher"": [""ext-flow-clientscan""], ""module.executor"": [""ext-flow-event""], ""module.global_heap"": [""ext-mem-pages""], ""module.ready_queue"": [""ext-rt-ring""], ""module.scheduler"": [""ext-rt-fifo""], ""module.services"": [""ext-flow-basic""], ""module.task_record"": [""ext-rt-fixed""]}"
+m7/riscv64/stats-global_heap,2,8,7,0,"{""module.controller"": [""ext-rt-ordered""], ""module.dispatcher"": [""ext-flow-dense""], ""module.executor"": [""ext-flow-event""], ""module.global_heap"": [""ext-mem-bytes""], ""module.ready_queue"": [""ext-rt-ring""], ""module.scheduler"": [""ext-rt-fifo""], ""module.services"": [""ext-flow-basic""], ""module.task_record"": [""ext-rt-fixed""]}"
+m7/riscv64/stats-hand,2,8,7,0,"{""module.controller"": [""ext-rt-ordered""], ""module.dispatcher"": [""ext-flow-dense""], ""module.executor"": [""ext-flow-event""], ""module.global_heap"": [""ext-mem-pages""], ""module.ready_queue"": [""ext-rt-ring""], ""module.scheduler"": [""ext-rt-fifo""], ""module.services"": [""ext-flow-basic""], ""module.task_record"": [""ext-rt-fixed""]}"
+m7/riscv64/stats-lanes,2,8,7,0,"{""module.controller"": [""ext-rt-ordered""], ""module.dispatcher"": [""ext-flow-dense""], ""module.executor"": [""ext-flow-workers""], ""module.global_heap"": [""ext-mem-pages""], ""module.ready_queue"": [""ext-rt-ring""], ""module.scheduler"": [""ext-rt-fifo""], ""module.services"": [""ext-flow-basic""], ""module.task_record"": [""ext-rt-fixed""]}"
+m7/riscv64/stats-min,2,0,7,0,{}
+m7/riscv64/stats-public,2,3,7,0,"{""module.dispatcher"": [""ext-flow-clientscan""], ""module.executor"": [""ext-flow-clientdirect""], ""module.services"": [""ext-flow-clientchecked""]}"
+m7/riscv64/stats-ready_queue,2,8,7,0,"{""module.controller"": [""ext-rt-ordered""], ""module.dispatcher"": [""ext-flow-dense""], ""module.executor"": [""ext-flow-event""], ""module.global_heap"": [""ext-mem-pages""], ""module.ready_queue"": [""ext-rt-line""], ""module.scheduler"": [""ext-rt-fifo""], ""module.services"": [""ext-flow-basic""], ""module.task_record"": [""ext-rt-fixed""]}"
+m7/riscv64/stats-scheduler,2,8,7,0,"{""module.controller"": [""ext-rt-ordered""], ""module.dispatcher"": [""ext-flow-dense""], ""module.executor"": [""ext-flow-event""], ""module.global_heap"": [""ext-mem-pages""], ""module.ready_queue"": [""ext-rt-ring""], ""module.scheduler"": [""ext-rt-rotate""], ""module.services"": [""ext-flow-basic""], ""module.task_record"": [""ext-rt-fixed""]}"
+m7/riscv64/stats-services,2,8,7,0,"{""module.controller"": [""ext-rt-ordered""], ""module.dispatcher"": [""ext-flow-dense""], ""module.executor"": [""ext-flow-event""], ""module.global_heap"": [""ext-mem-pages""], ""module.ready_queue"": [""ext-rt-ring""], ""module.scheduler"": [""ext-rt-fifo""], ""module.services"": [""ext-flow-clientchecked""], ""module.task_record"": [""ext-rt-fixed""]}"
+m7/riscv64/stats-slab,2,8,7,0,"{""module.controller"": [""ext-rt-ordered""], ""module.dispatcher"": [""ext-flow-dense""], ""module.executor"": [""ext-flow-event""], ""module.global_heap"": [""ext-mem-slabs""], ""module.ready_queue"": [""ext-rt-ring""], ""module.scheduler"": [""ext-rt-fifo""], ""module.services"": [""ext-flow-basic""], ""module.task_record"": [""ext-rt-fixed""]}"
+m7/riscv64/stats-task_record,2,8,7,0,"{""module.controller"": [""ext-rt-ordered""], ""module.dispatcher"": [""ext-flow-dense""], ""module.executor"": [""ext-flow-event""], ""module.global_heap"": [""ext-mem-pages""], ""module.ready_queue"": [""ext-rt-ring""], ""module.scheduler"": [""ext-rt-fifo""], ""module.services"": [""ext-flow-basic""], ""module.task_record"": [""ext-rt-list""]}"
+m7/riscv64/stats-time0,2,8,7,0,"{""module.controller"": [""ext-rt-ordered""], ""module.dispatcher"": [""ext-flow-dense""], ""module.executor"": [""ext-flow-event""], ""module.global_heap"": [""ext-mem-pages""], ""module.ready_queue"": [""ext-rt-ring""], ""module.scheduler"": [""ext-rt-fifo""], ""module.services"": [""ext-flow-basic""], ""module.task_record"": [""ext-rt-fixed""]}"
+m7/riscv64/stats-time1,2,8,7,0,"{""module.controller"": [""ext-rt-states""], ""module.dispatcher"": [""ext-flow-clientscan""], ""module.executor"": [""ext-flow-clientdirect""], ""module.global_heap"": [""ext-mem-bytes""], ""module.ready_queue"": [""ext-rt-line""], ""module.scheduler"": [""ext-rt-rotate""], ""module.services"": [""ext-flow-clientchecked""], ""module.task_record"": [""ext-rt-list""]}"
+m7/riscv64/stats-workers,2,8,7,0,"{""module.controller"": [""ext-rt-ordered""], ""module.dispatcher"": [""ext-flow-dense""], ""module.executor"": [""ext-flow-workers""], ""module.global_heap"": [""ext-mem-slabs""], ""module.ready_queue"": [""ext-rt-ring""], ""module.scheduler"": [""ext-rt-fifo""], ""module.services"": [""ext-flow-basic""], ""module.task_record"": [""ext-rt-fixed""]}"
+m7/riscv64/svc-all,2,8,6,0,"{""module.controller"": [""ext-rt-states""], ""module.dispatcher"": [""ext-flow-clientscan""], ""module.global_heap"": [""ext-mem-bytes""], ""module.pool"": [""ext-mem-cells""], ""module.ready_queue"": [""ext-rt-line""], ""module.scheduler"": [""ext-rt-rotate""], ""module.services"": [""ext-flow-clientchecked""], ""module.task_record"": [""ext-rt-list""]}"
+m7/riscv64/task_record0,2,8,6,0,"{""module.controller"": [""ext-rt-ordered""], ""module.dispatcher"": [""ext-flow-dense""], ""module.global_heap"": [""ext-mem-pages""], ""module.pool"": [""ext-mem-bits""], ""module.ready_queue"": [""ext-rt-ring""], ""module.scheduler"": [""ext-rt-fifo""], ""module.services"": [""ext-flow-basic""], ""module.task_record"": [""ext-rt-fixed""]}"
+m7/riscv64/task_record1,2,8,6,0,"{""module.controller"": [""ext-rt-ordered""], ""module.dispatcher"": [""ext-flow-dense""], ""module.global_heap"": [""ext-mem-pages""], ""module.pool"": [""ext-mem-bits""], ""module.ready_queue"": [""ext-rt-ring""], ""module.scheduler"": [""ext-rt-fifo""], ""module.services"": [""ext-flow-basic""], ""module.task_record"": [""ext-rt-list""]}"
+m7/riscv64/udp-lanes,2,8,7,0,"{""module.controller"": [""ext-rt-ordered""], ""module.dispatcher"": [""ext-flow-dense""], ""module.executor"": [""ext-flow-workers""], ""module.global_heap"": [""ext-mem-pages""], ""module.ready_queue"": [""ext-rt-ring""], ""module.scheduler"": [""ext-rt-fifo""], ""module.services"": [""ext-flow-basic""], ""module.task_record"": [""ext-rt-fixed""]}"
+m7/riscv64/udp-slab,2,8,7,0,"{""module.controller"": [""ext-rt-ordered""], ""module.dispatcher"": [""ext-flow-dense""], ""module.executor"": [""ext-flow-event""], ""module.global_heap"": [""ext-mem-slabs""], ""module.ready_queue"": [""ext-rt-ring""], ""module.scheduler"": [""ext-rt-fifo""], ""module.services"": [""ext-flow-basic""], ""module.task_record"": [""ext-rt-fixed""]}"
+m7/riscv64/udp-time0,2,8,7,0,"{""module.controller"": [""ext-rt-ordered""], ""module.dispatcher"": [""ext-flow-dense""], ""module.executor"": [""ext-flow-event""], ""module.global_heap"": [""ext-mem-pages""], ""module.ready_queue"": [""ext-rt-ring""], ""module.scheduler"": [""ext-rt-fifo""], ""module.services"": [""ext-flow-basic""], ""module.task_record"": [""ext-rt-fixed""]}"
+m7/riscv64/udp-time1,2,8,7,0,"{""module.controller"": [""ext-rt-states""], ""module.dispatcher"": [""ext-flow-clientscan""], ""module.executor"": [""ext-flow-clientdirect""], ""module.global_heap"": [""ext-mem-bytes""], ""module.ready_queue"": [""ext-rt-line""], ""module.scheduler"": [""ext-rt-rotate""], ""module.services"": [""ext-flow-clientchecked""], ""module.task_record"": [""ext-rt-list""]}"
+m7/riscv64/udp-workers,2,8,7,0,"{""module.controller"": [""ext-rt-ordered""], ""module.dispatcher"": [""ext-flow-dense""], ""module.executor"": [""ext-flow-workers""], ""module.global_heap"": [""ext-mem-slabs""], ""module.ready_queue"": [""ext-rt-ring""], ""module.scheduler"": [""ext-rt-fifo""], ""module.services"": [""ext-flow-basic""], ""module.task_record"": [""ext-rt-fixed""]}"
+m7/x86_64/controller0,2,8,6,0,"{""module.controller"": [""ext-rt-ordered""], ""module.dispatcher"": [""ext-flow-dense""], ""module.global_heap"": [""ext-mem-pages""], ""module.pool"": [""ext-mem-bits""], ""module.ready_queue"": [""ext-rt-ring""], ""module.scheduler"": [""ext-rt-fifo""], ""module.services"": [""ext-flow-basic""], ""module.task_record"": [""ext-rt-fixed""]}"
+m7/x86_64/controller1,2,8,6,0,"{""module.controller"": [""ext-rt-states""], ""module.dispatcher"": [""ext-flow-dense""], ""module.global_heap"": [""ext-mem-pages""], ""module.pool"": [""ext-mem-bits""], ""module.ready_queue"": [""ext-rt-ring""], ""module.scheduler"": [""ext-rt-fifo""], ""module.services"": [""ext-flow-basic""], ""module.task_record"": [""ext-rt-fixed""]}"
+m7/x86_64/dispatcher0,2,8,6,0,"{""module.controller"": [""ext-rt-ordered""], ""module.dispatcher"": [""ext-flow-dense""], ""module.global_heap"": [""ext-mem-pages""], ""module.pool"": [""ext-mem-bits""], ""module.ready_queue"": [""ext-rt-ring""], ""module.scheduler"": [""ext-rt-fifo""], ""module.services"": [""ext-flow-basic""], ""module.task_record"": [""ext-rt-fixed""]}"
+m7/x86_64/dispatcher1,2,8,6,0,"{""module.controller"": [""ext-rt-ordered""], ""module.dispatcher"": [""ext-flow-clientscan""], ""module.global_heap"": [""ext-mem-pages""], ""module.pool"": [""ext-mem-bits""], ""module.ready_queue"": [""ext-rt-ring""], ""module.scheduler"": [""ext-rt-fifo""], ""module.services"": [""ext-flow-basic""], ""module.task_record"": [""ext-rt-fixed""]}"
+m7/x86_64/executor0,2,8,7,0,"{""module.controller"": [""ext-rt-ordered""], ""module.dispatcher"": [""ext-flow-dense""], ""module.executor"": [""ext-flow-event""], ""module.global_heap"": [""ext-mem-pages""], ""module.ready_queue"": [""ext-rt-ring""], ""module.scheduler"": [""ext-rt-fifo""], ""module.services"": [""ext-flow-basic""], ""module.task_record"": [""ext-rt-fixed""]}"
+m7/x86_64/executor1,2,8,7,0,"{""module.controller"": [""ext-rt-ordered""], ""module.dispatcher"": [""ext-flow-dense""], ""module.executor"": [""ext-flow-clientdirect""], ""module.global_heap"": [""ext-mem-pages""], ""module.ready_queue"": [""ext-rt-ring""], ""module.scheduler"": [""ext-rt-fifo""], ""module.services"": [""ext-flow-basic""], ""module.task_record"": [""ext-rt-fixed""]}"
+m7/x86_64/global_heap0,2,8,6,0,"{""module.controller"": [""ext-rt-ordered""], ""module.dispatcher"": [""ext-flow-dense""], ""module.global_heap"": [""ext-mem-pages""], ""module.pool"": [""ext-mem-bits""], ""module.ready_queue"": [""ext-rt-ring""], ""module.scheduler"": [""ext-rt-fifo""], ""module.services"": [""ext-flow-basic""], ""module.task_record"": [""ext-rt-fixed""]}"
+m7/x86_64/global_heap1,2,8,6,0,"{""module.controller"": [""ext-rt-ordered""], ""module.dispatcher"": [""ext-flow-dense""], ""module.global_heap"": [""ext-mem-bytes""], ""module.pool"": [""ext-mem-bits""], ""module.ready_queue"": [""ext-rt-ring""], ""module.scheduler"": [""ext-rt-fifo""], ""module.services"": [""ext-flow-basic""], ""module.task_record"": [""ext-rt-fixed""]}"
+m7/x86_64/pool0,2,8,6,0,"{""module.controller"": [""ext-rt-ordered""], ""module.dispatcher"": [""ext-flow-dense""], ""module.global_heap"": [""ext-mem-pages""], ""module.pool"": [""ext-mem-bits""], ""module.ready_queue"": [""ext-rt-ring""], ""module.scheduler"": [""ext-rt-fifo""], ""module.services"": [""ext-flow-basic""], ""module.task_record"": [""ext-rt-fixed""]}"
+m7/x86_64/pool1,2,8,6,0,"{""module.controller"": [""ext-rt-ordered""], ""module.dispatcher"": [""ext-flow-dense""], ""module.global_heap"": [""ext-mem-pages""], ""module.pool"": [""ext-mem-cells""], ""module.ready_queue"": [""ext-rt-ring""], ""module.scheduler"": [""ext-rt-fifo""], ""module.services"": [""ext-flow-basic""], ""module.task_record"": [""ext-rt-fixed""]}"
+m7/x86_64/ready_queue0,2,8,6,0,"{""module.controller"": [""ext-rt-ordered""], ""module.dispatcher"": [""ext-flow-dense""], ""module.global_heap"": [""ext-mem-pages""], ""module.pool"": [""ext-mem-bits""], ""module.ready_queue"": [""ext-rt-ring""], ""module.scheduler"": [""ext-rt-fifo""], ""module.services"": [""ext-flow-basic""], ""module.task_record"": [""ext-rt-fixed""]}"
+m7/x86_64/ready_queue1,2,8,6,0,"{""module.controller"": [""ext-rt-ordered""], ""module.dispatcher"": [""ext-flow-dense""], ""module.global_heap"": [""ext-mem-pages""], ""module.pool"": [""ext-mem-bits""], ""module.ready_queue"": [""ext-rt-line""], ""module.scheduler"": [""ext-rt-fifo""], ""module.services"": [""ext-flow-basic""], ""module.task_record"": [""ext-rt-fixed""]}"
+m7/x86_64/scheduler0,2,8,6,0,"{""module.controller"": [""ext-rt-ordered""], ""module.dispatcher"": [""ext-flow-dense""], ""module.global_heap"": [""ext-mem-pages""], ""module.pool"": [""ext-mem-bits""], ""module.ready_queue"": [""ext-rt-ring""], ""module.scheduler"": [""ext-rt-fifo""], ""module.services"": [""ext-flow-basic""], ""module.task_record"": [""ext-rt-fixed""]}"
+m7/x86_64/scheduler1,2,8,6,0,"{""module.controller"": [""ext-rt-ordered""], ""module.dispatcher"": [""ext-flow-dense""], ""module.global_heap"": [""ext-mem-pages""], ""module.pool"": [""ext-mem-bits""], ""module.ready_queue"": [""ext-rt-ring""], ""module.scheduler"": [""ext-rt-rotate""], ""module.services"": [""ext-flow-basic""], ""module.task_record"": [""ext-rt-fixed""]}"
+m7/x86_64/services0,2,8,6,0,"{""module.controller"": [""ext-rt-ordered""], ""module.dispatcher"": [""ext-flow-dense""], ""module.global_heap"": [""ext-mem-pages""], ""module.pool"": [""ext-mem-bits""], ""module.ready_queue"": [""ext-rt-ring""], ""module.scheduler"": [""ext-rt-fifo""], ""module.services"": [""ext-flow-basic""], ""module.task_record"": [""ext-rt-fixed""]}"
+m7/x86_64/services1,2,8,6,0,"{""module.controller"": [""ext-rt-ordered""], ""module.dispatcher"": [""ext-flow-dense""], ""module.global_heap"": [""ext-mem-pages""], ""module.pool"": [""ext-mem-bits""], ""module.ready_queue"": [""ext-rt-ring""], ""module.scheduler"": [""ext-rt-fifo""], ""module.services"": [""ext-flow-clientchecked""], ""module.task_record"": [""ext-rt-fixed""]}"
+m7/x86_64/stats-all,2,8,7,0,"{""module.controller"": [""ext-rt-states""], ""module.dispatcher"": [""ext-flow-clientscan""], ""module.executor"": [""ext-flow-clientdirect""], ""module.global_heap"": [""ext-mem-bytes""], ""module.ready_queue"": [""ext-rt-line""], ""module.scheduler"": [""ext-rt-rotate""], ""module.services"": [""ext-flow-clientchecked""], ""module.task_record"": [""ext-rt-list""]}"
+m7/x86_64/stats-controller,2,8,7,0,"{""module.controller"": [""ext-rt-states""], ""module.dispatcher"": [""ext-flow-dense""], ""module.executor"": [""ext-flow-event""], ""module.global_heap"": [""ext-mem-pages""], ""module.ready_queue"": [""ext-rt-ring""], ""module.scheduler"": [""ext-rt-fifo""], ""module.services"": [""ext-flow-basic""], ""module.task_record"": [""ext-rt-fixed""]}"
+m7/x86_64/stats-dispatcher,2,8,7,0,"{""module.controller"": [""ext-rt-ordered""], ""module.dispatcher"": [""ext-flow-clientscan""], ""module.executor"": [""ext-flow-event""], ""module.global_heap"": [""ext-mem-pages""], ""module.ready_queue"": [""ext-rt-ring""], ""module.scheduler"": [""ext-rt-fifo""], ""module.services"": [""ext-flow-basic""], ""module.task_record"": [""ext-rt-fixed""]}"
+m7/x86_64/stats-global_heap,2,8,7,0,"{""module.controller"": [""ext-rt-ordered""], ""module.dispatcher"": [""ext-flow-dense""], ""module.executor"": [""ext-flow-event""], ""module.global_heap"": [""ext-mem-bytes""], ""module.ready_queue"": [""ext-rt-ring""], ""module.scheduler"": [""ext-rt-fifo""], ""module.services"": [""ext-flow-basic""], ""module.task_record"": [""ext-rt-fixed""]}"
+m7/x86_64/stats-hand,2,8,7,0,"{""module.controller"": [""ext-rt-ordered""], ""module.dispatcher"": [""ext-flow-dense""], ""module.executor"": [""ext-flow-event""], ""module.global_heap"": [""ext-mem-pages""], ""module.ready_queue"": [""ext-rt-ring""], ""module.scheduler"": [""ext-rt-fifo""], ""module.services"": [""ext-flow-basic""], ""module.task_record"": [""ext-rt-fixed""]}"
+m7/x86_64/stats-lanes,2,8,7,0,"{""module.controller"": [""ext-rt-ordered""], ""module.dispatcher"": [""ext-flow-dense""], ""module.executor"": [""ext-flow-workers""], ""module.global_heap"": [""ext-mem-pages""], ""module.ready_queue"": [""ext-rt-ring""], ""module.scheduler"": [""ext-rt-fifo""], ""module.services"": [""ext-flow-basic""], ""module.task_record"": [""ext-rt-fixed""]}"
+m7/x86_64/stats-min,2,0,7,0,{}
+m7/x86_64/stats-public,2,3,7,0,"{""module.dispatcher"": [""ext-flow-clientscan""], ""module.executor"": [""ext-flow-clientdirect""], ""module.services"": [""ext-flow-clientchecked""]}"
+m7/x86_64/stats-ready_queue,2,8,7,0,"{""module.controller"": [""ext-rt-ordered""], ""module.dispatcher"": [""ext-flow-dense""], ""module.executor"": [""ext-flow-event""], ""module.global_heap"": [""ext-mem-pages""], ""module.ready_queue"": [""ext-rt-line""], ""module.scheduler"": [""ext-rt-fifo""], ""module.services"": [""ext-flow-basic""], ""module.task_record"": [""ext-rt-fixed""]}"
+m7/x86_64/stats-scheduler,2,8,7,0,"{""module.controller"": [""ext-rt-ordered""], ""module.dispatcher"": [""ext-flow-dense""], ""module.executor"": [""ext-flow-event""], ""module.global_heap"": [""ext-mem-pages""], ""module.ready_queue"": [""ext-rt-ring""], ""module.scheduler"": [""ext-rt-rotate""], ""module.services"": [""ext-flow-basic""], ""module.task_record"": [""ext-rt-fixed""]}"
+m7/x86_64/stats-services,2,8,7,0,"{""module.controller"": [""ext-rt-ordered""], ""module.dispatcher"": [""ext-flow-dense""], ""module.executor"": [""ext-flow-event""], ""module.global_heap"": [""ext-mem-pages""], ""module.ready_queue"": [""ext-rt-ring""], ""module.scheduler"": [""ext-rt-fifo""], ""module.services"": [""ext-flow-clientchecked""], ""module.task_record"": [""ext-rt-fixed""]}"
+m7/x86_64/stats-slab,2,8,7,0,"{""module.controller"": [""ext-rt-ordered""], ""module.dispatcher"": [""ext-flow-dense""], ""module.executor"": [""ext-flow-event""], ""module.global_heap"": [""ext-mem-slabs""], ""module.ready_queue"": [""ext-rt-ring""], ""module.scheduler"": [""ext-rt-fifo""], ""module.services"": [""ext-flow-basic""], ""module.task_record"": [""ext-rt-fixed""]}"
+m7/x86_64/stats-task_record,2,8,7,0,"{""module.controller"": [""ext-rt-ordered""], ""module.dispatcher"": [""ext-flow-dense""], ""module.executor"": [""ext-flow-event""], ""module.global_heap"": [""ext-mem-pages""], ""module.ready_queue"": [""ext-rt-ring""], ""module.scheduler"": [""ext-rt-fifo""], ""module.services"": [""ext-flow-basic""], ""module.task_record"": [""ext-rt-list""]}"
+m7/x86_64/stats-time0,2,8,7,0,"{""module.controller"": [""ext-rt-ordered""], ""module.dispatcher"": [""ext-flow-dense""], ""module.executor"": [""ext-flow-event""], ""module.global_heap"": [""ext-mem-pages""], ""module.ready_queue"": [""ext-rt-ring""], ""module.scheduler"": [""ext-rt-fifo""], ""module.services"": [""ext-flow-basic""], ""module.task_record"": [""ext-rt-fixed""]}"
+m7/x86_64/stats-time1,2,8,7,0,"{""module.controller"": [""ext-rt-states""], ""module.dispatcher"": [""ext-flow-clientscan""], ""module.executor"": [""ext-flow-clientdirect""], ""module.global_heap"": [""ext-mem-bytes""], ""module.ready_queue"": [""ext-rt-line""], ""module.scheduler"": [""ext-rt-rotate""], ""module.services"": [""ext-flow-clientchecked""], ""module.task_record"": [""ext-rt-list""]}"
+m7/x86_64/stats-workers,2,8,7,0,"{""module.controller"": [""ext-rt-ordered""], ""module.dispatcher"": [""ext-flow-dense""], ""module.executor"": [""ext-flow-workers""], ""module.global_heap"": [""ext-mem-slabs""], ""module.ready_queue"": [""ext-rt-ring""], ""module.scheduler"": [""ext-rt-fifo""], ""module.services"": [""ext-flow-basic""], ""module.task_record"": [""ext-rt-fixed""]}"
+m7/x86_64/svc-all,2,8,6,0,"{""module.controller"": [""ext-rt-states""], ""module.dispatcher"": [""ext-flow-clientscan""], ""module.global_heap"": [""ext-mem-bytes""], ""module.pool"": [""ext-mem-cells""], ""module.ready_queue"": [""ext-rt-line""], ""module.scheduler"": [""ext-rt-rotate""], ""module.services"": [""ext-flow-clientchecked""], ""module.task_record"": [""ext-rt-list""]}"
+m7/x86_64/task_record0,2,8,6,0,"{""module.controller"": [""ext-rt-ordered""], ""module.dispatcher"": [""ext-flow-dense""], ""module.global_heap"": [""ext-mem-pages""], ""module.pool"": [""ext-mem-bits""], ""module.ready_queue"": [""ext-rt-ring""], ""module.scheduler"": [""ext-rt-fifo""], ""module.services"": [""ext-flow-basic""], ""module.task_record"": [""ext-rt-fixed""]}"
+m7/x86_64/task_record1,2,8,6,0,"{""module.controller"": [""ext-rt-ordered""], ""module.dispatcher"": [""ext-flow-dense""], ""module.global_heap"": [""ext-mem-pages""], ""module.pool"": [""ext-mem-bits""], ""module.ready_queue"": [""ext-rt-ring""], ""module.scheduler"": [""ext-rt-fifo""], ""module.services"": [""ext-flow-basic""], ""module.task_record"": [""ext-rt-list""]}"
+m7/x86_64/udp-lanes,2,8,7,0,"{""module.controller"": [""ext-rt-ordered""], ""module.dispatcher"": [""ext-flow-dense""], ""module.executor"": [""ext-flow-workers""], ""module.global_heap"": [""ext-mem-pages""], ""module.ready_queue"": [""ext-rt-ring""], ""module.scheduler"": [""ext-rt-fifo""], ""module.services"": [""ext-flow-basic""], ""module.task_record"": [""ext-rt-fixed""]}"
+m7/x86_64/udp-slab,2,8,7,0,"{""module.controller"": [""ext-rt-ordered""], ""module.dispatcher"": [""ext-flow-dense""], ""module.executor"": [""ext-flow-event""], ""module.global_heap"": [""ext-mem-slabs""], ""module.ready_queue"": [""ext-rt-ring""], ""module.scheduler"": [""ext-rt-fifo""], ""module.services"": [""ext-flow-basic""], ""module.task_record"": [""ext-rt-fixed""]}"
+m7/x86_64/udp-time0,2,8,7,0,"{""module.controller"": [""ext-rt-ordered""], ""module.dispatcher"": [""ext-flow-dense""], ""module.executor"": [""ext-flow-event""], ""module.global_heap"": [""ext-mem-pages""], ""module.ready_queue"": [""ext-rt-ring""], ""module.scheduler"": [""ext-rt-fifo""], ""module.services"": [""ext-flow-basic""], ""module.task_record"": [""ext-rt-fixed""]}"
+m7/x86_64/udp-time1,2,8,7,0,"{""module.controller"": [""ext-rt-states""], ""module.dispatcher"": [""ext-flow-clientscan""], ""module.executor"": [""ext-flow-clientdirect""], ""module.global_heap"": [""ext-mem-bytes""], ""module.ready_queue"": [""ext-rt-line""], ""module.scheduler"": [""ext-rt-rotate""], ""module.services"": [""ext-flow-clientchecked""], ""module.task_record"": [""ext-rt-list""]}"
+m7/x86_64/udp-workers,2,8,7,0,"{""module.controller"": [""ext-rt-ordered""], ""module.dispatcher"": [""ext-flow-dense""], ""module.executor"": [""ext-flow-workers""], ""module.global_heap"": [""ext-mem-slabs""], ""module.ready_queue"": [""ext-rt-ring""], ""module.scheduler"": [""ext-rt-fifo""], ""module.services"": [""ext-flow-basic""], ""module.task_record"": [""ext-rt-fixed""]}"
+product-public/industrial-gateway,2,0,7,0,{}
+product-public/temperature,2,0,7,0,{}
+public/industrial-gateway,1,0,0,0,{}
+public/temperature,2,0,0,11,{}
+riscv64/actuator,1,0,0,0,{}
+riscv64/custom,2,0,0,11,{}
+riscv64/event,2,0,0,11,{}
+riscv64/gateway,1,0,0,0,{}
+riscv64/industrial-gateway,1,0,0,0,{}
+riscv64/legacy-actuator,1,0,0,0,{}
+riscv64/legacy-gateway,1,0,0,0,{}
+riscv64/legacy-monitor,1,0,0,0,{}
+riscv64/monitor,1,0,0,0,{}
+riscv64/product-actuator,2,0,5,0,{}
+riscv64/product-external-service,2,0,6,0,{}
+riscv64/product-gateway,2,0,5,0,{}
+riscv64/product-industrial-gateway,2,0,7,0,{}
+riscv64/product-monitor,2,0,5,0,{}
+riscv64/product-offset,2,0,7,0,{}
+riscv64/product-pruned,2,0,7,0,{}
+riscv64/product-renamed,2,0,7,0,{}
+riscv64/product-standard-service,2,0,6,0,{}
+riscv64/product-temperature,2,0,7,0,{}
+riscv64/product-window,2,0,7,0,{}
+riscv64/temperature,2,0,0,11,{}
+riscv64/thread,2,0,0,11,{}
+riscv64/udp,1,0,0,0,{}
+x86_64/actuator,1,0,0,0,{}
+x86_64/custom,2,0,0,11,{}
+x86_64/event,2,0,0,11,{}
+x86_64/gateway,1,0,0,0,{}
+x86_64/industrial-gateway,1,0,0,0,{}
+x86_64/legacy-actuator,1,0,0,0,{}
+x86_64/legacy-gateway,1,0,0,0,{}
+x86_64/legacy-monitor,1,0,0,0,{}
+x86_64/monitor,1,0,0,0,{}
+x86_64/product-actuator,2,0,5,0,{}
+x86_64/product-external-service,2,0,6,0,{}
+x86_64/product-gateway,2,0,5,0,{}
+x86_64/product-industrial-gateway,2,0,7,0,{}
+x86_64/product-monitor,2,0,5,0,{}
+x86_64/product-offset,2,0,7,0,{}
+x86_64/product-pruned,2,0,7,0,{}
+x86_64/product-renamed,2,0,7,0,{}
+x86_64/product-standard-service,2,0,6,0,{}
+x86_64/product-temperature,2,0,7,0,{}
+x86_64/product-window,2,0,7,0,{}
+x86_64/temperature,2,0,0,11,{}
+x86_64/thread,2,0,0,11,{}
+x86_64/udp,1,0,0,0,{}

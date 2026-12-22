@@ -1,0 +1,152 @@
+line,section,source,destination
+17,一、Asterinas 原始安全不变量与继承关系,src/lib.rs,runtime/image
+17,一、Asterinas 原始安全不变量与继承关系,src/workloads/gateway.rs,applications + runtime/adapters
+30,二、IoT 新增安全约束,src/recipe.rs,runtime/image
+32,二、IoT 新增安全约束,src/assembly.rs,runtime/adapters + core review
+34,二、IoT 新增安全约束,src/scheduler.rs,runtime/adapters + core review
+37,二、IoT 新增安全约束,src/assembly.rs,runtime/adapters + core review
+38,二、IoT 新增安全约束,src/workloads/gateway.rs,applications + runtime/adapters
+41,二、IoT 新增安全约束,tests/wire.rs,tests + experiments
+41,二、IoT 新增安全约束,tests/udp.py,tests + experiments
+42,二、IoT 新增安全约束,tests/session.rs,tests + experiments
+68,三、OSTD 接口依赖与调用约束,src/lib.rs,runtime/image
+68,三、OSTD 接口依赖与调用约束,src/scheduler.rs,runtime/adapters + core review
+69,三、OSTD 接口依赖与调用约束,src/scheduler.rs,runtime/adapters + core review
+69,三、OSTD 接口依赖与调用约束,src/assembly.rs,runtime/adapters + core review
+71,三、OSTD 接口依赖与调用约束,src/scheduler.rs,runtime/adapters + core review
+71,三、OSTD 接口依赖与调用约束,src/workloads/gateway.rs,applications + runtime/adapters
+72,三、OSTD 接口依赖与调用约束,src/workloads/gateway.rs,applications + runtime/adapters
+73,三、OSTD 接口依赖与调用约束,src/workloads/gateway.rs,applications + runtime/adapters
+74,三、OSTD 接口依赖与调用约束,src/workloads/events.rs,applications + runtime/adapters
+74,三、OSTD 接口依赖与调用约束,src/lib.rs,runtime/image
+75,三、OSTD 接口依赖与调用约束,src/platform/ostd/serial.rs,runtime/platform/ostd
+85,2026-12-19 · 细粒度组装复核,src/recipe.rs,runtime/image
+85,2026-12-19 · 细粒度组装复核,src/scheduler.rs,runtime/adapters + core review
+86,2026-12-19 · 细粒度组装复核,src/scheduler.rs,runtime/adapters + core review
+96,S11 全局堆分发与槽所有权,,
+98,S11 全局堆分发与槽所有权,src/recipe.rs,runtime/image
+98,S11 全局堆分发与槽所有权,src/platform/ostd/heap.rs,runtime/platform/ostd
+103,S12 通用堆的 Slab 生命周期,,
+106,S12 通用堆的 Slab 生命周期,src/platform/ostd/heap.rs,runtime/platform/ostd
+108,S12 通用堆的 Slab 生命周期,tests/heap_probe.rs,tests + experiments
+110,S13 P3 网卡端口与 UDP 边界,,
+113,S13 P3 网卡端口与 UDP 边界,src/platform/ostd/nic.rs,runtime/platform/ostd
+115,S13 P3 网卡端口与 UDP 边界,src/workloads/net/wire.rs,applications + runtime/adapters
+115,S13 P3 网卡端口与 UDP 边界,src/workloads/net/mod.rs,applications + runtime/adapters
+115,S13 P3 网卡端口与 UDP 边界,src/workloads/net/service.rs,applications + runtime/adapters
+117,S14 P4 混合负载的任务、队列和采样,,
+119,S14 P4 混合负载的任务、队列和采样,src/workloads/net/mixed.rs,applications + runtime/adapters
+120,S14 P4 混合负载的任务、队列和采样,src/workloads/net/admission.rs,applications + runtime/adapters
+123,S14 P4 混合负载的任务、队列和采样,tests/admission.rs,tests + experiments
+123,S14 P4 混合负载的任务、队列和采样,tests/mixed.py,tests + experiments
+125,S15 P5 ARM64 板级接口,,
+132,S15 P5 ARM64 板级接口,src/platform/ostd/serial.rs,runtime/platform/ostd
+133,S15 P5 ARM64 板级接口,src/platform/ostd/nic.rs,runtime/platform/ostd
+137,S15 P5 ARM64 板级接口,tests/no_nic.py,tests + experiments
+137,S15 P5 ARM64 板级接口,tests/cross.py,tests + experiments
+139,S16 P6 控制块、创建与终结,,
+141,S16 P6 控制块、创建与终结,src/lifecycle.rs,runtime/core
+143,S16 P6 控制块、创建与终结,src/recipe.rs,runtime/image
+145,S16 P6 控制块、创建与终结,tests/services.rs,tests + experiments
+147,S17 P7 内核服务路由,,
+149,S17 P7 内核服务路由,src/dispatch.rs,runtime/adapters + core review
+151,S17 P7 内核服务路由,src/services.rs,runtime/adapters + core review
+153,S18 RV64 virt,,
+157,S18 RV64 virt,src/platform/ostd/serial.rs,runtime/platform/ostd
+158,S18 RV64 virt,src/platform/ostd/nic.rs,runtime/platform/ostd
+161,S19 P8 调度事件、分级与改优先级,,
+165,S19 P8 调度事件、分级与改优先级,src/scheduler.rs,runtime/adapters + core review
+165,S19 P8 调度事件、分级与改优先级,src/policies/levels.rs,components + tests/compat
+167,S19 P8 调度事件、分级与改优先级,src/policies/quantum.rs,components + tests/compat
+169,S20 P9 处理函数与执行模型,,
+171,S20 P9 处理函数与执行模型,src/registry.rs,runtime/adapters + core review
+173,S20 P9 处理函数与执行模型,src/workloads/events.rs,applications + runtime/adapters
+175,S21 P10 分配算法与回收,,
+177,S21 P10 分配算法与回收,crates/components/src/lib.rs,components/*/policies
+179,S21 P10 分配算法与回收,src/buddy.rs,components + tests/compat
+179,S21 P10 分配算法与回收,src/platform/ostd/heap.rs,runtime/platform/ostd
+181,S22 P11 静态组装与构建来源,,
+185,S22 P11 静态组装与构建来源,tools/assembly.py,tools/assembler
+186,S22 P11 静态组装与构建来源,src/system.rs,runtime/image
+187,S22 P11 静态组装与构建来源,tests/config.py,tests + experiments
+187,S22 P11 静态组装与构建来源,tests/profiles.py,tests + experiments
+190,S22 P11 静态组装与构建来源,README.md,root
+192,S23 P12 外部应用和策略,,
+198,S23 P12 外部应用和策略,tools/extensions.py,tools/assembler
+199,S23 P12 外部应用和策略,src/runtime.rs,runtime/adapters + core review
+202,S23 P12 外部应用和策略,crates/api/src/lib.rs,contracts/app + policy
+204,S23 P12 外部应用和策略,tests/external.py,tests + experiments
+206,S24 P13 前重构 · 同一配方与实时就绪候选,,
+212,S24 P13 前重构 · 同一配方与实时就绪候选,src/scheduler.rs,runtime/adapters + core review
+212,S24 P13 前重构 · 同一配方与实时就绪候选,tests/mix.py,tests + experiments
+212,S24 P13 前重构 · 同一配方与实时就绪候选,tests/external.py,tests + experiments
+213,S24 P13 前重构 · 同一配方与实时就绪候选,src/runtime.rs,runtime/adapters + core review
+213,S24 P13 前重构 · 同一配方与实时就绪候选,src/services.rs,runtime/adapters + core review
+214,S24 P13 前重构 · 同一配方与实时就绪候选,src/policies/checked.rs,components + tests/compat
+214,S24 P13 前重构 · 同一配方与实时就绪候选,src/assembly.rs,runtime/adapters + core review
+214,S24 P13 前重构 · 同一配方与实时就绪候选,tests/bridge.py,tests + experiments
+215,S24 P13 前重构 · 同一配方与实时就绪候选,tools/project.py,tools/assembler
+219,S25 P13 外部周期事件与 UDP 应答,,
+225,S25 P13 外部周期事件与 UDP 应答,src/runtime.rs,runtime/adapters + core review
+226,S25 P13 外部周期事件与 UDP 应答,src/workloads/net/datagram.rs,applications + runtime/adapters
+226,S25 P13 外部周期事件与 UDP 应答,developer/p13/replay.py,sdk/examples + experiments
+227,S25 P13 外部周期事件与 UDP 应答,crates/api/src/lib.rs,contracts/app + policy
+227,S25 P13 外部周期事件与 UDP 应答,developer/p13/report.py,sdk/examples + experiments
+231,M0 · 单核调度与堆后端可行性,,
+237,M0 · 单核调度与堆后端可行性,experiments/m0/sched_main.rs,experiments
+237,M0 · 单核调度与堆后端可行性,experiments/m0/sched.rs,experiments
+239,M0 · 单核调度与堆后端可行性,experiments/m0/bank_main.rs,experiments
+239,M0 · 单核调度与堆后端可行性,experiments/m0/bank.rs,experiments
+242,M0 · 单核调度与堆后端可行性,experiments/m0/README.md,experiments
+244,M1 · 目录、普通包准入和平台门面,,
+250,M1 · 目录、普通包准入和平台门面,src/platform/ostd/mod.rs,runtime/platform/ostd
+251,M1 · 目录、普通包准入和平台门面,src/framework/mod.rs,runtime/adapters + core review
+251,M1 · 目录、普通包准入和平台门面,src/scheduler.rs,runtime/adapters + core review
+251,M1 · 目录、普通包准入和平台门面,tests/m1.py,tests + experiments
+252,M1 · 目录、普通包准入和平台门面,src/runtime.rs,runtime/adapters + core review
+253,M1 · 目录、普通包准入和平台门面,tools/extensions.py,tools/assembler
+253,M1 · 目录、普通包准入和平台门面,audit.py,root
+257,M2 · 独立应用、协议处理和项目边界,,
+263,M2 · 独立应用、协议处理和项目边界,src/runtime.rs,runtime/adapters + core review
+264,M2 · 独立应用、协议处理和项目边界,tools/providers.py,tools/assembler
+264,M2 · 独立应用、协议处理和项目边界,src/platform/ostd/serial.rs,runtime/platform/ostd
+265,M2 · 独立应用、协议处理和项目边界,src/workloads/net/datagram.rs,applications + runtime/adapters
+265,M2 · 独立应用、协议处理和项目边界,applications/industrial-gateway/app/src/lib.rs,applications
+266,M2 · 独立应用、协议处理和项目边界,tools/extensions.py,tools/assembler
+266,M2 · 独立应用、协议处理和项目边界,tests/m2_report.py,tests + experiments
+270,M3 · 需求声明、静态绑定与平台适配,,
+276,M3 · 需求声明、静态绑定与平台适配,src/platform/ostd/mod.rs,runtime/platform/ostd
+276,M3 · 需求声明、静态绑定与平台适配,src/platform/startup.rs,runtime/platform/ostd
+277,M3 · 需求声明、静态绑定与平台适配,src/platform/ostd/heap.rs,runtime/platform/ostd
+278,M3 · 需求声明、静态绑定与平台适配,tools/demand.py,tools/assembler
+278,M3 · 需求声明、静态绑定与平台适配,src/platform/ostd/serial.rs,runtime/platform/ostd
+278,M3 · 需求声明、静态绑定与平台适配,src/platform/ostd/nic.rs,runtime/platform/ostd
+279,M3 · 需求声明、静态绑定与平台适配,tools/assembly.py,tools/assembler
+279,M3 · 需求声明、静态绑定与平台适配,src/runtime.rs,runtime/adapters + core review
+279,M3 · 需求声明、静态绑定与平台适配,tests/m3_thread.rs,tests + experiments
+280,M3 · 需求声明、静态绑定与平台适配,tools/project.py,tools/assembler
+284,M4 · 受审任务管理与完整调度器,,
+290,M4 · 受审任务管理与完整调度器,src/modular.rs,runtime/adapters + core review
+291,M4 · 受审任务管理与完整调度器,src/engine.rs,runtime/core
+292,M4 · 受审任务管理与完整调度器,critical/approval.json,deployment review or workspace metadata
+292,M4 · 受审任务管理与完整调度器,critical/api/src/lib.rs,contracts/rt
+297,M5 · 服务池、Gateway 帧池与全局堆,,
+303,M5 · 服务池、Gateway 帧池与全局堆,src/arena.rs,runtime/adapters + core review
+304,M5 · 服务池、Gateway 帧池与全局堆,src/platform/ostd/memory.rs,runtime/platform/ostd
+305,M5 · 服务池、Gateway 帧池与全局堆,tools/memory.py,tools/assembler
+305,M5 · 服务池、Gateway 帧池与全局堆,critical/memory/api/src/lib.rs,contracts/memory
+309,M6 · 业务分发、执行器和原请求应答,,
+315,M6 · 业务分发、执行器和原请求应答,src/flow.rs,runtime/adapters + core review
+316,M6 · 业务分发、执行器和原请求应答,tools/flow.py,tools/assembler
+316,M6 · 业务分发、执行器和原请求应答,src/gate.rs,runtime/core
+316,M6 · 业务分发、执行器和原请求应答,src/runtime.rs,runtime/adapters + core review
+317,M6 · 业务分发、执行器和原请求应答,src/thermal.rs,applications + runtime/adapters
+318,M6 · 业务分发、执行器和原请求应答,src/workloads/net/flow_udp.rs,applications + runtime/adapters
+322,M7 · 冻结接口与外部实现验收,,
+328,M7 · 冻结接口与外部实现验收,developer/m7/review.json,sdk/examples + experiments
+329,M7 · 冻结接口与外部实现验收,src/engine.rs,runtime/core
+329,M7 · 冻结接口与外部实现验收,src/modular.rs,runtime/adapters + core review
+329,M7 · 冻结接口与外部实现验收,developer/m7/host.py,sdk/examples + experiments
+332,M7 · 冻结接口与外部实现验收,tools/flow.py,tools/assembler
+332,M7 · 冻结接口与外部实现验收,src/gate.rs,runtime/core
+335,M7 · 冻结接口与外部实现验收,src/meter.rs,experiments/probes

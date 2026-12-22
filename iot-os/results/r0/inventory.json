@@ -1,0 +1,260 @@
+{
+  "commit": "6f163f3b9b98a2081482fdcbf532d4dfe03a427b",
+  "tree": "088f64f69a88cde1bbcb62ebe7668cc62e9cce14",
+  "ledger_entries": 151,
+  "inputs": 392,
+  "evidence": 7398,
+  "paths": 448,
+  "cli": [
+    "new",
+    "list",
+    "check",
+    "graph",
+    "generate",
+    "build",
+    "run",
+    "size",
+    "matrix"
+  ],
+  "features": {
+    "assembled": [],
+    "modular": [],
+    "m7-meter": [
+      "modular",
+      "mem-heap",
+      "flow"
+    ],
+    "flow": [],
+    "flow-event": [
+      "flow"
+    ],
+    "mem-pool": [],
+    "mem-heap": [],
+    "mem-probe": [
+      "mem-heap"
+    ],
+    "mem-abort": [
+      "mem-heap"
+    ],
+    "module-probe": [
+      "modular"
+    ],
+    "runtime": [],
+    "monitor": [],
+    "actuator": [],
+    "gateway": [],
+    "udp": [],
+    "mixed": [
+      "udp",
+      "heap-slab",
+      "heap-check"
+    ],
+    "reserved": [
+      "mixed"
+    ],
+    "dual": [
+      "mixed"
+    ],
+    "segmented": [
+      "mixed"
+    ],
+    "priority": [],
+    "levels": [
+      "priority"
+    ],
+    "parity": [
+      "levels"
+    ],
+    "wait-oldest": [
+      "levels"
+    ],
+    "thread-events": [],
+    "quantum3": [
+      "slice"
+    ],
+    "buddy": [
+      "gateway"
+    ],
+    "best-fit": [
+      "gateway"
+    ],
+    "worst-fit": [
+      "gateway"
+    ],
+    "dense": [
+      "heap-slab"
+    ],
+    "single": [],
+    "slice": [],
+    "exit-fifo": [],
+    "passive": [],
+    "counted": [],
+    "reverse": [],
+    "ring": [],
+    "heap-slab": [],
+    "heap-pages": [],
+    "heap-cache": [
+      "heap-slab"
+    ],
+    "heap-spread": [
+      "heap-slab"
+    ],
+    "heap-small": [
+      "heap-slab"
+    ],
+    "heap-check": []
+  },
+  "manifests": [
+    "Cargo.toml",
+    "applications/actuator/Cargo.toml",
+    "applications/actuator/api/Cargo.toml",
+    "applications/actuator/app/Cargo.toml",
+    "applications/gateway/Cargo.toml",
+    "applications/gateway/api/Cargo.toml",
+    "applications/gateway/app/Cargo.toml",
+    "applications/industrial-gateway/Cargo.toml",
+    "applications/industrial-gateway/api/Cargo.toml",
+    "applications/industrial-gateway/app/Cargo.toml",
+    "applications/monitor/Cargo.toml",
+    "applications/monitor/api/Cargo.toml",
+    "applications/monitor/app/Cargo.toml",
+    "applications/temperature/Cargo.toml",
+    "applications/temperature/api/Cargo.toml",
+    "applications/temperature/app/Cargo.toml",
+    "applications/window/Cargo.toml",
+    "applications/window/api/Cargo.toml",
+    "applications/window/app/Cargo.toml",
+    "crates/api/Cargo.toml",
+    "crates/apps/Cargo.toml",
+    "crates/components/Cargo.toml",
+    "critical/Cargo.toml",
+    "critical/api/Cargo.toml",
+    "critical/bitmap/Cargo.toml",
+    "critical/edf/Cargo.toml",
+    "critical/fifo/Cargo.toml",
+    "critical/fixed/Cargo.toml",
+    "critical/memory/Cargo.toml",
+    "critical/memory/api/Cargo.toml",
+    "critical/memory/binary/Cargo.toml",
+    "critical/memory/bits/Cargo.toml",
+    "critical/memory/model/Cargo.toml",
+    "critical/memory/pages/Cargo.toml",
+    "critical/memory/slabs/Cargo.toml",
+    "critical/model/Cargo.toml",
+    "critical/ordered/Cargo.toml",
+    "critical/ring/Cargo.toml",
+    "critical/split/Cargo.toml",
+    "critical/tiered/Cargo.toml",
+    "flow/Cargo.toml",
+    "flow/api/Cargo.toml",
+    "flow/basic/Cargo.toml",
+    "flow/dense/Cargo.toml",
+    "flow/event/Cargo.toml",
+    "flow/model/Cargo.toml",
+    "flow/scaled/Cargo.toml",
+    "flow/sparse/Cargo.toml",
+    "flow/workers/Cargo.toml"
+  ],
+  "runners": [
+    "acceptance.sh",
+    "audit.py",
+    "board.py",
+    "check.sh",
+    "cross.sh",
+    "developer/m7/baseline.py",
+    "developer/m7/board_run.py",
+    "developer/m7/compare.py",
+    "developer/m7/create.py",
+    "developer/m7/epoch.py",
+    "developer/m7/fixture.py",
+    "developer/m7/host.py",
+    "developer/m7/layers.py",
+    "developer/m7/monitor.py",
+    "developer/m7/perf.py",
+    "developer/m7/report.py",
+    "developer/m7/summarize.py",
+    "developer/p13/bench.py",
+    "developer/p13/create.py",
+    "developer/p13/gates.py",
+    "developer/p13/inventory.py",
+    "developer/p13/manual.sh",
+    "developer/p13/public.py",
+    "developer/p13/replay.py",
+    "developer/p13/report.py",
+    "experiments/m0/build.py",
+    "experiments/m0/replay.sh",
+    "experiments/m0/report.py",
+    "experiments/m0/run.py",
+    "mixed.sh",
+    "mixed_extra.sh",
+    "net.sh",
+    "platform.sh",
+    "tests/accept.py",
+    "tests/boundary.py",
+    "tests/bridge.py",
+    "tests/capture.py",
+    "tests/combinations.py",
+    "tests/compare.py",
+    "tests/config.py",
+    "tests/cross.py",
+    "tests/delta.py",
+    "tests/extension_report.py",
+    "tests/external.py",
+    "tests/heap_probe.py",
+    "tests/layout.py",
+    "tests/m1.py",
+    "tests/m1_board.py",
+    "tests/m1_host.sh",
+    "tests/m1_replay.sh",
+    "tests/m1_report.py",
+    "tests/m2_board.py",
+    "tests/m2_host.py",
+    "tests/m2_public.py",
+    "tests/m2_replay.sh",
+    "tests/m2_report.py",
+    "tests/m3_fixture.py",
+    "tests/m3_host.py",
+    "tests/m3_public.sh",
+    "tests/m3_replay.sh",
+    "tests/m3_report.py",
+    "tests/m3_state.py",
+    "tests/m3_udp.py",
+    "tests/m4_arch.sh",
+    "tests/m4_board.py",
+    "tests/m4_host.py",
+    "tests/m4_replay.sh",
+    "tests/m4_report.py",
+    "tests/m5_board.py",
+    "tests/m5_host.py",
+    "tests/m5_replay.sh",
+    "tests/m5_report.py",
+    "tests/m6_board.py",
+    "tests/m6_fixture.py",
+    "tests/m6_history.py",
+    "tests/m6_history.sh",
+    "tests/m6_host.py",
+    "tests/m6_replay.sh",
+    "tests/m6_report.py",
+    "tests/m7_replay.sh",
+    "tests/measure.py",
+    "tests/mix.py",
+    "tests/mixed.py",
+    "tests/no_nic.py",
+    "tests/paired.sh",
+    "tests/profiles.py",
+    "tests/refactor.py",
+    "tests/replay.py",
+    "tests/summarize.py",
+    "tests/udp.py",
+    "tests/verify.py",
+    "tools/assembly.py",
+    "tools/catalog.py",
+    "tools/critical.py",
+    "tools/demand.py",
+    "tools/extensions.py",
+    "tools/flow.py",
+    "tools/memory.py",
+    "tools/project.py",
+    "tools/providers.py"
+  ]
+}

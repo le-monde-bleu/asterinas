@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: MPL-2.0
+# Flow packages lack individual component.toml files in M7.
+[dispatcher]
+implementations = ["dense", "sparse"]
+[services]
+implementations = ["basic", "scaled"]
+[executor]
+implementations = ["event", "workers"]

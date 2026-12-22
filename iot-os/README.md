@@ -2,7 +2,7 @@
 
 工程进度见 [P11–P13 工程实现方案](docs/P11-P13.md)，涵盖统一组装、外部构件与应用扩展，以及开发者视角的最终验收。
 
-P13 后的主线是[面向应用需求的可组装架构](docs/application-composition.md)。按 [M0–M7 工程路线](docs/M0-M7.md)先测量 OSTD 固定成本、整理接口与独立应用，再统一组装、开放完整模块替换并进行对照实验。[P14–P20 应用隔离](docs/P14-P20.md)暂缓。当前可运行版本已完成 [M7 自动化验收](docs/M7.md)，所有应用均运行在内核态。
+P13 后的主线是[面向应用需求的可组装架构](docs/application-composition.md)。按 [M0–M7 工程路线](docs/M0-M7.md)先测量 OSTD 固定成本、整理接口与独立应用，再统一组装、开放完整模块替换并进行对照实验。[P14–P20 应用隔离](docs/P14-P20.md)暂缓。[M7 自动化验收](docs/M7.md)后已完成 [R0 与 R1](docs/R0-R1.md)，所有应用均运行在内核态。
 
 ## 当前路线 · 优先复用现有 OSTD
 
@@ -19,6 +19,18 @@ P13 后的主线是[面向应用需求的可组装架构](docs/application-compo
 - **P8–P10**。按调度事件、执行模型和内存算法装配，完成三平台功能验收，详见[组合实验](results/p810/accept.txt)和[安全台账](OSTD_INVARIANTS.md)。
 
 以下按时间保留既有实验。旧路线中的 MCU、共享栈抢占计划不再作为后续验收条件。
+
+## 2026-12-22 · R0 基线冻结与 R1 统一构件目录
+
+按[重构方案](docs/M7-REFACTOR.md)固定 M7 提交 `6f163f3b9`。
+已建立[迁移映射](results/r0/migration.csv)、[历史用例表](results/r0/cases.csv)和[台账入口索引](results/r0/invariants.csv)。
+新增 `python3 -B tools/iot-build inventory ready_queue` 等查询，统一检索九类角色、18 个标准实现与既有策略。
+旧组装器仍负责构建，R1 索引只做查询和对照。
+
+[412 份配置](results/r1/archive.csv)与[149 条历史拒绝记录](results/r1/rejections.csv)复核通过。
+三平台新启动 R0 共 15 次，R1 共 45 次，其中 3 次预期堆耗尽。
+恢复原始输入字节及构建路径后，[R1 镜像](results/r1/comparison.csv)均与 M7 对应 ELF 摘要相同。
+详见[实验记录、失败修正与复核命令](docs/R0-R1.md)和[安全台账](OSTD_INVARIANTS.md)。
 
 ## 2026-12-22 · M7 框架冻结与三平台工程验收
 

@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: MPL-2.0
+# Only consulted when the corresponding module group is active.
+[defaults]
+scheduler = "rt.fifo"
+task_record = "rt.fixed"
+controller = "rt.ordered"
+ready_queue = "rt.ring"
+dispatcher = "flow.dense"
+services = "flow.basic"
+executor = "flow.event"
