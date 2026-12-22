@@ -1,0 +1,194 @@
+{
+  "app_sha256": "5b61486ffa48cee88f85518906554628206abf8a65e06ab1979168eee270e58c",
+  "budget": {
+    "memory": "8MiB",
+    "stack_pages_per_task": 128,
+    "task_slots": 8
+  },
+  "client_sha256": {
+    "app": "40eab351d61130b543813ec084f32efcc0f71a0dffe5c164d1e63bc52999e8f5"
+  },
+  "critical": {
+    "deadlines": [],
+    "packages": {
+      "api": {
+        "dependencies": [],
+        "sha256": "332c1ec85d329b286ccafd50191e84bfa8d47faf38ce2f0560a09b440c9bc5f4"
+      },
+      "fifo": {
+        "capacity": 8,
+        "context": "irq-locked",
+        "contract": 1,
+        "dependencies": [
+          "ext-rt-api"
+        ],
+        "kind": "scheduler",
+        "queue": "external",
+        "sha256": "c429c8d02d733be51bca7d41f5e64722d13b66929460cbac60af0793c41363c2",
+        "state_bytes": 1024
+      },
+      "fixed": {
+        "capacity": 8,
+        "context": "irq-locked",
+        "contract": 1,
+        "dependencies": [
+          "ext-rt-api"
+        ],
+        "kind": "task_record",
+        "queue": "none",
+        "sha256": "3055676e406868b03fc52d788a45d458d143c4880a42f08e461f421e146ebd2f",
+        "state_bytes": 1024
+      },
+      "ordered": {
+        "capacity": 8,
+        "context": "irq-locked",
+        "contract": 1,
+        "dependencies": [
+          "ext-rt-api"
+        ],
+        "kind": "controller",
+        "queue": "none",
+        "sha256": "c7b03e2f2311fe93289ee21541bb5a2a0ab5a435d2b10c4d30a3991432db32e6",
+        "state_bytes": 1024
+      },
+      "ring": {
+        "capacity": 8,
+        "context": "irq-locked",
+        "contract": 1,
+        "dependencies": [
+          "ext-rt-api"
+        ],
+        "kind": "ready_queue",
+        "queue": "none",
+        "sha256": "f9e2436e374042d1ce7895c56192e86b741f1dc950c5fb8601a00bd309601f98",
+        "state_bytes": 1024
+      }
+    },
+    "quantum": 0,
+    "selected": {
+      "controller": "ordered",
+      "ready_queue": "ring",
+      "scheduler": "fifo",
+      "task_record": "fixed"
+    },
+    "target": "x86_64"
+  },
+  "edges": {
+    "heap.global@1": [
+      "platform.pages@1"
+    ],
+    "output.publish@1": [],
+    "platform.clock@1": [],
+    "platform.pages@1": [],
+    "platform.tasks@1": [
+      "platform.pages@1",
+      "platform.clock@1"
+    ],
+    "service.call@1": []
+  },
+  "executor": "thread",
+  "flow": {
+    "network": false,
+    "operation": 42,
+    "roles": {
+      "dispatcher": "dense",
+      "services": "clientchecked"
+    },
+    "sha256": {
+      "flow-api": "c3ccb30b301450d499d532473c9ac00493d9815118e6827e6f04e4bcd3dbbd4e",
+      "flow-clientchecked": "501ab15476452c49ff19c5ee176b0a921417af94216e8e71e604fb7d2479d4bf",
+      "flow-dense": "4d1c63acd918078e5467fd6bf1ddff4bad18d1a73213f1cb1fb9ac511e1baa33"
+    },
+    "workers": 0
+  },
+  "memory": {
+    "packages": {
+      "api": {
+        "sha256": "b75f29316369ea09a813442de0f5bda0bbbf7eb535571de391c11057c1561441"
+      },
+      "bits": {
+        "classes": [],
+        "context": "pool-locked",
+        "kind": "pool",
+        "sha256": "9134e68774588f0b921163c88ab0dd52b9db1f0756c58eacf08f0daf1615cc99",
+        "state_bytes": 2,
+        "version": 1
+      },
+      "pages": {
+        "classes": [],
+        "context": "boot-irq",
+        "kind": "global_heap",
+        "sha256": "c5358b5811b4d77933d6c5d6dd9f2cc86e3c9107361aca71d2e047c01435dd76",
+        "state_bytes": 8,
+        "version": 1
+      }
+    },
+    "selected": {
+      "global_heap": "pages",
+      "pool": "bits"
+    },
+    "target": "x86_64"
+  },
+  "model": "thread",
+  "order": [
+    "platform.pages@1",
+    "heap.global@1",
+    "output.publish@1",
+    "platform.clock@1",
+    "platform.tasks@1",
+    "service.call@1"
+  ],
+  "owners": {},
+  "permissions": [
+    "output.publish",
+    "sensor.read",
+    "service.call",
+    "task.spawn"
+  ],
+  "platform": "x86_64",
+  "policy": "custom",
+  "pruned": [
+    "board-port",
+    "controller",
+    "ne2000",
+    "offset-sensor",
+    "serial-console",
+    "simulated-sensor",
+    "slab",
+    "task-record",
+    "tick-timer",
+    "udp-worker"
+  ],
+  "reasons": {
+    "heap.global@1": "modules.global_heap",
+    "output.publish@1": "unique",
+    "platform.clock@1": "unique",
+    "platform.pages@1": "unique",
+    "platform.tasks@1": "unique",
+    "service.call@1": "explicit"
+  },
+  "selected": {
+    "heap.global@1": "ext-mem-pages",
+    "output.publish@1": "bounded-output",
+    "platform.clock@1": "ostd-clock",
+    "platform.pages@1": "ostd-frames",
+    "platform.tasks@1": "ostd-tasks",
+    "service.call@1": "standard"
+  },
+  "state_bytes": 0,
+  "system_sha256": "627c6cce0b0f3f50446a86ae3e326341d6dc0bf494aaca86abb210703a9e6c9c",
+  "trust": "ordinary client; fixed platform adapters",
+  "unused_packages": [
+    "double"
+  ],
+  "view": [
+    "output.publish@1",
+    "service.call@1"
+  ],
+  "workload": {
+    "inputs": 0,
+    "outputs": 4,
+    "period_ticks": 0,
+    "tasks": 2
+  }
+}

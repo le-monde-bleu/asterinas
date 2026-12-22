@@ -1,0 +1,25 @@
+[system]
+version = 2
+name = "rolling"
+platform = "riscv64"
+
+[application]
+manifest = "app.toml"
+
+[permissions]
+allow = ["sensor.read", "timer.periodic", "output.publish"]
+
+[components.my_app]
+path = "app"
+
+[resources]
+memory_budget = "8MiB"
+
+[parameters]
+inputs = [29, 30, 200, 28]
+period_ticks = 3
+
+[modules]
+dispatcher = "client.scan"
+services = "client.checked"
+executor = "client.direct"

@@ -1,0 +1,195 @@
+PASS standalone generation monitor
+PASS standalone generation actuator
+PASS standalone generation gateway
+PASS standalone generation window
+PASS standalone generation industrial-gateway
+PASS standalone generation temperature
+     Locking 92 packages to highest Rust 1.102.0-nightly compatible versions
+   Compiling compiler_builtins v0.1.160 (/root/.rustup/toolchains/nightly-2026-11-16-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/compiler-builtins/compiler-builtins)
+   Compiling core v0.0.0 (/root/.rustup/toolchains/nightly-2026-11-16-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core)
+   Compiling proc-macro2 v1.0.107
+   Compiling unicode-ident v1.0.27
+   Compiling quote v1.0.47
+   Compiling libc v0.2.191
+   Compiling getrandom v0.3.4
+   Compiling zerocopy v0.8.66
+   Compiling syn v1.0.109
+   Compiling cfg-if v1.0.5
+   Compiling fnv v1.0.7
+   Compiling ident_case v1.0.1
+   Compiling strsim v0.10.0
+   Compiling radium v0.7.0
+   Compiling autocfg v1.5.2
+   Compiling paste v1.0.15
+   Compiling num-traits v0.2.19
+   Compiling syn v2.0.119
+   Compiling rand_core v0.9.5
+   Compiling darling_core v0.13.4
+   Compiling zerocopy-derive v0.8.66
+   Compiling riscv-macros v0.3.0
+   Compiling padding-struct v0.2.0 (/dev/shm/iotm7/ostd/libs/padding-struct)
+   Compiling ostd-pod-macros v0.4.0 (/dev/shm/iotm7/ostd/libs/ostd-pod/macros)
+   Compiling ppv-lite86 v0.2.21
+   Compiling rand_chacha v0.9.0
+   Compiling rand v0.9.5
+   Compiling darling_macro v0.13.4
+   Compiling darling v0.13.4
+   Compiling inherit-methods-macro v0.1.0 (https://github.com/asterinas/inherit-methods-macro?rev=98f7e3e#98f7e3eb)
+   Compiling ostd-macros v0.19.0 (/dev/shm/iotm7/ostd/libs/ostd-macros)
+   Compiling alloc v0.0.0 (/root/.rustup/toolchains/nightly-2026-11-16-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/alloc)
+   Compiling tap v1.0.1
+   Compiling scopeguard v1.2.0
+   Compiling funty v2.0.0
+   Compiling sbi-spec v0.0.7
+   Compiling embedded-hal v1.0.0
+   Compiling bitflags v2.13.2
+   Compiling critical-section v1.2.0
+   Compiling riscv-pac v0.2.0
+   Compiling gimli v0.34.1
+   Compiling gimli v0.28.1
+   Compiling ostd-test v0.19.0 (/dev/shm/iotm7/ostd/libs/ostd-test)
+   Compiling iot-api v0.1.0 (/dev/shm/iotm7/tmp/iot-sdk-kqmlbjfl/crates/api)
+   Compiling smallvec v1.16.6
+   Compiling log v0.4.35
+   Compiling fdt v0.1.5
+   Compiling bit_field v0.10.4
+   Compiling wyz v0.5.1
+   Compiling lock_api v0.4.14
+   Compiling align_ext v0.1.0 (/dev/shm/iotm7/ostd/libs/align_ext)
+   Compiling iot-apps v0.1.0 (/dev/shm/iotm7/tmp/iot-sdk-kqmlbjfl/crates/apps)
+   Compiling iot-components v0.1.0 (/dev/shm/iotm7/tmp/iot-sdk-kqmlbjfl/crates/components)
+   Compiling riscv v0.15.0
+   Compiling sbi-rt v0.0.3
+   Compiling ext-app v0.1.0 (/dev/shm/iotm7/tmp/iot-sdk-kqmlbjfl/crates/ext-app)
+   Compiling uart_16550 v0.10.0
+   Compiling spin v0.9.9
+   Compiling bitvec v1.1.1
+   Compiling unwinding v0.2.11
+   Compiling id-alloc v0.1.0 (/dev/shm/iotm7/ostd/libs/id-alloc)
+   Compiling ostd-pod v0.4.0 (/dev/shm/iotm7/ostd/libs/ostd-pod)
+   Compiling ostd v0.19.0 (/dev/shm/iotm7/ostd)
+   Compiling osdk-heap-allocator v0.19.0 (/dev/shm/iotm7/osdk/deps/heap-allocator)
+   Compiling aster-iot v0.1.0 (/dev/shm/iotm7/tmp/iot-sdk-kqmlbjfl)
+   Compiling osdk-frame-allocator v0.19.0 (/dev/shm/iotm7/osdk/deps/frame-allocator)
+warning: unnecessary qualification
+  --> /dev/shm/iotm7/tmp/iot-sdk-kqmlbjfl/target/iot-profile.rs:12:21
+   |
+12 |     type Selector = iot_components::Highest;
+   |                     ^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = note: requested on the command line with `-W unused-qualifications`
+help: remove the unnecessary path segments
+   |
+12 -     type Selector = iot_components::Highest;
+12 +     type Selector = Highest;
+   |
+
+warning: unnecessary qualification
+  --> /dev/shm/iotm7/tmp/iot-sdk-kqmlbjfl/src/../runtime/image/entry.rs:23:5
+   |
+23 |     crate::services::spawn(0u8, crate::run).map_err(|_| ())
+   |     ^^^^^^^^^^^^^^^^^^^^^^
+   |
+help: remove the unnecessary path segments
+   |
+23 -     crate::services::spawn(0u8, crate::run).map_err(|_| ())
+23 +     services::spawn(0u8, crate::run).map_err(|_| ())
+   |
+
+warning: unnecessary qualification
+  --> /dev/shm/iotm7/tmp/iot-sdk-kqmlbjfl/src/../runtime/image/entry.rs:23:33
+   |
+23 |     crate::services::spawn(0u8, crate::run).map_err(|_| ())
+   |                                 ^^^^^^^^^^
+   |
+help: remove the unnecessary path segments
+   |
+23 -     crate::services::spawn(0u8, crate::run).map_err(|_| ())
+23 +     crate::services::spawn(0u8, run).map_err(|_| ())
+   |
+
+warning: struct `Offset` is never constructed
+  --> /dev/shm/iotm7/tmp/iot-sdk-kqmlbjfl/src/../runtime/core/framework/mod.rs:44:19
+   |
+44 | pub(crate) struct Offset;
+   |                   ^^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: variant `Idle` is never constructed
+   --> /dev/shm/iotm7/tmp/iot-sdk-kqmlbjfl/src/../runtime/adapters/runtime.rs:239:5
+    |
+238 | pub(crate) enum Job {
+    |                 --- variant in this enum
+239 |     Idle,
+    |     ^^^^
+
+warning: `aster-iot` (lib) generated 5 warnings (run `cargo fix --lib -p aster-iot` to apply 3 suggestions)
+   Compiling aster-iot-osdk-bin v0.1.0 (/dev/shm/iotm7/tmp/iot-sdk-kqmlbjfl/target/osdk/aster-iot-run-base)
+    Finished `dev` profile [unoptimized] target(s) in 4m 11s
+     Locking 2 packages to highest Rust 1.102.0-nightly compatible versions
+      Adding osdk-frame-allocator v0.19.0 (/dev/shm/iotm7/osdk/deps/frame-allocator)
+      Adding osdk-heap-allocator v0.19.0 (/dev/shm/iotm7/osdk/deps/heap-allocator)
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+warning: unnecessary qualification
+  --> /dev/shm/iotm7/tmp/iot-sdk-kqmlbjfl/target/iot-profile.rs:12:21
+   |
+12 |     type Selector = iot_components::Highest;
+   |                     ^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = note: requested on the command line with `-W unused-qualifications`
+help: remove the unnecessary path segments
+   |
+12 -     type Selector = iot_components::Highest;
+12 +     type Selector = Highest;
+   |
+
+warning: unnecessary qualification
+  --> /dev/shm/iotm7/tmp/iot-sdk-kqmlbjfl/src/../runtime/image/entry.rs:23:5
+   |
+23 |     crate::services::spawn(0u8, crate::run).map_err(|_| ())
+   |     ^^^^^^^^^^^^^^^^^^^^^^
+   |
+help: remove the unnecessary path segments
+   |
+23 -     crate::services::spawn(0u8, crate::run).map_err(|_| ())
+23 +     services::spawn(0u8, crate::run).map_err(|_| ())
+   |
+
+warning: unnecessary qualification
+  --> /dev/shm/iotm7/tmp/iot-sdk-kqmlbjfl/src/../runtime/image/entry.rs:23:33
+   |
+23 |     crate::services::spawn(0u8, crate::run).map_err(|_| ())
+   |                                 ^^^^^^^^^^
+   |
+help: remove the unnecessary path segments
+   |
+23 -     crate::services::spawn(0u8, crate::run).map_err(|_| ())
+23 +     crate::services::spawn(0u8, run).map_err(|_| ())
+   |
+
+warning: struct `Offset` is never constructed
+  --> /dev/shm/iotm7/tmp/iot-sdk-kqmlbjfl/src/../runtime/core/framework/mod.rs:44:19
+   |
+44 | pub(crate) struct Offset;
+   |                   ^^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: variant `Idle` is never constructed
+   --> /dev/shm/iotm7/tmp/iot-sdk-kqmlbjfl/src/../runtime/adapters/runtime.rs:239:5
+    |
+238 | pub(crate) enum Job {
+    |                 --- variant in this enum
+239 |     Idle,
+    |     ^^^^
+
+warning: `aster-iot` (lib) generated 5 warnings (run `cargo fix --lib -p aster-iot` to apply 3 suggestions)
+    Finished `dev` profile [unoptimized] target(s) in 0.46s
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+PASS riscv64 temperature
+STANDALONE_OK

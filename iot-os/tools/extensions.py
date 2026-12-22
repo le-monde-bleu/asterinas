@@ -17,7 +17,7 @@ import project
 from project import manifest
 
 
-SDK = ROOT / "tools/sdk"
+SDK = ROOT / "sdk/templates"
 # Only the "new" command uses the starter set. It does not limit the registry.
 ROLES = ("app", "selector", "memory", "task", "service", "events")
 BINDINGS = {
@@ -218,7 +218,7 @@ def assemble(target, snapshot):
             r: hashlib.sha256(s.encode()).hexdigest() for r, s in sources.items()
         },
         "sdk": {p.name: project.digest(p) for p in SDK.glob("*.rs")},
-        "safe_root": hashlib.sha256(project.WRAPPER.encode()).hexdigest(),
+        "safe_root": hashlib.sha256((ROOT / project.PLUGIN).read_text().encode()).hexdigest(),
         "profile": project.digest(profile / "recipe.rs"),
         "lock": project.digest(target / "Cargo.lock"),
     }

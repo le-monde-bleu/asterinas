@@ -1,6 +1,6 @@
 # M7 后工程重构方案 · 按功能域组织构件，统一组装与验证
 
-**状态**　[R0、R1](R0-R1.md)、[R2](R2.md)、[R3](R3.md) 与 [R4](R4.md) 已完成，R5–R6 尚未实施。基线为 [M7 · 6f163f3b9](https://github.com/le-monde-bleu/asterinas/commit/6f163f3b9b98a2081482fdcbf532d4dfe03a427b)。
+**状态**　[R0、R1](R0-R1.md)、[R2](R2.md)、[R3](R3.md)、[R4](R4.md) 与 [R5](R5.md) 已完成，R6 尚未实施。基线为 [M7 · 6f163f3b9](https://github.com/le-monde-bleu/asterinas/commit/6f163f3b9b98a2081482fdcbf532d4dfe03a427b)。
 范围限于 `iot-os/`，保留独立子项目、原版 OSTD、OSDK、上层 Safe Rust、内核态应用与三个现有目标平台。
 本轮不推进 P14–P20，不增加新的内核功能。
 
@@ -16,7 +16,7 @@
 | [component.toml](../tools/component.toml)、[critical.py](../tools/critical.py) 的 DEFAULT、[flow.py](../tools/flow.py) 的 OPTIONS 和各包清单分开维护 | 名称、缺省值、允许组合可能不同步 | 用角色规范、实现清单和部署策略生成同一份只读目录索引 |
 | [crates/apps](../applications/compat.rs) 用相对路径引用三个应用，[project.py](../tools/project.py) 的 inputs 枚举对应源文件 | 修改工程布局会影响兼容构建和证据采集 | 所有入口经应用包解析，按选中依赖收集输入 |
 | [builtin.rs](../runtime/image/builtin.rs)、[system.rs](../runtime/image/system.rs)、[recipe.rs](../runtime/image/recipe.rs) 并存，部分算法和业务仍在 src | 相同业务经不同入口可能选到不同实现 | 旧配置在入口转换一次，构建阶段只消费一份规范化计划 |
-| [thermal.rs](../runtime/adapters/samples.rs)、[workloads](../runtime/adapters/)、[meter.rs](../runtime/image/meter.rs) 与产品代码共用源码树 | 场景名称、适配、观测代码混在一起，难以确认裁剪效果 | 分开业务、通用运行路径与实验探针，检查最终依赖和符号 |
+| [thermal.rs](../runtime/adapters/samples.rs)、[workloads](../runtime/adapters/)、[meter.rs](../experiments/probes/meter.rs) 与产品代码共用源码树 | 场景名称、适配、观测代码混在一起，难以确认裁剪效果 | 分开业务、通用运行路径与实验探针，检查最终依赖和符号 |
 | [M7 复现脚本](../tests/m7_replay.sh) 串接多代回归和历史快照 | 迁移目录容易破坏旧版证据，重复启动也可能重复计数 | 归档只读，测试按能力组织，阶段名仅用于复现入口与追溯 |
 
 **分类纠正**　[bitmap 的清单](../components/scheduling/ready_queue/bitmap/component.toml) 声明 `ready_queue`。

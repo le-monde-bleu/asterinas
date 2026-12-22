@@ -27,7 +27,19 @@ def udp(port, d, arch, vectors, echo=False):
                 s.send(req)
             answers = {}
             for _ in entries:
-                packet = s.recv(128)
+                try:
+                    packet = s.recv(128)
+                except TimeoutError:
+                    # Preserve the failed wave without retrying or extending the timeout.
+                    details = {
+                        "arch": arch,
+                        "completed": len(rows),
+                        "wave": entries,
+                        "unanswered": [key.hex() for key in starts],
+                        "timeout_seconds": s.gettimeout(),
+                    }
+                    (d / "timeout.json").write_text(json.dumps(details, indent=2))
+                    raise
                 end = clock()
                 assert len(packet) == 16
                 start, value = starts.pop(packet[:8])
@@ -145,6 +157,8 @@ def run(image, case, arch, d, vectors, *, peers=None, wall=False):
         if proc.poll() is None:
             proc.kill()
             proc.wait()
+        if not proc.stdout.closed:
+            log.extend(proc.stdout.read())
         (d / "run.uart").write_bytes(log)
 
 

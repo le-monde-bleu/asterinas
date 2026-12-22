@@ -1,0 +1,347 @@
+{
+  "ext-app": {
+    "dependencies": [
+      "alloc",
+      "compiler_builtins",
+      "core",
+      "iot_api"
+    ],
+    "flags": [
+      "-C",
+      "link-arg=-T../../../budget.ld",
+      "-C",
+      "link-arg=-T../../../budget.ld",
+      "-C",
+      "link-arg=-Tx86_64.ld",
+      "-C",
+      "relocation-model=static",
+      "-C",
+      "relro-level=off",
+      "-C",
+      "force-unwind-tables=yes",
+      "--check-cfg",
+      "cfg(ktest)",
+      "-C",
+      "no-redzone=y",
+      "-C",
+      "target-feature=+ermsb"
+    ],
+    "compiler": 15734891128331254522
+  },
+  "ext-flow-api": {
+    "dependencies": [
+      "alloc",
+      "compiler_builtins",
+      "core"
+    ],
+    "flags": [
+      "-C",
+      "link-arg=-T../../../budget.ld",
+      "-C",
+      "link-arg=-T../../../budget.ld",
+      "-C",
+      "link-arg=-Tx86_64.ld",
+      "-C",
+      "relocation-model=static",
+      "-C",
+      "relro-level=off",
+      "-C",
+      "force-unwind-tables=yes",
+      "--check-cfg",
+      "cfg(ktest)",
+      "-C",
+      "no-redzone=y",
+      "-C",
+      "target-feature=+ermsb"
+    ],
+    "compiler": 15734891128331254522
+  },
+  "ext-flow-basic": {
+    "dependencies": [
+      "alloc",
+      "compiler_builtins",
+      "core",
+      "ext_flow_api"
+    ],
+    "flags": [
+      "-C",
+      "link-arg=-T../../../budget.ld",
+      "-C",
+      "link-arg=-T../../../budget.ld",
+      "-C",
+      "link-arg=-Tx86_64.ld",
+      "-C",
+      "relocation-model=static",
+      "-C",
+      "relro-level=off",
+      "-C",
+      "force-unwind-tables=yes",
+      "--check-cfg",
+      "cfg(ktest)",
+      "-C",
+      "no-redzone=y",
+      "-C",
+      "target-feature=+ermsb"
+    ],
+    "compiler": 15734891128331254522
+  },
+  "ext-flow-dense": {
+    "dependencies": [
+      "alloc",
+      "compiler_builtins",
+      "core",
+      "ext_flow_api"
+    ],
+    "flags": [
+      "-C",
+      "link-arg=-T../../../budget.ld",
+      "-C",
+      "link-arg=-T../../../budget.ld",
+      "-C",
+      "link-arg=-Tx86_64.ld",
+      "-C",
+      "relocation-model=static",
+      "-C",
+      "relro-level=off",
+      "-C",
+      "force-unwind-tables=yes",
+      "--check-cfg",
+      "cfg(ktest)",
+      "-C",
+      "no-redzone=y",
+      "-C",
+      "target-feature=+ermsb"
+    ],
+    "compiler": 15734891128331254522
+  },
+  "ext-mem-api": {
+    "dependencies": [
+      "alloc",
+      "compiler_builtins",
+      "core"
+    ],
+    "flags": [
+      "-C",
+      "link-arg=-T../../../budget.ld",
+      "-C",
+      "link-arg=-T../../../budget.ld",
+      "-C",
+      "link-arg=-Tx86_64.ld",
+      "-C",
+      "relocation-model=static",
+      "-C",
+      "relro-level=off",
+      "-C",
+      "force-unwind-tables=yes",
+      "--check-cfg",
+      "cfg(ktest)",
+      "-C",
+      "no-redzone=y",
+      "-C",
+      "target-feature=+ermsb"
+    ],
+    "compiler": 15734891128331254522
+  },
+  "ext-mem-bits": {
+    "dependencies": [
+      "alloc",
+      "compiler_builtins",
+      "core",
+      "ext_mem_api"
+    ],
+    "flags": [
+      "-C",
+      "link-arg=-T../../../budget.ld",
+      "-C",
+      "link-arg=-T../../../budget.ld",
+      "-C",
+      "link-arg=-Tx86_64.ld",
+      "-C",
+      "relocation-model=static",
+      "-C",
+      "relro-level=off",
+      "-C",
+      "force-unwind-tables=yes",
+      "--check-cfg",
+      "cfg(ktest)",
+      "-C",
+      "no-redzone=y",
+      "-C",
+      "target-feature=+ermsb"
+    ],
+    "compiler": 15734891128331254522
+  },
+  "ext-mem-pages": {
+    "dependencies": [
+      "alloc",
+      "compiler_builtins",
+      "core",
+      "ext_mem_api"
+    ],
+    "flags": [
+      "-C",
+      "link-arg=-T../../../budget.ld",
+      "-C",
+      "link-arg=-T../../../budget.ld",
+      "-C",
+      "link-arg=-Tx86_64.ld",
+      "-C",
+      "relocation-model=static",
+      "-C",
+      "relro-level=off",
+      "-C",
+      "force-unwind-tables=yes",
+      "--check-cfg",
+      "cfg(ktest)",
+      "-C",
+      "no-redzone=y",
+      "-C",
+      "target-feature=+ermsb"
+    ],
+    "compiler": 15734891128331254522
+  },
+  "ext-rt-api": {
+    "dependencies": [
+      "alloc",
+      "compiler_builtins",
+      "core"
+    ],
+    "flags": [
+      "-C",
+      "link-arg=-T../../../budget.ld",
+      "-C",
+      "link-arg=-T../../../budget.ld",
+      "-C",
+      "link-arg=-Tx86_64.ld",
+      "-C",
+      "relocation-model=static",
+      "-C",
+      "relro-level=off",
+      "-C",
+      "force-unwind-tables=yes",
+      "--check-cfg",
+      "cfg(ktest)",
+      "-C",
+      "no-redzone=y",
+      "-C",
+      "target-feature=+ermsb"
+    ],
+    "compiler": 15734891128331254522
+  },
+  "ext-rt-fifo": {
+    "dependencies": [
+      "alloc",
+      "compiler_builtins",
+      "core",
+      "ext_rt_api"
+    ],
+    "flags": [
+      "-C",
+      "link-arg=-T../../../budget.ld",
+      "-C",
+      "link-arg=-T../../../budget.ld",
+      "-C",
+      "link-arg=-Tx86_64.ld",
+      "-C",
+      "relocation-model=static",
+      "-C",
+      "relro-level=off",
+      "-C",
+      "force-unwind-tables=yes",
+      "--check-cfg",
+      "cfg(ktest)",
+      "-C",
+      "no-redzone=y",
+      "-C",
+      "target-feature=+ermsb"
+    ],
+    "compiler": 15734891128331254522
+  },
+  "ext-rt-list": {
+    "dependencies": [
+      "alloc",
+      "compiler_builtins",
+      "core",
+      "ext_rt_api"
+    ],
+    "flags": [
+      "-C",
+      "link-arg=-T../../../budget.ld",
+      "-C",
+      "link-arg=-T../../../budget.ld",
+      "-C",
+      "link-arg=-Tx86_64.ld",
+      "-C",
+      "relocation-model=static",
+      "-C",
+      "relro-level=off",
+      "-C",
+      "force-unwind-tables=yes",
+      "--check-cfg",
+      "cfg(ktest)",
+      "-C",
+      "no-redzone=y",
+      "-C",
+      "target-feature=+ermsb"
+    ],
+    "compiler": 15734891128331254522
+  },
+  "ext-rt-ordered": {
+    "dependencies": [
+      "alloc",
+      "compiler_builtins",
+      "core",
+      "ext_rt_api"
+    ],
+    "flags": [
+      "-C",
+      "link-arg=-T../../../budget.ld",
+      "-C",
+      "link-arg=-T../../../budget.ld",
+      "-C",
+      "link-arg=-Tx86_64.ld",
+      "-C",
+      "relocation-model=static",
+      "-C",
+      "relro-level=off",
+      "-C",
+      "force-unwind-tables=yes",
+      "--check-cfg",
+      "cfg(ktest)",
+      "-C",
+      "no-redzone=y",
+      "-C",
+      "target-feature=+ermsb"
+    ],
+    "compiler": 15734891128331254522
+  },
+  "ext-rt-ring": {
+    "dependencies": [
+      "alloc",
+      "compiler_builtins",
+      "core",
+      "ext_rt_api"
+    ],
+    "flags": [
+      "-C",
+      "link-arg=-T../../../budget.ld",
+      "-C",
+      "link-arg=-T../../../budget.ld",
+      "-C",
+      "link-arg=-Tx86_64.ld",
+      "-C",
+      "relocation-model=static",
+      "-C",
+      "relro-level=off",
+      "-C",
+      "force-unwind-tables=yes",
+      "--check-cfg",
+      "cfg(ktest)",
+      "-C",
+      "no-redzone=y",
+      "-C",
+      "target-feature=+ermsb"
+    ],
+    "compiler": 15734891128331254522
+  }
+}

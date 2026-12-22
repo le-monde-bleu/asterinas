@@ -1,0 +1,33 @@
+PASS 90 unmetered and 30 metered M7 ELFs
+identical ELFs 79
+x86_64 89 pairs, min slack 145024
+text delta min/median/max 0 0 16
+data delta min/median/max 0 0 0
+bss delta min/median/max 0 0 0
+iot_image delta min/median/max 0 0 0
+iot_stacks delta min/median/max 0 0 0
+iot_heap delta min/median/max 0 0 0
+identical ELFs 79
+aarch64 89 pairs, min slack 1576808
+text delta min/median/max 0 0 8
+data delta min/median/max 0 0 0
+bss delta min/median/max 0 0 0
+iot_image delta min/median/max 0 0 16
+iot_stacks delta min/median/max 0 0 0
+iot_heap delta min/median/max 0 0 0
+identical ELFs 79
+riscv64 89 pairs, min slack 1750504
+text delta min/median/max 0 0 16
+data delta min/median/max 0 0 0
+bss delta min/median/max 0 0 0
+iot_image delta min/median/max 0 0 16
+iot_stacks delta min/median/max 0 0 0
+iot_heap delta min/median/max 0 0 0
+PASS 267 paired plans, functional traces, budgets and 30 heap probes
+PASS 267 board input inventories against M7 seal
+PASS compatibility app selection and serial frames
+PASS 682 normal functional boots, 3 expected aborts
+PASS 69 compatibility pairs
+PASS 685 matching R0 case IDs and R4 paths, 9 historical controls
+PASS archived diagnostics {'compat': 101, 'modules': 48}
+PASS differential {'reject': 65, 'accept': 52}

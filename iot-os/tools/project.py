@@ -11,6 +11,8 @@ import tomllib
 
 from assembly import ROOT, command, emit, need
 
+from assembler.image import PLUGIN, manifest, workspace
+
 BASE = ROOT.parent
 STAGE = Path("target/osdk/aster-iot-osdk-bin.elf")
 BUNDLE = Path("target/osdk/aster-iot/aster-iot-osdk-bin")
@@ -33,7 +35,14 @@ def legacy_apps(flags, graph):
     return sorted(apps)
 
 
-def inputs(apps):
+METER = "experiments/probes/meter.rs"
+
+
+def inputs(apps, flags):
+    if "m7-meter" in flags:
+        need((ROOT / METER).is_file(), "missing m7-meter probe")
+        yield ROOT / METER
+    yield ROOT / PLUGIN
     for app in apps:
         yield ROOT / "applications" / ("session.rs" if app == "session" else f"{app}/app/src/lib.rs")
     for pattern in (
@@ -60,68 +69,6 @@ def inputs(apps):
         yield from ROOT.glob(pattern)
 
 
-def inline(value):
-    if isinstance(value, dict):
-        return "{ " + ", ".join(k + " = " + inline(v) for k, v in value.items()) + " }"
-    return json.dumps(value)
-
-
-def manifest(name, api_path):
-    text = f'[package]\nname = "{name}"\nversion = "0.1.0"\nedition = "2024"\npublish = false\n'
-    if api_path:
-        text += f'\n[dependencies]\niot-api = {{ path = "{api_path}" }}\n'
-    return text
-
-
-WRAPPER = "#![no_std]\n#![forbid(unsafe_code)]\nmod plugin;\npub use plugin::Plugin;\n"
-
-
-def workspace(project, flags, sources, apps):
-    cargo = tomllib.loads((ROOT / "Cargo.toml").read_text())
-    cargo["dependencies"]["ostd"]["path"] = (BASE / "ostd").as_posix()
-    cargo["dependencies"]["iot-apps"]["features"] = ["selected", *apps]
-    if "udp" in flags and not apps:
-        # An external worker owns the datagram path. Do not link the legacy session.
-        cargo["features"]["datagram-worker"] = []
-        cargo["features"]["udp"] = ["datagram-worker"]
-    cargo["features"]["default"] = ["assembled", *flags]
-    lock = tomllib.loads((ROOT / "Cargo.lock").read_text())
-    (kernel,) = (p for p in lock["package"] if p["name"] == "aster-iot")
-    for role, source in sorted(sources.items()):
-        name = "ext-" + role
-        rel = "crates/" + name
-        folder = project / rel
-        (folder / "src").mkdir(parents=True, exist_ok=True)
-        if role.startswith(("rt-","mem-","flow-")):
-            prefix = role.split("-")[0]
-            deps = [] if role == prefix+"-api" else ["ext-"+prefix+"-api"]
-            header = manifest(name, None)
-            if deps:
-                header += '\n[dependencies]\next-rt-api = { path = "../ext-rt-api" }\n'.replace('ext-rt-api',deps[0])
-            (folder / "Cargo.toml").write_text(header)
-            (folder / "src/lib.rs").write_text(source)
-        else:
-            deps = ["iot-api"]
-            (folder / "Cargo.toml").write_text(manifest(name, "../api"))
-            (folder / "src/plugin.rs").write_text(source)
-            (folder / "src/lib.rs").write_text(WRAPPER)
-        cargo["dependencies"][name] = {"path": rel}
-        cargo["workspace"]["members"].append(rel)
-        kernel["dependencies"].append(name)
-        lock["package"].append(dict(name=name, version="0.1.0", **({"dependencies": deps} if deps else {})))
-
-    def fields(table):
-        return "".join(f"{k} = {inline(v)}\n" for k, v in table.items())
-
-    (project / "Cargo.toml").write_text("".join(f"[{k}]\n" + fields(v) for k, v in cargo.items()))
-    if sources:
-        kernel["dependencies"].sort()
-        (project / "Cargo.lock").write_text(
-            f'version = {lock["version"]}\n'
-            + "".join("\n[[package]]\n" + fields(p) for p in lock["package"])
-        )
-
-
 def generate(project, plan, sources=None):
     from assembler.plan import Plan, build_context
     need(isinstance(plan, Plan), "validated plan required")
@@ -133,9 +80,13 @@ def generate(project, plan, sources=None):
         {"ext-" + role for role in (sources or {})} == {k for k in graph if k.startswith("ext-")},
         "provider graph and sources disagree",
     )
+    # A reused workspace must not retain a previous measurement build.
+    if "m7-meter" not in flags and (project / METER).exists():
+        need((project / METER).resolve().is_relative_to(project.resolve()), "unexpected meter path")
+        (project / METER).unlink()
     hashes = {}
     apps = legacy_apps(flags, graph)
-    for source in sorted(inputs(apps)):
+    for source in sorted(inputs(apps, flags)):
         rel = source.relative_to(ROOT)
         hashes[str(rel)] = digest(source)
         target = project / rel
@@ -182,7 +133,7 @@ def generate(project, plan, sources=None):
     mark.write_text(json.dumps(identity, sort_keys=True))
     generated = [project / "Cargo.toml", project / "Cargo.lock", project / "budget.ld",
                  project / "rust-toolchain.toml", *[project / "crates" / ("ext-"+k) / "Cargo.toml" for k in sources]]
-    generated.extend(project / k for k in hashes if Path(k).parts[0] in ("contracts", "components", "crates", "src", "runtime", "applications"))
+    generated.extend(project / k for k in hashes if Path(k).parts[0] in ("contracts", "components", "crates", "src", "runtime", "applications", "experiments"))
     staged = {p.relative_to(project).as_posix(): digest(p) for p in generated}
     (profile/"staged.json").write_text(json.dumps(staged, sort_keys=True))
     meta = {

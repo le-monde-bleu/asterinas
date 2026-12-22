@@ -1,0 +1,60 @@
+{
+  "configuration": {
+    "application.logic": "my_app",
+    "application.package": "gateway",
+    "components.my_app.path": "app",
+    "devices.network": "none",
+    "devices.uart": "uart0",
+    "execution.model": "thread",
+    "execution.workers": 3,
+    "memory.check": false,
+    "memory.classes": "standard",
+    "memory.heap": "mem.pages",
+    "memory.order": "recent",
+    "memory.placement": "mem.bits",
+    "memory.reclaim": "release-empty",
+    "network.admission": "whole",
+    "network.queue": "shared",
+    "resources.memory_budget": "8MiB",
+    "scheduler.capacity": 8,
+    "scheduler.events.exit": "highest-priority",
+    "scheduler.events.spawn": "defer",
+    "scheduler.events.wake": "higher-priority",
+    "scheduler.events.yield": "highest-priority",
+    "scheduler.partition": "rank",
+    "scheduler.policy": "priority",
+    "scheduler.quantum": 0,
+    "scheduler.ready_queue": "packed",
+    "scheduler.wait": "highest",
+    "services.event": false,
+    "services.timer": true,
+    "system.name": "gateway",
+    "system.platform": "aarch64",
+    "system.version": 1,
+    "task.attributes": [
+      "priority"
+    ],
+    "task.max_tasks": 8
+  },
+  "clients": {
+    "app": "679843bc0b08cc23f75366cf5b28b0df822a1e704890ea58e3a4f8885ef34e29",
+    "mem-api": "54a5f81d8c1c0312561c6a2786736dd6cf498e6b3789a90f6a5160f352898a83",
+    "mem-bits": "a25d6df4cba343886b74bbe85c1f94a99e167c2b42a08a247dfa97530c0d6201",
+    "mem-pages": "29a151a4d8f2c0ef93de085f3571f23c75b2bbe60650ed5f9fa3ba7619541d8a"
+  },
+  "sdk": {
+    "udp.rs": "6b55f4fb42c8dfa466d09e45a8b787324d3320a698cb24195c7eac4f9005d7b7",
+    "thread.rs": "ce07661489d71362e7c50354eca9091180658b2a07cd53f081b0e7cab165f025",
+    "task.rs": "cdd3b19cdec8d8d278a20cc17885958b2b4a5416eaccbbd59961f79f018f214a",
+    "service.rs": "62fe22c884ac1456e935580fa3792a714619cbe4688a7bd6b4e7609c39f1565a",
+    "selector.rs": "1a720ff3b7625b1fa9c3eff67c7135181a19f44a1877aeb60a18661b1c786303",
+    "memory.rs": "e8b5a0ea7d1a8b2b95899284a1df00210aa8de0039255e8e43b50cc9d8060e38",
+    "events.rs": "5b1838a776a17354b2dd458b5a9ba5b58e5532c6e39bb4623cf7b0b2eb6cedde",
+    "event.rs": "1cab6eba3245fa596626951bcef7c5b6b011bc68f3864b13c252a09125199a2f",
+    "app.rs": "469cd6dc6e4fe21ba1640dbdc6cb911018af2652f0c92117994471617af8481c"
+  },
+  "safe_root": "27473526f52aaead208aca18d07c108c1e6ba6ccfc0080571edf59a51222d38b",
+  "profile": "569eb8a819630c034451fc3d28445596cad5b286f46abc0aa222d518b06f207a",
+  "lock": "0fb2ac82e7631df5b4365d64a907fb4717dfe14756f85f38bb88eb13e3be2ba6",
+  "bindings_sha256": "d9eea7f25ae534d16dfbb20d63a7e3b1dbaff3ec516154a1e451261c2f8d2de6"
+}

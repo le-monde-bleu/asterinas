@@ -1,0 +1,136 @@
+{
+  "alternatives": {},
+  "bindings": null,
+  "budget": {
+    "memory": "8MiB",
+    "stack_pages_per_task": 128
+  },
+  "build_context": {
+    "../rust-toolchain.toml": "78f3ccd3b9421f46009c520b7a93a5d07ff55a3c4853ba0ab8ba54283679269e",
+    "Cargo.lock": "15fea1f5e6dabe3e123ab4131c5cff5f7991439f7ddab4f470795cf34683c1ba",
+    "Cargo.toml": "f9b433bc737c073b30dd9f6507671b5d12600e73390a017df239cc42774a1ccf",
+    "OSDK.toml": "271b8b351511ba27dbcbd4856aca7a93c7fa9f20f397667c8c3227f817fbafeb",
+    "budget.ld": "40ccfd4c70735648ccb952035588e1c9ad4762cf079dc2f4123ea1c84baa07f8"
+  },
+  "clients": {
+    "app": "679843bc0b08cc23f75366cf5b28b0df822a1e704890ea58e3a4f8885ef34e29"
+  },
+  "command": [
+    "cargo",
+    "osdk",
+    "build",
+    "--features",
+    "assembled,gateway,heap-slab,priority"
+  ],
+  "configuration": {
+    "application.logic": "my_app",
+    "application.package": "gateway",
+    "components.my_app.path": "app",
+    "devices.network": "none",
+    "devices.uart": "uart0",
+    "execution.model": "thread",
+    "execution.workers": 3,
+    "memory.check": false,
+    "memory.classes": "standard",
+    "memory.heap": "slab",
+    "memory.order": "recent",
+    "memory.placement": "first",
+    "memory.reclaim": "release-empty",
+    "network.admission": "whole",
+    "network.queue": "shared",
+    "resources.memory_budget": "8MiB",
+    "scheduler.capacity": 8,
+    "scheduler.events.exit": "highest-priority",
+    "scheduler.events.spawn": "defer",
+    "scheduler.events.wake": "higher-priority",
+    "scheduler.events.yield": "highest-priority",
+    "scheduler.partition": "rank",
+    "scheduler.policy": "priority",
+    "scheduler.quantum": 0,
+    "scheduler.ready_queue": "packed",
+    "scheduler.wait": "highest",
+    "services.event": false,
+    "services.timer": true,
+    "system.name": "gateway",
+    "system.platform": "x86_64",
+    "system.version": 1,
+    "task.attributes": [
+      "priority"
+    ],
+    "task.max_tasks": 8
+  },
+  "features": [
+    "gateway",
+    "heap-slab",
+    "priority"
+  ],
+  "graph": {
+    "ext-app": [
+      "iot-api"
+    ],
+    "first": [],
+    "gateway": [
+      "thread",
+      "uart"
+    ],
+    "heap": [],
+    "heap-slab": [],
+    "kernel": [
+      "heap",
+      "ready-queue",
+      "task",
+      "timer"
+    ],
+    "packed": [
+      "ready-queue"
+    ],
+    "port.Logic": [
+      "ext-app"
+    ],
+    "priority": [
+      "priority-attribute",
+      "ready-queue"
+    ],
+    "priority-attribute": [],
+    "ready-queue": [],
+    "recent": [],
+    "release-empty": [],
+    "standard": [],
+    "task": [
+      "priority-attribute"
+    ],
+    "thread": [],
+    "timer": [],
+    "uart": []
+  },
+  "id": "9dabc9a2a1746f1caee42e7266a2b15abe4e6645ba6d706498cbe93442b33fab",
+  "inputs": {
+    "Cargo.lock": "f4432d89d944b541ff4563136fdc73e975a66c46eb3d551d5c0e6704e4c3100a",
+    "Cargo.toml": "cb2619b0577979a905cd252c8060f9295fac6afc4876c553f727295378c1727f",
+    "api/Cargo.toml": "7b0190b58b19b56f096b819e476a17b0d1958800adbc7864a784b41a2d70cd23",
+    "api/src/lib.rs": "88a2c6a77a06b1e38b2e2c6db4c3c2a5c9bbde9ce424a2400f101a20cb4a064c",
+    "app/Cargo.toml": "7038fffc1ecd61763ed15b331417a195945c1f48afed1f997504a873d3a2efc9",
+    "app/component.toml": "c109fd847edb9f4104b42580bfcabd9082aa86eaac877f2929db774bd8a96ef0",
+    "app/src/lib.rs": "679843bc0b08cc23f75366cf5b28b0df822a1e704890ea58e3a4f8885ef34e29",
+    "system.toml": "d27ce9475f74d7114143490fa7849d7f06e6fd912e7827d54a562e0aad93f1c2"
+  },
+  "modules": {},
+  "origin": "legacy-v1",
+  "permissions": [],
+  "platform": "x86_64",
+  "probes": [],
+  "recipe_sha256": "4719570b2ba216d53487b962deb9de2e430d5b69085ecf4b392cb08aceac5634",
+  "requested": {},
+  "schema": 1,
+  "types": {
+    "Classes": "iot_components::SlabThrough<2048>",
+    "Extra": "()",
+    "Fifo": "Schedule<Oldest, Defer, Defer, Defer, Oldest>",
+    "GatewayCodec": "ext_app::Plugin",
+    "Order": "iot_components::RecentFirst",
+    "Placement": "iot_components::Scan<256, 16, false>",
+    "Priority": "Schedule<Highest, Defer, iot_components::Higher, iot_components::Higher, Highest>",
+    "Retention": "iot_components::ReleaseEmpty",
+    "Store<const N: usize>": "crate::assembly::queues::Packed<N>"
+  }
+}

@@ -1,0 +1,148 @@
+{
+  "alternatives": {},
+  "bindings": null,
+  "budget": {
+    "memory": "8MiB",
+    "stack_pages_per_task": 128
+  },
+  "build_context": {
+    "../rust-toolchain.toml": "78f3ccd3b9421f46009c520b7a93a5d07ff55a3c4853ba0ab8ba54283679269e",
+    "Cargo.lock": "15fea1f5e6dabe3e123ab4131c5cff5f7991439f7ddab4f470795cf34683c1ba",
+    "Cargo.toml": "f9b433bc737c073b30dd9f6507671b5d12600e73390a017df239cc42774a1ccf",
+    "OSDK.toml": "271b8b351511ba27dbcbd4856aca7a93c7fa9f20f397667c8c3227f817fbafeb",
+    "budget.ld": "40ccfd4c70735648ccb952035588e1c9ad4762cf079dc2f4123ea1c84baa07f8"
+  },
+  "clients": {},
+  "command": [
+    "cargo",
+    "osdk",
+    "build",
+    "--features",
+    "assembled,heap-slab,priority,runtime"
+  ],
+  "configuration": {
+    "devices.sensor": false,
+    "execution.entries": [
+      "main"
+    ],
+    "execution.inputs": [
+      13,
+      17
+    ],
+    "execution.model": "event",
+    "execution.period_ticks": 0,
+    "execution.ranks": [
+      1
+    ],
+    "memory.check": false,
+    "memory.classes": "standard",
+    "memory.heap": "slab",
+    "memory.order": "recent",
+    "memory.reclaim": "release-empty",
+    "resources.memory_budget": "8MiB",
+    "scheduler.policy": "custom",
+    "scheduler.ready_queue": "packed",
+    "system.name": "standard",
+    "system.platform": "x86_64",
+    "system.version": 2
+  },
+  "features": [
+    "heap-slab",
+    "priority",
+    "runtime"
+  ],
+  "graph": {
+    "base": [],
+    "heap": [],
+    "heap-slab": [],
+    "job.0": [
+      "builtin"
+    ],
+    "kernel": [
+      "heap",
+      "ready-queue",
+      "task",
+      "timer"
+    ],
+    "packed": [
+      "ready-queue"
+    ],
+    "port.Admission": [
+      "builtin"
+    ],
+    "port.Classes": [
+      "builtin"
+    ],
+    "port.Hooks": [
+      "builtin"
+    ],
+    "port.Injector": [
+      "builtin"
+    ],
+    "port.Map": [
+      "builtin"
+    ],
+    "port.Order": [
+      "builtin"
+    ],
+    "port.Pool": [
+      "builtin"
+    ],
+    "port.Retention": [
+      "builtin"
+    ],
+    "port.Routine": [
+      "builtin"
+    ],
+    "port.Selector": [
+      "builtin"
+    ],
+    "port.Task": [
+      "builtin"
+    ],
+    "priority": [
+      "priority-attribute",
+      "ready-queue"
+    ],
+    "priority-attribute": [],
+    "ready-queue": [],
+    "recent": [],
+    "release-empty": [],
+    "standard": [],
+    "task": [
+      "priority-attribute"
+    ],
+    "thread": [],
+    "timer": []
+  },
+  "id": "25b118573ed2b21b357bd60824bcb35cf5e30fa6d6f1eed330e1dbb00a1698a5",
+  "inputs": {
+    "system.toml": "681175b3a7ee0f22b0290261aa65e480ad3ab12e53058bfb52ca663a20aeed24"
+  },
+  "modules": {},
+  "origin": "explicit-v2",
+  "permissions": [],
+  "platform": "x86_64",
+  "probes": [],
+  "recipe_sha256": "e6bc70f2323128fa62834f4510caa1f70209c1b7a8dd5cb432aeb9b8e188be87",
+  "requested": {},
+  "schema": 1,
+  "types": {
+    "Admission": "iot_components::Standard",
+    "Classes": "iot_components::SlabThrough<2048>",
+    "Extra": "crate::runtime::Field",
+    "Fifo": "Schedule<Oldest, Defer, Defer, Defer, Oldest>",
+    "Hooks": "iot_components::Standard",
+    "Injector": "iot_components::Standard",
+    "Map": "iot_components::Standard",
+    "Order": "iot_components::RecentFirst",
+    "Pool": "iot_components::Scan<256,16,false>",
+    "Priority": "Schedule<Highest, Defer, iot_components::Higher, iot_components::Higher, Highest>",
+    "Retention": "iot_components::ReleaseEmpty",
+    "Routine": "iot_components::Standard",
+    "Selector": "iot_components::Highest",
+    "Source": "crate::framework::Simulated",
+    "Store<const N: usize>": "crate::assembly::queues::Packed<N>",
+    "Task": "iot_components::Standard"
+  }
+}

@@ -6,7 +6,7 @@
 extern crate alloc;
 
 #[cfg(feature = "m7-meter")]
-#[path = "../runtime/image/meter.rs"]
+#[path = "../experiments/probes/meter.rs"]
 mod meter;
 
 use core::sync::atomic::{AtomicUsize, Ordering::SeqCst};

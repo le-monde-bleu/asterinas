@@ -1,0 +1,79 @@
+{
+  "app_sha256": "566e36642318eb82c372c7e19c7d43bb472034580bc18a231836505ff1b1a4f1",
+  "budget": {
+    "memory": "8MiB",
+    "stack_pages_per_task": 128,
+    "task_slots": 8
+  },
+  "client_sha256": {
+    "app": "c51f0c2331ed999fb3d56bb52af31be3f2ede4e905d46feace4b64038daa41a2"
+  },
+  "edges": {
+    "heap.global@1": [
+      "platform.pages@1"
+    ],
+    "platform.clock@1": [],
+    "platform.pages@1": [],
+    "platform.tasks@1": [
+      "platform.pages@1",
+      "platform.clock@1"
+    ],
+    "serial.frames@1": []
+  },
+  "executor": "event-loop",
+  "model": "monitor",
+  "order": [
+    "platform.pages@1",
+    "heap.global@1",
+    "platform.clock@1",
+    "platform.tasks@1",
+    "serial.frames@1"
+  ],
+  "owners": {
+    "uart0": "board-port"
+  },
+  "permissions": [
+    "serial.frames"
+  ],
+  "platform": "aarch64",
+  "policy": "priority",
+  "pruned": [
+    "bounded-output",
+    "controller",
+    "ne2000",
+    "offset-sensor",
+    "serial-console",
+    "simulated-sensor",
+    "standard",
+    "task-record",
+    "tick-timer",
+    "udp-worker"
+  ],
+  "reasons": {
+    "heap.global@1": "unique",
+    "platform.clock@1": "unique",
+    "platform.pages@1": "unique",
+    "platform.tasks@1": "unique",
+    "serial.frames@1": "unique"
+  },
+  "selected": {
+    "heap.global@1": "slab",
+    "platform.clock@1": "ostd-clock",
+    "platform.pages@1": "ostd-frames",
+    "platform.tasks@1": "ostd-tasks",
+    "serial.frames@1": "board-port"
+  },
+  "state_bytes": 64,
+  "system_sha256": "6927bb7f65bfd2267230fa04e706c6a46335d57d30471981ab7af9c35379b50c",
+  "trust": "ordinary client; fixed platform adapters",
+  "unused_packages": [],
+  "view": [
+    "serial.frames@1"
+  ],
+  "workload": {
+    "inputs": 0,
+    "outputs": 0,
+    "period_ticks": 0,
+    "tasks": 1
+  }
+}

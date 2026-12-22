@@ -36,7 +36,7 @@ for group in index["legacy"]["categories"].values():
         assert lookup(index, trait) == item
 assert lookup(index, "rt.bitmap")["role"] == "ready_queue"
 (out / "index.json").write_text(json.dumps(index, sort_keys=True, indent=2) + "\n")
-external = json.loads((root / "developer/m7/review.json").read_text())
+external = json.loads((root / "sdk/examples/m7/review.json").read_text())
 reviewed = {
     index["roles"][v["kind"]]["domain"] + "." + k: v for k, v in external.items()
 }

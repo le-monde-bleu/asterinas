@@ -1,0 +1,14 @@
+[system]
+version = 1
+name = "S4"
+platform = "aarch64"
+[application]
+package = "actuator"
+[scheduler]
+policy = "multilevel"
+[execution]
+model = "thread"
+[memory]
+heap = "slab"
+[devices]
+uart = "uart0"

@@ -1,0 +1,18 @@
+[system]
+version = 1
+name = "industry"
+platform = "aarch64"
+[application]
+package = "udp"
+worker = "my_app"
+[scheduler]
+policy = "fifo"
+[execution]
+model = "thread"
+[memory]
+heap = "slab"
+[devices]
+uart = "uart0"
+network = "ne2000"
+[components.my_app]
+path = "app"

@@ -38,7 +38,7 @@ def thread_service(app, external):
         sdk.workspace({"my_app": "app", "double": "components/double"})
     )
     (app / "Cargo.lock").write_text(sdk.lock(["app", "double"]))
-    (app / "app/src/lib.rs").write_text((sdk.ROOT / "tests/m3_thread.rs").read_text())
+    (app / "app/src/lib.rs").write_text((sdk.ROOT / "tests/fixtures/m3_thread.rs").read_text())
     (app / "app.toml").write_text(
         """[app]
 package="my_app"

@@ -1,0 +1,138 @@
+BLOCK role collision
+BLOCK invalid dispatcher
+BLOCK invalid services
+BLOCK wrong contract
+BLOCK memory role
+BLOCK review digest
+BLOCK memory approval
+PASS approval and role negatives
+MODEL m4-model seeds=1..10 steps>=10000
+   Compiling ext-rt-api v0.1.0 (/dev/shm/iotm7/tmp/tmpna3h9ono/scratch/contracts/rt)
+   Compiling ext-rt-bitmap v0.1.0 (/dev/shm/iotm7/tmp/tmpna3h9ono/scratch/components/scheduling/ready_queue/bitmap)
+   Compiling ext-rt-ordered v0.1.0 (/dev/shm/iotm7/tmp/tmpna3h9ono/scratch/components/task/controller/ordered)
+   Compiling ext-rt-edf v0.1.0 (/dev/shm/iotm7/tmp/tmpna3h9ono/scratch/components/scheduling/scheduler/edf)
+   Compiling ext-rt-fifo v0.1.0 (/dev/shm/iotm7/tmp/tmpna3h9ono/scratch/components/scheduling/scheduler/fifo)
+   Compiling ext-rt-fixed v0.1.0 (/dev/shm/iotm7/tmp/tmpna3h9ono/scratch/components/task/record/fixed)
+   Compiling ext-rt-ring v0.1.0 (/dev/shm/iotm7/tmp/tmpna3h9ono/scratch/components/scheduling/ready_queue/ring)
+   Compiling ext-rt-split v0.1.0 (/dev/shm/iotm7/tmp/tmpna3h9ono/scratch/components/task/record/split)
+   Compiling ext-rt-tiered v0.1.0 (/dev/shm/iotm7/tmp/tmpna3h9ono/scratch/components/task/controller/tiered)
+   Compiling m4-model v0.1.0 (/dev/shm/iotm7/tmp/tmpna3h9ono/scratch/tests/contracts/rt)
+warning: the `#![no_std]` attribute can only be used at the crate root
+ --> /dev/shm/iotm7/candidate/sdk/examples/m7/rotate.rs:2:1
+  |
+2 | #![no_std]
+  | ^^^^^^^^^^
+  |
+  = help: the crate root is at `src/lib.rs`
+  = note: `#[warn(unused_attributes)]` (part of `#[warn(unused)]`) on by default
+
+warning: the `#![no_std]` attribute can only be used at the crate root
+ --> /dev/shm/iotm7/candidate/sdk/examples/m7/line.rs:2:1
+  |
+2 | #![no_std]
+  | ^^^^^^^^^^
+  |
+  = help: the crate root is at `src/lib.rs`
+
+warning: the `#![no_std]` attribute can only be used at the crate root
+ --> /dev/shm/iotm7/candidate/sdk/examples/m7/list.rs:2:1
+  |
+2 | #![no_std]
+  | ^^^^^^^^^^
+  |
+  = help: the crate root is at `src/lib.rs`
+
+warning: the `#![no_std]` attribute can only be used at the crate root
+ --> /dev/shm/iotm7/candidate/sdk/examples/m7/states.rs:2:1
+  |
+2 | #![no_std]
+  | ^^^^^^^^^^
+  |
+  = help: the crate root is at `src/lib.rs`
+
+warning: `m4-model` (lib test) generated 4 warnings
+    Finished `test` profile [unoptimized] target(s) in 7.95s
+     Running unittests src/lib.rs (/dev/shm/iotm7/tmp/tmpna3h9ono/scratch/tests/contracts/rt/target/debug/build/m4-model/4da7dac17be8c838/out/m4_model-4da7dac17be8c838)
+
+running 6 tests
+test test::rebuild ... ok
+test test::interrupted ... ok
+test rollback::deadline_wrap_and_ties ... ok
+test rollback::reverse_and_once ... ok
+test test::faults ... ok
+test test::differential ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 30.17s
+
+MODEL m5-model seeds=1..10 steps>=10000
+   Compiling ext-mem-api v0.1.0 (/dev/shm/iotm7/tmp/tmpna3h9ono/scratch/contracts/memory)
+   Compiling ext-mem-binary v0.1.0 (/dev/shm/iotm7/tmp/tmpna3h9ono/scratch/components/memory/pool/binary)
+   Compiling ext-mem-pages v0.1.0 (/dev/shm/iotm7/tmp/tmpna3h9ono/scratch/components/memory/global_heap/pages)
+   Compiling ext-mem-bits v0.1.0 (/dev/shm/iotm7/tmp/tmpna3h9ono/scratch/components/memory/pool/bits)
+   Compiling ext-mem-slabs v0.1.0 (/dev/shm/iotm7/tmp/tmpna3h9ono/scratch/components/memory/global_heap/slabs)
+   Compiling m5-model v0.1.0 (/dev/shm/iotm7/tmp/tmpna3h9ono/scratch/tests/contracts/memory)
+warning: the `#![no_std]` attribute can only be used at the crate root
+ --> /dev/shm/iotm7/candidate/sdk/examples/m7/cells.rs:2:1
+  |
+2 | #![no_std]
+  | ^^^^^^^^^^
+  |
+  = help: the crate root is at `src/lib.rs`
+  = note: `#[warn(unused_attributes)]` (part of `#[warn(unused)]`) on by default
+
+warning: the `#![no_std]` attribute can only be used at the crate root
+ --> /dev/shm/iotm7/candidate/sdk/examples/m7/bytes.rs:2:1
+  |
+2 | #![no_std]
+  | ^^^^^^^^^^
+  |
+  = help: the crate root is at `src/lib.rs`
+
+warning: `m5-model` (lib test) generated 2 warnings
+    Finished `test` profile [unoptimized] target(s) in 12.20s
+     Running unittests src/lib.rs (/dev/shm/iotm7/tmp/tmpna3h9ono/scratch/tests/contracts/memory/target/debug/build/m5-model/e219d7cc638cf073/out/m5_model-e219d7cc638cf073)
+
+running 6 tests
+test tests::invalid_index ... ok
+test tests::duplicate_and_stale ... ok
+test tests::layout_boundaries ... ok
+test tests::heap_reference ... ok
+test tests::buddy ... ok
+test tests::bitmap ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.14s
+
+MODEL m6-model seeds=1..10 steps>=10000
+   Compiling ext-flow-api v0.1.0 (/dev/shm/iotm7/tmp/tmpna3h9ono/scratch/contracts/flow)
+   Compiling ext-flow-workers v0.1.0 (/dev/shm/iotm7/tmp/tmpna3h9ono/scratch/components/execution/executor/workers)
+   Compiling ext-flow-basic v0.1.0 (/dev/shm/iotm7/tmp/tmpna3h9ono/scratch/components/service/services/basic)
+   Compiling ext-flow-scaled v0.1.0 (/dev/shm/iotm7/tmp/tmpna3h9ono/scratch/components/service/services/scaled)
+   Compiling ext-flow-dense v0.1.0 (/dev/shm/iotm7/tmp/tmpna3h9ono/scratch/components/service/dispatcher/dense)
+   Compiling ext-flow-sparse v0.1.0 (/dev/shm/iotm7/tmp/tmpna3h9ono/scratch/components/service/dispatcher/sparse)
+   Compiling ext-flow-event v0.1.0 (/dev/shm/iotm7/tmp/tmpna3h9ono/scratch/components/execution/executor/event)
+   Compiling m6-model v0.1.0 (/dev/shm/iotm7/tmp/tmpna3h9ono/scratch/tests/contracts/flow)
+warning: variant `Endpoint` is never constructed
+  --> src/../../../../runtime/core/gate.rs:10:5
+   |
+ 7 | pub enum Caller {
+   |          ------ variant in this enum
+...
+10 |     Endpoint,
+   |     ^^^^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `m6-model` (lib test) generated 1 warning
+    Finished `test` profile [unoptimized] target(s) in 10.20s
+     Running unittests src/lib.rs (/dev/shm/iotm7/tmp/tmpna3h9ono/scratch/tests/contracts/flow/target/debug/build/m6-model/a6fc03e1500902f4/out/m6_model-a6fc03e1500902f4)
+
+running 5 tests
+test tests::reject_without_commit ... ok
+test tests::external ... ok
+test tests::workers ... ok
+test tests::event ... ok
+test tests::matrix ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.77s
+
+M7 MODEL OK

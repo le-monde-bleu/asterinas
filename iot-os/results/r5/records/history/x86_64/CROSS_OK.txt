@@ -1,0 +1,204 @@
+PASS 32 scheduler compositions x 64 rank triples x 5 decisions
+REJECT heap_slot_role E0277
+REJECT heap_reclaim_role E0277
+REJECT no_rank E0277
+REJECT wrong_hook E0599
+REJECT wrong_stage E0599
+REJECT bad_unit E0080
+PASS isolated workspace
+BLOCK iot-api use ostd::arch::serial::SERIAL_PORT; E0433
+BLOCK iot-api use aster_iot::assembly::Pool; E0433
+BLOCK iot-api pub unsafe fn bypass() {} declaration of an `unsafe` function
+BLOCK iot-apps use ostd::arch::serial::SERIAL_PORT; E0433
+BLOCK iot-apps use aster_iot::assembly::Pool; E0433
+BLOCK iot-apps pub unsafe fn bypass() {} declaration of an `unsafe` function
+BLOCK iot-components use ostd::arch::serial::SERIAL_PORT; E0433
+BLOCK iot-components use aster_iot::assembly::Pool; E0433
+BLOCK iot-components pub unsafe fn bypass() {} declaration of an `unsafe` function
+BLOCK metadata iot-api optional alias iot-api: forbidden dependency
+BLOCK metadata iot-api build script iot-api: only a library is allowed
+BLOCK metadata iot-api build dependency iot-api: forbidden dependency
+BLOCK metadata iot-apps optional alias iot-apps: forbidden dependency
+BLOCK metadata iot-apps build script iot-apps: only a library is allowed
+BLOCK metadata iot-apps build dependency iot-apps: forbidden dependency
+BLOCK metadata iot-components optional alias iot-components: forbidden dependency
+BLOCK metadata iot-components build script iot-components: only a library is allowed
+BLOCK metadata iot-components build dependency iot-components: forbidden dependency
+REJECT monitor,actuator
+REJECT monitor,gateway
+REJECT actuator,gateway
+REJECT monitor,actuator,gateway
+REJECT single
+REJECT priority,slice
+REJECT reverse
+REJECT passive
+REJECT exit-fifo
+REJECT heap-pages,heap-cache
+REJECT heap-check
+REJECT double_entry E0382
+REJECT event_blocking_route E0277
+REJECT missing_service E0277
+REJECT wrong_attributes E0308
+REJECT priority_without_rank E0308
+REJECT round_robin_without_timer E0308
+REJECT blocking_event E0277
+REJECT duplicated_driver E0382
+REJECT cloned_grant E0599
+REJECT forged_ticket E0423
+REJECT double_release E0382
+PASS ld budget; REJECT one-byte deficit for 26 images
+PASS optional slice code and counters
+PASS fifo-base-pages
+PASS fifo-base-slab
+PASS fifo-base-cache
+PASS fifo-base-spread
+PASS fifo-base-small
+PASS fifo-base-plain
+PASS priority-gateway-heap
+PASS global heap composition
+PASS fifo-base-ring
+PASS priority-base-ring
+PASS priority-gateway-ring
+PASS priority-base-exit
+PASS priority-base-passive
+PASS fifo-base-counted
+PASS fifo-gateway-reverse
+PASS priority-gateway-combined
+PASS fifo-base-slice
+PASS fifo-base0
+PASS fifo-base1
+PASS fifo-gateway-single
+PASS fifo-actuator
+PASS fifo-monitor
+PASS fifo-gateway
+PASS priority-base0
+PASS priority-base1
+PASS priority-gateway-single
+PASS priority-actuator
+PASS priority-monitor
+PASS priority-gateway
+PASS dry, replay, conflict, wet, stale, control, empty
+PASS malformed timeout and recovery
+PASS burst=128 busy=96 applied=38 recovery=134
+IOT UDP rx=147 applied=38 dup=2 reject=2 bad=8 busy=96 peak=4 txerr=0
+PASS fifo-udp
+PASS dry, replay, conflict, wet, stale, control, empty
+PASS malformed timeout and recovery
+PASS burst=128 busy=96 applied=38 recovery=134
+IOT UDP rx=147 applied=38 dup=2 reject=2 bad=8 busy=96 peak=4 txerr=0
+PASS priority-udp
+REJECT udp,gateway
+PASS fifo-udp capture ARP + IPv4 checksums + UDP payloads rx=146 tx=138
+PASS priority-udp capture ARP + IPv4 checksums + UDP payloads rx=146 tx=138
+IOT MIX workers=1 reserved=false segmented=true bytes=592 job=64
+IOT BATCH peak=8 busy=48 stale=1 invalid=1 base=7 end=7 high=7
+IOT JOBS 601
+IOT LAG max=45 missed=263 hist=[207, 81, 98, 50, 26, 13, 14, 3, 3, 7, 1, 1, 5, 5, 2, 8, 6, 5, 2, 3, 1, 2, 3, 2, 1, 1, 0, 1, 1, 0, 3, 2, 1, 1, 1, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+PASS fifo-1-shared ok 600 busy 48
+IOT MIX workers=1 reserved=true segmented=true bytes=592 job=64
+IOT BATCH peak=8 busy=48 stale=1 invalid=1 base=7 end=7 high=7
+IOT JOBS 601
+IOT LAG max=47 missed=260 hist=[250, 101, 69, 46, 29, 13, 6, 2, 1, 4, 2, 2, 3, 5, 5, 2, 6, 1, 2, 7, 3, 3, 1, 0, 0, 1, 0, 1, 1, 1, 1, 0, 0, 1, 0, 1, 2, 1, 0, 0, 1, 0, 1, 0, 3, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+PASS fifo-1-reserved ok 600 busy 48
+IOT MIX workers=1 reserved=true segmented=true bytes=592 job=64
+IOT BATCH peak=8 busy=48 stale=1 invalid=1 base=7 end=7 high=7
+IOT JOBS 601
+IOT LAG max=50 missed=287 hist=[210, 93, 72, 54, 34, 25, 9, 6, 2, 1, 1, 1, 3, 7, 1, 4, 4, 6, 7, 2, 3, 4, 1, 0, 1, 1, 1, 0, 0, 0, 0, 1, 0, 2, 0, 0, 2, 0, 2, 2, 0, 2, 0, 0, 1, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+PASS priority-1-reserved ok 600 busy 48
+IOT MIX workers=1 reserved=false segmented=true bytes=592 job=64
+IOT BATCH peak=8 busy=48 stale=1 invalid=1 base=7 end=7 high=7
+IOT JOBS 601
+IOT LAG max=53 missed=275 hist=[210, 95, 81, 52, 28, 20, 4, 4, 2, 2, 1, 1, 3, 2, 4, 3, 5, 7, 4, 2, 5, 4, 3, 1, 2, 2, 1, 0, 0, 0, 0, 1, 0, 1, 3, 2, 1, 0, 1, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+PASS priority-1-shared ok 600 busy 48
+IOT MIX workers=2 reserved=true segmented=true bytes=592 job=64
+IOT BATCH peak=8 busy=48 stale=1 invalid=1 base=7 end=7 high=7
+IOT JOBS 415
+IOT JOBS 186
+IOT LAG max=44 missed=322 hist=[74, 77, 59, 77, 66, 41, 25, 11, 9, 0, 2, 2, 3, 3, 1, 3, 5, 5, 7, 5, 8, 3, 0, 4, 0, 1, 0, 0, 0, 1, 1, 2, 0, 3, 3, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+PASS fifo-2-reserved ok 600 busy 48
+IOT MIX workers=2 reserved=false segmented=true bytes=592 job=64
+IOT BATCH peak=8 busy=48 stale=1 invalid=1 base=7 end=7 high=7
+IOT JOBS 403
+IOT JOBS 198
+IOT LAG max=49 missed=346 hist=[57, 90, 39, 70, 60, 38, 21, 20, 7, 11, 7, 5, 2, 6, 4, 9, 7, 3, 2, 4, 4, 2, 0, 2, 0, 1, 0, 0, 0, 1, 1, 1, 1, 0, 2, 0, 2, 0, 1, 0, 1, 1, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+PASS fifo-2-shared ok 600 busy 48
+IOT MIX workers=2 reserved=false segmented=true bytes=592 job=64
+IOT BATCH peak=8 busy=48 stale=1 invalid=1 base=7 end=7 high=7
+IOT JOBS 403
+IOT JOBS 198
+IOT LAG max=57 missed=295 hist=[218, 93, 82, 51, 29, 13, 15, 10, 2, 2, 2, 3, 5, 3, 7, 5, 8, 6, 0, 4, 0, 3, 1, 0, 2, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 1, 2, 0, 1, 0, 1, 0, 0, 1, 0, 0, 1, 2, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0]
+PASS priority-2-shared ok 600 busy 48
+IOT MIX workers=2 reserved=true segmented=true bytes=592 job=64
+IOT BATCH peak=8 busy=48 stale=1 invalid=1 base=7 end=7 high=7
+IOT JOBS 415
+IOT JOBS 186
+IOT LAG max=51 missed=257 hist=[228, 107, 83, 43, 25, 14, 5, 1, 0, 3, 2, 3, 2, 3, 3, 8, 6, 3, 6, 3, 5, 1, 0, 2, 1, 0, 0, 0, 0, 0, 2, 1, 1, 1, 0, 1, 0, 1, 1, 0, 2, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+PASS priority-2-reserved ok 600 busy 48
+IOT MIX workers=1 reserved=false segmented=false bytes=592 job=64
+IOT BATCH peak=8 busy=48 stale=1 invalid=1 base=7 end=7 high=7
+IOT JOBS 601
+IOT LAG max=50 missed=581 hist=[57, 28, 15, 18, 9, 3, 5, 1, 0, 0, 2, 2, 4, 4, 3, 6, 4, 1, 4, 6, 4, 3, 5, 7, 4, 4, 3, 6, 3, 10, 7, 6, 4, 5, 1, 5, 3, 3, 1, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+PASS fifo-1-whole ok 600 busy 48
+IOT MIX workers=1 reserved=true segmented=true bytes=592 job=64
+IOT BATCH peak=8 busy=48 stale=1 invalid=1 base=7 end=7 high=7
+IOT JOBS 601
+IOT LAG max=55 missed=250 hist=[199, 100, 90, 57, 29, 16, 8, 2, 0, 2, 0, 2, 6, 3, 3, 6, 4, 5, 6, 5, 0, 4, 2, 1, 1, 0, 1, 0, 1, 0, 0, 1, 0, 2, 0, 2, 1, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+PASS fifo-1-reserved ok 600 busy 48
+IOT MIX workers=1 reserved=false segmented=true bytes=592 job=64
+IOT BATCH peak=8 busy=48 stale=1 invalid=1 base=7 end=7 high=7
+IOT JOBS 601
+IOT LAG max=44 missed=246 hist=[227, 69, 96, 53, 22, 18, 6, 3, 2, 2, 1, 2, 4, 8, 4, 5, 6, 9, 4, 2, 1, 0, 0, 1, 3, 1, 0, 0, 1, 0, 0, 3, 0, 2, 0, 0, 0, 1, 0, 0, 1, 0, 2, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+PASS fifo-1-shared ok 600 busy 48
+IOT MIX workers=1 reserved=false segmented=true bytes=592 job=64
+IOT BATCH peak=8 busy=48 stale=1 invalid=1 base=7 end=7 high=7
+IOT JOBS 601
+IOT LAG max=40 missed=269 hist=[221, 98, 79, 43, 30, 11, 7, 4, 5, 3, 2, 0, 2, 5, 5, 4, 6, 0, 6, 3, 2, 7, 2, 4, 0, 1, 1, 0, 1, 0, 2, 1, 0, 3, 0, 0, 0, 1, 3, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+PASS fifo-1-shared ok 600 busy 48
+IOT MIX workers=1 reserved=true segmented=true bytes=592 job=64
+IOT BATCH peak=8 busy=48 stale=1 invalid=1 base=7 end=7 high=7
+IOT JOBS 601
+IOT LAG max=41 missed=249 hist=[213, 99, 81, 54, 31, 14, 5, 6, 0, 0, 3, 1, 4, 2, 3, 1, 4, 9, 5, 7, 5, 2, 1, 0, 2, 2, 0, 0, 1, 5, 1, 0, 2, 0, 1, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+PASS fifo-1-reserved ok 600 busy 48
+PASS parity-worker-dense peak 14
+PASS parity-worker-heap-slab peak 11
+PASS parity-worker-heap-pages peak 74
+PASS parity-inline-dense peak 14
+PASS parity-inline-heap-slab peak 11
+PASS parity-inline-heap-pages peak 74
+PASS levels-worker-dense peak 14
+PASS levels-worker-heap-slab peak 11
+PASS levels-worker-heap-pages peak 74
+PASS levels-inline-dense peak 14
+PASS levels-inline-heap-slab peak 11
+PASS levels-inline-heap-pages peak 74
+PASS quantum3-worker-dense peak 14
+PASS quantum3-worker-heap-slab peak 11
+PASS quantum3-worker-heap-pages peak 74
+PASS quantum3-inline-dense peak 14
+PASS quantum3-inline-heap-slab peak 11
+PASS quantum3-inline-heap-pages peak 74
+PASS slice-worker-dense peak 14
+PASS slice-worker-heap-slab peak 11
+PASS slice-worker-heap-pages peak 74
+PASS slice-inline-dense peak 14
+PASS slice-inline-heap-slab peak 11
+PASS slice-inline-heap-pages peak 74
+PASS gateway-buddy-dense peak 14
+PASS gateway-first-dense peak 14
+PASS gateway-reverse-dense peak 14
+PASS gateway-best-fit-dense peak 14
+PASS gateway-worst-fit-dense peak 14
+PASS gateway-buddy-heap-slab peak 11
+PASS gateway-first-heap-slab peak 11
+PASS gateway-reverse-heap-slab peak 11
+PASS gateway-best-fit-heap-slab peak 11
+PASS gateway-worst-fit-heap-slab peak 11
+PASS monitor-worker peak 14
+PASS monitor-inline peak 14
+REJECT thread-events
+REJECT levels,exit-fifo
+REJECT best-fit,worst-fit
+REJECT reverse,worst-fit
+REJECT buddy,reverse
+REJECT dense,heap-pages
+CROSS_OK

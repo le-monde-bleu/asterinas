@@ -1,0 +1,29 @@
+ffffffff8805ae00 T <core::option::Option<ext_mem_api::Span>>::ok_or::<aster_iot::assembly::Reject>
+ffffffff8806c1b0 T <core::result::Result<core::alloc::layout::Layout, core::alloc::layout::LayoutError>>::map_err::<aster_iot::assembly::Reject, <aster_iot::arena::Arena<ext_mem_bits::Plugin>>::allocate::{closure#0}>
+ffffffff8806c440 T <core::result::Result<(), aster_iot::assembly::Block>>::map_err::<aster_iot::arena::Block, <aster_iot::arena::Arena<ext_mem_bits::Plugin>>::release::{closure#0}>
+ffffffff88054a20 T core::ptr::drop_glue::<ostd::sync::spin::SpinLockGuard<core::option::Option<aster_iot::arena::Arena<ext_mem_bits::Plugin>>, ostd::sync::guard::PreemptDisabled>>
+ffffffff88060c10 t <aster_iot::arena::Arena<ext_mem_bits::Plugin>>::release::{closure#0}
+ffffffff88060c58 t <aster_iot::arena::Arena<ext_mem_bits::Plugin>>::allocate::{closure#0}
+ffffffff8805ba40 T <core::option::Option<aster_iot::arena::Arena<ext_mem_bits::Plugin>>>::as_mut
+ffffffff8805ba80 T <core::option::Option<aster_iot::arena::Arena<ext_mem_bits::Plugin>>>::as_ref
+ffffffff88061fd0 t <aster_iot::arena::Arena<ext_mem_bits::Plugin>>::new
+ffffffff88062100 t <aster_iot::arena::Arena<ext_mem_bits::Plugin>>::view
+ffffffff88062110 t <aster_iot::arena::Arena<ext_mem_bits::Plugin>>::bytes
+ffffffff880621b0 t <aster_iot::arena::Arena<ext_mem_bits::Plugin>>::release
+ffffffff880624c0 t <aster_iot::arena::Arena<ext_mem_bits::Plugin>>::allocate
+ffffffff88056250 T <ostd::sync::spin::SpinLock<core::option::Option<aster_iot::arena::Arena<ext_mem_bits::Plugin>>>>::acquire_lock
+ffffffff88056270 T <ostd::sync::spin::SpinLock<core::option::Option<aster_iot::arena::Arena<ext_mem_bits::Plugin>>>>::release_lock
+ffffffff88056290 T <ostd::sync::spin::SpinLock<core::option::Option<aster_iot::arena::Arena<ext_mem_bits::Plugin>>>>::try_acquire_lock
+ffffffff880562c0 T <ostd::sync::spin::SpinLock<core::option::Option<aster_iot::arena::Arena<ext_mem_bits::Plugin>>>>::lock
+ffffffff881ede10 R aster_iot::heap::GLOBAL
+ffffffff88070980 T <ext_mem_bits::Plugin as ext_mem_api::Pool>::give
+ffffffff88070ad0 T <ext_mem_bits::Plugin as ext_mem_api::Pool>::take
+ffffffff88070d7c T <ext_mem_bits::Plugin as ext_mem_api::Pool>::occupied
+ffffffff88065c00 t <ext_mem_api::Span as core::fmt::Debug>::fmt
+ffffffff88059330 T <ostd::sync::spin::SpinLockGuard<core::option::Option<aster_iot::arena::Arena<ext_mem_bits::Plugin>>, ostd::sync::guard::PreemptDisabled> as core::ops::deref::Deref>::deref
+ffffffff880593b0 T <ostd::sync::spin::SpinLockGuard<core::option::Option<aster_iot::arena::Arena<ext_mem_bits::Plugin>>, ostd::sync::guard::PreemptDisabled> as core::ops::deref::DerefMut>::deref_mut
+ffffffff88059440 T <ostd::sync::spin::SpinLockGuard<core::option::Option<aster_iot::arena::Arena<ext_mem_bits::Plugin>>, ostd::sync::guard::PreemptDisabled> as core::ops::drop::Drop>::drop
+ffffffff8806f000 T <core::result::Result<ext_mem_api::Span, aster_iot::assembly::Reject> as core::ops::try_trait::Try>::branch
+ffffffff8806f8c0 T <core::result::Result<aster_iot::arena::Arena<ext_mem_bits::Plugin>, aster_iot::assembly::Reject> as core::ops::try_trait::FromResidual<core::result::Result<!, aster_iot::assembly::Reject>>>::from_residual
+ffffffff881ee330 R __GLOBAL_HEAP_ALLOCATOR_REF
+ffffffff880669a8 T __global_heap_slot_info_from_layout

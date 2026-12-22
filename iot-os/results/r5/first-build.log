@@ -1,0 +1,15 @@
+Traceback (most recent call last):
+  File "/dev/shm/iotm7/frozen/tests/m4_board.py", line 7, in <module>
+    runpy.run_path(str(Path(__file__).resolve().parents[1] / "tests/integration/m4_board.py"), run_name="__main__")
+  File "<frozen runpy>", line 286, in run_path
+  File "<frozen runpy>", line 98, in _run_module_code
+  File "<frozen runpy>", line 88, in _run_code
+  File "/dev/shm/iotm7/frozen/tests/integration/m4_board.py", line 92, in <module>
+    test(case)
+  File "/dev/shm/iotm7/frozen/tests/integration/m4_board.py", line 61, in test
+    image = sdk.project.build(p, snap[1], profile, isolated=True)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/dev/shm/iotm7/frozen/tools/project.py", line 179, in build
+    for dep in tomllib.loads((project / "Cargo.toml").read_text())["dependencies"]:
+               ^^^^^^^
+NameError: name 'tomllib' is not defined. Did you forget to import 'tomllib'?

@@ -276,7 +276,7 @@ M2 的独立性指工程、入口和构建依赖。所有应用仍运行在内�
 | Inv.2、8，IoT-Inv.4、5 | [平台入口](runtime/platform/ostd/mod.rs)核对单核后安装调度器，由原有控制器准备任务记录，平台端通过 TaskOptions 发布任务。产品入口和实验入口分别注册一次 tick，在注册后开启时钟抢占。调度器内部保留 OSTD 的 Task、锁和就绪回调类型 | [宿主替身](runtime/platform/startup.rs)检查启动顺序、多核拒绝和根任务失败传播。三端[旧回归](results/m3/m1/summary.csv)另查实际抢占、唤醒与退出。[IRQ 守卫](results/m3/m1/riscv64/guard.txt)不能跨线程发送。单核结果不外推到 SMP |
 | Inv.1、4、9、10，IoT-Inv.11 | [堆适配器](runtime/platform/ostd/heap.rs)保留原有 Slab、HeapSlot 所有权、对齐检查和释放路径。外部服务只收到复制后的数值，不持有堆槽或真实帧。链接器对镜像跨度与全局栈、堆预留之和进行检查 | [负例](results/m3/riscv64/state.txt)通过目标 Rust 编译器拒绝过小的 Plugin 状态上界。这只约束一个入口实例的静态布局，不限制独立 static、递归、任务栈峰值或堆申请，也不能证明无内存耗尽 |
 | Inv.7，IoT-Inv.2、3 | [解析器](tools/demand.py)复核接口版本、上下文和独占资源，底层 [UART](runtime/platform/ostd/serial.rs) 与 [网卡](runtime/platform/ostd/nic.rs) 仍由 Lease 与受信平台代码持有。UDP 传递请求副本，依赖 UART 停止通道不会授予应用 UART 读写能力 | [主机反例](results/m3/m3-host.txt)拒绝重复占用 uart0、直接要求平台私有接口和撤销许可。早期日志仍与协议共用串口硬件。Inv.3、6 仍仅有条件适用，NE2000 使用程序控制 I/O，未验证恶意设备或 DMA |
-| Inv.4，IoT-Inv.1、2 | [配方](tools/assembly.py)将需求与部署许可交集固化为关联类型和常量。[上下文](runtime/adapters/runtime.rs)在调用服务、发布、创建子任务和提供传感器读数前检查能力。无标签或读时钟权限时兼容接口返回 0，其他拒绝返回 Denied | [线程对照](tests/m3_thread.rs)有额外部署许可但未声明读传感器和派生任务，均必须失败。普通包可见原有 trait 方法，受限的是可执行操作。返回 0 不等于隐藏时间侧信道。旧 v1/v2 配置沿用原权限语义 |
+| Inv.4，IoT-Inv.1、2 | [配方](tools/assembly.py)将需求与部署许可交集固化为关联类型和常量。[上下文](runtime/adapters/runtime.rs)在调用服务、发布、创建子任务和提供传感器读数前检查能力。无标签或读时钟权限时兼容接口返回 0，其他拒绝返回 Denied | [线程对照](tests/fixtures/m3_thread.rs)有额外部署许可但未声明读传感器和派生任务，均必须失败。普通包可见原有 trait 方法，受限的是可执行操作。返回 0 不等于隐藏时间侧信道。旧 v1/v2 配置沿用原权限语义 |
 | 构建可信边界 | [构建器](tools/project.py)复查实际 Cargo 包、特性、ELF 符号和预算。[裁剪证据](results/m3/x86_64/product-pruned/closure.json)与[正对照](results/m3/x86_64/product-industrial-gateway/closure.json)配对。已禁用的网络包携带编译失败哨兵，组装后不进入应用依赖图 | 解析顺序描述启动依赖，不赋予包执行初始化钩子的权力。摘要用于核对来源，不是签名或对抗恶意工具链的证明。符号缺失单独不能证明代码不可达 |
 
 Inv.5 仍未启用。所有应用和服务处于同一内核地址空间。Safe Rust、依赖约束和授权检查不能隔离 panic、死循环与拒绝服务。
@@ -325,14 +325,14 @@ Inv.5 仍未启用。所有应用和服务处于同一内核地址空间。Safe 
 
 | 条目 | 依赖与维护点 | 证据和限制 |
 | --- | --- | --- |
-| M-01 · IoT-Inv.30 | [审核包](developer/m7/review.json)限定代码、依赖与描述。根目录由部署方控制。普通分发器、服务集合和执行器只能依赖值接口，不能从应用清单授予调度或内存权限 | [分层检查](results/m7/layers.txt)、[外部模型](results/m7/model7.log)和[依赖指纹](results/m7/m7/riscv64/svc-all/clients.json)。摘要检测字节漂移，不验证审核者身份。冻结框架与可写客户工程分离。未抵御恶意工具链 |
+| M-01 · IoT-Inv.30 | [审核包](sdk/examples/m7/review.json)限定代码、依赖与描述。根目录由部署方控制。普通分发器、服务集合和执行器只能依赖值接口，不能从应用清单授予调度或内存权限 | [分层检查](results/m7/layers.txt)、[外部模型](results/m7/model7.log)和[依赖指纹](results/m7/m7/riscv64/svc-all/clients.json)。摘要检测字节漂移，不验证审核者身份。冻结框架与可写客户工程分离。未抵御恶意工具链 |
 | M-02 · IoT-Inv.28 | 沿用 Inv.1、2、4、8。list 按完整键查找，states 只保存槽阶段，代次、发布、回滚和 OSTD Task 归属仍由 [Engine](runtime/core/engine.rs) 和 [适配器](runtime/adapters/modular.rs) 复核 | [状态模型](developer/m7/host.py)与[发放退出](results/m7/m7/aarch64/controller1/run.uart)。单核没有覆盖 SMP 的并发过期竞争 |
 | M-03 · IoT-Inv.27 | rotate 经 ReadyQueue 取出和重新排队，line 只移动有界数组。禁用本地 IRQ 的锁保护提交。OSTD 负责实际切换，核心复核任务集合与键 | [单项替换](results/m7/substitutions.csv)、[调度轨迹](results/m7/m7/x86_64/scheduler1/run.uart)。外部实现必须保证有界进展，类型系统不能证明公平性 |
 | M-04 · IoT-Inv.29 | 沿用 Inv.1、4、10，Slab 对照另依赖 Inv.9。cells 管理 16 个单元，实际字节存储、重叠和释放由 Arena 检查。bytes 只对整页做 checked 记账，槽构造与页归还保留在 OSTD 及内存适配器 | [外部六包代码量](results/m7/effort.csv)和[堆对照](results/m7/performance.csv)。活动页数不等于应用私有页数，8 MiB 链接预算不强制动态页配额 |
 | M-05 · S17 | [生成器](tools/flow.py)对外部基础服务包静态复核 7、42、83 各一次。运行时 [Gate](runtime/core/gate.rs) 复核路由元数据和调用上下文，错误不提交。中断路由未开放 | [分层重放](results/m7/layers.txt)中重复号被 E0080 拒绝，同号错签名在 Gate 初始化时拒绝。服务实现可以产生错误业务值，内核不为业务结果背书 |
 | M-06 · IoT-Inv.31–33 | 继续沿用 S25 的 Inv.6、7 平台前提。direct 执行器只能获得票号和受控回调。硬件与原报文、队首消费和应答保留在核心 | [双端口记录](results/m7/m7/riscv64/udp-time1/peers.json)、[运行计数](results/m7/samples.csv)。没有增加自由发包、认证或故障隔离能力 |
 
-[测量构件](runtime/image/meter.rs)仅在专用镜像启用。开始前的堆请求直接透传。测量区间内使用平台计数器和静态原子量，在锁外统一打印。不为测量取消运行时检查。计数包含计时和调度扰动，无法给出实板截止期或最坏时延保证。原子量只用于观测，不作为权限或调度依据。单次引导内计数远低于 64 位上限，未设计长期运行溢出处理。
+[测量构件](experiments/probes/meter.rs)仅在专用镜像启用。开始前的堆请求直接透传。测量区间内使用平台计数器和静态原子量，在锁外统一打印。不为测量取消运行时检查。计数包含计时和调度扰动，无法给出实板截止期或最坏时延保证。原子量只用于观测，不作为权限或调度依据。单次引导内计数远低于 64 位上限，未设计长期运行溢出处理。
 
 ## R0–R1 · 基线与目录的信任边界
 
@@ -387,6 +387,17 @@ R1-03 的测试期目录对照已转为生产选择与复核，原始 R1 实现�
 | R4-03 · 网络和设备 | [NIC](runtime/platform/ostd/nic.rs)通过原有 OSTD 端口或 MMIO 接口操作设备，独占租约和 MAC 的选择由 IoT 负责。网卡初始化和复位使用相同地址。[UDP 适配器](runtime/adapters/net/flow_udp.rs)保有端点，客户端只接收报文副本、通道编号并返回值 | [双端口测试](tests/m6_fixture.py)核对回包归属。[旧会话](applications/session.rs)负责序号、去重与业务处理。数据正确性、网络认证及外设真实性超出 OSTD 的内存安全保证 |
 | R4-04 · 应用来源和裁剪 | [审计器](audit.py)固定 iot-apps 的清单及应用库入口。应用与完整构件不能直接依赖 OSTD。[工程生成](tools/project.py)检查计划、内部 UDP 特性、实际应用特性及暂存副本摘要 | [裁剪测试](results/r4/layers.log)及[配对复核](tests/r4_report.py)。应用均在内核地址空间内，目录和 Cargo 特性无法替代硬件隔离。构建主机、清单、受审关键包及镜像入口仍需可信 |
 | R4-05 · 全局堆与时钟回调 | OSTD 注册每 CPU 时钟回调时持有本地中断守卫并保存装箱回调。平台保留泛型和 Send、Sync、静态生命周期约束，传入零大小函数项。堆探针在平台层按特性开启，维持分配器关键路径不打印、不递归分配的义务 | [时钟对照](results/r4/clock.csv)与[独立构建](results/r4/standalone.log)。六组负载修复前多占一页，修复后与 R3 相同。资源差异属于 IoT 实现选择，OSTD 不承诺任意回调均无分配 |
+
+## R5 · 工程生成、计时与独立重放
+
+沿用 R4-01 至 R4-05。没有新增 OSTD 调用或改动 OSTD、OSDK。下列构建与验证义务由 IoT 侧承担。
+
+| 条目 | 依赖条件与上层责任 | 证据及失效边界 |
+|---|---|---|
+| R5-01 · SDK 与审核 | [模板](sdk/templates/)和[示例](sdk/examples/m7/)只提供输入。客户端仍经契约、依赖审核和部署者审批，进入示例目录不能取得 OSTD 权限。审核关键包时仍校验来源、版本与内容 | [外部客户检查](tests/assembly/layers.py)、[历史诊断](results/r5/rejections.csv)和[部署证据](results/r5/records/m7/)。示例 review.json 只用于实验，实际部署不能让应用自批 |
+| R5-02 · 镜像边界 | 平台持有 OSTD 对象，根入口保留启动宏。生成的[客户库根](runtime/image/osdk/plugin.rs.in)要求 no_std、禁止 unsafe，组装器检查包装和暂存文件。Cargo 图及最终特性仍须与计划一致 | [生成器](tools/assembler/image.py)、[绑定核对](tools/assembler/emit.py)、[三平台核对](results/r5/validation.log)。构建主机、工具、模板和审批记录本身必须可信。哈希不能证明程序语义 |
+| R5-03 · 计时 | [计时探针](experiments/probes/meter.rs)经平台读取计数器，按原有单 CPU 和受控运行阶段的条件汇总原子计数。临界路径不分配或打印。启用探针仍需已验证的模块组合，计时源码也受暂存摘要保护 | [开关与漂移反例](results/r5/layout.log)、[符号和启动记录](results/r5/probes.csv)。原子计数不提供跨 CPU 的一致快照，计数器读数不等价于墙钟或最坏执行时间。未启用 m7-meter 的镜像不含这一计时模块，独立的 heap-check 功能保持原语义 |
+| R5-04 · 实验重放 | 导出客户和复现脚本在宿主执行，不进入客户依赖闭包。部署清单与运行源码分开保留，计时回放核对启动介质摘要 | [独立工程](results/r5/standalone.log)、[启动分类](results/r5/boots.csv)及[复测](results/r5/tails.csv)。历史内核仅用于对照，归档无启动介质。未验证多核、硬件设备隔离与真实设备时延 |
 
 ## 后续维护
 

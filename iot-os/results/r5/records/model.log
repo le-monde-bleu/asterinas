@@ -1,0 +1,54 @@
+   Compiling ext-rt-api v0.1.0 (/dev/shm/iotm7/candidate/contracts/rt)
+   Compiling ext-rt-ordered v0.1.0 (/dev/shm/iotm7/candidate/components/task/controller/ordered)
+   Compiling ext-rt-ring v0.1.0 (/dev/shm/iotm7/candidate/components/scheduling/ready_queue/ring)
+   Compiling ext-rt-split v0.1.0 (/dev/shm/iotm7/candidate/components/task/record/split)
+   Compiling ext-rt-fifo v0.1.0 (/dev/shm/iotm7/candidate/components/scheduling/scheduler/fifo)
+   Compiling ext-rt-fixed v0.1.0 (/dev/shm/iotm7/candidate/components/task/record/fixed)
+   Compiling ext-rt-edf v0.1.0 (/dev/shm/iotm7/candidate/components/scheduling/scheduler/edf)
+   Compiling ext-rt-tiered v0.1.0 (/dev/shm/iotm7/candidate/components/task/controller/tiered)
+   Compiling ext-rt-bitmap v0.1.0 (/dev/shm/iotm7/candidate/components/scheduling/ready_queue/bitmap)
+   Compiling m4-model v0.1.0 (/dev/shm/iotm7/candidate/tests/contracts/rt)
+    Finished `test` profile [unoptimized] target(s) in 6.66s
+     Running unittests src/lib.rs (tests/contracts/rt/target/debug/build/m4-model/f011250b9e8b0ac0/out/m4_model-f011250b9e8b0ac0)
+
+running 6 tests
+rollback ["prepare", "init", "abort", "prepare", "init", "finish", "abort", "prepare", "init", "publish", "exit", "finish"]
+test rollback::reverse_and_once ... ok
+test test::rebuild ... ok
+test test::interrupted ... ok
+test rollback::deadline_wrap_and_ties ... ok
+test test::faults ... ok
+model policy=0 events=[682, 738, 727, 753, 636, 769, 695] finished=488
+model policy=1 events=[682, 738, 727, 753, 636, 769, 695] finished=488
+model policy=2 events=[682, 738, 727, 753, 636, 769, 695] finished=488
+model policy=0 events=[682, 738, 727, 753, 636, 769, 695] finished=488
+model policy=1 events=[682, 738, 727, 753, 636, 769, 695] finished=488
+model policy=2 events=[682, 738, 727, 753, 636, 769, 695] finished=488
+model policy=0 events=[682, 738, 727, 753, 636, 769, 695] finished=488
+model policy=1 events=[682, 738, 727, 753, 636, 769, 695] finished=488
+model policy=2 events=[682, 738, 727, 753, 636, 769, 695] finished=488
+model policy=0 events=[682, 738, 727, 753, 636, 769, 695] finished=488
+model policy=1 events=[682, 738, 727, 753, 636, 769, 695] finished=488
+model policy=2 events=[682, 738, 727, 753, 636, 769, 695] finished=488
+test test::differential ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.92s
+
+BLOCK missing review modules -> missing deployment --review
+BLOCK self approval review must be outside application
+BLOCK conflict-0 modules missing [] unknown/conflicting ['trusted']
+BLOCK conflict-1 modules missing [] unknown/conflicting ['unknown']
+BLOCK conflict-2 modules.scheduler owns queue -> modules.ready_queue conflict
+BLOCK conflict-3 modules.task_record -> tiered wrong contract
+BLOCK conflict-4 modules.deadlines expected unique [rank, ticks]
+BLOCK conflict-5 modules.quantum expected 0,1,3
+BLOCK conflict-6 review missing missing
+BLOCK fifo/src/lib.rs review digest or contract mismatch fifo
+BLOCK fifo/Cargo.toml fifo forbidden dependency
+BLOCK fifo/component.toml fifo contract/context mismatch
+BLOCK wrong architecture review target or version mismatch
+BLOCK build script split unexpected build input
+PASS generate fifo ['ext-app', 'ext-rt-api', 'ext-rt-fifo', 'ext-rt-ring', 'ext-rt-split', 'ext-rt-tiered', 'iot-api', 'iot-apps', 'iot-components', 'ostd']
+PASS generate bitmap ['ext-app', 'ext-rt-api', 'ext-rt-bitmap', 'ext-rt-fifo', 'ext-rt-split', 'ext-rt-tiered', 'iot-api', 'iot-apps', 'iot-components', 'ostd']
+PASS generate edf ['ext-app', 'ext-rt-api', 'ext-rt-edf', 'ext-rt-split', 'ext-rt-tiered', 'iot-api', 'iot-apps', 'iot-components', 'ostd']
+PASS M4 HOST

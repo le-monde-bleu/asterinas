@@ -1,0 +1,15 @@
+[system]
+version = 1
+name = "S7"
+platform = "aarch64"
+[application]
+package = "udp"
+[scheduler]
+policy = "fifo"
+[execution]
+model = "thread"
+[memory]
+heap = "slab"
+[devices]
+uart = "uart0"
+network = "ne2000"

@@ -1,0 +1,19 @@
+[system]
+version = 1
+name = "S8"
+platform = "aarch64"
+[application]
+package = "mixed"
+[scheduler]
+policy = "priority"
+[execution]
+model = "thread"
+workers = 2
+[memory]
+heap = "slab"
+[devices]
+uart = "uart0"
+network = "ne2000"
+[network]
+queue = "reserved"
+admission = "segmented"

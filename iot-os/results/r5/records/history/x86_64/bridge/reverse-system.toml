@@ -1,0 +1,72 @@
+[application]
+package = "gateway"
+
+[components.my_app]
+path = "app"
+
+[components.my_events]
+path = "components/my_events"
+
+[components.my_memory]
+path = "components/my_memory"
+
+[components.my_selector]
+path = "components/my_selector"
+
+[components.my_service]
+path = "components/my_service"
+
+[components.my_task]
+path = "components/my_task"
+
+[devices]
+network = "none"
+uart = "uart0"
+
+[execution]
+model = "thread"
+workers = 3
+
+[memory]
+check = false
+classes = "standard"
+heap = "slab"
+order = "recent"
+placement = "first"
+placement_provider = "my_memory"
+reclaim = "release-empty"
+
+[network]
+admission = "whole"
+queue = "shared"
+
+[resources]
+memory_budget = "8MiB"
+
+[scheduler]
+capacity = 8
+partition = "rank"
+policy = "priority"
+quantum = 0
+ready_queue = "ring"
+wait = "highest"
+
+[scheduler.events]
+exit = "highest-priority"
+spawn = "defer"
+wake = "higher-priority"
+yield = "highest-priority"
+
+[services]
+event = false
+timer = true
+
+[system]
+name = "gateway"
+platform = "x86_64"
+version = 1
+
+[task]
+attributes = ["priority"]
+max_tasks = 8
+

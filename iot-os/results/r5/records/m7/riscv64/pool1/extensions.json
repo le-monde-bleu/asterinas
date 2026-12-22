@@ -1,0 +1,61 @@
+{
+  "configuration": {
+    "application.package": "my_app",
+    "components.double.path": "components/double",
+    "components.my_app.path": "app",
+    "devices.sensor": false,
+    "execution.entries": [
+      "main"
+    ],
+    "execution.inputs": [
+      4,
+      6
+    ],
+    "execution.model": "thread",
+    "execution.period_ticks": 0,
+    "execution.ranks": [
+      1
+    ],
+    "memory.check": false,
+    "memory.classes": "standard",
+    "memory.heap": "mem.pages",
+    "memory.order": "recent",
+    "memory.placement": "mem.cells",
+    "memory.reclaim": "release-empty",
+    "resources.memory_budget": "8MiB",
+    "scheduler.policy": "custom",
+    "scheduler.ready_queue": "packed",
+    "system.name": "service-example",
+    "system.platform": "riscv64",
+    "system.version": 2
+  },
+  "clients": {
+    "app": "40eab351d61130b543813ec084f32efcc0f71a0dffe5c164d1e63bc52999e8f5",
+    "flow-api": "c3ccb30b301450d499d532473c9ac00493d9815118e6827e6f04e4bcd3dbbd4e",
+    "flow-basic": "df7e902b7bd9b6b6763647b573135282d89b5131fba8e58d86a07d1a4b211baf",
+    "flow-dense": "4d1c63acd918078e5467fd6bf1ddff4bad18d1a73213f1cb1fb9ac511e1baa33",
+    "mem-api": "54a5f81d8c1c0312561c6a2786736dd6cf498e6b3789a90f6a5160f352898a83",
+    "mem-cells": "32df57770a61c9e80b869154041aeacb31d794d9231d526651bb9e84eac553de",
+    "mem-pages": "29a151a4d8f2c0ef93de085f3571f23c75b2bbe60650ed5f9fa3ba7619541d8a",
+    "rt-api": "c503dee6f2497d843aef09218e86ef267a474857cebb448b230113ad67bb09f3",
+    "rt-fifo": "177fa3bafa3b13c8abd55fb88fb8d19661ef6f871339d64daf8fa3cc191b80a2",
+    "rt-fixed": "aae8565094c557c63be43ebea91e87be124ff75970d114492cae05972053af94",
+    "rt-ordered": "45f434c167e0178dcf4790782e0d806448112afcec411ff8620dd6f3298629c4",
+    "rt-ring": "9f0beab270a24a07a2ef3e291b3a7acfa098e5dea2fff560edd0c17583dd969e"
+  },
+  "sdk": {
+    "udp.rs": "6b55f4fb42c8dfa466d09e45a8b787324d3320a698cb24195c7eac4f9005d7b7",
+    "thread.rs": "ce07661489d71362e7c50354eca9091180658b2a07cd53f081b0e7cab165f025",
+    "task.rs": "cdd3b19cdec8d8d278a20cc17885958b2b4a5416eaccbbd59961f79f018f214a",
+    "service.rs": "62fe22c884ac1456e935580fa3792a714619cbe4688a7bd6b4e7609c39f1565a",
+    "selector.rs": "1a720ff3b7625b1fa9c3eff67c7135181a19f44a1877aeb60a18661b1c786303",
+    "memory.rs": "e8b5a0ea7d1a8b2b95899284a1df00210aa8de0039255e8e43b50cc9d8060e38",
+    "events.rs": "5b1838a776a17354b2dd458b5a9ba5b58e5532c6e39bb4623cf7b0b2eb6cedde",
+    "event.rs": "1cab6eba3245fa596626951bcef7c5b6b011bc68f3864b13c252a09125199a2f",
+    "app.rs": "469cd6dc6e4fe21ba1640dbdc6cb911018af2652f0c92117994471617af8481c"
+  },
+  "safe_root": "27473526f52aaead208aca18d07c108c1e6ba6ccfc0080571edf59a51222d38b",
+  "profile": "86f8f0072e05b1e469895d8357b25c7df58367a46fba17f24c38078f6303a461",
+  "lock": "437ad5497d4f714872b316f363fe6fe50cd6ca2e3b82c686311ed0205068a99e",
+  "bindings_sha256": "fe90efc3b21bc261baa2cc002bb864ebbe76524ca501589d585dd5bf24d304bd"
+}

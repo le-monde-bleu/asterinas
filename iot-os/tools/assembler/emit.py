@@ -41,7 +41,8 @@ def check_artifacts(plan, project, profile):
         need(
             path.read_text() == serialize(data["configuration"]), "configuration drift"
         )
-    from project import WRAPPER
+    from .image import PLUGIN, ROOT
+    wrapper = (ROOT / PLUGIN).read_text()
 
     for role, body in plan.sources:
         folder = project / "crates" / ("ext-" + role) / "src"
@@ -50,6 +51,6 @@ def check_artifacts(plan, project, profile):
             need(library == body, f"staged source drift {role}")
         else:
             need(
-                library == WRAPPER and (folder / "plugin.rs").read_text() == body,
+                library == wrapper and (folder / "plugin.rs").read_text() == body,
                 f"staged source drift {role}",
             )

@@ -1,0 +1,124 @@
+[2J[01;01H[=3h[2J[01;01H[2J[01;01H[8;042;160t0[2J[01;01H[2J[01;01H[8;056;240t0[2J[01;01HBdsDxe: loading Boot0002 "UEFI QEMU DVD-ROM QM00005 " from PciRoot(0x0)/Pci(0x1F,0x2)/Sata(0x2,0xFFFF,0x0)
+BdsDxe: starting Boot0002 "UEFI QEMU DVD-ROM QM00005 " from PciRoot(0x0)/Pci(0x1F,0x2)/Sata(0x2,0xFFFF,0x0)
+WARNING: no console will be available to OS
+error: no suitable video mode found.
+DEBUG: Found a local APIC entry in MADT: LocalApicEntry { header: EntryHeader { entry_type: 0, length: 8 }, processor_id: 0, apic_id: 0, flags: 1 }
+INFO: Initializing frame metadata for physical memory 0..20000000
+INFO: Adding free frames to the allocator: 0..8000
+INFO: Adding free frames to the allocator: 9000..57000
+INFO: Adding free frames to the allocator: 58000..a0000
+INFO: Adding free frames to the allocator: 100000..800000
+INFO: Adding free frames to the allocator: 808000..80b000
+INFO: Adding free frames to the allocator: 80c000..811000
+INFO: Adding free frames to the allocator: 900000..8000000
+INFO: Adding free frames to the allocator: 8ae0000..1f8ed000
+INFO: Adding free frames to the allocator: 1fbff000..1fec0000
+INFO: Adding free frames to the allocator: 1fec6000..1fef4000
+INFO: Initializing the kernel page table
+INFO: Creating new I/O memory allocator builder, ranges: [
+    0x20000000..0x100000000,
+    0x100000000..0x10000000000000,
+]
+INFO: x2APIC found!
+INFO: irq: Initializing PIC as disabled
+DEBUG: Try to reserve security-sensitive MMIO range: 0xfec00000..0xfec01000 with cache policy: Uncacheable
+INFO: irq: IOAPIC found at 0xfec00000, ID 0, version 17, interrupt base 0, interrupt count 23
+INFO: irq: IOAPIC override: ISA interrupt 0 for GSI 2
+INFO: irq: IOAPIC override: ISA interrupt 5 for GSI 5
+INFO: irq: IOAPIC override: ISA interrupt 9 for GSI 9
+INFO: irq: IOAPIC override: ISA interrupt 10 for GSI 10
+INFO: irq: IOAPIC override: ISA interrupt 11 for GSI 11
+INFO: TSC frequency: 2995200000 Hz
+INFO: timer: Enable APIC TSC deadline mode
+INFO: x2APIC ID: 0, Version: 14, Max LVT: 5
+WARN: IOMMU initialization error: NoIommu
+DEBUG: Removing sensitive I/O port range: RawIoPortRange {
+    begin: 0x3f8,
+    end: 0x400,
+}
+DEBUG: Removing sensitive I/O port range: RawIoPortRange {
+    begin: 0x40,
+    end: 0x41,
+}
+DEBUG: Removing sensitive I/O port range: RawIoPortRange {
+    begin: 0x41,
+    end: 0x42,
+}
+DEBUG: Removing sensitive I/O port range: RawIoPortRange {
+    begin: 0x42,
+    end: 0x43,
+}
+DEBUG: Removing sensitive I/O port range: RawIoPortRange {
+    begin: 0x43,
+    end: 0x44,
+}
+DEBUG: Removing sensitive I/O port range: RawIoPortRange {
+    begin: 0x20,
+    end: 0x21,
+}
+DEBUG: Removing sensitive I/O port range: RawIoPortRange {
+    begin: 0xa1,
+    end: 0xa2,
+}
+DEBUG: Removing sensitive I/O port range: RawIoPortRange {
+    begin: 0x21,
+    end: 0x22,
+}
+DEBUG: Removing sensitive I/O port range: RawIoPortRange {
+    begin: 0xa0,
+    end: 0xa1,
+}
+INFO: acpi: Collected information AcpiInfo { century_register: Some(50), boot_flags: Some(IaPcBootArchFlags(2)), reset_port_and_val: Some((3321, 15)), pci_ecam_region: Some(PciEcamRegion { base_address: 3758096384, bus_start: 0, bus_end: 255 }) }
+INFO: QEMU hypervisor detected, assuming that the isa-debug-exit device exists
+DEBUG: Try to acquire PIO range: 0xf4..0xf8
+IOT INIT policy=modular spawn=root
+IOT PRODUCT
+DEBUG: Try to acquire PIO range: 0x300..0x301
+DEBUG: Try to acquire PIO range: 0x301..0x302
+DEBUG: Try to acquire PIO range: 0x302..0x303
+DEBUG: Try to acquire PIO range: 0x303..0x304
+DEBUG: Try to acquire PIO range: 0x304..0x305
+DEBUG: Try to acquire PIO range: 0x305..0x306
+DEBUG: Try to acquire PIO range: 0x306..0x307
+DEBUG: Try to acquire PIO range: 0x307..0x308
+DEBUG: Try to acquire PIO range: 0x308..0x309
+DEBUG: Try to acquire PIO range: 0x309..0x30a
+DEBUG: Try to acquire PIO range: 0x30a..0x30b
+DEBUG: Try to acquire PIO range: 0x30b..0x30c
+DEBUG: Try to acquire PIO range: 0x30c..0x30d
+DEBUG: Try to acquire PIO range: 0x30d..0x30e
+DEBUG: Try to acquire PIO range: 0x30e..0x30f
+DEBUG: Try to acquire PIO range: 0x30f..0x310
+DEBUG: Try to acquire PIO range: 0x310..0x311
+DEBUG: Try to acquire PIO range: 0x300..0x301
+IOT READY datagram
+IOT DATAGRAM handled=30 busy=48 roundtrip_counter=2522456
+M6 workers=0 pending=0 executor_bytes=64
+DEBUG: Recycling PIO range: 0x300..0x301
+DEBUG: Recycling PIO range: 0x301..0x302
+DEBUG: Recycling PIO range: 0x302..0x303
+DEBUG: Recycling PIO range: 0x303..0x304
+DEBUG: Recycling PIO range: 0x304..0x305
+DEBUG: Recycling PIO range: 0x305..0x306
+DEBUG: Recycling PIO range: 0x306..0x307
+DEBUG: Recycling PIO range: 0x307..0x308
+DEBUG: Recycling PIO range: 0x308..0x309
+DEBUG: Recycling PIO range: 0x309..0x30a
+DEBUG: Recycling PIO range: 0x30a..0x30b
+DEBUG: Recycling PIO range: 0x30b..0x30c
+DEBUG: Recycling PIO range: 0x30c..0x30d
+DEBUG: Recycling PIO range: 0x30d..0x30e
+DEBUG: Recycling PIO range: 0x30e..0x30f
+DEBUG: Recycling PIO range: 0x30f..0x310
+DEBUG: Recycling PIO range: 0x310..0x311
+M6 dispatch=30 failed=0 trace=2112 router_bytes=32 dispatch_counter=2221630
+M7 pages=22 peak=22 records=256 controller=8 scheduler=392
+M7 op=enqueue calls=0 ticks=0
+M7 op=pick calls=0 ticks=0
+M7 op=alloc calls=0 ticks=0
+M7 op=free calls=0 ticks=0
+M7 op=route calls=30 ticks=1242386
+M7 op=event calls=0 ticks=0
+M4 live=1 finished=0 blocks=0 wakes=0 requests=0 switches=0 picks=1 bytes=1072
+IOT DONE
+ERROR: 

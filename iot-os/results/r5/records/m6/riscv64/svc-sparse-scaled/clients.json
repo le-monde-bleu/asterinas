@@ -1,0 +1,117 @@
+{
+  "ext-app": {
+    "dependencies": [
+      "alloc",
+      "compiler_builtins",
+      "core",
+      "iot_api"
+    ],
+    "flags": [
+      "-C",
+      "link-arg=-T../../../budget.ld",
+      "-C",
+      "link-arg=-T../../../budget.ld",
+      "-C",
+      "link-arg=-Triscv64.ld",
+      "-C",
+      "relocation-model=static",
+      "-C",
+      "relro-level=off",
+      "-C",
+      "force-unwind-tables=yes",
+      "--check-cfg",
+      "cfg(ktest)",
+      "-C",
+      "no-redzone=y",
+      "-C",
+      "target-feature=+zicbom"
+    ],
+    "compiler": 15734891128331254522
+  },
+  "ext-flow-api": {
+    "dependencies": [
+      "alloc",
+      "compiler_builtins",
+      "core"
+    ],
+    "flags": [
+      "-C",
+      "link-arg=-T../../../budget.ld",
+      "-C",
+      "link-arg=-T../../../budget.ld",
+      "-C",
+      "link-arg=-Triscv64.ld",
+      "-C",
+      "relocation-model=static",
+      "-C",
+      "relro-level=off",
+      "-C",
+      "force-unwind-tables=yes",
+      "--check-cfg",
+      "cfg(ktest)",
+      "-C",
+      "no-redzone=y",
+      "-C",
+      "target-feature=+zicbom"
+    ],
+    "compiler": 15734891128331254522
+  },
+  "ext-flow-scaled": {
+    "dependencies": [
+      "alloc",
+      "compiler_builtins",
+      "core",
+      "ext_flow_api"
+    ],
+    "flags": [
+      "-C",
+      "link-arg=-T../../../budget.ld",
+      "-C",
+      "link-arg=-T../../../budget.ld",
+      "-C",
+      "link-arg=-Triscv64.ld",
+      "-C",
+      "relocation-model=static",
+      "-C",
+      "relro-level=off",
+      "-C",
+      "force-unwind-tables=yes",
+      "--check-cfg",
+      "cfg(ktest)",
+      "-C",
+      "no-redzone=y",
+      "-C",
+      "target-feature=+zicbom"
+    ],
+    "compiler": 15734891128331254522
+  },
+  "ext-flow-sparse": {
+    "dependencies": [
+      "alloc",
+      "compiler_builtins",
+      "core",
+      "ext_flow_api"
+    ],
+    "flags": [
+      "-C",
+      "link-arg=-T../../../budget.ld",
+      "-C",
+      "link-arg=-T../../../budget.ld",
+      "-C",
+      "link-arg=-Triscv64.ld",
+      "-C",
+      "relocation-model=static",
+      "-C",
+      "relro-level=off",
+      "-C",
+      "force-unwind-tables=yes",
+      "--check-cfg",
+      "cfg(ktest)",
+      "-C",
+      "no-redzone=y",
+      "-C",
+      "target-feature=+zicbom"
+    ],
+    "compiler": 15734891128331254522
+  }
+}
