@@ -39,12 +39,13 @@ def build(name, model, choices, meter):
             assert (other / "system.toml").read_text() == cfg.read_text()
             cfg = other / "system.toml"
         snap = sdk.inspect(cfg, review)
-        flags = snap[1][1]
+        flags = []
         if meter:
             flags.append("m7-meter")
         if model == "svc":
             flags.append("module-probe")
-        flags.sort()
+        if flags:
+            snap = sdk.instrument(snap, *flags)
         profile = sdk.assemble(target, snap)
         if name == "stats-hand":
             # Handwritten type choices only. Keep the same authorization and layout guards.

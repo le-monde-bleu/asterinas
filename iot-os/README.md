@@ -2,7 +2,7 @@
 
 工程进度见 [P11–P13 工程实现方案](docs/P11-P13.md)，涵盖统一组装、外部构件与应用扩展，以及开发者视角的最终验收。
 
-P13 后的主线是[面向应用需求的可组装架构](docs/application-composition.md)。按 [M0–M7 工程路线](docs/M0-M7.md)先测量 OSTD 固定成本、整理接口与独立应用，再统一组装、开放完整模块替换并进行对照实验。[P14–P20 应用隔离](docs/P14-P20.md)暂缓。[M7 自动化验收](docs/M7.md)后已完成 [R0 与 R1](docs/R0-R1.md)，所有应用均运行在内核态。
+P13 后的主线是[面向应用需求的可组装架构](docs/application-composition.md)。按 [M0–M7 工程路线](docs/M0-M7.md)先测量 OSTD 固定成本、整理接口与独立应用，再统一组装、开放完整模块替换并进行对照实验。[P14–P20 应用隔离](docs/P14-P20.md)暂缓。[M7 自动化验收](docs/M7.md)后已完成 [R0 与 R1](docs/R0-R1.md) 和 [R2](docs/R2.md)，所有应用均运行在内核态。
 
 ## 当前路线 · 优先复用现有 OSTD
 
@@ -19,6 +19,19 @@ P13 后的主线是[面向应用需求的可组装架构](docs/application-compo
 - **P8–P10**。按调度事件、执行模型和内存算法装配，完成三平台功能验收，详见[组合实验](results/p810/accept.txt)和[安全台账](OSTD_INVARIANTS.md)。
 
 以下按时间保留既有实验。旧路线中的 MCU、共享栈抢占计划不再作为后续验收条件。
+
+## 2026-12-22 · R2 统一组装、计划和生成
+
+以 [R1 cbe33da7a](https://github.com/le-monde-bleu/asterinas/commit/cbe33da7aa468cec23c6ffc36e47074fd5cd469e) 为基线。
+[统一入口](tools/assembler/resolve.py)验证应用、依赖、权限和审核，冻结[版本化计划](tools/assembler/plan.py)。
+使用 `python3 -B tools/iot-build plan applications/window/product.toml` 可查看选择理由和绑定。
+生成器使用已验证的源码快照，保留原有 SDK 与 CLI 兼容入口。
+
+[独立生成对照](results/r2/pairs.log)通过 214 项，117 次 SDK 决策与 R1 相同，149 条历史拒绝记录匹配。
+三平台各重建 R1、R2 各 15 个镜像，45 对 ELF 全部相同。
+[宿主测量](results/r2/host-cost.csv)显示完整计划增加了解析阶段的 Python 分配和归档体积。
+已解决探针配方顺序、重复扫描、Windows 长路径及 UDP 动态字段对照问题。
+详见[验收报告](docs/R2.md)、[资源对照](results/r2/comparison.csv)和[安全台账](OSTD_INVARIANTS.md)。
 
 ## 2026-12-22 · R0 基线冻结与 R1 统一构件目录
 

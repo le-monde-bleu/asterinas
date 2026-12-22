@@ -39,13 +39,11 @@ def check(d, arch, case):
         assert digest(d / "app.toml") == digest(app / "app.toml")
         _, plan, sources = sdk.inspect(cfg, review)
         if probe:
-            plan[1].append("module-probe")
-            plan[1].sort()
+            plan = plan.with_probes("module-probe")
         assert (d / "recipe.rs").read_text() == rust(plan), d
         assert data(d, "bindings") == plan[2].demand
-        assert data(d, "plan") == dict(
-            features=plan[1], graph=plan[2], command=command(plan)
-        )
+        from assembler.plan import validate_record
+        assert validate_record(data(d, "plan"), plan)
         assert data(d, "extensions")["clients"] == {
             k: hashlib.sha256(v.encode()).hexdigest() for k, v in sources.items()
         }

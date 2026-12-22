@@ -1,0 +1,14 @@
+x86_64 pairs 15 matching ELF 15 min slack 182640
+aarch64 pairs 15 matching ELF 15 min slack 1602632
+riscv64 pairs 15 matching ELF 15 min slack 1772184
+PASS R1 vs R2, 42 normal + 3 expected OOM per revision
+case,r1_ms,r2_ms,delta_ms,r1_peak,r2_peak,r1_json,r2_json
+product,8.075,10.057,1.983,43111,110215,1912,7855
+fifo,23.153,25.52,2.366,55228,138650,2368,12965
+bitmap,21.099,23.876,2.777,55499,138682,2372,12985
+edf,22.112,21.44,-0.672,54228,129948,2264,11834
+
+PASS 379 files unchanged
+PASS isolated R1/R2 generator comparisons 214
+PASS archived diagnostics {'compat': 101, 'modules': 48}
+PASS differential {'reject': 65, 'accept': 52}

@@ -21,7 +21,7 @@ if sys.argv[1:2] == ["matrix"]:
 def main():
     parser = argparse.ArgumentParser(description="Assemble an IoT system")
     parser.add_argument(
-        "action", choices="new list inventory check graph generate build run size".split()
+        "action", choices="new list inventory check graph plan generate build run size".split()
     )
     parser.add_argument("config", type=Path, nargs="?")
     parser.add_argument("--review", type=Path, help="deployment-controlled critical module approval")
@@ -46,10 +46,17 @@ def main():
                          indent=2, sort_keys=True))
         return
     if args.action == "list":
-        from catalog import catalog
+        from inventory import inventory
 
         selected = args.category or (str(args.config) if args.config else None)
-        print(json.dumps(catalog(selected) if selected else CAT, indent=2))
+        index = inventory()
+        result = index["legacy"] if selected else CAT
+        if selected and selected != "all":
+            groups = result["categories"]
+            if selected not in groups:
+                raise ValueError("unknown category: " + selected)
+            result = dict(result, categories={selected: groups[selected]})
+        print(json.dumps(result, indent=2))
         return
     if not args.config:
         parser.error("system.toml is required")

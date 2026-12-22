@@ -1,0 +1,273 @@
++ python3 -B tests/r1_differential.py
+
+running 3 tests
+test tests::reject_before_effects ... ok
+test tests::root_failure_propagates_after_install ... ok
+test tests::start_and_arm_in_order ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+BLOCK application.manifest -> app.requires -> sensor.read@1 -> simulated-sensor -> timer.periodic@1 -> bindings.timer.periodic@1: no provider for timer.periodic@1
+BLOCK application.manifest -> app.requires -> sensor.read@1 -> simulated-sensor -> timer.periodic@1 -> bindings.timer.periodic@1: ambiguous ['tick-timer', 'second']
+BLOCK application.manifest -> app.requires -> sensor.read@1 -> simulated-sensor -> timer.periodic@1 -> loop -> sensor.read@1 initialization cycle
+BLOCK application.manifest -> app.requires -> sensor.read@1 -> permissions.allow denied
+BLOCK application.manifest -> app.requires -> sensor.read@2 -> bindings.sensor.read@2: no provider for sensor.read@2
+BLOCK application.manifest -> app.requires -> sensor.read@1 -> bindings.sensor.read@1: no provider for missing
+BLOCK application.manifest -> unused bindings ['platform.nic@1']
+BLOCK application.manifest -> app.requires -> serial.frames@1 -> board-port: uart0 already owned by serial-console
+BLOCK app.model event -> app.requires incompatible ['task.spawn@1']
+BLOCK application.manifest -> app.requires -> platform.clock@1 private platform interface
+BLOCK app.state_bytes expected 0..4096
+BLOCK app.model event -> modules.scheduler expected custom
+BLOCK app.model event -> resources.tasks expected 2..8
+BLOCK app.model event -> resources.outputs expected 4..4
+BLOCK app.requires -> sensor.read@1 -> timer.periodic@1 -> parameters.period_ticks
+BLOCK parameters missing [] unknown/conflicting ['unknown']
+BLOCK application missing [] unknown/conflicting ['package']
+BLOCK application.manifest requires app.toml
+PASS deterministic output, rename, capability view and unused client
+BLOCK app.requires -> bindings.service.call@1 -> components.double expected service
+PASS M3 HOST
+DIFF m3 [["reject", "application.manifest -> app.requires -> sensor.read@1 -> permissions.allow denied"], ["reject", "application.manifest -> app.requires -> sensor.read@2 -> bindings.sensor.read@2: no provider for sensor.read@2"], ["reject", "application.manifest -> app.requires -> sensor.read@1 -> bindings.sensor.read@1: no provider for missing"], ["reject", "application.manifest -> unused bindings ['platform.nic@1']"], ["reject", "application.manifest -> app.requires -> serial.frames@1 -> board-port: uart0 already owned by serial-console"], ["reject", "app.model event -> app.requires incompatible ['task.spawn@1']"], ["reject", "application.manifest -> app.requires -> platform.clock@1 private platform interface"], ["reject", "app.state_bytes expected 0..4096"], ["reject", "app.model event -> modules.scheduler expected custom"], ["reject", "app.model event -> resources.tasks expected 2..8"], ["reject", "app.model event -> resources.outputs expected 4..4"], ["reject", "app.requires -> sensor.read@1 -> timer.periodic@1 -> parameters.period_ticks"], ["reject", "parameters missing [] unknown/conflicting ['unknown']"], ["reject", "application missing [] unknown/conflicting ['package']"], ["reject", "application.manifest requires app.toml"], ["accept", {}], ["accept", {}], ["accept", {}], ["accept", {}], ["accept", {}], ["accept", {}], ["accept", {}], ["accept", {}], ["accept", {}], ["accept", {}], ["accept", {}], ["accept", {}], ["accept", {}], ["accept", {}], ["accept", {}], ["accept", {}], ["accept", {}], ["accept", {}], ["accept", {}], ["accept", {}], ["reject", "app.requires -> bindings.service.call@1 -> components.double expected service"]]
+BLOCK missing review modules -> missing deployment --review
+BLOCK self approval review must be outside application
+BLOCK conflict-0 modules missing [] unknown/conflicting ['trusted']
+BLOCK conflict-1 modules missing [] unknown/conflicting ['unknown']
+BLOCK conflict-2 modules.scheduler owns queue -> modules.ready_queue conflict
+BLOCK conflict-3 modules.task_record -> tiered wrong contract
+BLOCK conflict-4 modules.deadlines expected unique [rank, ticks]
+BLOCK conflict-5 modules.quantum expected 0,1,3
+BLOCK conflict-6 review missing missing
+BLOCK fifo/src/lib.rs review digest or contract mismatch fifo
+BLOCK fifo/Cargo.toml fifo forbidden dependency
+BLOCK fifo/component.toml fifo contract/context mismatch
+BLOCK wrong architecture review target or version mismatch
+BLOCK build script split unexpected build input
+PASS generate fifo ['ext-app', 'ext-rt-api', 'ext-rt-fifo', 'ext-rt-ring', 'ext-rt-split', 'ext-rt-tiered', 'iot-api', 'iot-apps', 'iot-components', 'ostd']
+PASS generate bitmap ['ext-app', 'ext-rt-api', 'ext-rt-bitmap', 'ext-rt-fifo', 'ext-rt-split', 'ext-rt-tiered', 'iot-api', 'iot-apps', 'iot-components', 'ostd']
+PASS generate edf ['ext-app', 'ext-rt-api', 'ext-rt-edf', 'ext-rt-split', 'ext-rt-tiered', 'iot-api', 'iot-apps', 'iot-components', 'ostd']
+PASS M4 HOST
+DIFF m4 [["reject", "modules -> missing deployment --review"], ["reject", "review must be outside application"], ["reject", "modules missing [] unknown/conflicting ['trusted']"], ["reject", "modules missing [] unknown/conflicting ['unknown']"], ["reject", "modules.scheduler owns queue -> modules.ready_queue conflict"], ["reject", "modules.task_record -> tiered wrong contract"], ["reject", "modules.deadlines expected unique [rank, ticks]"], ["reject", "modules.quantum expected 0,1,3"], ["reject", "review missing missing"], ["reject", "review digest or contract mismatch fifo"], ["reject", "fifo forbidden dependency"], ["reject", "fifo contract/context mismatch"], ["reject", "review target or version mismatch"], ["reject", "split unexpected build input"], ["accept", {"module.controller": ["ext-rt-tiered"], "module.ready_queue": ["ext-rt-ring"], "module.scheduler": ["ext-rt-fifo"], "module.task_record": ["ext-rt-split"]}], ["accept", {"module.controller": ["ext-rt-tiered"], "module.ready_queue": ["ext-rt-bitmap"], "module.scheduler": ["ext-rt-fifo"], "module.task_record": ["ext-rt-split"]}], ["accept", {"module.controller": ["ext-rt-tiered"], "module.scheduler": ["ext-rt-edf"], "module.task_record": ["ext-rt-split"]}]]
+BLOCK memory requires deployment --review
+BLOCK external memory review required
+BLOCK memory missing unknown
+BLOCK memory role
+BLOCK invalid memory identifier
+BLOCK heap binding conflict
+BLOCK invalid slab classes
+BLOCK invalid slab classes
+BLOCK invalid slab classes
+BLOCK invalid slab classes
+BLOCK invalid slab classes
+BLOCK invalid slab classes
+BLOCK memory contract
+BLOCK unexpected memory input
+BLOCK memory approval mismatch
+BLOCK unused pool
+error[E0382]: use of moved value: `b`
+   --> /tmp/tmprle6z63s/linear.rs:2:84
+    |
+  2 | fn bad(p:&mut assembly::Pool,b:assembly::Block){let _=p.release(b);let _=p.release(b);}
+    |                              -                                  -                  ^ value used here after move
+    |                              |                                  |
+    |                              |                                  value moved here
+    |                              move occurs because `b` has type `Block`, which does not implement the `Copy` trait
+    |
+note: consider changing this parameter type in method `release` to borrow instead if owning the value isn't necessary
+   --> /dev/shm/iotm7/audit/src/assembly.rs:320:45
+    |
+320 |     pub(crate) fn release(&mut self, block: Block) -> Result<(), Block> {
+    |                   ------- in this method    ^^^^^ this parameter takes ownership of the value
+note: if `Block` implemented `Clone`, you could clone the value
+   --> /dev/shm/iotm7/audit/src/assembly.rs:257:1
+    |
+257 | pub(crate) struct Block {
+    | ^^^^^^^^^^^^^^^^^^^^^^^ consider implementing `Clone` for this type
+    |
+   ::: /tmp/tmprle6z63s/linear.rs:2:65
+    |
+  2 | fn bad(p:&mut assembly::Pool,b:assembly::Block){let _=p.release(b);let _=p.release(b);}
+    |                                                                 - you could clone this value
+PASS M5 HOST
+DIFF m5 [["reject", "memory requires deployment --review"], ["reject", "external memory review required"], ["reject", "memory missing unknown"], ["reject", "memory role"], ["reject", "invalid memory identifier"], ["reject", "heap binding conflict"], ["reject", "invalid slab classes"], ["reject", "invalid slab classes"], ["reject", "invalid slab classes"], ["reject", "invalid slab classes"], ["reject", "invalid slab classes"], ["reject", "invalid slab classes"], ["reject", "memory contract"], ["reject", "unexpected memory input"], ["reject", "memory approval mismatch"], ["accept", {"module.global_heap": ["ext-mem-pages"], "module.pool": ["ext-mem-bits"]}], ["accept", {"module.global_heap": ["ext-mem-slabs"], "module.pool": ["ext-mem-binary"]}], ["accept", {}], ["accept", {"module.global_heap": ["ext-mem-pages"], "module.pool": ["ext-mem-bits"]}], ["reject", "unused pool"]]
+BLOCK expected ordinary local file flow/missing.rs
+BLOCK invalid executor name
+BLOCK modules.executor incompatible
+BLOCK executor task budget
+BLOCK 95 requires scaled services
+BLOCK 95 requires thread service
+BLOCK modules.dispatcher incompatible
+BLOCK modules.services incompatible
+BLOCK service operation
+BLOCK application.manifest -> app.requires -> sensor.read@1 -> permissions.allow denied
+BLOCK application.manifest -> app.requires -> network.datagram@1 -> permissions.allow denied
+BLOCK thread requires synchronous service
+BLOCK external unsafe
+PASS M6 HOST 19
+DIFF m6 [["accept", {"module.dispatcher": ["ext-flow-dense"], "module.executor": ["ext-flow-event"], "module.services": ["ext-flow-basic"]}], ["accept", {"module.dispatcher": ["ext-flow-dense"], "module.executor": ["ext-flow-workers"], "module.services": ["ext-flow-basic"]}], ["reject", "expected ordinary local file flow/missing.rs"], ["reject", "invalid executor name"], ["reject", "modules.executor incompatible"], ["reject", "executor task budget"], ["reject", "95 requires scaled services"], ["reject", "95 requires thread service"], ["reject", "modules.dispatcher incompatible"], ["reject", "modules.services incompatible"], ["reject", "service operation"], ["reject", "application.manifest -> app.requires -> sensor.read@1 -> permissions.allow denied"], ["accept", {"module.dispatcher": ["ext-flow-dense"], "module.executor": ["ext-flow-event"], "module.services": ["ext-flow-basic"]}], ["reject", "application.manifest -> app.requires -> network.datagram@1 -> permissions.allow denied"], ["accept", {"module.dispatcher": ["ext-flow-dense"], "module.executor": ["ext-flow-workers"], "module.services": ["ext-flow-basic"]}], ["accept", {"module.dispatcher": ["ext-flow-dense"], "module.executor": ["ext-flow-clientbatch"], "module.services": ["ext-flow-basic"]}], ["accept", {"module.dispatcher": ["ext-flow-dense"], "module.executor": ["ext-flow-clientbatch"], "module.services": ["ext-flow-basic"]}], ["accept", {}], ["accept", {"module.dispatcher": ["ext-flow-dense"], "module.services": ["ext-flow-basic"]}], ["reject", "thread requires synchronous service"], ["accept", {}], ["accept", {"module.dispatcher": ["ext-flow-dense"], "module.services": ["ext-flow-scaled"]}], ["accept", {}], ["accept", {"module.dispatcher": ["ext-flow-sparse"], "module.services": ["ext-flow-basic"]}], ["accept", {}], ["accept", {"module.dispatcher": ["ext-flow-sparse"], "module.services": ["ext-flow-scaled"]}], ["accept", {"module.dispatcher": ["ext-flow-dense"], "module.executor": ["ext-flow-event"], "module.global_heap": ["ext-mem-pages"], "module.services": ["ext-flow-basic"]}], ["accept", {"module.dispatcher": ["ext-flow-dense"], "module.executor": ["ext-flow-workers"], "module.global_heap": ["ext-mem-pages"], "module.services": ["ext-flow-basic"]}], ["accept", {"module.dispatcher": ["ext-flow-dense"], "module.executor": ["ext-flow-event"], "module.global_heap": ["ext-mem-slabs"], "module.services": ["ext-flow-basic"]}], ["accept", {"module.dispatcher": ["ext-flow-dense"], "module.executor": ["ext-flow-workers"], "module.global_heap": ["ext-mem-slabs"], "module.services": ["ext-flow-basic"]}], ["accept", {"module.controller": ["ext-rt-tiered"], "module.dispatcher": ["ext-flow-sparse"], "module.executor": ["ext-flow-workers"], "module.global_heap": ["ext-mem-slabs"], "module.ready_queue": ["ext-rt-ring"], "module.scheduler": ["ext-rt-fifo"], "module.services": ["ext-flow-scaled"], "module.task_record": ["ext-rt-split"]}], ["accept", {"module.controller": ["ext-rt-tiered"], "module.dispatcher": ["ext-flow-sparse"], "module.executor": ["ext-flow-workers"], "module.global_heap": ["ext-mem-slabs"], "module.ready_queue": ["ext-rt-ring"], "module.scheduler": ["ext-rt-fifo"], "module.services": ["ext-flow-scaled"], "module.task_record": ["ext-rt-split"]}], ["accept", {}], ["accept", {}], ["accept", {}], ["accept", {}]]
+BLOCK role collision
+BLOCK invalid dispatcher
+BLOCK invalid services
+BLOCK wrong contract
+BLOCK memory role
+BLOCK review digest
+BLOCK memory approval
+PASS approval and role negatives
+MODEL m4-model seeds=1..10 steps>=10000
+   Compiling ext-rt-api v0.1.0 (/tmp/tmpiywl7to1/scratch/critical/api)
+   Compiling ext-rt-ordered v0.1.0 (/tmp/tmpiywl7to1/scratch/critical/ordered)
+   Compiling ext-rt-ring v0.1.0 (/tmp/tmpiywl7to1/scratch/critical/ring)
+   Compiling ext-rt-edf v0.1.0 (/tmp/tmpiywl7to1/scratch/critical/edf)
+   Compiling ext-rt-fixed v0.1.0 (/tmp/tmpiywl7to1/scratch/critical/fixed)
+   Compiling ext-rt-fifo v0.1.0 (/tmp/tmpiywl7to1/scratch/critical/fifo)
+   Compiling ext-rt-split v0.1.0 (/tmp/tmpiywl7to1/scratch/critical/split)
+   Compiling ext-rt-tiered v0.1.0 (/tmp/tmpiywl7to1/scratch/critical/tiered)
+   Compiling ext-rt-bitmap v0.1.0 (/tmp/tmpiywl7to1/scratch/critical/bitmap)
+   Compiling m4-model v0.1.0 (/tmp/tmpiywl7to1/scratch/critical/model)
+warning: the `#![no_std]` attribute can only be used at the crate root
+ --> /dev/shm/iotm7/audit/developer/m7/rotate.rs:2:1
+  |
+2 | #![no_std]
+  | ^^^^^^^^^^
+  |
+  = help: the crate root is at `model/src/lib.rs`
+  = note: `#[warn(unused_attributes)]` (part of `#[warn(unused)]`) on by default
+
+warning: the `#![no_std]` attribute can only be used at the crate root
+ --> /dev/shm/iotm7/audit/developer/m7/line.rs:2:1
+  |
+2 | #![no_std]
+  | ^^^^^^^^^^
+  |
+  = help: the crate root is at `model/src/lib.rs`
+
+warning: the `#![no_std]` attribute can only be used at the crate root
+ --> /dev/shm/iotm7/audit/developer/m7/list.rs:2:1
+  |
+2 | #![no_std]
+  | ^^^^^^^^^^
+  |
+  = help: the crate root is at `model/src/lib.rs`
+
+warning: the `#![no_std]` attribute can only be used at the crate root
+ --> /dev/shm/iotm7/audit/developer/m7/states.rs:2:1
+  |
+2 | #![no_std]
+  | ^^^^^^^^^^
+  |
+  = help: the crate root is at `model/src/lib.rs`
+
+warning: `m4-model` (lib test) generated 4 warnings
+    Finished `test` profile [unoptimized] target(s) in 2.93s
+     Running unittests src/lib.rs (/tmp/tmpiywl7to1/scratch/critical/target/debug/build/m4-model/e2f62a9bf8731421/out/m4_model-e2f62a9bf8731421)
+
+running 6 tests
+test test::faults ... ok
+test test::rebuild ... ok
+test test::interrupted ... ok
+test rollback::deadline_wrap_and_ties ... ok
+test rollback::reverse_and_once ... ok
+test test::differential ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 9.62s
+
+MODEL m5-model seeds=1..10 steps>=10000
+   Compiling ext-mem-api v0.1.0 (/tmp/tmpiywl7to1/scratch/critical/memory/api)
+   Compiling ext-mem-bits v0.1.0 (/tmp/tmpiywl7to1/scratch/critical/memory/bits)
+   Compiling ext-mem-pages v0.1.0 (/tmp/tmpiywl7to1/scratch/critical/memory/pages)
+   Compiling ext-mem-binary v0.1.0 (/tmp/tmpiywl7to1/scratch/critical/memory/binary)
+   Compiling ext-mem-slabs v0.1.0 (/tmp/tmpiywl7to1/scratch/critical/memory/slabs)
+   Compiling m5-model v0.1.0 (/tmp/tmpiywl7to1/scratch/critical/memory/model)
+warning: the `#![no_std]` attribute can only be used at the crate root
+ --> /dev/shm/iotm7/audit/developer/m7/cells.rs:2:1
+  |
+2 | #![no_std]
+  | ^^^^^^^^^^
+  |
+  = help: the crate root is at `model/src/lib.rs`
+  = note: `#[warn(unused_attributes)]` (part of `#[warn(unused)]`) on by default
+
+warning: the `#![no_std]` attribute can only be used at the crate root
+ --> /dev/shm/iotm7/audit/developer/m7/bytes.rs:2:1
+  |
+2 | #![no_std]
+  | ^^^^^^^^^^
+  |
+  = help: the crate root is at `model/src/lib.rs`
+
+warning: `m5-model` (lib test) generated 2 warnings
+    Finished `test` profile [unoptimized] target(s) in 1.39s
+     Running unittests src/lib.rs (/tmp/tmpiywl7to1/scratch/critical/memory/target/debug/build/m5-model/30f25f5c28b454b2/out/m5_model-30f25f5c28b454b2)
+
+running 6 tests
+test tests::duplicate_and_stale ... ok
+test tests::invalid_index ... ok
+test tests::layout_boundaries ... ok
+test tests::heap_reference ... ok
+test tests::buddy ... ok
+test tests::bitmap ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.79s
+
+MODEL m6-model seeds=1..10 steps>=10000
+   Compiling ext-flow-api v0.1.0 (/tmp/tmpiywl7to1/scratch/flow/api)
+   Compiling ext-flow-workers v0.1.0 (/tmp/tmpiywl7to1/scratch/flow/workers)
+   Compiling ext-flow-scaled v0.1.0 (/tmp/tmpiywl7to1/scratch/flow/scaled)
+   Compiling ext-flow-basic v0.1.0 (/tmp/tmpiywl7to1/scratch/flow/basic)
+   Compiling ext-flow-dense v0.1.0 (/tmp/tmpiywl7to1/scratch/flow/dense)
+   Compiling ext-flow-sparse v0.1.0 (/tmp/tmpiywl7to1/scratch/flow/sparse)
+   Compiling ext-flow-event v0.1.0 (/tmp/tmpiywl7to1/scratch/flow/event)
+   Compiling m6-model v0.1.0 (/tmp/tmpiywl7to1/scratch/flow/model)
+warning: variant `Endpoint` is never constructed
+  --> model/src/../../../src/gate.rs:10:5
+   |
+ 7 | pub enum Caller {
+   |          ------ variant in this enum
+...
+10 |     Endpoint,
+   |     ^^^^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `m6-model` (lib test) generated 1 warning
+    Finished `test` profile [unoptimized] target(s) in 1.25s
+     Running unittests src/lib.rs (/tmp/tmpiywl7to1/scratch/flow/target/debug/build/m6-model/a8f9d1e970dc2dc0/out/m6_model-a8f9d1e970dc2dc0)
+
+running 5 tests
+test tests::reject_without_commit ... ok
+test tests::workers ... ok
+test tests::external ... ok
+test tests::event ... ok
+test tests::matrix ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.24s
+
+M7 MODEL OK
+DIFF m7 [["accept", {}], ["reject", "client flow role collision"], ["reject", "invalid dispatcher name"], ["reject", "invalid services name"], ["reject", "modules.scheduler -> line wrong contract"], ["reject", "memory role"], ["reject", "review digest or contract mismatch rotate"], ["reject", "memory approval mismatch"]]
+PASS R1 differential
++ python3 -B tests/r1_index.py
+PASS archive.csv 412 plans, 1329 module edges
+BLOCK default mismatch scheduler
+BLOCK duplicate flow.dense
+BLOCK invalid implementation id
+BLOCK flow coverage
+BLOCK review scope
+BLOCK contract drift scheduler
+BLOCK context mismatch mem.pages
+BLOCK modules.scheduler owns queue -> modules.ready_queue conflict
+BLOCK modules.scheduler wrong contract
+BLOCK modules.services wrong contract
+BLOCK client flow role collision
+BLOCK modules.global_heap wrong contract
+BLOCK missing mem.unknown
+BLOCK 95 requires scaled services
+PASS inventory, defaults, policy and contract checks
++ python3 -B developer/m7/report.py results/m7
+Traceback (most recent call last):
+  File "/dev/shm/iotm7/audit/developer/m7/report.py", line 133, in <module>
+    size, values, count, ns = verify(a, n, m, c, meter)
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/dev/shm/iotm7/audit/developer/m7/report.py", line 43, in verify
+    assert recipe == rust(plan)
+           ^^^^^^^^^^^^^^^^^^^^
+AssertionError

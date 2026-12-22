@@ -9,7 +9,7 @@ from assembly import need
 from project import manifest
 
 API = "rt-api"
-DEFAULT = {"scheduler": "fifo", "task_record": "fixed", "controller": "ordered"}
+from assembler.registry import runtime_defaults as DEFAULT, defaults
 
 
 def sha(text):
@@ -138,7 +138,7 @@ def select(doc, base, review):
             "modules.scheduler owns queue -> modules.ready_queue conflict",
         )
     else:
-        queue = m.pop("ready_queue", "rt.ring")
+        queue = m.pop("ready_queue", defaults["ready_queue"])
         need(
             isinstance(queue, str)
             and queue.startswith("rt.")

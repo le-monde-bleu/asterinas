@@ -47,8 +47,7 @@ def test(name):
         cfg.write_text(text)
         snap = sdk.inspect(cfg, review)
         if probe:
-            snap[1][1].append("module-probe")
-            snap[1][1].sort()
+            snap = sdk.instrument(snap, "module-probe")
         profile = sdk.assemble(p, snap)
         for file in ("app.toml", "system.toml"):
             shutil.copyfile(app / file, rec / file)

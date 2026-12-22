@@ -70,7 +70,8 @@ def test(case):
     lock.parent.mkdir(parents=True, exist_ok=True)
     if (old / case / "boot.lock").exists():
         lock.write_text((old / case / "boot.lock").read_text())
-        assert json.loads((profile / "plan.json").read_text()) == json.loads(
+        from assembler.plan import legacy_view
+        assert legacy_view(json.loads((profile / "plan.json").read_text())) == json.loads(
             (old / case / "plan.json").read_text()
         )
     image = sdk.project.build(p, snap[1], profile, isolated=True)

@@ -150,7 +150,11 @@ def attach(result, graph, flags, sources):
 
 
 def emit(config):
-    for kind, name in config["selected"].items():
+    # Preserve the ABI declaration order after sorted JSON round-trips.
+    for kind in ("pool", "global_heap"):
+        if kind not in config["selected"]:
+            continue
+        name = config["selected"][kind]
         alias = "PoolBackend" if kind == "pool" else "HeapBackend"
         info = config["packages"][name]
         yield f"pub(super) type {alias} = ext_mem_{name}::Plugin;"

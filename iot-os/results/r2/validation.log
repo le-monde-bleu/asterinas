@@ -1,0 +1,19 @@
+PASS public check graph plan generate, two independent roots
+/tmp/tmpj5jmg6xh/v2/system.toml
+PASS v1, v2, manifest, feature compatibility
+BLOCK invalid probe
+BLOCK invalid probe
+BLOCK meter dependencies
+BLOCK snapshot drift
+BLOCK plan drift
+BLOCK recipe drift
+BLOCK recipe drift
+BLOCK configuration drift
+BLOCK binding drift
+BLOCK staged input drift Cargo.toml
+BLOCK staged input drift Cargo.lock
+BLOCK staged input drift budget.ld
+BLOCK staged source drift app
+BLOCK staged source drift rt-fifo
+PASS pre-build drift checks, immutable source snapshot, boot manifest rotation
+R2_HOST_OK

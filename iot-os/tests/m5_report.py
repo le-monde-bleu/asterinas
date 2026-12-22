@@ -44,13 +44,11 @@ def verify(arch, name):
         shutil.copyfile(d / "system.toml", cfg)
         _, plan, sources = sdk.inspect(cfg, review)
         if role in ("probe", "abort"):
-            plan[1].append("mem-" + role)
-            plan[1].sort()
+            plan = plan.with_probes("mem-" + role)
         assert plan[0]["system.platform"] == arch
         assert (d / "recipe.rs").read_text() == rust(plan)
-        assert obj(d, "plan") == dict(
-            features=plan[1], graph=plan[2], command=command(plan)
-        )
+        from assembler.plan import validate_record
+        assert validate_record(obj(d, "plan"), plan)
         bindings = obj(d, "bindings")
         assert bindings == plan[2].demand
         assert bindings["client_sha256"] == obj(baseline, "bindings")["client_sha256"]

@@ -97,8 +97,7 @@ def test(name):
         cfg.write_text(text)
         snap = sdk.inspect(cfg, review)
         if role in ("probe", "abort"):
-            snap[1][1].append("mem-" + role)
-            snap[1][1].sort()
+            snap = sdk.instrument(snap, "mem-" + role)
         profile = sdk.assemble(p, snap)
         vectors = json.loads((app / "vectors.json").read_text())
         for f in ("app.toml", "system.toml"):

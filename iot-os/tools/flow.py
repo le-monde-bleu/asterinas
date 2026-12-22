@@ -3,11 +3,7 @@
 import hashlib, re
 from assembly import ROOT, need
 
-OPTIONS = {
-    "dispatcher": ("dense", "sparse"),
-    "services": ("basic", "scaled"),
-    "executor": ("event", "workers"),
-}
+from assembler.registry import flow_options as OPTIONS
 
 
 def select(doc, read):

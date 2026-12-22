@@ -1,0 +1,100 @@
+{
+  "app_sha256": "5b61486ffa48cee88f85518906554628206abf8a65e06ab1979168eee270e58c",
+  "budget": {
+    "memory": "8MiB",
+    "stack_pages_per_task": 128,
+    "task_slots": 8
+  },
+  "client_sha256": {
+    "app": "eff368c312a43271843a48b9b2a2a9c21eaf51eb120cb82ca138423dd0c3a8d1"
+  },
+  "edges": {
+    "heap.global@1": [
+      "platform.pages@1"
+    ],
+    "output.publish@1": [],
+    "platform.clock@1": [],
+    "platform.pages@1": [],
+    "platform.tasks@1": [
+      "platform.pages@1",
+      "platform.clock@1"
+    ],
+    "service.call@1": []
+  },
+  "executor": "thread",
+  "flow": {
+    "network": false,
+    "operation": 95,
+    "roles": {
+      "dispatcher": "sparse",
+      "services": "scaled"
+    },
+    "sha256": {
+      "flow-api": "c3ccb30b301450d499d532473c9ac00493d9815118e6827e6f04e4bcd3dbbd4e",
+      "flow-scaled": "1c49bfaa7dc8371d32aa4379b8f08733c0f567b9025fc53bfbeae2bc86ee0ad3",
+      "flow-sparse": "9daaffd00158e9095152aaced4848a4d25ea2425b972e14f3a072df11a8ff406"
+    },
+    "workers": 0
+  },
+  "model": "thread",
+  "order": [
+    "platform.pages@1",
+    "heap.global@1",
+    "output.publish@1",
+    "platform.clock@1",
+    "platform.tasks@1",
+    "service.call@1"
+  ],
+  "owners": {},
+  "permissions": [
+    "output.publish",
+    "sensor.read",
+    "service.call",
+    "task.spawn"
+  ],
+  "platform": "x86_64",
+  "policy": "custom",
+  "pruned": [
+    "board-port",
+    "controller",
+    "ne2000",
+    "offset-sensor",
+    "serial-console",
+    "simulated-sensor",
+    "task-record",
+    "tick-timer",
+    "udp-worker"
+  ],
+  "reasons": {
+    "heap.global@1": "unique",
+    "output.publish@1": "unique",
+    "platform.clock@1": "unique",
+    "platform.pages@1": "unique",
+    "platform.tasks@1": "unique",
+    "service.call@1": "explicit"
+  },
+  "selected": {
+    "heap.global@1": "slab",
+    "output.publish@1": "bounded-output",
+    "platform.clock@1": "ostd-clock",
+    "platform.pages@1": "ostd-frames",
+    "platform.tasks@1": "ostd-tasks",
+    "service.call@1": "standard"
+  },
+  "state_bytes": 0,
+  "system_sha256": "26bef78f5f4ad302625c1b67ab88b2628ca009569b6243657bf0c531b286a7ac",
+  "trust": "ordinary client; fixed platform adapters",
+  "unused_packages": [
+    "double"
+  ],
+  "view": [
+    "output.publish@1",
+    "service.call@1"
+  ],
+  "workload": {
+    "inputs": 0,
+    "outputs": 4,
+    "period_ticks": 0,
+    "tasks": 2
+  }
+}

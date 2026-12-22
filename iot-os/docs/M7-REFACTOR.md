@@ -1,6 +1,6 @@
 # M7 后工程重构方案 · 按功能域组织构件，统一组装与验证
 
-**状态**　[R0、R1 已完成](R0-R1.md)，R2–R6 尚未实施。基线为 [M7 · 6f163f3b9](https://github.com/le-monde-bleu/asterinas/commit/6f163f3b9b98a2081482fdcbf532d4dfe03a427b)。
+**状态**　[R0、R1](R0-R1.md) 与 [R2](R2.md) 已完成，R3–R6 尚未实施。基线为 [M7 · 6f163f3b9](https://github.com/le-monde-bleu/asterinas/commit/6f163f3b9b98a2081482fdcbf532d4dfe03a427b)。
 范围限于 `iot-os/`，保留独立子项目、原版 OSTD、OSDK、上层 Safe Rust、内核态应用与三个现有目标平台。
 本轮不推进 P14–P20，不增加新的内核功能。
 

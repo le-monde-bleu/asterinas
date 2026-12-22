@@ -241,10 +241,13 @@ def migrate(flags, arch):
     d["memory.check"] = "heap-check" in f
     plan = resolve(serialize(d))
     need(set(plan[1]) == f, f"migration mismatch {flags} -> {plan[1]}")
-    return plan
+    from assembler.plan import freeze
+    return freeze(plan, {}, "matrix")
 
 
 def rust(plan):
+    if hasattr(plan, "recipe"):
+        return plan.recipe
     d, f, _ = plan
     types = {
         "Extra": "core::sync::atomic::AtomicUsize" if "counted" in f else "()",
@@ -363,6 +366,8 @@ def rust(plan):
 
 
 def command(plan):
+    if hasattr(plan, "document"):
+        return plan.document["command"]
     d, features, _ = plan
     arch = d["system.platform"]
     target = (
@@ -374,24 +379,8 @@ def command(plan):
 
 
 def emit(plan, project):
-    d, features, graph = plan
-    canonical = serialize(d)
-    info = getattr(graph, "demand", None)
-    extra = json.dumps(info, sort_keys=True, indent=2) + "\n" if info else ""
-    key = hashlib.sha256((canonical + extra).encode()).hexdigest()[:16]
-    folder = project / "target/profiles" / key
-    folder.mkdir(parents=True, exist_ok=True)
-    if info:
-        (folder / "bindings.json").write_text(extra)
-        (project / "bindings.json").write_text(extra)
-    (folder / "system.toml").write_text(canonical)
-    (folder / "plan.json").write_text(
-        json.dumps(
-            dict(features=features, graph=graph, command=command(plan)), indent=2
-        )
-        + "\n"
-    )
-    source = rust(plan)
-    (folder / "recipe.rs").write_text(source)
-    (project / "target/iot-profile.rs").write_text(source)
-    return folder
+    from assembler.emit import emit as materialize
+    from assembler.plan import Plan, freeze
+    if not isinstance(plan, Plan):
+        plan = freeze(plan, {}, "compat")
+    return materialize(plan, project)

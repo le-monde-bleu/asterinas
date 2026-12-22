@@ -1,0 +1,107 @@
+{
+  "app_sha256": "e42183f0fce5cded4be0c29cc32e040aea64c28a9ed0c84036601e040a55da8d",
+  "budget": {
+    "memory": "8MiB",
+    "stack_pages_per_task": 128,
+    "task_slots": 8
+  },
+  "client_sha256": {
+    "app": "07165ae9b2914795a048994e282d66e1e6058058f309349a8ac15c2578d95411"
+  },
+  "edges": {
+    "heap.global@1": [
+      "platform.pages@1"
+    ],
+    "output.publish@1": [],
+    "platform.clock@1": [],
+    "platform.pages@1": [],
+    "platform.tasks@1": [
+      "platform.pages@1",
+      "platform.clock@1"
+    ],
+    "sensor.read@1": [
+      "timer.periodic@1"
+    ],
+    "timer.periodic@1": [
+      "platform.clock@1"
+    ]
+  },
+  "executor": "flow.workers",
+  "flow": {
+    "network": false,
+    "operation": 42,
+    "roles": {
+      "dispatcher": "dense",
+      "executor": "workers",
+      "services": "basic"
+    },
+    "sha256": {
+      "flow-api": "c3ccb30b301450d499d532473c9ac00493d9815118e6827e6f04e4bcd3dbbd4e",
+      "flow-basic": "df7e902b7bd9b6b6763647b573135282d89b5131fba8e58d86a07d1a4b211baf",
+      "flow-dense": "4d1c63acd918078e5467fd6bf1ddff4bad18d1a73213f1cb1fb9ac511e1baa33",
+      "flow-workers": "9686e1adbc7e133650fd6aaddf3daae2f89a1c4b27b1dc1ffd811ebb481d05ba"
+    },
+    "workers": 1
+  },
+  "model": "event",
+  "order": [
+    "platform.pages@1",
+    "heap.global@1",
+    "output.publish@1",
+    "platform.clock@1",
+    "platform.tasks@1",
+    "timer.periodic@1",
+    "sensor.read@1"
+  ],
+  "owners": {},
+  "permissions": [
+    "output.publish",
+    "sensor.read",
+    "timer.periodic"
+  ],
+  "platform": "aarch64",
+  "policy": "custom",
+  "pruned": [
+    "board-port",
+    "controller",
+    "ne2000",
+    "offset-sensor",
+    "serial-console",
+    "standard",
+    "task-record",
+    "udp-worker"
+  ],
+  "reasons": {
+    "heap.global@1": "unique",
+    "output.publish@1": "unique",
+    "platform.clock@1": "unique",
+    "platform.pages@1": "unique",
+    "platform.tasks@1": "unique",
+    "sensor.read@1": "default",
+    "timer.periodic@1": "unique"
+  },
+  "selected": {
+    "heap.global@1": "slab",
+    "output.publish@1": "bounded-output",
+    "platform.clock@1": "ostd-clock",
+    "platform.pages@1": "ostd-frames",
+    "platform.tasks@1": "ostd-tasks",
+    "sensor.read@1": "simulated-sensor",
+    "timer.periodic@1": "tick-timer"
+  },
+  "state_bytes": 64,
+  "system_sha256": "404cbf3b21256deaffc1c3b476c23b7322d87402108a08c0d044ba1d5d1d1893",
+  "trust": "ordinary client; fixed platform adapters",
+  "unused_packages": [],
+  "view": [
+    "output.publish@1",
+    "sensor.read@1",
+    "timer.periodic@1"
+  ],
+  "workload": {
+    "inputs": 4,
+    "outputs": 4,
+    "period_ticks": 3,
+    "tasks": 3
+  }
+}

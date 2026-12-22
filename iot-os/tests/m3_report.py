@@ -47,9 +47,8 @@ def reproduce(d, role):
         shutil.copyfile(d / "system.toml", cfg)
         _, plan, _ = sdk.inspect(cfg)
         assert rust(plan) == (d / "recipe.rs").read_text(), d
-        assert obj(d, "plan") == dict(
-            features=plan[1], graph=plan[2], command=command(plan)
-        ), d
+        from assembler.plan import validate_record
+        assert validate_record(obj(d, "plan"), plan), d
         assert obj(d, "bindings") == plan[2].demand, d
 
 

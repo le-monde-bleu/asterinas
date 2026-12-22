@@ -10,7 +10,7 @@ import sys
 
 assert __debug__
 root = Path(sys.argv[1]) if len(sys.argv)>1 else Path(__file__).resolve().parents[1] / "results"
-out = root / "r1"
+out = root / (sys.argv[2] if len(sys.argv)>2 else "r1")
 host = (out/"host.log").read_text()
 compat = (out/"compat.log").read_text()
 assert "PASS M1 HOST" in compat and "PASS M2 HOST" in compat and "LAYERS_OK" in compat

@@ -5,6 +5,9 @@ from pathlib import Path
 
 assert __debug__
 root = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(root / "tools"))
+from assembler.plan import legacy_view
+
 out = Path(sys.argv[1]) if len(sys.argv) > 1 else root / "results/m1"
 cases = "standard selector mapper extensions temperature starter denied S1 S2 S3 S4 S5 S6 S7 S8 industry custom quantum cooperative switch".split()
 rows = []
@@ -32,9 +35,9 @@ for arch in ("x86_64", "aarch64", "riscv64"):
             assert all(
                 ref[key] == build[key] for key in ("features", "lock_sha256", "rustc")
             ), (arch, case)
-            assert json.loads((old / "plan.json").read_text()) == json.loads(
+            assert json.loads((old / "plan.json").read_text()) == legacy_view(json.loads(
                 (rec / "plan.json").read_text()
-            )
+            ))
             delta = build["iot_image"] - ref["iot_image"]
         rows.append(
             [

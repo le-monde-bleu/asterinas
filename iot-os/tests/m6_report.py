@@ -59,9 +59,8 @@ def verify(arch, name):
         if mode == "batch":
             assert (app / "flow/batch.rs").read_text() == (d / "batch.rs").read_text()
         _, plan, sources = sdk.inspect(cfg, root / "critical/approval.json")
-        assert obj(d, "plan") == dict(
-            features=plan[1], graph=plan[2], command=command(plan)
-        )
+        from assembler.plan import validate_record
+        assert validate_record(obj(d, "plan"), plan)
         assert (d / "recipe.rs").read_text() == rust(plan)
         info = obj(d, "bindings")
         assert info == plan[2].demand

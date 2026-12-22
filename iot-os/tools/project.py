@@ -35,6 +35,8 @@ def inputs():
         "applications/actuator/app/src/lib.rs",
         "applications/gateway/app/src/lib.rs",
         "tools/*.py",
+        "tools/assembler/*.py",
+        "catalog/**/*.toml",
         "tools/iot-build",
         "tools/component.toml",
         "audit.py",
@@ -101,6 +103,11 @@ def workspace(project, flags, sources):
 
 
 def generate(project, plan, sources=None):
+    from assembler.plan import Plan, build_context
+    need(isinstance(plan, Plan), "validated plan required")
+    need(plan.document["build_context"] == build_context(), "framework input drift")
+    need(dict(plan.sources) == (sources or {}), "provider source drift")
+    sources = dict(plan.sources)
     d, flags, graph = plan
     need(
         {"ext-" + role for role in (sources or {})} == {k for k in graph if k.startswith("ext-")},
@@ -128,14 +135,36 @@ def generate(project, plan, sources=None):
                     for row in body
                 )
             )
-        elif rel.parts[0] != "tools":
+        elif rel.parts[0] not in {"tools", "catalog"}:
             shutil.copyfile(source, target)
             need(digest(target) == hashes[str(rel)], f"source drift: {rel}")
     workspace(project, flags, sources or {})
     shutil.copyfile(BASE / "rust-toolchain.toml", project / "rust-toolchain.toml")
     version = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True)
+    need(plan.document["build_context"] == build_context(), "framework input drift")
     profile = emit(plan, project)
+    # The OSDK boot manifest embeds features and generated dependency paths.
+    # Keep the Cargo target cache but never inherit another plan's boot crate.
+    boot = project / BOOT
+    identity = {
+        "plan": plan.document["id"],
+        "platform": d["system.platform"],
+        "toolchain": digest(project / "rust-toolchain.toml"),
+        "lock": digest(project / "Cargo.lock"),
+        "manifest": digest(project / "Cargo.toml"),
+    }
+    mark = project / "target/iot-boot.json"
+    if boot.exists() and (not mark.exists() or json.loads(mark.read_text()) != identity):
+        import tempfile
+        prior = Path(tempfile.mkdtemp(dir=project / "target", prefix="prior-boot-"))
+        boot.rename(prior / "boot")
+    mark.write_text(json.dumps(identity, sort_keys=True))
+    generated = [project / "Cargo.toml", project / "Cargo.lock", project / "budget.ld",
+                 project / "rust-toolchain.toml", *[project / "crates" / ("ext-"+k) / "Cargo.toml" for k in sources]]
+    staged = {p.relative_to(project).as_posix(): digest(p) for p in generated}
+    (profile/"staged.json").write_text(json.dumps(staged, sort_keys=True))
     meta = {
+        "plan_id": plan.document["id"],
         "revision": version.stdout.strip() if not version.returncode else "source archive",
         "sources": hashes,
         "command": command(plan),
@@ -147,6 +176,10 @@ def generate(project, plan, sources=None):
 
 
 def build(project, plan, profile, *, isolated=False):
+    from assembler.emit import check_artifacts
+    check_artifacts(plan, project, profile)
+    for name, expected in json.loads((profile/"staged.json").read_text()).items():
+        need(digest(project / name) == expected, f"staged input drift {name}")
     arch = plan[0]["system.platform"]
     os.environ.update(
         IOT_ARCH=arch,

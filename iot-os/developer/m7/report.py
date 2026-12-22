@@ -33,13 +33,11 @@ def verify(arch, name, model, selection, meter):
         assert obj(d, "vectors") == v
         _, plan, sources = sdk.inspect(cfg, review)
         if meter:
-            plan[1].append("m7-meter")
+            plan = plan.with_probes("m7-meter")
         if model == "svc":
-            plan[1].append("module-probe")
-        plan[1].sort()
-        assert obj(d, "plan") == dict(
-            features=plan[1], graph=plan[2], command=command(plan)
-        )
+            plan = plan.with_probes("module-probe")
+        from assembler.plan import validate_record
+        assert validate_record(obj(d, "plan"), plan)
         assert obj(d, "bindings") == plan[2].demand
         recipe = (d / "recipe.rs").read_text()
         assert recipe == rust(plan)
