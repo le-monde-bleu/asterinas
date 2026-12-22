@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: MPL-2.0
 """Reviewed byte pools and OSTD slot backends. No Cargo hooks from providers."""
-import hashlib, json, re, tomllib
-from pathlib import Path
+import hashlib, json, tomllib
 from assembly import ROOT, need
 import library
 from project import manifest
@@ -70,43 +69,6 @@ def package(root, name, library_root=ROOT):
         json.dumps(data, sort_keys=True).encode()
     ).hexdigest()
     return info, source
-
-
-def select(doc, base, review):
-    modules = doc.get("modules", {})
-    if not isinstance(modules, dict):
-        return None
-    selected = {}
-    for k in ("pool", "global_heap"):
-        if k in modules and str(modules[k]).startswith("mem."):
-            selected[k] = modules.pop(k)[4:]
-    if not selected:
-        return None
-    need(
-        "global_heap" not in selected or "heap.global@1" not in doc.get("bindings", {}),
-        "heap binding conflict",
-    )
-    need(review is not None, "memory requires deployment --review")
-    path = Path(review).absolute()
-    need(
-        path.resolve() == path
-        and path.is_file()
-        and not path.is_relative_to(base.resolve())
-        and not base.resolve().is_relative_to(path.parent),
-        "external memory review required",
-    )
-    approved = json.loads(path.read_text())
-    arch = doc["system"]["platform"]
-    need(approved["version"] == 1 and arch in approved["targets"], "memory target")
-    packages, sources = {}, {}
-    for kind, name in [("api", "api"), *selected.items()]:
-        need(re.fullmatch("[a-z][a-z0-9_]{0,23}", name), "invalid memory identifier")
-        info, src = package(path.parent, name)
-        need(info.get("kind", "api") == kind, "memory role")
-        need(approved.get("memory", {}).get(name) == info, "memory approval mismatch")
-        packages[name] = info
-        sources["mem-" + name] = src
-    return dict(selected=selected, packages=packages, target=arch), sources
 
 
 def attach(result, graph, flags, sources):

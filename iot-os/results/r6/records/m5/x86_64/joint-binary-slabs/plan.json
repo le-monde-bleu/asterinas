@@ -1,0 +1,460 @@
+{
+  "alternatives": {
+    "heap.global@1": [
+      {
+        "excluded_by": "modules.global_heap",
+        "name": "slab"
+      }
+    ],
+    "platform.clock@1": [],
+    "platform.pages@1": [],
+    "platform.tasks@1": [],
+    "serial.frames@1": []
+  },
+  "bindings": {
+    "app_sha256": "ee36bb3b0793a1a0b1d80e957e7cc90bf04c451308a599a75484ad1805c1ec58",
+    "budget": {
+      "memory": "8MiB",
+      "stack_pages_per_task": 128,
+      "task_slots": 8
+    },
+    "client_sha256": {
+      "app": "679843bc0b08cc23f75366cf5b28b0df822a1e704890ea58e3a4f8885ef34e29"
+    },
+    "critical": {
+      "deadlines": [],
+      "packages": {
+        "api": {
+          "dependencies": [],
+          "sha256": "332c1ec85d329b286ccafd50191e84bfa8d47faf38ce2f0560a09b440c9bc5f4"
+        },
+        "edf": {
+          "capacity": 8,
+          "context": "irq-locked",
+          "contract": 1,
+          "dependencies": [
+            "ext-rt-api"
+          ],
+          "kind": "scheduler",
+          "queue": "internal",
+          "sha256": "a0fcd4f612d16c5bc1ad4dd7b8a49eed0fa9679b58b6c534eb922f3d658bbc78",
+          "state_bytes": 1024
+        },
+        "split": {
+          "capacity": 8,
+          "context": "irq-locked",
+          "contract": 1,
+          "dependencies": [
+            "ext-rt-api"
+          ],
+          "kind": "task_record",
+          "queue": "none",
+          "sha256": "376f812f512fb14415370a80779d4a32718c57b427b6acf629e67f8d3e100823",
+          "state_bytes": 1024
+        },
+        "tiered": {
+          "capacity": 8,
+          "context": "irq-locked",
+          "contract": 1,
+          "dependencies": [
+            "ext-rt-api"
+          ],
+          "kind": "controller",
+          "queue": "none",
+          "sha256": "7d60075de37ed02a88c758cab581bab7b2cfccade26439a0acf494e5f43ecc69",
+          "state_bytes": 1024
+        }
+      },
+      "quantum": 0,
+      "selected": {
+        "controller": "tiered",
+        "scheduler": "edf",
+        "task_record": "split"
+      },
+      "target": "x86_64"
+    },
+    "edges": {
+      "heap.global@1": [
+        "platform.pages@1"
+      ],
+      "platform.clock@1": [],
+      "platform.pages@1": [],
+      "platform.tasks@1": [
+        "platform.pages@1",
+        "platform.clock@1"
+      ],
+      "serial.frames@1": []
+    },
+    "executor": "frame-workers",
+    "memory": {
+      "packages": {
+        "api": {
+          "sha256": "b75f29316369ea09a813442de0f5bda0bbbf7eb535571de391c11057c1561441"
+        },
+        "binary": {
+          "classes": [],
+          "context": "pool-locked",
+          "kind": "pool",
+          "sha256": "3c2044298b0819c8096adb942563587f90d84a21cec19ab4c5e665fbab1ec2a9",
+          "state_bytes": 10,
+          "version": 1
+        },
+        "slabs": {
+          "classes": [
+            16,
+            32,
+            64,
+            128,
+            256,
+            512,
+            1024,
+            2048
+          ],
+          "context": "boot-irq",
+          "kind": "global_heap",
+          "sha256": "84109126bee39c764445a238fb0ebd9df1eb12e1dc6aba5998725141b7bcd19c",
+          "state_bytes": 288,
+          "version": 1
+        }
+      },
+      "selected": {
+        "global_heap": "slabs",
+        "pool": "binary"
+      },
+      "target": "x86_64"
+    },
+    "model": "gateway",
+    "order": [
+      "platform.pages@1",
+      "heap.global@1",
+      "platform.clock@1",
+      "platform.tasks@1",
+      "serial.frames@1"
+    ],
+    "owners": {
+      "uart0": "board-port"
+    },
+    "permissions": [
+      "serial.frames"
+    ],
+    "platform": "x86_64",
+    "policy": "priority",
+    "pruned": [
+      "bounded-output",
+      "controller",
+      "ne2000",
+      "offset-sensor",
+      "serial-console",
+      "simulated-sensor",
+      "slab",
+      "standard",
+      "task-record",
+      "tick-timer",
+      "udp-worker"
+    ],
+    "reasons": {
+      "heap.global@1": "modules.global_heap",
+      "platform.clock@1": "unique",
+      "platform.pages@1": "unique",
+      "platform.tasks@1": "unique",
+      "serial.frames@1": "unique"
+    },
+    "selected": {
+      "heap.global@1": "ext-mem-slabs",
+      "platform.clock@1": "ostd-clock",
+      "platform.pages@1": "ostd-frames",
+      "platform.tasks@1": "ostd-tasks",
+      "serial.frames@1": "board-port"
+    },
+    "state_bytes": 64,
+    "system_sha256": "ae1090424c94bfe2c22d58ef11c192fc6f215bea02ac67066c1a56972c287356",
+    "trust": "ordinary client; fixed platform adapters",
+    "unused_packages": [],
+    "view": [
+      "serial.frames@1"
+    ],
+    "workload": {
+      "inputs": 0,
+      "outputs": 0,
+      "period_ticks": 0,
+      "tasks": 4
+    }
+  },
+  "budget": {
+    "memory": "8MiB",
+    "stack_pages_per_task": 128,
+    "task_slots": 8
+  },
+  "build_context": {
+    "../rust-toolchain.toml": "78f3ccd3b9421f46009c520b7a93a5d07ff55a3c4853ba0ab8ba54283679269e",
+    "Cargo.lock": "15fea1f5e6dabe3e123ab4131c5cff5f7991439f7ddab4f470795cf34683c1ba",
+    "Cargo.toml": "f9b433bc737c073b30dd9f6507671b5d12600e73390a017df239cc42774a1ccf",
+    "OSDK.toml": "271b8b351511ba27dbcbd4856aca7a93c7fa9f20f397667c8c3227f817fbafeb",
+    "budget.ld": "40ccfd4c70735648ccb952035588e1c9ad4762cf079dc2f4123ea1c84baa07f8"
+  },
+  "clients": {
+    "app": "679843bc0b08cc23f75366cf5b28b0df822a1e704890ea58e3a4f8885ef34e29",
+    "mem-api": "54a5f81d8c1c0312561c6a2786736dd6cf498e6b3789a90f6a5160f352898a83",
+    "mem-binary": "6126c2b8dac8ad906a8f30f3ab29727046626920762583617db7133c1f95858e",
+    "mem-slabs": "e168ec6212dbe5e3cf7d4de6fd9696e188c9db590d2d274c780bdcf4989c9b92",
+    "rt-api": "c503dee6f2497d843aef09218e86ef267a474857cebb448b230113ad67bb09f3",
+    "rt-edf": "5df8f01f43b015e848b669637f45500e668772e7c1d261e5e882ab76a812c85f",
+    "rt-split": "6b75b06d929faf490662c3d4d56736c18642f7c86da1b9b0d79de1538c6e5bf8",
+    "rt-tiered": "207c413892fa1a785b7d2791d3bd8844e0563a87ef3d05135bbe88619764d7d8"
+  },
+  "command": [
+    "cargo",
+    "osdk",
+    "build",
+    "--features",
+    "assembled,gateway,mem-heap,mem-pool,modular,priority"
+  ],
+  "configuration": {
+    "application.logic": "my_app",
+    "application.package": "gateway",
+    "components.my_app.path": "app",
+    "devices.network": "none",
+    "devices.uart": "uart0",
+    "execution.model": "thread",
+    "execution.workers": 3,
+    "memory.check": false,
+    "memory.classes": "standard",
+    "memory.heap": "mem.slabs",
+    "memory.order": "recent",
+    "memory.placement": "mem.binary",
+    "memory.reclaim": "release-empty",
+    "network.admission": "whole",
+    "network.queue": "shared",
+    "resources.memory_budget": "8MiB",
+    "scheduler.capacity": 8,
+    "scheduler.events.exit": "highest-priority",
+    "scheduler.events.spawn": "defer",
+    "scheduler.events.wake": "higher-priority",
+    "scheduler.events.yield": "highest-priority",
+    "scheduler.partition": "rank",
+    "scheduler.policy": "priority",
+    "scheduler.quantum": 0,
+    "scheduler.ready_queue": "packed",
+    "scheduler.wait": "highest",
+    "services.event": false,
+    "services.timer": true,
+    "system.name": "gateway",
+    "system.platform": "x86_64",
+    "system.version": 1,
+    "task.attributes": [
+      "priority"
+    ],
+    "task.max_tasks": 8
+  },
+  "features": [
+    "gateway",
+    "mem-heap",
+    "mem-pool",
+    "modular",
+    "priority"
+  ],
+  "graph": {
+    "application.manifest": [
+      "ext-app",
+      "serial.frames@1"
+    ],
+    "ext-app": [
+      "iot-api"
+    ],
+    "ext-mem-api": [],
+    "ext-mem-binary": [
+      "ext-mem-api"
+    ],
+    "ext-mem-slabs": [
+      "ext-mem-api"
+    ],
+    "ext-rt-api": [],
+    "ext-rt-edf": [
+      "ext-rt-api"
+    ],
+    "ext-rt-split": [
+      "ext-rt-api"
+    ],
+    "ext-rt-tiered": [
+      "ext-rt-api"
+    ],
+    "gateway": [
+      "thread",
+      "uart"
+    ],
+    "heap": [
+      "module.global_heap"
+    ],
+    "heap.global@1": [
+      "ext-mem-slabs",
+      "platform.pages@1"
+    ],
+    "kernel": [
+      "heap",
+      "ready-queue",
+      "task",
+      "timer"
+    ],
+    "module.controller": [
+      "ext-rt-tiered"
+    ],
+    "module.global_heap": [
+      "ext-mem-slabs"
+    ],
+    "module.pool": [
+      "ext-mem-binary"
+    ],
+    "module.scheduler": [
+      "ext-rt-edf"
+    ],
+    "module.task_record": [
+      "ext-rt-split"
+    ],
+    "packed": [
+      "ready-queue"
+    ],
+    "platform.clock@1": [
+      "ostd-clock"
+    ],
+    "platform.pages@1": [
+      "ostd-frames"
+    ],
+    "platform.tasks@1": [
+      "ostd-tasks",
+      "platform.pages@1",
+      "platform.clock@1"
+    ],
+    "pool": [
+      "module.pool"
+    ],
+    "port.Logic": [
+      "ext-app"
+    ],
+    "priority": [
+      "priority-attribute",
+      "ready-queue"
+    ],
+    "priority-attribute": [],
+    "ready-queue": [],
+    "serial.frames@1": [
+      "board-port"
+    ],
+    "task": [
+      "priority-attribute"
+    ],
+    "thread": [],
+    "timer": [],
+    "uart": []
+  },
+  "id": "5725d86e8a2526161437d584892f78d808d8abb2b60e6745fbf5640d48748a0a",
+  "inputs": {
+    "Cargo.lock": "f4432d89d944b541ff4563136fdc73e975a66c46eb3d551d5c0e6704e4c3100a",
+    "Cargo.toml": "cb2619b0577979a905cd252c8060f9295fac6afc4876c553f727295378c1727f",
+    "api/Cargo.toml": "7b0190b58b19b56f096b819e476a17b0d1958800adbc7864a784b41a2d70cd23",
+    "api/src/lib.rs": "88a2c6a77a06b1e38b2e2c6db4c3c2a5c9bbde9ce424a2400f101a20cb4a064c",
+    "app.toml": "ee36bb3b0793a1a0b1d80e957e7cc90bf04c451308a599a75484ad1805c1ec58",
+    "app/Cargo.toml": "7038fffc1ecd61763ed15b331417a195945c1f48afed1f997504a873d3a2efc9",
+    "app/component.toml": "c109fd847edb9f4104b42580bfcabd9082aa86eaac877f2929db774bd8a96ef0",
+    "app/src/lib.rs": "679843bc0b08cc23f75366cf5b28b0df822a1e704890ea58e3a4f8885ef34e29",
+    "system.toml": "ae1090424c94bfe2c22d58ef11c192fc6f215bea02ac67066c1a56972c287356"
+  },
+  "modules": {
+    "controller": {
+      "context": "irq-locked",
+      "contract": "Controller",
+      "implementation": "rt.tiered",
+      "origin": "modules.controller",
+      "package": "ext-rt-tiered",
+      "reason": "explicit",
+      "review": {
+        "api": "332c1ec85d329b286ccafd50191e84bfa8d47faf38ce2f0560a09b440c9bc5f4",
+        "digest": "7d60075de37ed02a88c758cab581bab7b2cfccade26439a0acf494e5f43ecc69",
+        "target": "x86_64"
+      },
+      "version": 1
+    },
+    "global_heap": {
+      "context": "boot-irq",
+      "contract": "Heap",
+      "implementation": "mem.slabs",
+      "origin": "modules.global_heap",
+      "package": "ext-mem-slabs",
+      "reason": "explicit",
+      "review": {
+        "api": "b75f29316369ea09a813442de0f5bda0bbbf7eb535571de391c11057c1561441",
+        "digest": "84109126bee39c764445a238fb0ebd9df1eb12e1dc6aba5998725141b7bcd19c",
+        "target": "x86_64"
+      },
+      "version": 1
+    },
+    "pool": {
+      "context": "pool-locked",
+      "contract": "Pool",
+      "implementation": "mem.binary",
+      "origin": "modules.pool",
+      "package": "ext-mem-binary",
+      "reason": "explicit",
+      "review": {
+        "api": "b75f29316369ea09a813442de0f5bda0bbbf7eb535571de391c11057c1561441",
+        "digest": "3c2044298b0819c8096adb942563587f90d84a21cec19ab4c5e665fbab1ec2a9",
+        "target": "x86_64"
+      },
+      "version": 1
+    },
+    "scheduler": {
+      "context": "irq-locked",
+      "contract": "Scheduler",
+      "implementation": "rt.edf",
+      "origin": "modules.scheduler",
+      "package": "ext-rt-edf",
+      "reason": "explicit",
+      "review": {
+        "api": "332c1ec85d329b286ccafd50191e84bfa8d47faf38ce2f0560a09b440c9bc5f4",
+        "digest": "a0fcd4f612d16c5bc1ad4dd7b8a49eed0fa9679b58b6c534eb922f3d658bbc78",
+        "target": "x86_64"
+      },
+      "version": 1
+    },
+    "task_record": {
+      "context": "irq-locked",
+      "contract": "TaskRecord",
+      "implementation": "rt.split",
+      "origin": "modules.task_record",
+      "package": "ext-rt-split",
+      "reason": "explicit",
+      "review": {
+        "api": "332c1ec85d329b286ccafd50191e84bfa8d47faf38ce2f0560a09b440c9bc5f4",
+        "digest": "376f812f512fb14415370a80779d4a32718c57b427b6acf629e67f8d3e100823",
+        "target": "x86_64"
+      },
+      "version": 1
+    }
+  },
+  "origin": "manifest-v2",
+  "permissions": [
+    "serial.frames"
+  ],
+  "platform": "x86_64",
+  "probes": [],
+  "recipe_sha256": "5218efff7a0f86703e441d6fc73cca3cbe394b61fb2821bd438504dab235c730",
+  "requested": {
+    "controller": "rt.tiered",
+    "global_heap": "mem.slabs",
+    "pool": "mem.binary",
+    "scheduler": "rt.edf",
+    "task_record": "rt.split"
+  },
+  "schema": 1,
+  "types": {
+    "Control": "ext_rt_tiered::Plugin",
+    "Extra": "()",
+    "Fifo": "Schedule<Oldest, Defer, Defer, Defer, Oldest>",
+    "GatewayCodec": "ext_app::Plugin",
+    "HeapBackend": "ext_mem_slabs::Plugin",
+    "PoolBackend": "ext_mem_binary::Plugin",
+    "Priority": "Schedule<Highest, Defer, iot_components::Higher, iot_components::Higher, Highest>",
+    "Records": "ext_rt_split::Plugin",
+    "Scheduling": "ext_rt_edf::Plugin",
+    "Store<const N: usize>": "crate::assembly::queues::Packed<N>"
+  }
+}

@@ -2,15 +2,13 @@
 """A deployment review is supplied out of band, never by the application."""
 import hashlib
 import json
-import re
 import tomllib
-from pathlib import Path
 from assembly import ROOT, need
 import library
 from project import manifest
 
 API = "rt-api"
-from assembler.registry import runtime_defaults as DEFAULT, defaults
+from assembler.registry import runtime_defaults
 
 
 def sha(text):
@@ -60,7 +58,7 @@ def package(directory, name, library_root=ROOT):
             set(meta) == {"component"}
             and set(c)
             == {"kind", "contract", "capacity", "state_bytes", "queue", "context"}
-            and c["kind"] in (*DEFAULT, "ready_queue")
+            and c["kind"] in (*runtime_defaults, "ready_queue")
             and type(c["contract"]) is int
             and c["contract"] == 1
             and c["context"] == "irq-locked"
@@ -73,109 +71,6 @@ def package(directory, name, library_root=ROOT):
         )
         info.update(c)
     return info, source
-
-
-def select(doc, base, review):
-    m = doc.get("modules")
-    if (
-        not isinstance(m, dict)
-        or not any(
-            k in m for k in ("controller", "task_record", "quantum", "deadlines")
-        )
-        and not any(
-            str(m.get(k)).startswith("rt.") for k in ("scheduler", "ready_queue")
-        )
-    ):
-        return None
-    need(review is not None, "modules -> missing deployment --review")
-    review = Path(review).absolute()
-    need(
-        review.resolve() == review
-        and review.is_file()
-        and not review.is_relative_to(base)
-        and not base.is_relative_to(review.parent),
-        "review must be outside application",
-    )
-    approved = json.loads(review.read_text())
-    arch = doc.get("system", {}).get("platform")
-    need(
-        approved.get("version") == 1 and arch in approved["targets"],
-        "review target or version mismatch",
-    )
-    need(
-        "scheduler" not in doc and "task" not in doc and "execution" not in doc,
-        "modules conflict with legacy fields",
-    )
-    sources = {}
-    evidence = {}
-
-    def load(name):
-        need(
-            re.fullmatch("[a-z][a-z0-9_]{0,23}", name) is not None,
-            "invalid module identifier",
-        )
-        info, source = package(review.parent, name)
-        need(
-            approved["packages"].get(name) == info,
-            f"review digest or contract mismatch {name}",
-        )
-        evidence[name] = info
-        sources["rt-" + name] = source
-        return info
-
-    load("api")
-    selected = {}
-    for kind, default in DEFAULT.items():
-        value = m.pop(kind, "rt." + default)
-        need(
-            isinstance(value, str) and value.startswith("rt."),
-            f"modules.{kind} conflicts with full module",
-        )
-        name = value[3:]
-        need(load(name).get("kind") == kind, f"modules.{kind} -> {name} wrong contract")
-        selected[kind] = name
-    scheduler = evidence[selected["scheduler"]]
-    if scheduler["queue"] == "internal":
-        need(
-            "ready_queue" not in m,
-            "modules.scheduler owns queue -> modules.ready_queue conflict",
-        )
-    else:
-        queue = m.pop("ready_queue", defaults["ready_queue"])
-        need(
-            isinstance(queue, str)
-            and queue.startswith("rt.")
-            and load(queue[3:]).get("kind") == "ready_queue",
-            "modules.ready_queue wrong contract",
-        )
-        selected["ready_queue"] = queue[3:]
-    q = m.pop("quantum", 0)
-    deadlines = m.pop("deadlines", [])
-    need(type(q) is int and q in (0, 1, 3), "modules.quantum expected 0,1,3")
-    need(
-        isinstance(deadlines, list)
-        and len(deadlines) <= 8
-        and all(
-            isinstance(x, list)
-            and len(x) == 2
-            and all(type(y) is int for y in x)
-            and 0 <= x[0] <= 255
-            and 0 < x[1] <= 2147483647
-            for x in deadlines
-        )
-        and len({x[0] for x in deadlines}) == len(deadlines),
-        "modules.deadlines expected unique [rank, ticks]",
-    )
-    return (
-        dict(
-            selected=selected,
-            packages=evidence,
-            quantum=q,
-            deadlines=sorted(deadlines),
-            target=arch,
-        ),
-        sources,
-    )
 
 
 def attach(result, graph, flags, sources):

@@ -9,9 +9,10 @@ import sys
 
 assert __debug__
 out = Path(sys.argv[1]).resolve()
-old = Path(__file__).resolve().parents[2] / "results/r4/records"
+before, after = ("r5", "r6") if "--r6" in sys.argv else ("r4", "r5")
+old = Path(__file__).resolve().parents[2] / f"results/{before}/records"
 rows = []
-for series, base in [("r4", old), ("r5", out / "records"), ("repeat", out / "repeat")]:
+for series, base in [(before, old), (after, out / "records"), ("repeat", out / "repeat")]:
     for arch in ["x86_64"] if series == "repeat" else ["x86_64", "aarch64", "riscv64"]:
         for variant in ("time0", "time1", "workers", "lanes", "slab"):
             name = "udp-" + variant
@@ -21,7 +22,7 @@ for series, base in [("r4", old), ("r5", out / "records"), ("repeat", out / "rep
                     case = kind + "-" + variant
                     d = base / "rounds" / arch / str(i) / case
                     image = (
-                        (old if series == "r4" else out / "records")
+                        (old if series == before else out / "records")
                         / "m7"
                         / arch
                         / case

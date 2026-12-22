@@ -1,0 +1,35 @@
+{
+  "features": [
+    "assembled",
+    "mem-heap",
+    "mem-pool",
+    "priority",
+    "runtime"
+  ],
+  "cargo_features": [
+    "assembled",
+    "mem-heap",
+    "mem-pool",
+    "priority",
+    "runtime"
+  ],
+  "app_features": [
+    "selected"
+  ],
+  "clients": [
+    "ext-app",
+    "ext-mem-api",
+    "ext-mem-binary",
+    "ext-mem-slabs"
+  ],
+  "network_symbols": [],
+  "selected": {
+    "heap.global@1": "ext-mem-slabs",
+    "output.publish@1": "bounded-output",
+    "platform.clock@1": "ostd-clock",
+    "platform.pages@1": "ostd-frames",
+    "platform.tasks@1": "ostd-tasks",
+    "service.call@1": "standard"
+  },
+  "elf_sha256": "bea0248bc7c9c632c4db8743cb95863d8e5f4c9338b3b196c20374a2fc9501c8"
+}

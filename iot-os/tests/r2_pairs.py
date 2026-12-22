@@ -120,6 +120,8 @@ else:
         versions = ("r3", "r4")
     if "--r5" in sys.argv:
         versions = ("r4", "r5")
+    if "--r6" in sys.argv:
+        versions = ("r5", "r6")
     for name, root in zip(versions, sys.argv[1:3]):
         dest = out / (name + "-generated.json")
         subprocess.run(

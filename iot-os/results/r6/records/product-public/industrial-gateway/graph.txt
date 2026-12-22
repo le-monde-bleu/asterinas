@@ -1,0 +1,26 @@
+application.manifest -> ext-app network.datagram@1
+ext-app -> iot-api
+fifo -> ready-queue
+heap ->
+heap-slab ->
+heap.global@1 -> slab platform.pages@1
+kernel -> heap ready-queue task timer
+network ->
+network.datagram@1 -> udp-worker platform.nic@1 serial.frames@1
+packed -> ready-queue
+platform.clock@1 -> ostd-clock
+platform.nic@1 -> ne2000
+platform.pages@1 -> ostd-frames
+platform.tasks@1 -> ostd-tasks platform.pages@1 platform.clock@1
+port.Datagram -> ext-app
+priority-attribute ->
+ready-queue ->
+recent ->
+release-empty ->
+serial.frames@1 -> board-port
+standard ->
+task -> priority-attribute
+thread ->
+timer ->
+uart ->
+udp -> network thread uart

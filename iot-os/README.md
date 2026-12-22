@@ -2,7 +2,7 @@
 
 工程进度见 [P11–P13 工程实现方案](docs/P11-P13.md)，涵盖统一组装、外部构件与应用扩展，以及开发者视角的最终验收。
 
-P13 后的主线是[面向应用需求的可组装架构](docs/application-composition.md)。按 [M0–M7 工程路线](docs/M0-M7.md)先测量 OSTD 固定成本、整理接口与独立应用，再统一组装、开放完整模块替换并进行对照实验。[P14–P20 应用隔离](docs/P14-P20.md)暂缓。[M7 自动化验收](docs/M7.md)后已完成 [R0 与 R1](docs/R0-R1.md)、[R2](docs/R2.md)、[R3](docs/R3.md)、[R4](docs/R4.md) 和 [R5](docs/R5.md)，所有应用均运行在内核态。
+P13 后的主线是[面向应用需求的可组装架构](docs/application-composition.md)。按 [M0–M7 工程路线](docs/M0-M7.md)先测量 OSTD 固定成本、整理接口与独立应用，再统一组装、开放完整模块替换并进行对照实验。[P14–P20 应用隔离](docs/P14-P20.md)暂缓。[M7 自动化验收](docs/M7.md)后已完成 [R0 与 R1](docs/R0-R1.md)、[R2](docs/R2.md)、[R3](docs/R3.md)、[R4](docs/R4.md)、[R5](docs/R5.md) 和 [R6](docs/R6.md)，所有应用均运行在内核态。
 
 ## 当前路线 · 优先复用现有 OSTD
 
@@ -19,6 +19,14 @@ P13 后的主线是[面向应用需求的可组装架构](docs/application-compo
 - **P8–P10**。按调度事件、执行模型和内存算法装配，完成三平台功能验收，详见[组合实验](results/p810/accept.txt)和[安全台账](OSTD_INVARIANTS.md)。
 
 以下按时间保留既有实验。旧路线中的 MCU、共享栈抢占计划不再作为后续验收条件。
+
+## 2026-12-23 · R6 清理与冻结
+
+[组装器](tools/assembler/modules.py)按请求统一选择九类模块角色，旧选择入口已退出构建。R1 投影保留作独立测试。调度和内存共享单次部署清单快照，分别审核关键包。未改变 OSTD、OSDK、客户契约或运行时。
+
+- [三端验收](results/r6/validation.log)覆盖 685 个功能用例，其中 9 个历史对照、3 个预期终止。214 组生成对照以及 336 对同配置 ELF 摘要一致。
+- [R6 报告](docs/R6.md)记录只读接入、构建路径差异、冷构建与缓存复用、串行性能和复测。[安全台账](OSTD_INVARIANTS.md)新增 R6-01 至 R6-03。
+- 新开发从[应用](docs/m7/application.md)、[普通构件](docs/m7/ordinary.md)或[关键构件](docs/m7/review.md)指南开始。重放入口为 [tests/r6_replay.sh](tests/r6_replay.sh)。
 
 ## 2026-12-22 · R5 工程与实验整理
 

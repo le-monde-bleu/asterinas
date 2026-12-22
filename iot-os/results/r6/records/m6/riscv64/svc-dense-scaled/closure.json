@@ -1,0 +1,35 @@
+{
+  "features": [
+    "assembled",
+    "flow",
+    "heap-slab",
+    "priority",
+    "runtime"
+  ],
+  "cargo_features": [
+    "assembled",
+    "flow",
+    "heap-slab",
+    "priority",
+    "runtime"
+  ],
+  "app_features": [
+    "selected"
+  ],
+  "clients": [
+    "ext-app",
+    "ext-flow-api",
+    "ext-flow-dense",
+    "ext-flow-scaled"
+  ],
+  "network_symbols": [],
+  "selected": {
+    "heap.global@1": "slab",
+    "output.publish@1": "bounded-output",
+    "platform.clock@1": "ostd-clock",
+    "platform.pages@1": "ostd-frames",
+    "platform.tasks@1": "ostd-tasks",
+    "service.call@1": "standard"
+  },
+  "elf_sha256": "d838e93e140b66faf80d111016f53bfdb5057ac078026afacae1087af36f0026"
+}

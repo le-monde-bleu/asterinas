@@ -1,6 +1,6 @@
 # M7 后工程重构方案 · 按功能域组织构件，统一组装与验证
 
-**状态**　[R0、R1](R0-R1.md)、[R2](R2.md)、[R3](R3.md)、[R4](R4.md) 与 [R5](R5.md) 已完成，R6 尚未实施。基线为 [M7 · 6f163f3b9](https://github.com/le-monde-bleu/asterinas/commit/6f163f3b9b98a2081482fdcbf532d4dfe03a427b)。
+**状态**　[R0、R1](R0-R1.md)、[R2](R2.md)、[R3](R3.md)、[R4](R4.md)、[R5](R5.md) 与 [R6](R6.md) 已完成。基线为 [M7 · 6f163f3b9](https://github.com/le-monde-bleu/asterinas/commit/6f163f3b9b98a2081482fdcbf532d4dfe03a427b)。
 范围限于 `iot-os/`，保留独立子项目、原版 OSTD、OSDK、上层 Safe Rust、内核态应用与三个现有目标平台。
 本轮不推进 P14–P20，不增加新的内核功能。
 
@@ -246,8 +246,7 @@ context = "irq-locked"
 
 ## 6. 验收、资源对照与停止条件
 
-以下为后续执行计划。
-数字来自 [M7 验收报告](M7.md)，本方案未执行重构或新一轮系统测试。
+下表保留 [M7 验收报告](M7.md)定义的原始验收口径。执行结果、限制与重放步骤见 [R6 报告](R6.md)。
 
 | 验收维度 | 对照方法 | 通过条件 |
 |---|---|---|

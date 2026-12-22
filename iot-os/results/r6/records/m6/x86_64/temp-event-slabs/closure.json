@@ -1,0 +1,41 @@
+{
+  "features": [
+    "assembled",
+    "flow",
+    "flow-event",
+    "mem-heap",
+    "priority",
+    "runtime"
+  ],
+  "cargo_features": [
+    "assembled",
+    "flow",
+    "flow-event",
+    "mem-heap",
+    "priority",
+    "runtime"
+  ],
+  "app_features": [
+    "selected"
+  ],
+  "clients": [
+    "ext-app",
+    "ext-flow-api",
+    "ext-flow-basic",
+    "ext-flow-dense",
+    "ext-flow-event",
+    "ext-mem-api",
+    "ext-mem-slabs"
+  ],
+  "network_symbols": [],
+  "selected": {
+    "heap.global@1": "ext-mem-slabs",
+    "output.publish@1": "bounded-output",
+    "platform.clock@1": "ostd-clock",
+    "platform.pages@1": "ostd-frames",
+    "platform.tasks@1": "ostd-tasks",
+    "sensor.read@1": "simulated-sensor",
+    "timer.periodic@1": "tick-timer"
+  },
+  "elf_sha256": "6d2d070fd7803d3a2f127792c89b4de98d8965ff521898a5c68d9e7b4281fad3"
+}

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MPL-2.0
-"""Pair the complete R4 and R5 product matrix and verify probe selection."""
+"""Pair the complete successive product matrix and verify probe selection."""
 import csv
 import json
 from pathlib import Path
@@ -13,7 +13,8 @@ from paired_signals import data, signals
 
 assert __debug__
 out = Path(sys.argv[1]).resolve()
-old = root / "results/r4/records"
+prev, stage = ("r5", "r6") if "--r6" in sys.argv else ("r4", "r5")
+old = root / f"results/{prev}/records"
 new = out / "records"
 archs = ("x86_64", "aarch64", "riscv64")
 
@@ -108,7 +109,7 @@ for f in sorted(old.glob("m[4567]/*/*/size.json")):
         )
 assert len(pairs) == 267 and len(meters) == 30
 assert len(probe_rows) == 120 and sum(r[1] for r in probe_rows) == 30
-table("probes", "case enabled symbols r4_build_ns r5_build_ns", probe_rows)
+table("probes", f"case enabled symbols {prev}_build_ns {stage}_build_ns", probe_rows)
 print("PASS 90 unmetered and 30 metered M7 ELFs")
 table(
     "comparison",
@@ -117,7 +118,7 @@ table(
 )
 table(
     "meters",
-    "case r4_pages r4_peak r4_records r4_controller r4_scheduler r5_pages r5_peak r5_records r5_controller r5_scheduler r4_build_ns r5_build_ns",
+    f"case {prev}_pages {prev}_peak {prev}_records {prev}_controller {prev}_scheduler {stage}_pages {stage}_peak {stage}_records {stage}_controller {stage}_scheduler {prev}_build_ns {stage}_build_ns",
     meters,
 )
 for arch in archs:
@@ -202,15 +203,18 @@ for arch in archs:
                 after["iot_image"],
                 after["slack"],
                 *[after[k] - before[k] for k in metrics],
+                *([int(before["elf_sha256"] == after["elf_sha256"])] if stage == "r6" else []),
             ]
         )
 assert len(legacy) == 69
 table(
     "compatibility",
-    "arch case before after slack delta_text delta_data delta_bss delta_span delta_stack delta_heap",
+    "arch case before after slack delta_text delta_data delta_bss delta_span delta_stack delta_heap" + (" same_elf" if stage == "r6" else ""),
     legacy,
 )
 print("PASS 69 compatibility pairs")
+if stage == "r6":
+    print("identical compatibility ELFs", sum(row[-1] for row in legacy))
 
 
 def cases(folder):
@@ -244,4 +248,4 @@ for path in sorted(boots):
     )
 assert sum(r[-1] == "historical" for r in rows) == 9
 table("boots", "case_id arch workload uart expected source", rows)
-print("PASS 685 matching R0 case IDs and R4 paths, 9 historical controls")
+print(f"PASS 685 matching R0 case IDs and {prev.upper()} paths, 9 historical controls")

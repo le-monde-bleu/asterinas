@@ -53,5 +53,4 @@ for role, names in flow_options.items():
         need(re.fullmatch("[a-z][a-z0-9_]{0,23}", name), "invalid flow name")
         key = "flow." + name
         need(key not in implementations, "duplicate " + key)
-        implementations[key] = {"role": role, "metadata": {}}
-selection_index = dict(roles=roles, defaults=defaults, implementations=implementations)
+        implementations[key] = role

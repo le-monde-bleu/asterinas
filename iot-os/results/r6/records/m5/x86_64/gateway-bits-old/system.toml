@@ -1,0 +1,19 @@
+[system]
+version = 2
+name = "gateway"
+platform = "x86_64"
+
+[application]
+manifest = "app.toml"
+
+[permissions]
+allow = ["serial.frames"]
+
+[components.my_app]
+path = "app"
+
+[resources]
+memory_budget = "8MiB"
+
+[modules]
+pool = "mem.bits"

@@ -9,4 +9,4 @@ mkdir "$2/repeat"
 ln -s "$(realpath "$1/m7")" "$2/repeat/m7"
 trap 'unlink "$2/repeat/m7"' EXIT
 python3 -B kit/perf.py "$2/repeat" x86_64 >"$2/repeat/perf.log" 2>&1
-python3 -B "$(dirname "$0")/../analysis/tails.py" "$2"
+python3 -B "$(dirname "$0")/../analysis/tails.py" "$2" "${@:3}"

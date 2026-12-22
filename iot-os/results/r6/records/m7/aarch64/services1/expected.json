@@ -1,0 +1,10 @@
+{
+  "scheduler": "rt.fifo",
+  "ready_queue": "rt.ring",
+  "task_record": "rt.fixed",
+  "controller": "rt.ordered",
+  "pool": "mem.bits",
+  "global_heap": "mem.pages",
+  "dispatcher": "flow.dense",
+  "services": "client.checked"
+}

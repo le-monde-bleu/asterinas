@@ -1,0 +1,80 @@
+/dev/shm/iotm7/tmp/tmpz4h9gcse/public/system.toml
+{"app_sha256": "e42183f0fce5cded4be0c29cc32e040aea64c28a9ed0c84036601e040a55da8d", "budget": {"memory": "8MiB", "stack_pages_per_task": 128, "task_slots": 8}, "client_sha256": {"app": "ad910f1fe195f0b1e4114e71dc7865eb151cb088490f316463ae0ca27b28adcd"}, "edges": {"heap.global@1": ["platform.pages@1"], "output.publish@1": [], "platform.clock@1": [], "platform.pages@1": [], "platform.tasks@1": ["platform.pages@1", "platform.clock@1"], "sensor.read@1": ["timer.periodic@1"], "timer.periodic@1": ["platform.clock@1"]}, "executor": "flow.clientdirect", "flow": {"network": false, "operation": 42, "roles": {"dispatcher": "clientscan", "executor": "clientdirect", "services": "clientchecked"}, "sha256": {"flow-api": "c3ccb30b301450d499d532473c9ac00493d9815118e6827e6f04e4bcd3dbbd4e", "flow-clientchecked": "501ab15476452c49ff19c5ee176b0a921417af94216e8e71e604fb7d2479d4bf", "flow-clientdirect": "df2a94c703afd20497fe8b6043ff28c6ed751c23b459044cf69eab58534a8cbc", "flow-clientscan": "f3e96f389f0f0ba32ce616909839eefda9245e5c68c77e309032c1d962658fc5"}, "workers": 0}, "model": "event", "order": ["platform.pages@1", "heap.global@1", "output.publish@1", "platform.clock@1", "platform.tasks@1", "timer.periodic@1", "sensor.read@1"], "owners": {}, "permissions": ["output.publish", "sensor.read", "timer.periodic"], "platform": "aarch64", "policy": "custom", "pruned": ["board-port", "controller", "ne2000", "offset-sensor", "serial-console", "standard", "task-record", "udp-worker"], "reasons": {"heap.global@1": "unique", "output.publish@1": "unique", "platform.clock@1": "unique", "platform.pages@1": "unique", "platform.tasks@1": "unique", "sensor.read@1": "default", "timer.periodic@1": "unique"}, "selected": {"heap.global@1": "slab", "output.publish@1": "bounded-output", "platform.clock@1": "ostd-clock", "platform.pages@1": "ostd-frames", "platform.tasks@1": "ostd-tasks", "sensor.read@1": "simulated-sensor", "timer.periodic@1": "tick-timer"}, "state_bytes": 64, "system_sha256": "afed24177999c8fcdc05524ade2a852dde81a1ec6fb143a51dfaa6ccf4fe330a", "trust": "ordinary client; fixed platform adapters", "unused_packages": [], "view": ["output.publish@1", "sensor.read@1", "timer.periodic@1"], "workload": {"inputs": 4, "outputs": 4, "period_ticks": 3, "tasks": 2}}
+[application]
+package = "my_app"
+
+[components.my_app]
+path = "app"
+
+[devices]
+sensor = true
+
+[execution]
+entries = ["main"]
+inputs = [29, 30, 200, 28]
+model = "event"
+period_ticks = 3
+ranks = [1]
+
+[memory]
+check = false
+classes = "standard"
+heap = "slab"
+order = "recent"
+reclaim = "release-empty"
+
+[resources]
+memory_budget = "8MiB"
+
+[scheduler]
+policy = "custom"
+ready_queue = "packed"
+
+[system]
+name = "rolling"
+platform = "aarch64"
+version = 2
+
+ features flow flow-event heap-slab priority runtime
+application.manifest -> ext-app output.publish@1 sensor.read@1 timer.periodic@1
+base ->
+ext-app -> iot-api
+ext-flow-api ->
+ext-flow-clientchecked -> ext-flow-api
+ext-flow-clientdirect -> ext-flow-api
+ext-flow-clientscan -> ext-flow-api
+heap ->
+heap-slab ->
+heap.global@1 -> slab platform.pages@1
+job.0 -> ext-app
+kernel -> heap ready-queue task timer
+module.dispatcher -> ext-flow-clientscan
+module.executor -> ext-flow-clientdirect
+module.services -> ext-flow-clientchecked
+output.publish@1 -> bounded-output
+packed -> ready-queue
+platform.clock@1 -> ostd-clock
+platform.pages@1 -> ostd-frames
+platform.tasks@1 -> ostd-tasks platform.pages@1 platform.clock@1
+port.Admission -> builtin
+port.Classes -> builtin
+port.Hooks -> builtin
+port.Injector -> builtin
+port.Map -> builtin
+port.Order -> builtin
+port.Pool -> builtin
+port.Retention -> builtin
+port.Routine -> builtin
+port.Selector -> builtin
+port.Task -> builtin
+priority -> priority-attribute ready-queue
+priority-attribute ->
+ready-queue ->
+recent ->
+release-empty ->
+sensor.read@1 -> simulated-sensor timer.periodic@1
+standard ->
+task -> priority-attribute
+thread ->
+timer ->
+timer.periodic@1 -> tick-timer platform.clock@1

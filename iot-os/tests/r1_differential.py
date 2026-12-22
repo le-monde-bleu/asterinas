@@ -17,10 +17,11 @@ root = Path(__file__).resolve().parents[1]
 os.environ["M7_ROOT"] = str(root)
 sys.path[:0] = [str(root / p) for p in ("tools", "tests", "developer/m7")]
 import assembly
-import critical
-import flow
+from assembler import registry
 import extensions as sdk
 from inventory import inventory, lookup
+
+sys.path.insert(0, str(root / "tests/compat"))
 from shadow import project
 
 index = inventory()
@@ -38,7 +39,9 @@ for role, meta in index["roles"].items():
         options[role] = (default, *sorted(set(names) - {default}))
 policies = {k: info["choices"] for k, info in index["policies"].items()}
 assert (
-    rt == critical.DEFAULT and options == flow.OPTIONS and policies == assembly.CHOICES
+    rt == registry.runtime_defaults
+    and options == registry.flow_options
+    and policies == assembly.CHOICES
 )
 inspect_m7 = sdk.inspect
 checked = []
@@ -53,8 +56,8 @@ def attempt(*args):
 
 def compare(path, review=None):
     old, error = attempt(path, review)
-    with patch.object(critical, "DEFAULT", rt), patch.object(
-        flow, "OPTIONS", options
+    with patch.object(registry, "defaults", defaults), patch.object(
+        registry, "flow_options", options
     ), patch.object(assembly, "CHOICES", policies):
         new, other = attempt(path, review)
     assert type(error) is type(other) and str(error) == str(other), (path, error, other)

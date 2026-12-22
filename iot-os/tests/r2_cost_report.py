@@ -9,7 +9,9 @@ import sys
 assert __debug__
 root = Path(sys.argv[1])
 runs = {}
-if "--r5" in sys.argv:
+if "--r6" in sys.argv:
+    before, after = "r5", "r6"
+elif "--r5" in sys.argv:
     before, after = "r4", "r5"
 elif "--r4" in sys.argv:
     before, after = "r3", "r4"

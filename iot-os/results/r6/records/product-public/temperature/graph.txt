@@ -1,0 +1,35 @@
+application.manifest -> ext-app output.publish@1 sensor.read@1 timer.periodic@1
+base ->
+ext-app -> iot-api
+heap ->
+heap-slab ->
+heap.global@1 -> slab platform.pages@1
+job.0 -> ext-app
+kernel -> heap ready-queue task timer
+output.publish@1 -> bounded-output
+packed -> ready-queue
+platform.clock@1 -> ostd-clock
+platform.pages@1 -> ostd-frames
+platform.tasks@1 -> ostd-tasks platform.pages@1 platform.clock@1
+port.Admission -> builtin
+port.Classes -> builtin
+port.Hooks -> builtin
+port.Injector -> builtin
+port.Map -> builtin
+port.Order -> builtin
+port.Pool -> builtin
+port.Retention -> builtin
+port.Routine -> builtin
+port.Selector -> builtin
+port.Task -> builtin
+priority -> priority-attribute ready-queue
+priority-attribute ->
+ready-queue ->
+recent ->
+release-empty ->
+sensor.read@1 -> simulated-sensor timer.periodic@1
+standard ->
+task -> priority-attribute
+thread ->
+timer ->
+timer.periodic@1 -> tick-timer platform.clock@1

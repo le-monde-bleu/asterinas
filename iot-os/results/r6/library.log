@@ -1,0 +1,28 @@
+PASS SDK 88a2c6a77a06b1e38b2e2c6db4c3c2a5c9bbde9ce424a2400f101a20cb4a064c 23 public traits
+PASS 14 approved packages, exact portable manifests and sources
+PASS flow api contracts/flow
+PASS flow dense components/service/dispatcher/dense
+PASS flow sparse components/service/dispatcher/sparse
+PASS flow basic components/service/services/basic
+PASS flow scaled components/service/services/scaled
+PASS flow event components/execution/executor/event
+PASS flow workers components/execution/executor/workers
+PASS rt api contracts/rt
+PASS rt fixed components/task/record/fixed
+PASS rt split components/task/record/split
+PASS rt ordered components/task/controller/ordered
+PASS rt tiered components/task/controller/tiered
+PASS rt edf components/scheduling/scheduler/edf
+PASS rt fifo components/scheduling/scheduler/fifo
+PASS rt bitmap components/scheduling/ready_queue/bitmap
+PASS rt ring components/scheduling/ready_queue/ring
+PASS mem api contracts/memory
+PASS mem binary components/memory/pool/binary
+PASS mem bits components/memory/pool/bits
+PASS mem pages components/memory/global_heap/pages
+PASS mem slabs components/memory/global_heap/slabs
+BLOCK rt fifo contract relocation mismatch
+BLOCK rt fifo fifo forbidden dependency
+BLOCK mem pages contract relocation mismatch
+BLOCK mem pages memory dependencies
+PASS R3 library

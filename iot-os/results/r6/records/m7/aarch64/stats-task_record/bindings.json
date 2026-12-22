@@ -1,0 +1,192 @@
+{
+  "app_sha256": "e42183f0fce5cded4be0c29cc32e040aea64c28a9ed0c84036601e040a55da8d",
+  "budget": {
+    "memory": "8MiB",
+    "stack_pages_per_task": 128,
+    "task_slots": 8
+  },
+  "client_sha256": {
+    "app": "ad910f1fe195f0b1e4114e71dc7865eb151cb088490f316463ae0ca27b28adcd"
+  },
+  "critical": {
+    "deadlines": [],
+    "packages": {
+      "api": {
+        "dependencies": [],
+        "sha256": "332c1ec85d329b286ccafd50191e84bfa8d47faf38ce2f0560a09b440c9bc5f4"
+      },
+      "fifo": {
+        "capacity": 8,
+        "context": "irq-locked",
+        "contract": 1,
+        "dependencies": [
+          "ext-rt-api"
+        ],
+        "kind": "scheduler",
+        "queue": "external",
+        "sha256": "c429c8d02d733be51bca7d41f5e64722d13b66929460cbac60af0793c41363c2",
+        "state_bytes": 1024
+      },
+      "list": {
+        "capacity": 8,
+        "context": "irq-locked",
+        "contract": 1,
+        "dependencies": [
+          "ext-rt-api"
+        ],
+        "kind": "task_record",
+        "queue": "none",
+        "sha256": "80383d1a51b91cefc6da375c739b38482839502c3597a76d4c325073c38d2cd3",
+        "state_bytes": 1024
+      },
+      "ordered": {
+        "capacity": 8,
+        "context": "irq-locked",
+        "contract": 1,
+        "dependencies": [
+          "ext-rt-api"
+        ],
+        "kind": "controller",
+        "queue": "none",
+        "sha256": "c7b03e2f2311fe93289ee21541bb5a2a0ab5a435d2b10c4d30a3991432db32e6",
+        "state_bytes": 1024
+      },
+      "ring": {
+        "capacity": 8,
+        "context": "irq-locked",
+        "contract": 1,
+        "dependencies": [
+          "ext-rt-api"
+        ],
+        "kind": "ready_queue",
+        "queue": "none",
+        "sha256": "f9e2436e374042d1ce7895c56192e86b741f1dc950c5fb8601a00bd309601f98",
+        "state_bytes": 1024
+      }
+    },
+    "quantum": 0,
+    "selected": {
+      "controller": "ordered",
+      "ready_queue": "ring",
+      "scheduler": "fifo",
+      "task_record": "list"
+    },
+    "target": "aarch64"
+  },
+  "edges": {
+    "heap.global@1": [
+      "platform.pages@1"
+    ],
+    "output.publish@1": [],
+    "platform.clock@1": [],
+    "platform.pages@1": [],
+    "platform.tasks@1": [
+      "platform.pages@1",
+      "platform.clock@1"
+    ],
+    "sensor.read@1": [
+      "timer.periodic@1"
+    ],
+    "timer.periodic@1": [
+      "platform.clock@1"
+    ]
+  },
+  "executor": "flow.event",
+  "flow": {
+    "network": false,
+    "operation": 42,
+    "roles": {
+      "dispatcher": "dense",
+      "executor": "event",
+      "services": "basic"
+    },
+    "sha256": {
+      "flow-api": "c3ccb30b301450d499d532473c9ac00493d9815118e6827e6f04e4bcd3dbbd4e",
+      "flow-basic": "df7e902b7bd9b6b6763647b573135282d89b5131fba8e58d86a07d1a4b211baf",
+      "flow-dense": "4d1c63acd918078e5467fd6bf1ddff4bad18d1a73213f1cb1fb9ac511e1baa33",
+      "flow-event": "98f46fb866721bd79c5c5c282a86c104bb55eeabe0f2e228e8d11cb3c479621f"
+    },
+    "workers": 0
+  },
+  "memory": {
+    "packages": {
+      "api": {
+        "sha256": "b75f29316369ea09a813442de0f5bda0bbbf7eb535571de391c11057c1561441"
+      },
+      "pages": {
+        "classes": [],
+        "context": "boot-irq",
+        "kind": "global_heap",
+        "sha256": "c5358b5811b4d77933d6c5d6dd9f2cc86e3c9107361aca71d2e047c01435dd76",
+        "state_bytes": 8,
+        "version": 1
+      }
+    },
+    "selected": {
+      "global_heap": "pages"
+    },
+    "target": "aarch64"
+  },
+  "model": "event",
+  "order": [
+    "platform.pages@1",
+    "heap.global@1",
+    "output.publish@1",
+    "platform.clock@1",
+    "platform.tasks@1",
+    "timer.periodic@1",
+    "sensor.read@1"
+  ],
+  "owners": {},
+  "permissions": [
+    "output.publish",
+    "sensor.read",
+    "timer.periodic"
+  ],
+  "platform": "aarch64",
+  "policy": "custom",
+  "pruned": [
+    "board-port",
+    "controller",
+    "ne2000",
+    "offset-sensor",
+    "serial-console",
+    "slab",
+    "standard",
+    "task-record",
+    "udp-worker"
+  ],
+  "reasons": {
+    "heap.global@1": "modules.global_heap",
+    "output.publish@1": "unique",
+    "platform.clock@1": "unique",
+    "platform.pages@1": "unique",
+    "platform.tasks@1": "unique",
+    "sensor.read@1": "default",
+    "timer.periodic@1": "unique"
+  },
+  "selected": {
+    "heap.global@1": "ext-mem-pages",
+    "output.publish@1": "bounded-output",
+    "platform.clock@1": "ostd-clock",
+    "platform.pages@1": "ostd-frames",
+    "platform.tasks@1": "ostd-tasks",
+    "sensor.read@1": "simulated-sensor",
+    "timer.periodic@1": "tick-timer"
+  },
+  "state_bytes": 64,
+  "system_sha256": "b4915a67ec869cbd70e833b8d18fef8691c2d7c21dd6f49a6b0e7e3b725eca17",
+  "trust": "ordinary client; fixed platform adapters",
+  "unused_packages": [],
+  "view": [
+    "output.publish@1",
+    "sensor.read@1",
+    "timer.periodic@1"
+  ],
+  "workload": {
+    "inputs": 4,
+    "outputs": 4,
+    "period_ticks": 3,
+    "tasks": 2
+  }
+}

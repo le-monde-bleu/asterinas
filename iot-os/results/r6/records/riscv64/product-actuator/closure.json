@@ -1,0 +1,29 @@
+{
+  "features": [
+    "actuator",
+    "assembled",
+    "heap-slab",
+    "priority"
+  ],
+  "cargo_features": [
+    "actuator",
+    "assembled",
+    "heap-slab",
+    "priority"
+  ],
+  "app_features": [
+    "selected"
+  ],
+  "clients": [
+    "ext-app"
+  ],
+  "network_symbols": [],
+  "selected": {
+    "heap.global@1": "slab",
+    "platform.clock@1": "ostd-clock",
+    "platform.pages@1": "ostd-frames",
+    "platform.tasks@1": "ostd-tasks",
+    "serial.frames@1": "board-port"
+  },
+  "elf_sha256": "f96b4395bbf8016e39f1fd7a74ed9a1f6383299e3b316db44dd868e2edc1bc1c"
+}

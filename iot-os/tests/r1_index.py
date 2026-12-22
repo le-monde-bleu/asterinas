@@ -11,11 +11,12 @@ import shutil
 root = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(root / "tools"))
 from inventory import inventory, lookup
+
+sys.path.insert(0, str(root / "tests/compat"))
 from shadow import project
 from demand import Provider, solve
 from assembly import CHOICES, resolve, flatten, serialize
-import critical
-import flow
+from assembler import registry
 
 assert __debug__
 index = inventory()
@@ -25,9 +26,9 @@ assert len(index["roles"]) == 9 and len(index["implementations"]) == 18
 for key, choices in CHOICES.items():
     assert lookup(index, key) == dict(default=next(iter(choices)), choices=choices)
 assert len(CHOICES) == 14 and sum(map(len, CHOICES.values())) == 39
-for role, name in dict(critical.DEFAULT, ready_queue="ring").items():
+for role, name in dict(registry.runtime_defaults, ready_queue="ring").items():
     assert lookup(index, role)["default"] == "rt." + name
-for role, options in flow.OPTIONS.items():
+for role, options in registry.flow_options.items():
     info = lookup(index, role)
     assert info["default"] == "flow." + options[0]
     assert set(info["implementations"]) == {"flow." + v for v in options}

@@ -1,44 +1,7 @@
 # SPDX-License-Identifier: MPL-2.0
 """Business components run outside locks with value-only interfaces."""
-import hashlib, re
-from assembly import ROOT, need
-from library import standard
-
-from assembler.registry import flow_options as OPTIONS
-
-
-def select(doc, read):
-    m = doc.get("modules", {})
-    if not isinstance(m, dict) or not (
-        set(m) & {"dispatcher", "services", "operation"}
-        or str(m.get("executor", "")).startswith(("flow.", "client."))
-    ):
-        return None
-    roles = {}
-    sources = {"flow-api": (ROOT / "contracts/flow/src/lib.rs").read_text()}
-    for role, names in OPTIONS.items():
-        choice = m.pop(role, "flow." + names[0])
-        if isinstance(choice, str) and choice.startswith("client."):
-            name = choice[7:]
-            need(re.fullmatch("[a-z][a-z0-9]{0,23}", name), f"invalid {role} name")
-            source = "#![no_std]\n#![forbid(unsafe_code)]\n" + read(
-                "flow/" + name + ".rs"
-            )
-            key = "client" + name
-            need(key not in roles.values(), "client flow role collision")
-        else:
-            need(
-                choice in ["flow." + n for n in names],
-                "modules." + role + " incompatible",
-            )
-            key = choice[5:]
-            source = (standard(ROOT, "flow", key) / "src/lib.rs").read_text()
-        roles[role] = key
-        sources["flow-" + key] = source
-    op = m.pop("operation", 42)
-    need(type(op) is int and op in (42, 95), "service operation")
-    need(op != 95 or roles["services"] == "scaled", "95 requires scaled services")
-    return roles, sources, op, doc.get("resources", {}).get("tasks", 8)
+import hashlib
+from assembly import need
 
 
 def attach(spec, graph, flags, sources):

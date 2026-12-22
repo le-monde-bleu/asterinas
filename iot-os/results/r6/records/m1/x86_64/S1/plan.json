@@ -1,0 +1,108 @@
+{
+  "alternatives": {},
+  "bindings": null,
+  "budget": {
+    "memory": "8MiB",
+    "stack_pages_per_task": 128
+  },
+  "build_context": {
+    "../rust-toolchain.toml": "78f3ccd3b9421f46009c520b7a93a5d07ff55a3c4853ba0ab8ba54283679269e",
+    "Cargo.lock": "15fea1f5e6dabe3e123ab4131c5cff5f7991439f7ddab4f470795cf34683c1ba",
+    "Cargo.toml": "f9b433bc737c073b30dd9f6507671b5d12600e73390a017df239cc42774a1ccf",
+    "OSDK.toml": "271b8b351511ba27dbcbd4856aca7a93c7fa9f20f397667c8c3227f817fbafeb",
+    "budget.ld": "40ccfd4c70735648ccb952035588e1c9ad4762cf079dc2f4123ea1c84baa07f8"
+  },
+  "clients": {},
+  "command": [
+    "cargo",
+    "osdk",
+    "build",
+    "--features",
+    "assembled,monitor"
+  ],
+  "configuration": {
+    "application.package": "monitor",
+    "devices.network": "none",
+    "devices.uart": "uart0",
+    "execution.model": "event",
+    "execution.workers": 1,
+    "memory.check": false,
+    "memory.classes": "standard",
+    "memory.heap": "default",
+    "memory.order": "recent",
+    "memory.placement": "first",
+    "memory.reclaim": "release-empty",
+    "network.admission": "whole",
+    "network.queue": "shared",
+    "resources.memory_budget": "8MiB",
+    "scheduler.capacity": 8,
+    "scheduler.events.exit": "oldest",
+    "scheduler.events.spawn": "defer",
+    "scheduler.events.wake": "defer",
+    "scheduler.events.yield": "oldest",
+    "scheduler.partition": "rank",
+    "scheduler.policy": "fifo",
+    "scheduler.quantum": 0,
+    "scheduler.ready_queue": "packed",
+    "scheduler.wait": "highest",
+    "services.event": true,
+    "services.timer": true,
+    "system.name": "S1",
+    "system.platform": "x86_64",
+    "system.version": 1,
+    "task.attributes": [
+      "priority"
+    ],
+    "task.max_tasks": 8
+  },
+  "features": [
+    "monitor"
+  ],
+  "graph": {
+    "default": [],
+    "event": [],
+    "fifo": [
+      "ready-queue"
+    ],
+    "heap": [],
+    "kernel": [
+      "heap",
+      "ready-queue",
+      "task",
+      "timer"
+    ],
+    "monitor": [
+      "event",
+      "uart"
+    ],
+    "packed": [
+      "ready-queue"
+    ],
+    "priority-attribute": [],
+    "ready-queue": [],
+    "task": [
+      "priority-attribute"
+    ],
+    "timer": [],
+    "uart": []
+  },
+  "id": "5bc7a72bb6836be5954329a47573c6dde92980317d3489652f1fda257fbca94f",
+  "inputs": {
+    "system.toml": "7e67984016a66c44c13c5fa0df847ded30f221ba37f1826e110a6feda4ae6853"
+  },
+  "modules": {},
+  "origin": "legacy-v1",
+  "permissions": [],
+  "platform": "x86_64",
+  "probes": [],
+  "recipe_sha256": "0c609be30e2b317102ef13e5cc1212119b455b20d7a9af181f42a77091a6797e",
+  "requested": {},
+  "schema": 1,
+  "types": {
+    "Extra": "()",
+    "Fifo": "Schedule<Oldest, Defer, Defer, Defer, Oldest>",
+    "Priority": "Schedule<Highest, Defer, iot_components::Higher, iot_components::Higher, Highest>",
+    "Service": "iot_components::Then<iot_components::Route<8>, iot_components::Handler<iot_apps::Monitor>>",
+    "Store<const N: usize>": "crate::assembly::queues::Packed<N>"
+  }
+}

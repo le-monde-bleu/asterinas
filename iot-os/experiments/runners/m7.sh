@@ -20,6 +20,12 @@ if [[ $EUID == 0 ]]; then runner=(setpriv --bounding-set=-dac_override,-dac_read
 "${runner[@]}" test ! -w frozen/src/lib.rs
 python3 -B kit/host.py >records/model7.log 2>&1
 python3 -B kit/layers.py >records/layers.txt 2>&1
+seal_inputs() {
+    find frozen kit -type f -print0 | sort -z | xargs -0 sha256sum | sha256sum
+}
+if [[ -n ${IOT_FREEZE_LOG:-} ]]; then
+    seal_inputs >"$IOT_FREEZE_LOG/before.sha256"
+fi
 for a in riscv64 aarch64 x86_64; do
     "${runner[@]}" python3 -B kit/board_run.py "$a"
     for rev in p13 m3 frozen; do
@@ -30,3 +36,7 @@ python3 -B kit/report.py records
 python3 -B kit/perf.py records >records/perf.log 2>&1
 python3 -B kit/summarize.py records
 python3 -B kit/compare.py records
+if [[ -n ${IOT_FREEZE_LOG:-} ]]; then
+    seal_inputs >"$IOT_FREEZE_LOG/after.sha256"
+    cmp "$IOT_FREEZE_LOG/"{before,after}.sha256
+fi

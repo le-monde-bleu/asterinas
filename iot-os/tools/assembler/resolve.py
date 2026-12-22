@@ -30,8 +30,7 @@ def backend(values):
 
 def inspect(path, review=None):
     from extensions import read as original, api, lock, workspace
-    from .registry import selection_index
-    from shadow import project as predict
+    from .modules import Selection
 
     files = {}
 
@@ -42,10 +41,7 @@ def inspect(path, review=None):
 
     base = path.parent
     raw = read(base, path.name)
-    import copy
-
-    original_doc = tomllib.loads(raw)
-    doc = copy.deepcopy(original_doc)
+    doc = tomllib.loads(raw)
     requested = (
         dict(doc.get("modules", {})) if isinstance(doc.get("modules"), dict) else {}
     )
@@ -61,9 +57,10 @@ def inspect(path, review=None):
         from demand import lower
         import critical, memory, flow
 
-        execution = flow.select(doc, lambda file: read(base, file))
-        memory_plan = memory.select(doc, base, review)
-        modules = critical.select(doc, base, review)
+        selection = Selection(doc, base, review)
+        execution = selection.flow(lambda file: read(base, file))
+        memory_plan = selection.memory()
+        modules = selection.runtime()
 
         doc, demand = lower(doc, lambda file: read(base, file))
         demand["system_sha256"] = hashlib.sha256(raw.encode()).hexdigest()
@@ -259,16 +256,7 @@ def inspect(path, review=None):
     if execution:
         flow.attach(execution, graph, flags, sources)
     if demand is not None:
-        reviewed = {
-            prefix + name: meta
-            for field, prefix in (("critical", "rt."), ("memory", "mem."))
-            for name, meta in demand.get(field, {}).get("packages", {}).items()
-        }
-        expected = predict(selection_index, original_doc, demand["model"], reviewed)
-        need(
-            expected == {k: v for k, v in graph.items() if k.startswith("module.")},
-            "index and validated providers disagree",
-        )
+        selection.verify(graph, demand["model"])
     plan = freeze(
         (d, flags, graph),
         sources,
